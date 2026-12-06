@@ -574,3 +574,45 @@ async def test_delete_completed_import_keeps_questions_and_compositions(client, 
     assert question is not None and question.import_task_id is None
     assert comp is not None and comp.source_import_task_id is None
 
+
+async def test_startup_gc_reclaims_files_of_deleted_imports(client, db_session, people, monkeypatch):
+    import os
+    import time
+    from contextlib import asynccontextmanager
+
+    from app.db import session as db_module
+    from app.services import media_gc
+
+    @asynccontextmanager
+    async def _session():
+        yield db_session
+
+    monkeypatch.setattr(db_module, "get_sessionmaker", lambda: _session)
+
+    alice = people["alice"]
+    result_sha = storage.put_bytes(b'{"questions": []}')
+    deleted = await _task(db_session, alice, content=b"deleted source", status=ImportTaskStatus.CANCELLED,
+                          result_sha256=result_sha)
+    kept = await _task(db_session, alice, content=b"kept source", status=ImportTaskStatus.FAILED)
+    old = time.time() - 30 * 86400
+    for _, path in storage.iter_objects():
+        os.utime(path, (old, old))
+
+    r = await client.delete(f"{API}/imports/{deleted.id}", headers=_auth(alice))
+    assert r.status_code == 200
+    await media_gc.run_startup_gc(delay_seconds=0)
+
+    assert not storage.exists(deleted.source_sha256)
+    assert not storage.exists(result_sha)
+    assert storage.exists(kept.source_sha256)
+
+
+async def test_startup_gc_failure_is_swallowed(monkeypatch):
+    from app.db import session as db_module
+    from app.services import media_gc
+
+    def _broken():
+        raise RuntimeError("db unavailable")
+
+    monkeypatch.setattr(db_module, "get_sessionmaker", _broken)
+    await media_gc.run_startup_gc(delay_seconds=0)

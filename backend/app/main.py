@@ -1,3 +1,4 @@
+import asyncio
 import sys
 import os
 import logging
@@ -20,6 +21,7 @@ from app.core.config import settings, is_configured
 from app.core import storage
 from app.services import setup_state
 from app.services.embedding import reload_embedding_function
+from app.services.media_gc import run_startup_gc
 from app.mcp_server import MCP_PATH, mcp_asgi_app, run_mcp
 from app.mcp_server import uploads as mcp_uploads
 from starlette.routing import Route
@@ -34,8 +36,10 @@ async def lifespan(app: FastAPI):
     removed = storage.cleanup_stale_tmp()
     if removed:
         logger.info("Removed %d stale temporary entries", removed)
+    gc_task: asyncio.Task | None = None
     if is_configured():
         await reload_embedding_function()
+        gc_task = asyncio.create_task(run_startup_gc())
     else:
         logger.warning("No database configured yet - starting in setup mode.")
 
@@ -43,6 +47,8 @@ async def lifespan(app: FastAPI):
     async with run_mcp():
         yield
     # Shutdown
+    if gc_task is not None and not gc_task.done():
+        gc_task.cancel()
 
 app = FastAPI(title="QuestionBank API", version=__version__, lifespan=lifespan)
 app.add_middleware(LocaleMiddleware)

@@ -1,9 +1,12 @@
 """媒体回收:删除没有任何记录引用的对象文件,以及已软删除且不再被引用的资产行。
 
 对象先写盘、后提交数据库(上传、同步导入等待用户确认),因此只回收超过宽限期的对象。
+服务启动后会自动执行一次(run_startup_gc);也可用 scripts/media_gc.py 手动执行或预览。
 """
 from __future__ import annotations
 
+import asyncio
+import logging
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -17,6 +20,10 @@ from app.models.import_task import ImportTask
 from app.models.media_asset import LegacyMediaPath, MediaAsset, MediaReference
 
 DEFAULT_GRACE_DAYS = 7
+# 启动后稍等再回收,避开迁移与首批请求。
+STARTUP_DELAY_SECONDS = 60
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -65,6 +72,23 @@ async def collect_garbage(db: AsyncSession, *, apply: bool, grace_days: int = DE
 
     keep = await _referenced_hashes(db)
     mtime_cutoff = time.time() - grace_days * 86400
+    # 文件系统扫描与删除放到线程里,在服务运行中执行时不阻塞事件循环。
+    report.orphan_objects, report.orphan_bytes = await asyncio.to_thread(
+        _find_orphans, keep, mtime_cutoff
+    )
+
+    if not apply:
+        await db.rollback()
+        return report
+    await db.commit()
+    await asyncio.to_thread(_unlink_all, report.orphan_objects)
+    report.stale_tmp_removed = await asyncio.to_thread(storage.cleanup_stale_tmp)
+    return report
+
+
+def _find_orphans(keep: set[str], mtime_cutoff: float) -> tuple[list[Path], int]:
+    orphans: list[Path] = []
+    total = 0
     for sha, path in storage.iter_objects():
         if sha in keep:
             continue
@@ -74,14 +98,26 @@ async def collect_garbage(db: AsyncSession, *, apply: bool, grace_days: int = DE
             continue
         if stat.st_mtime >= mtime_cutoff:
             continue
-        report.orphan_objects.append(path)
-        report.orphan_bytes += stat.st_size
+        orphans.append(path)
+        total += stat.st_size
+    return orphans, total
 
-    if not apply:
-        await db.rollback()
-        return report
-    await db.commit()
-    for path in report.orphan_objects:
+
+def _unlink_all(paths: list[Path]) -> None:
+    for path in paths:
         path.unlink(missing_ok=True)
-    report.stale_tmp_removed = storage.cleanup_stale_tmp()
-    return report
+
+
+async def run_startup_gc(delay_seconds: float = STARTUP_DELAY_SECONDS) -> None:
+    """启动后延迟执行一次回收;失败只记日志,不影响服务。"""
+    from app.db.session import get_sessionmaker
+
+    await asyncio.sleep(delay_seconds)
+    try:
+        async with get_sessionmaker()() as db:
+            report = await collect_garbage(db, apply=True)
+    except Exception:  # noqa: BLE001 - 回收失败不能影响服务
+        logger.exception("Startup media GC failed")
+        return
+    if report.orphan_objects or report.deleted_assets or report.stale_tmp_removed:
+        logger.info("Startup media GC: %s", "; ".join(report.lines()))
