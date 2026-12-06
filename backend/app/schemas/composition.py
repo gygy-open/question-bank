@@ -265,7 +265,9 @@ def _validate_answer_item_props(props: Optional[Dict[str, Any]]) -> None:
 class CompositionNodeInput(BaseModel):
     """AST 替换里的单个节点。``id`` 为客户端 UUID;``position`` 不由客户端传入。
 
-    question 节点的 ``question_revision`` 与冻结快照由服务端负责,客户端传值被忽略。
+    question 节点的 ``question_revision`` 与冻结快照由服务端负责。例外:``content_locally_modified``
+    为 True 且带 ``content`` 时,content 是本稿内修改过的题目副本(QuestionContentSnapshot 结构,
+    题型不可变),服务端校验后保存;不带 content 时保留库内已有副本。
     answer_item 的 reference 关系由服务端按 module scope 规范化。
     """
     id: str
@@ -277,6 +279,7 @@ class CompositionNodeInput(BaseModel):
     props: Optional[Dict[str, Any]] = None
     schema_version: int = 1
     question_id: Optional[int] = None
+    content_locally_modified: bool = False
     stimulus_id: Optional[int] = None
     source_question_node_id: Optional[str] = None
     anchor_before_node_id: Optional[str] = None
@@ -327,6 +330,9 @@ class CompositionNodeInput(BaseModel):
         if nt == NODE_TYPE_ANSWER_ITEM and self.parent_id is None:
             raise ValueError("answer_item must live inside a question_details module")
 
+        if nt != NODE_TYPE_QUESTION and self.content_locally_modified:
+            raise ValueError("content_locally_modified is only valid on question nodes")
+
         # 分类型 payload 校验。
         if nt == NODE_TYPE_RICH_TEXT:
             _require_nonempty_rich_doc(self.content, label="rich_text")
@@ -338,8 +344,10 @@ class CompositionNodeInput(BaseModel):
             _require_single_paragraph_doc(self.content)
             _validate_heading_props(self.props)
         elif nt == NODE_TYPE_QUESTION:
-            if self.content is not None:
-                raise ValueError("question node content must be null (frozen by server)")
+            if self.content is not None and not self.content_locally_modified:
+                raise ValueError(
+                    "question node content must be null unless content_locally_modified is true"
+                )
             _validate_question_props(self.props)
             if self.question_id is None:
                 raise ValueError("question node requires question_id")
@@ -402,6 +410,7 @@ class CompositionNodeRead(BaseModel):
     schema_version: int
     question_id: Optional[int] = None
     question_revision: Optional[int] = None
+    content_locally_modified: bool = False
     stimulus_id: Optional[int] = None
     stimulus_revision: Optional[int] = None
     source_question_node_id: Optional[str] = None
@@ -475,6 +484,8 @@ class CompositionQuestionNodesSyncResponse(BaseModel):
 class CompositionQuestionGroupNodesSyncRequest(BaseModel):
     expected_revision: int
     node_ids: List[str] = Field(default_factory=list)
+    # 本稿内修改过的小题:keep 保留本地副本(只确认题库版本),overwrite 用题库最新内容覆盖。
+    local_edits: Literal["keep", "overwrite"] = "keep"
 
     @model_validator(mode="after")
     def _check_node_ids(self) -> "CompositionQuestionGroupNodesSyncRequest":
@@ -488,6 +499,27 @@ class CompositionQuestionGroupNodesSyncRequest(BaseModel):
 class CompositionQuestionGroupNodesSyncResponse(BaseModel):
     revision: int
     nodes: List[CompositionNodeRead] = Field(default_factory=list)
+
+
+class CompositionQuestionNodeEditRequest(BaseModel):
+    """只改本稿:用 content 替换某个 question 节点的冻结副本(题型不可变)。"""
+    expected_revision: int
+    node_id: str
+    content: Dict[str, Any]
+
+
+class CompositionQuestionUpdatesAcknowledgeRequest(BaseModel):
+    """忽略题库更新:把 question 节点的确认版本推进到题库当前版本,保留本稿内容。"""
+    expected_revision: int
+    node_ids: List[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check_node_ids(self) -> "CompositionQuestionUpdatesAcknowledgeRequest":
+        if not self.node_ids:
+            raise ValueError("node_ids must not be empty")
+        if len(self.node_ids) != len(set(self.node_ids)):
+            raise ValueError("node_ids must be unique")
+        return self
 
 
 # --------------------------------------------------------------------------- #
@@ -602,6 +634,8 @@ class QuestionSnapshot(BaseModel):
     summary: Optional[Dict[str, Any]] = None
     difficulty: int
     source: Optional[str] = None
+    # 该题内容是本稿内修改过的副本(与题库 content_revision 对应内容不同)。
+    locally_modified: bool = False
 
 
 class CompositionVersionCreateRequest(BaseModel):

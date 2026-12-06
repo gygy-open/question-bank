@@ -18,6 +18,11 @@ export const QUESTION_STATUS_KEY: InjectionKey<Ref<Map<number, QuestionRevisionS
 // 请求同步指定 question 节点 UUID（NodeView → canvas → 页面）。
 export const SYNC_QUESTIONS_KEY: InjectionKey<(nodeIds: string[]) => void> =
   Symbol('composition-sync-questions')
+// 题目节点操作（编辑题目 / 撤销本稿修改 / 处理与题库更新的冲突），NodeView → canvas → 页面。
+// 缺省为 null：脱离可编辑画布时不显示这些菜单项。
+export type QuestionNodeAction = 'edit' | 'revert' | 'resolve'
+export const QUESTION_ACTION_KEY: InjectionKey<((action: QuestionNodeAction, nodeId: string) => void) | null> =
+  Symbol('composition-question-action')
 // 同步禁用（有未保存修改或正在同步）。
 export const SYNC_DISABLED_KEY: InjectionKey<Ref<boolean>> = Symbol('composition-sync-disabled')
 

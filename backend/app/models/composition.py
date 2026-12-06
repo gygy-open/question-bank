@@ -249,6 +249,8 @@ class CompositionNode(Base):
     # 仅 question 节点使用:引用题目及被钉住的修订号。
     question_id = Column(Integer, ForeignKey("questions.id"), nullable=True, index=True)
     question_revision = Column(Integer, nullable=True)
+    # question 节点的冻结副本是否在本稿内被修改过(与题库不同);同步/撤销时清除。
+    content_locally_modified = Column(Boolean, default=False, server_default=false(), nullable=False)
 
     # 仅 question_group module 使用：题目材料及被钉住的材料内容版本(Stimulus.content_revision)。
     stimulus_id = Column(Integer, ForeignKey("stimuli.id"), nullable=True, index=True)

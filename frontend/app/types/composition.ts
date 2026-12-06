@@ -237,6 +237,8 @@ export interface QuestionNode extends CompositionNodeCommon {
   props: QuestionProps | null
   question_id: number
   question_revision: number
+  /** content 是本稿内修改过的副本（与题库不同）。 */
+  content_locally_modified?: boolean
   source_question_node_id: null
   anchor_before_node_id: null
 }
@@ -326,10 +328,12 @@ export interface CompositionNodeInput {
   slot?: string | null
   node_kind: CompositionNodeKind
   node_type: CompositionNodeType
-  content?: RichDocNode | null
+  content?: RichDocNode | QuestionContentSnapshot | null
   props?: Record<string, unknown> | null
   schema_version?: number
   question_id?: number | null
+  /** question 节点：为 true 且带 content 时，content 是本稿内修改过的题目副本。 */
+  content_locally_modified?: boolean
   stimulus_id?: number | null
   source_question_node_id?: string | null
   anchor_before_node_id?: string | null
@@ -393,6 +397,21 @@ export interface QuestionGroupRevisionStatus {
 export interface CompositionQuestionGroupNodesSyncRequest {
   expected_revision: number
   node_ids: string[]
+  /** 本稿内修改过的小题：keep 保留本地副本，overwrite 用题库最新内容覆盖。 */
+  local_edits?: 'keep' | 'overwrite'
+}
+
+/** 只改本稿：替换某个 question 节点的冻结副本（题型不可变）。 */
+export interface CompositionQuestionNodeEditRequest {
+  expected_revision: number
+  node_id: string
+  content: QuestionContentSnapshot
+}
+
+/** 忽略题库更新：推进 question 节点的确认版本，保留本稿内容。 */
+export interface CompositionQuestionUpdatesAcknowledgeRequest {
+  expected_revision: number
+  node_ids: string[]
 }
 
 export type CompositionQuestionGroupNodesSyncResponse = CompositionQuestionNodesSyncResponse
@@ -441,6 +460,8 @@ export type CompositionEventType =
   | 'finalized'
   | 'media_replaced'
   | 'moved_to_shared'
+  | 'question_node_edited'
+  | 'question_updates_ignored'
 export interface CompositionEventActor {
   id: number
   username: string
@@ -486,6 +507,8 @@ export interface QuestionSnapshot {
   summary: RichDocNode | null
   difficulty: number
   source: string | null
+  /** 本稿内修改过的题目副本。 */
+  locally_modified?: boolean
 }
 
 // --- snapshot v2 node 判别联合（只读，仅消费快照，不查询当前题库） --- //

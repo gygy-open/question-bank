@@ -18,6 +18,8 @@ import {
 } from '@/lib/questionModel'
 
 const draft = defineModel<QuestionDraft>({ required: true })
+// 题型锁定（稿件内“只改本稿”不允许改题型）。
+const props = defineProps<{ lockType?: boolean }>()
 const { t } = useI18n()
 provideMediaSubject(() => draft.value.subject_id)
 
@@ -55,7 +57,7 @@ const removeOption = (index: number) => {
     <div class="grid grid-cols-2 gap-4">
       <div class="space-y-2">
         <Label>{{ t('questionEditor.type') }}</Label>
-        <Select v-model="qType">
+        <Select v-model="qType" :disabled="props.lockType">
           <SelectTrigger><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="single_choice">{{ t('questions.types.singleChoice') }}</SelectItem>

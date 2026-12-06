@@ -13,7 +13,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Trash2, Eye, Maximize2, Ellipsis, AlertTriangle, RefreshCw, Columns3 } from '@lucide/vue'
+import {
+  Trash2, Eye, Maximize2, Ellipsis, AlertTriangle, RefreshCw, Columns3, Pencil, Undo2, ExternalLink, PenLine,
+} from '@lucide/vue'
 import { questionTypeDisplayLabel } from '@/lib/answerFormat'
 import {
   effectiveQuestionField, questionNodeStatus, questionNumberOf, questionOptionLayoutOf,
@@ -26,8 +28,8 @@ import { ANSWER_FIELD_KEYS } from '@/types/composition'
 import type { AnswerFieldKey, OptionLayout, QuestionContentSnapshot, QuestionProps } from '@/types/composition'
 import {
   DISPLAY_FIELDS_KEY, FALLBACK_DISPLAY, FALLBACK_NUMBERING, FALLBACK_SCORING, FALLBACK_STATUS,
-  FALLBACK_SYNC_DISABLED, NUMBERING_ENABLED_KEY, QUESTION_STATUS_KEY, SCORING_ENABLED_KEY,
-  SYNC_DISABLED_KEY, SYNC_QUESTIONS_KEY, noopSync,
+  FALLBACK_SYNC_DISABLED, NUMBERING_ENABLED_KEY, QUESTION_ACTION_KEY, QUESTION_STATUS_KEY,
+  SCORING_ENABLED_KEY, SYNC_DISABLED_KEY, SYNC_QUESTIONS_KEY, noopSync,
 } from '../editorContext'
 
 const props = defineProps<{
@@ -56,9 +58,23 @@ const nodeStatus = computed(() => {
 })
 const isStale = computed(() => nodeStatus.value.stale)
 const isDeleted = computed(() => nodeStatus.value.deleted)
+const questionAction = inject(QUESTION_ACTION_KEY, null)
+const locallyModified = computed(() => Boolean(props.node.attrs.locallyModified))
 function syncThis() {
-  if (!syncDisabled.value) syncQuestions([props.node.attrs.uid as string])
+  if (syncDisabled.value) return
+  // 本稿改过的题：同步会覆盖本地修改，交给页面打开对比框决定。
+  if (locallyModified.value && questionAction) questionAction('resolve', props.node.attrs.uid as string)
+  else syncQuestions([props.node.attrs.uid as string])
 }
+// 编辑前页面会先保存未落库修改，故不受 syncDisabled 限制。
+function runAction(action: 'edit' | 'revert') {
+  if (action === 'revert' && syncDisabled.value) return
+  questionAction?.(action, props.node.attrs.uid as string)
+}
+const bankLink = computed(() => {
+  const qid = props.node.attrs.questionId as number | null
+  return qid != null ? { path: '/questions', query: { id: qid } } : null
+})
 
 const snapshot = computed<QuestionContentSnapshot | null>(() => (props.node.attrs.snapshot as QuestionContentSnapshot | null) ?? null)
 const qProps = computed<QuestionProps | null>(() => (props.node.attrs.props as QuestionProps | null) ?? null)
@@ -189,10 +205,30 @@ const scoreDisplay = computed(() => `（${questionScore.value != null ? `${quest
       <Badge v-else-if="isDeleted" variant="outline" class="gap-1 border-destructive text-[11px] text-destructive">
         <AlertTriangle class="h-3 w-3" /> {{ t('compositionNodes.question.deleted') }}
       </Badge>
+      <Badge v-if="locallyModified" variant="outline" class="gap-1 border-sky-400 text-[11px] text-sky-600 dark:text-sky-400" :title="t('compositionNodes.question.locallyModifiedHint')">
+        <PenLine class="h-3 w-3" /> {{ t('compositionNodes.question.locallyModified') }}
+      </Badge>
 
       <div class="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />
 
       <!-- 操作段 -->
+      <Button
+        v-if="questionAction && snapshot"
+        variant="ghost" size="sm" class="h-6 gap-1 px-2 text-[11px]"
+        @click="runAction('edit')"
+      >
+        <Pencil class="h-3 w-3" /> {{ t('compositionNodes.question.edit') }}
+      </Button>
+      <Button
+        v-if="questionAction && locallyModified && !isDeleted"
+        variant="ghost" size="icon" class="h-6 w-6"
+        :disabled="syncDisabled"
+        :aria-label="t('compositionNodes.question.revertLocal')"
+        :title="t('compositionNodes.question.revertLocal')"
+        @click="runAction('revert')"
+      >
+        <Undo2 class="h-3.5 w-3.5" />
+      </Button>
       <Select v-if="snapshot?.options?.length" v-model="optionLayout" v-model:open="optionLayoutOpen">
         <SelectTrigger class="h-6 w-auto gap-1 px-2 text-[11px]" :title="t('compositionNodes.question.layoutTitle')">
           <Columns3 class="h-3 w-3 text-muted-foreground" />
@@ -242,11 +278,16 @@ const scoreDisplay = computed(() => `（${questionScore.value != null ? `${quest
             <Ellipsis class="h-3.5 w-3.5" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="w-40">
+        <DropdownMenuContent align="end" class="w-48">
+          <DropdownMenuItem v-if="bankLink && !isDeleted" as-child>
+            <NuxtLink :to="bankLink" target="_blank">
+              <ExternalLink class="mr-2 h-4 w-4" /> {{ t('compositionNodes.question.openInBank') }}
+            </NuxtLink>
+          </DropdownMenuItem>
           <DropdownMenuItem v-if="isStale && deletable !== false && syncable !== false" :disabled="syncDisabled" @click="syncThis">
             <RefreshCw class="mr-2 h-4 w-4" /> {{ t('compositionNodes.question.syncThis') }}
           </DropdownMenuItem>
-          <DropdownMenuSeparator v-if="isStale && deletable !== false && syncable !== false" />
+          <DropdownMenuSeparator v-if="deletable !== false && ((bankLink && !isDeleted) || (isStale && syncable !== false))" />
           <DropdownMenuItem v-if="deletable !== false" class="text-destructive focus:text-destructive" @click="deleteNode()">
             <Trash2 class="mr-2 h-4 w-4" /> {{ t('common.delete') }}
           </DropdownMenuItem>

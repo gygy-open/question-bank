@@ -144,6 +144,12 @@ describe('composition-next convert round-trip', () => {
     expect(back.nodes[0]!.questionContent?.q_type).toBe('single_choice')
   })
 
+  it('question atom preserves the locally-modified flag', () => {
+    const row = { ...questionRow('q1', 42), locallyModified: true }
+    const back = pmDocToEditorDocument(editorDocumentToPmDoc({ nodes: [row] }))
+    expect(back.nodes[0]!.locallyModified).toBe(true)
+  })
+
   it('page_break survives losslessly', () => {
     const doc: EditorDocument = { nodes: [pageBreakRow('p1')] }
     const back = pmDocToEditorDocument(editorDocumentToPmDoc(doc))

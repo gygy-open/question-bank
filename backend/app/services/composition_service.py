@@ -44,7 +44,7 @@ from app.models.composition import (
     NODE_TYPE_RICH_TEXT,
     ScopeType,
 )
-from app.models.question import Question, QuestionType, QuestionVisibility
+from app.models.question import Question, QuestionStatus, QuestionType, QuestionVisibility
 from app.models.stimulus import Stimulus
 from app.models.user import User
 from app.schemas.composition import (
@@ -53,6 +53,7 @@ from app.schemas.composition import (
     QuestionContentSnapshot,
     QuestionSnapshot,
 )
+from app.schemas.question import QuestionCreate
 from app.services import media_refs
 from app.services.question_content import parse_json_field
 
@@ -417,6 +418,7 @@ async def duplicate_composition(
                 schema_version=n.schema_version,
                 question_id=n.question_id,
                 question_revision=n.question_revision,
+                content_locally_modified=bool(n.content_locally_modified),
                 stimulus_id=n.stimulus_id,
                 stimulus_revision=n.stimulus_revision,
                 source_question_node_id=id_map.get(n.source_question_node_id),
@@ -937,6 +939,81 @@ def _reconcile_question_props(
     return cleaned or None
 
 
+def _validation_reason(exc: Exception) -> str:
+    if isinstance(exc, ValidationError):
+        errors = exc.errors()
+        if errors:
+            first = errors[0]
+            loc = ".".join(str(part) for part in first.get("loc") or ())
+            msg = str(first.get("msg") or "")
+            return f"{loc}: {msg}" if loc else msg
+    return str(exc)
+
+
+def _validate_local_question_content(
+    raw: Dict[str, Any], *, frozen: Any, node_id: str
+) -> Dict[str, Any]:
+    """校验本稿内修改的题目副本:结构与题库写入一致(按草稿标准),题型不可变。
+
+    返回规范化后的 QuestionContentSnapshot dict;content_schema_version 沿用原副本。
+    """
+    frozen_doc = parse_json_field(frozen) or {}
+    try:
+        snapshot = QuestionContentSnapshot.model_validate(
+            {
+                **raw,
+                "content_schema_version": frozen_doc.get(
+                    "content_schema_version", raw.get("content_schema_version", 0)
+                ),
+            }
+        )
+    except ValidationError as exc:
+        raise _unprocessable(
+            f"question node {node_id}: invalid content",
+            ErrorCode.COMPOSITION_QUESTION_CONTENT_INVALID,
+            {"node": node_id, "reason": _validation_reason(exc)},
+        ) from exc
+    frozen_type = frozen_doc.get("q_type")
+    if frozen_type and snapshot.q_type != frozen_type:
+        raise _unprocessable(
+            f"question node {node_id}: question type cannot change when editing locally",
+            ErrorCode.COMPOSITION_QUESTION_TYPE_LOCKED,
+            {"node": node_id},
+        )
+    try:
+        validated = QuestionCreate(
+            q_type=snapshot.q_type,
+            status=QuestionStatus.DRAFT,
+            content=snapshot.content,
+            options=snapshot.options,
+            answer=snapshot.answer,
+            thinking=snapshot.thinking,
+            analysis=snapshot.analysis,
+            summary=snapshot.summary,
+            difficulty=snapshot.difficulty,
+            source=snapshot.source,
+        )
+    except (ValidationError, ValueError) as exc:
+        raise _unprocessable(
+            f"question node {node_id}: invalid content",
+            ErrorCode.COMPOSITION_QUESTION_CONTENT_INVALID,
+            {"node": node_id, "reason": _validation_reason(exc)},
+        ) from exc
+    q_type = validated.q_type.value if isinstance(validated.q_type, QuestionType) else validated.q_type
+    return QuestionContentSnapshot(
+        content_schema_version=snapshot.content_schema_version,
+        q_type=q_type,
+        content=validated.content,
+        options=[o.model_dump() for o in validated.options] if validated.options else None,
+        answer=validated.answer.model_dump() if validated.answer is not None else None,
+        thinking=validated.thinking,
+        analysis=validated.analysis,
+        summary=validated.summary,
+        difficulty=validated.difficulty,
+        source=validated.source,
+    ).model_dump()
+
+
 async def _load_scoped_question(
     db: AsyncSession,
     *,
@@ -1397,45 +1474,71 @@ async def replace_nodes(
             "children": requested_children,
         }
 
-    # 2) 冻结 question 快照计划:新建 / question_id 变化 → 读实时题目;否则保留 DB 快照。
-    question_plan: Dict[str, Optional[tuple[int, Dict[str, Any]]]] = {}
-    for it in items:
-        if it.node_type != NODE_TYPE_QUESTION or it.parent_id is not None:
-            continue
-        assert it.question_id is not None  # schema 已保证
-        prev = existing_by_id.get(it.id)
-        if (
-            prev is not None
-            and prev.node_type == NODE_TYPE_QUESTION
-            and prev.question_id == it.question_id
-            and prev.content is not None
-        ):
-            question_plan[it.id] = None  # 保留 DB 快照与 revision
-        else:
-            question = await _load_scoped_question(
-                db, question_id=it.question_id, subject_id=comp.subject_id,
-                scope_type=comp.scope_type,
-            )
-            question_plan[it.id] = (
-                int(question.content_revision or 1),
-                _build_question_content_snapshot(question),
-            )
+    # 2) 冻结 question 快照计划 (revision, content, locally_modified):
+    #    新建 / question_id 变化 → 读实时题目;否则保留 DB 快照。
+    #    客户端带本地副本(content_locally_modified + content)时,校验后以本地副本为准。
+    question_plan: Dict[str, tuple[Optional[int], Any, bool]] = {}
+
+    def _apply_local(
+        it: CompositionNodeInput, revision: Optional[int], frozen: Any, flag: bool
+    ) -> tuple[Optional[int], Any, bool]:
+        if it.content_locally_modified and it.content is not None:
+            local = _validate_local_question_content(it.content, frozen=frozen, node_id=it.id)
+            return revision, local, True
+        return revision, frozen, flag
 
     for it in items:
-        if it.node_type != NODE_TYPE_QUESTION or not it.props:
+        if it.node_type != NODE_TYPE_QUESTION:
             continue
+        assert it.question_id is not None  # schema 已保证
         if it.parent_id is None:
-            plan = question_plan[it.id]
-            frozen = existing_by_id[it.id].content if plan is None else plan[1]
+            prev = existing_by_id.get(it.id)
+            if (
+                prev is not None
+                and prev.node_type == NODE_TYPE_QUESTION
+                and prev.question_id == it.question_id
+                and prev.content is not None
+            ):
+                question_plan[it.id] = _apply_local(
+                    it, prev.question_revision, prev.content,
+                    bool(prev.content_locally_modified),
+                )
+            else:
+                question = await _load_scoped_question(
+                    db, question_id=it.question_id, subject_id=comp.subject_id,
+                    scope_type=comp.scope_type,
+                )
+                question_plan[it.id] = _apply_local(
+                    it, int(question.content_revision or 1),
+                    _build_question_content_snapshot(question), False,
+                )
         else:
             parent_plan = group_plan[it.parent_id]
             kept = parent_plan["pinned"].get(it.id)
-            frozen = (
-                kept.content
-                if kept is not None
-                else _build_question_content_snapshot(parent_plan["fresh"][it.question_id])
-            )
-        _check_question_props(it.id, it.props, frozen)
+            if kept is not None:
+                question_plan[it.id] = _apply_local(
+                    it, kept.question_revision, kept.content,
+                    bool(kept.content_locally_modified),
+                )
+            else:
+                question = parent_plan["fresh"][it.question_id]
+                question_plan[it.id] = _apply_local(
+                    it, int(question.content_revision or 1),
+                    _build_question_content_snapshot(question), False,
+                )
+
+    question_props: Dict[str, Optional[Dict[str, Any]]] = {}
+    for it in items:
+        if it.node_type != NODE_TYPE_QUESTION:
+            continue
+        _, frozen, local = question_plan[it.id]
+        props = it.props
+        if local and it.content is not None:
+            # 本地副本可能改动选项匹配题的空位:收敛 props 而不是拒绝。
+            props = _reconcile_question_props(props, frozen)
+        if props:
+            _check_question_props(it.id, props, frozen)
+        question_props[it.id] = props
 
     # 3) 乐观锁:先条件自增 revision;冲突则 409 且此时尚未改动任何节点。
     new_revision = await _guarded_write(
@@ -1462,13 +1565,7 @@ async def replace_nodes(
 
     for root_idx, it in enumerate(root_items):
         if it.node_type == NODE_TYPE_QUESTION:
-            plan = question_plan[it.id]
-            if plan is None:
-                prev = existing_by_id[it.id]
-                content = prev.content
-                revision = prev.question_revision
-            else:
-                revision, content = plan
+            revision, content, locally_modified = question_plan[it.id]
             root_nodes.append(
                 _new_node(
                     id=it.id,
@@ -1478,10 +1575,11 @@ async def replace_nodes(
                     node_kind=CompositionNodeKind.BLOCK,
                     node_type=NODE_TYPE_QUESTION,
                     content=content,
-                    props=it.props,
+                    props=question_props[it.id],
                     schema_version=it.schema_version,
                     question_id=it.question_id,
                     question_revision=revision,
+                    content_locally_modified=locally_modified,
                 )
             )
         elif it.node_type == NODE_TYPE_QUESTION_GROUP:
@@ -1535,14 +1633,7 @@ async def replace_nodes(
         ):
             child = entry["item"]
             if entry["kind"] == "question":
-                kept = plan["pinned"].get(child.id)
-                if kept is not None:
-                    content = kept.content
-                    revision = kept.question_revision
-                else:
-                    question = plan["fresh"][child.question_id]
-                    content = _build_question_content_snapshot(question)
-                    revision = int(question.content_revision or 1)
+                revision, content, locally_modified = question_plan[child.id]
                 child_nodes.append(
                     _new_node(
                         id=child.id,
@@ -1552,10 +1643,11 @@ async def replace_nodes(
                         node_kind=CompositionNodeKind.BLOCK,
                         node_type=NODE_TYPE_QUESTION,
                         content=content,
-                        props=child.props,
+                        props=question_props.get(child.id, child.props),
                         schema_version=child.schema_version,
                         question_id=child.question_id,
                         question_revision=revision,
+                        content_locally_modified=locally_modified,
                     )
                 )
             elif entry["kind"] == "answer_space":
@@ -1878,6 +1970,7 @@ async def sync_question_nodes(
     """把指定 question 节点刷新为引用题目的最新冻结快照(一次事务,失败全回滚)。
 
     "同步此题" 与 "同步全部" 共用:前者传单个 id,后者传全部 question 节点 id。
+    材料题小题仅在仍属于该材料时可单独刷新;同步会清除本稿修改标记(覆盖/撤销本地修改)。
     校验节点属于稿件且为 question 类型,并批量查同学科未软删的实时题目;
     组稿 revision 一次 +1,并写一条 question_nodes_synced 事件。
     """
@@ -1891,10 +1984,6 @@ async def sync_question_nodes(
             raise _not_found("Node", ErrorCode.COMPOSITION_NODE_NOT_FOUND)
         if node.node_type != NODE_TYPE_QUESTION:
             raise _unprocessable(f"node {nid} is not a question node")
-        if node.parent_id is not None:
-            raise _unprocessable(
-                f"question node {nid} belongs to a question group and must be synced with its group"
-            )
         targets.append(node)
 
     question_ids = {n.question_id for n in targets if n.question_id is not None}
@@ -1919,11 +2008,19 @@ async def sync_question_nodes(
                 ErrorCode.COMPOSITION_QUESTION_OTHER_SUBJECT,
                 {"question": node.question_id},
             )
-        if question.stimulus_id is not None:
+        if node.parent_id is None and question.stimulus_id is not None:
             raise _unprocessable(
                 f"question {node.question_id} now depends on stimulus {question.stimulus_id}; "
                 "re-add it as part of a question_group node"
             )
+        if node.parent_id is not None:
+            # 材料题小题只刷新自身内容;已脱离该材料时须整组同步。
+            parent = existing_by_id.get(node.parent_id)
+            if parent is None or question.stimulus_id != parent.stimulus_id:
+                raise _unprocessable(
+                    f"question {node.question_id} no longer belongs to the group's material; "
+                    "sync the question group instead"
+                )
 
     new_revision = await _guarded_write(
         db,
@@ -1933,14 +2030,19 @@ async def sync_question_nodes(
         require_deleted=False,
     )
 
+    discarded_local = [node.id for node in targets if node.content_locally_modified]
     for node in targets:
         question = questions_by_id[node.question_id]
         node.content = _build_question_content_snapshot(question)
         node.question_revision = int(question.content_revision or 1)
+        node.content_locally_modified = False
         node.props = _reconcile_question_props(node.props, node.content)
         node.updated_by = actor.id
         db.add(node)
 
+    payload: Dict[str, Any] = {"node_ids": list(node_ids), "synced": len(targets)}
+    if discarded_local:
+        payload["discarded_local_node_ids"] = discarded_local
     await _add_event(
         db,
         composition_id=comp.id,
@@ -1948,11 +2050,132 @@ async def sync_question_nodes(
         event_type="question_nodes_synced",
         summary=f"Synced {len(targets)} question node(s)",
         actor_id=actor.id,
-        payload={"node_ids": list(node_ids), "synced": len(targets)},
+        payload=payload,
     )
     await db.flush()
     await media_refs.sync_composition_refs(db, comp.id, comp.subject_id)
 
+    await db.commit()
+    refreshed = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
+    return new_revision, refreshed
+
+
+def _find_question_node(
+    existing_by_id: Dict[str, CompositionNode], node_id: str
+) -> CompositionNode:
+    node = existing_by_id.get(node_id)
+    if node is None:
+        raise _not_found("Node", ErrorCode.COMPOSITION_NODE_NOT_FOUND)
+    if node.node_type != NODE_TYPE_QUESTION:
+        raise _unprocessable(f"node {node_id} is not a question node")
+    return node
+
+
+async def edit_question_node(
+    db: AsyncSession,
+    *,
+    comp: Composition,
+    actor: User,
+    expected_revision: int,
+    node_id: str,
+    content: Dict[str, Any],
+) -> tuple[int, List[CompositionNode]]:
+    """只改本稿:用本地副本替换 question 节点的冻结内容,题库题目不变。
+
+    题型不可变;已确认的题库版本(question_revision)保持不变,题库之后的更新照常提示。
+    """
+    existing = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
+    node = _find_question_node({n.id: n for n in existing}, node_id)
+    local = _validate_local_question_content(content, frozen=node.content, node_id=node.id)
+
+    new_revision = await _guarded_write(
+        db,
+        composition_id=comp.id,
+        expected_revision=expected_revision,
+        values={"updated_by": actor.id, "updated_at": datetime.utcnow()},
+        require_deleted=False,
+    )
+    node.content = local
+    node.content_locally_modified = True
+    node.props = _reconcile_question_props(node.props, local)
+    node.updated_by = actor.id
+    db.add(node)
+
+    await _add_event(
+        db,
+        composition_id=comp.id,
+        composition_revision=new_revision,
+        event_type="question_node_edited",
+        summary="Edited a question locally",
+        actor_id=actor.id,
+        payload={"node_id": node.id, "question_id": node.question_id},
+    )
+    await db.flush()
+    await media_refs.sync_composition_refs(db, comp.id, comp.subject_id)
+    await db.commit()
+    refreshed = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
+    return new_revision, refreshed
+
+
+async def acknowledge_question_updates(
+    db: AsyncSession,
+    *,
+    comp: Composition,
+    actor: User,
+    expected_revision: int,
+    node_ids: List[str],
+) -> tuple[int, List[CompositionNode]]:
+    """忽略题库更新:把 question 节点的确认版本推进到题库当前版本,内容(含本地修改)不变。"""
+    existing = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
+    existing_by_id = {n.id: n for n in existing}
+    targets = [_find_question_node(existing_by_id, nid) for nid in node_ids]
+
+    question_ids = {n.question_id for n in targets if n.question_id is not None}
+    result = await db.execute(
+        select(Question.id, Question.content_revision, Question.subject_id).where(
+            Question.id.in_(question_ids),
+            Question.deleted_at.is_(None),
+        )
+    )
+    live = {row[0]: row for row in result.all()}
+    for node in targets:
+        row = live.get(node.question_id)
+        if row is None or row[2] != comp.subject_id:
+            raise _unprocessable(
+                f"question {node.question_id} not found or deleted",
+                ErrorCode.COMPOSITION_QUESTION_UNAVAILABLE,
+                {"question": node.question_id},
+            )
+
+    new_revision = await _guarded_write(
+        db,
+        composition_id=comp.id,
+        expected_revision=expected_revision,
+        values={"updated_by": actor.id, "updated_at": datetime.utcnow()},
+        require_deleted=False,
+    )
+    acknowledged: List[Dict[str, Any]] = []
+    for node in targets:
+        current = int(live[node.question_id][1] or 1)
+        acknowledged.append({
+            "node_id": node.id,
+            "question_id": node.question_id,
+            "from_revision": node.question_revision,
+            "to_revision": current,
+        })
+        node.question_revision = current
+        node.updated_by = actor.id
+        db.add(node)
+
+    await _add_event(
+        db,
+        composition_id=comp.id,
+        composition_revision=new_revision,
+        event_type="question_updates_ignored",
+        summary=f"Ignored question bank updates for {len(targets)} question node(s)",
+        actor_id=actor.id,
+        payload={"nodes": acknowledged},
+    )
     await db.commit()
     refreshed = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
     return new_revision, refreshed
@@ -1965,10 +2188,13 @@ async def sync_question_group_nodes(
     actor: User,
     expected_revision: int,
     node_ids: List[str],
+    local_edits: str = "keep",
 ) -> tuple[int, List[CompositionNode]]:
     """原子刷新指定材料题节点:材料快照、已选小题快照与顺序;移除已脱离材料的小题。
 
     不会自动加入材料下新增的小题;刷新后没有可用小题时拒绝(422)。
+    本稿内修改过的小题:local_edits="keep" 保留本地副本、只确认题库版本;
+    "overwrite" 用题库最新内容覆盖并清除本地修改标记。
     """
     existing = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
     existing_by_id = {node.id: node for node in existing}
@@ -2147,7 +2373,13 @@ async def sync_question_group_nodes(
             question_node_id = node_id_by_question_id[question.id]
             for child in anchored_customs.get(question_node_id, []):
                 _emit_custom(child, question_node_id)
-            snapshot = _build_question_content_snapshot(question)
+            keep_local = (
+                local_edits == "keep"
+                and previous is not None
+                and bool(previous.content_locally_modified)
+                and isinstance(previous.content, dict)
+            )
+            snapshot = previous.content if keep_local else _build_question_content_snapshot(question)
             new_children.append(
                 CompositionNode(
                     id=question_node_id,
@@ -2158,6 +2390,7 @@ async def sync_question_group_nodes(
                     node_kind=CompositionNodeKind.BLOCK,
                     node_type=NODE_TYPE_QUESTION,
                     content=snapshot,
+                    content_locally_modified=keep_local,
                     props=_reconcile_question_props(
                         previous.props if previous is not None else None, snapshot
                     ),
@@ -2244,6 +2477,7 @@ def _build_question_snapshot_from_node(node: CompositionNode) -> Dict[str, Any]:
             id=node.question_id,
             content_revision=node.question_revision,
             **content,
+            locally_modified=bool(node.content_locally_modified),
         )
     except (ValidationError, TypeError) as exc:
         raise _unprocessable(f"question node {node.id} has a corrupt snapshot") from exc

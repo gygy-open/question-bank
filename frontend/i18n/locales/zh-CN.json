@@ -155,6 +155,8 @@
       "private_items_in_target": "稿件包含 {count} 项私有题目或材料，不能放入目标空间",
       "move_not_personal": "只有个人稿件可以移动到共享空间",
       "move_deleted": "已删除的稿件不能移动",
+      "question_type_locked": "只改本稿时不能修改题型",
+      "question_content_invalid": "题目内容不完整或格式有误：{reason}",
       "version_not_found": "版本不存在"
     },
     "refs": {
@@ -1300,7 +1302,9 @@
       "questionNodesSynced": "同步题目",
       "finalized": "定稿",
       "mediaReplaced": "替换图片",
-      "movedToShared": "移动到共享空间"
+      "movedToShared": "移动到共享空间",
+      "questionNodeEdited": "修改本稿题目",
+      "questionUpdatesIgnored": "忽略题库更新"
     },
     "userFallback": "用户 #{id}",
     "timeline": {
@@ -1356,6 +1360,49 @@
     "selectedCount": "已选 {count} 题",
     "insert": "插入",
     "clear": "清空"
+  },
+  "compositionQuestionEdit": {
+    "title": "编辑稿件中的题目",
+    "save": "保存",
+    "modeLabel": "保存方式",
+    "modes": {
+      "local": "只改本稿",
+      "bank": "同步到题库",
+      "new": "另存为新题",
+      "localHint": "只修改这篇稿件里的这道题，题库原题不变。之后题库有更新时会提示你处理。",
+      "bankHint": "直接修改题库原题，本稿随之更新。引用这道题的其他稿件只会显示“题库有更新”，不会自动改变。",
+      "newHint": "在题库中新建一道题（与原题关联为派生题），本稿改用新题，原题不变。",
+      "newHintShared": "在题库中新建一道公开题（与原题关联为派生题），本稿改用新题，原题不变。"
+    },
+    "bankLoading": "正在读取题库原题…",
+    "bankUnavailable": "题库中的原题已删除或你无权访问，只能修改本稿。",
+    "newGroupMember": "材料题中的小题暂不支持另存为新题",
+    "typeLocked": "在稿件中编辑时不能修改题型。",
+    "revertConfirm": "撤销本稿修改后，这道题将恢复为题库当前内容。确定撤销吗？",
+    "toast": {
+      "saveFirst": "请先保存稿件中的修改",
+      "reverted": "已恢复为题库内容",
+      "savedLocal": "已保存到本稿",
+      "savedToBank": "已更新题库原题并同步到本稿",
+      "savedAsNew": "已另存为新题，本稿改用新题",
+      "overwritten": "已用题库最新版本覆盖本稿修改",
+      "ignored": "已忽略这次题库更新"
+    },
+    "groupSync": {
+      "title": "同步材料题",
+      "description": "要同步的材料题中有在本稿内修改过的小题。保留本稿修改时，这些小题内容不变，只确认题库版本；覆盖时，它们会改为题库最新内容。",
+      "keep": "保留本稿修改",
+      "overwrite": "用题库内容覆盖"
+    }
+  },
+  "compositionQuestionConflict": {
+    "title": "题库有更新",
+    "description": "这道题在本稿内修改过，题库原题之后也有了新版本。请选择如何处理。",
+    "local": "本稿当前内容",
+    "latest": "题库最新内容",
+    "overwrite": "用题库版本覆盖",
+    "ignore": "保留本稿修改，忽略这次更新",
+    "reEdit": "基于题库最新版重新编辑"
   },
   "compositionNodes": {
     "questionRevision": "版本 r{revision}",
@@ -1426,6 +1473,11 @@
       "exitPreviewAll": "退出预览全部内容",
       "previewAll": "临时预览全部内容",
       "syncThis": "同步此题",
+      "edit": "编辑题目",
+      "revertLocal": "撤销本稿修改",
+      "openInBank": "在题库中打开",
+      "locallyModified": "本稿已修改",
+      "locallyModifiedHint": "这道题在本稿内修改过，与题库内容不同",
       "slot": "第 {index} 空",
       "number": "题号",
       "scoreUnit": "分"

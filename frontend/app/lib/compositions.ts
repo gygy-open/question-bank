@@ -67,6 +67,19 @@ export function compositionQuestionNodesSyncPath(
   return `${compositionItemPath(subjectId, compositionId)}/question-nodes/sync`
 }
 
+/** 只改本稿：编辑 question 节点副本路径。 */
+export function compositionQuestionNodeEditPath(subjectId: number, compositionId: number): string {
+  return `${compositionItemPath(subjectId, compositionId)}/question-nodes/edit`
+}
+
+/** 忽略题库更新路径。 */
+export function compositionQuestionNodesAcknowledgePath(
+  subjectId: number,
+  compositionId: number,
+): string {
+  return `${compositionItemPath(subjectId, compositionId)}/question-nodes/acknowledge`
+}
+
 /** question_group 节点来源状态路径。 */
 export function compositionQuestionGroupRevisionsPath(
   subjectId: number,

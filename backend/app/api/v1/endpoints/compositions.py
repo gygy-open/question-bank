@@ -29,6 +29,8 @@ from app.schemas.composition import (
     CompositionNodesReplaceRequest,
     CompositionNodesReplaceResponse,
     CompositionQuestionGroupNodesSyncRequest,
+    CompositionQuestionNodeEditRequest,
+    CompositionQuestionUpdatesAcknowledgeRequest,
     CompositionQuestionGroupNodesSyncResponse,
     CompositionQuestionNodesSyncRequest,
     CompositionQuestionNodesSyncResponse,
@@ -394,6 +396,62 @@ async def sync_question_group_nodes(
         "composition.sync_question_group_nodes",
         deps.api_context(db, current_user, subject_id=subject_id),
         composition_caps.CompositionSyncQuestionGroupNodesInput(
+            subject_id=subject_id,
+            scope_type=scope_type,
+            owner_id=owner_id,
+            composition_id=composition_id,
+            expected_revision=payload.expected_revision,
+            node_ids=payload.node_ids,
+            local_edits=payload.local_edits,
+        ),
+    )
+
+
+@router.post(
+    "/{subject_id}/compositions/{composition_id}/question-nodes/edit",
+    response_model=CompositionQuestionNodesSyncResponse,
+)
+async def edit_question_node(
+    subject_id: int,
+    composition_id: int,
+    payload: CompositionQuestionNodeEditRequest,
+    db: deps.SessionDep,
+    scope: ScopeType = Query(...),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    scope_type, owner_id = _resolve_scope(scope, current_user)
+    return await capabilities.run(
+        "composition.edit_question_node",
+        deps.api_context(db, current_user, subject_id=subject_id),
+        composition_caps.CompositionEditQuestionNodeInput(
+            subject_id=subject_id,
+            scope_type=scope_type,
+            owner_id=owner_id,
+            composition_id=composition_id,
+            expected_revision=payload.expected_revision,
+            node_id=payload.node_id,
+            content=payload.content,
+        ),
+    )
+
+
+@router.post(
+    "/{subject_id}/compositions/{composition_id}/question-nodes/acknowledge",
+    response_model=CompositionQuestionNodesSyncResponse,
+)
+async def acknowledge_question_updates(
+    subject_id: int,
+    composition_id: int,
+    payload: CompositionQuestionUpdatesAcknowledgeRequest,
+    db: deps.SessionDep,
+    scope: ScopeType = Query(...),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    scope_type, owner_id = _resolve_scope(scope, current_user)
+    return await capabilities.run(
+        "composition.acknowledge_question_updates",
+        deps.api_context(db, current_user, subject_id=subject_id),
+        composition_caps.CompositionAcknowledgeQuestionUpdatesInput(
             subject_id=subject_id,
             scope_type=scope_type,
             owner_id=owner_id,

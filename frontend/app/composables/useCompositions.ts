@@ -15,6 +15,8 @@ import type {
   CompositionQuestionNodesSyncResponse,
   CompositionQuestionGroupNodesSyncRequest,
   CompositionQuestionGroupNodesSyncResponse,
+  CompositionQuestionNodeEditRequest,
+  CompositionQuestionUpdatesAcknowledgeRequest,
   CompositionScope,
   CompositionVersionCreatePayload,
   CompositionVersionDetail,
@@ -32,6 +34,8 @@ import {
   compositionListQuery,
   compositionMoveToSharedPath,
   compositionQuestionNodesSyncPath,
+  compositionQuestionNodeEditPath,
+  compositionQuestionNodesAcknowledgePath,
   compositionQuestionGroupNodesSyncPath,
   compositionQuestionGroupRevisionsPath,
   compositionQuestionRevisionsPath,
@@ -316,6 +320,29 @@ export function useCompositions() {
       { method: 'POST', query: { scope }, body: payload },
     ).catch(mapConflict)
 
+  // 只改本稿：替换题目节点副本；忽略题库更新：推进确认版本。409 复用冲突映射。
+  const editQuestionNode = (
+    subjectId: number,
+    scope: CompositionScope,
+    compositionId: number,
+    payload: CompositionQuestionNodeEditRequest,
+  ) =>
+    $api<CompositionQuestionNodesSyncResponse>(
+      compositionQuestionNodeEditPath(subjectId, compositionId),
+      { method: 'POST', query: { scope }, body: payload },
+    ).catch(mapConflict)
+
+  const acknowledgeQuestionUpdates = (
+    subjectId: number,
+    scope: CompositionScope,
+    compositionId: number,
+    payload: CompositionQuestionUpdatesAcknowledgeRequest,
+  ) =>
+    $api<CompositionQuestionNodesSyncResponse>(
+      compositionQuestionNodesAcknowledgePath(subjectId, compositionId),
+      { method: 'POST', query: { scope }, body: payload },
+    ).catch(mapConflict)
+
   // ------------------------------------------------------------- Versions //
   // 定稿：冻结当前 revision 为不可变版本。不修改 composition.revision；409 复用冲突映射。
   const finalizeVersion = (
@@ -406,6 +433,8 @@ export function useCompositions() {
     syncQuestionNodes,
     getQuestionGroupRevisions,
     syncQuestionGroupNodes,
+    editQuestionNode,
+    acknowledgeQuestionUpdates,
     finalizeVersion,
     listVersions,
     getVersion,

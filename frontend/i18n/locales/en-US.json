@@ -155,6 +155,8 @@
       "private_items_in_target": "Private questions or materials in this composition can't be placed in the target space: {count}.",
       "move_not_personal": "Only personal compositions can be moved to Shared.",
       "move_deleted": "Deleted compositions can't be moved.",
+      "question_type_locked": "The question type can't be changed when editing only this composition.",
+      "question_content_invalid": "The question content is incomplete or invalid: {reason}",
       "version_not_found": "Version not found."
     },
     "refs": {
@@ -1300,7 +1302,9 @@
       "questionNodesSynced": "Synced questions",
       "finalized": "Finalized",
       "mediaReplaced": "Replaced image",
-      "movedToShared": "Moved to Shared"
+      "movedToShared": "Moved to Shared",
+      "questionNodeEdited": "Edited Question in Composition",
+      "questionUpdatesIgnored": "Ignored Question Bank Update"
     },
     "userFallback": "User #{id}",
     "timeline": {
@@ -1356,6 +1360,49 @@
     "selectedCount": "{count} selected",
     "insert": "Insert",
     "clear": "Clear"
+  },
+  "compositionQuestionEdit": {
+    "title": "Edit Question in Composition",
+    "save": "Save",
+    "modeLabel": "Save Mode",
+    "modes": {
+      "local": "This Composition Only",
+      "bank": "Sync to Question Bank",
+      "new": "Save as New Question",
+      "localHint": "Only this question in this composition is changed; the original in the question bank stays the same. You'll be prompted when the question bank version is updated.",
+      "bankHint": "Updates the original question in the question bank, and this composition is updated with it. Other compositions using this question will only show \"Question Bank updated\" and won't change automatically.",
+      "newHint": "Creates a new question in the question bank (linked to the original as a derived question). This composition will use the new question; the original stays the same.",
+      "newHintShared": "Creates a new public question in the question bank (linked to the original as a derived question). This composition will use the new question; the original stays the same."
+    },
+    "bankLoading": "Loading the original question from the question bank…",
+    "bankUnavailable": "The original question has been deleted from the question bank or you don't have access to it. You can only edit this composition.",
+    "newGroupMember": "Sub-questions of a material question can't be saved as new questions yet.",
+    "typeLocked": "The question type can't be changed when editing in a composition.",
+    "revertConfirm": "Reverting your changes will restore this question to its current content in the question bank. Revert anyway?",
+    "toast": {
+      "saveFirst": "Save your changes to the composition first.",
+      "reverted": "Restored to the question bank version.",
+      "savedLocal": "Saved to this composition.",
+      "savedToBank": "Question bank updated and synced to this composition.",
+      "savedAsNew": "Saved as a new question. This composition now uses it.",
+      "overwritten": "Your changes were replaced with the latest question bank version.",
+      "ignored": "This question bank update was ignored."
+    },
+    "groupSync": {
+      "title": "Sync Material Question",
+      "description": "This material question has sub-questions that were edited in this composition. If you keep your changes, those sub-questions stay the same and only the question bank version is acknowledged. If you overwrite, they will be replaced with the latest question bank content.",
+      "keep": "Keep My Changes",
+      "overwrite": "Overwrite with Question Bank"
+    }
+  },
+  "compositionQuestionConflict": {
+    "title": "Question Bank Updated",
+    "description": "This question was edited in this composition, and the original in the question bank has since been updated. Choose how to proceed.",
+    "local": "This Composition",
+    "latest": "Latest in Question Bank",
+    "overwrite": "Overwrite with Question Bank Version",
+    "ignore": "Keep My Changes and Ignore Update",
+    "reEdit": "Re-edit from Latest Version"
   },
   "compositionNodes": {
     "questionRevision": "Version r{revision}",
@@ -1426,6 +1473,11 @@
       "exitPreviewAll": "Exit Full Preview",
       "previewAll": "Preview All Content",
       "syncThis": "Sync This Question",
+      "edit": "Edit Question",
+      "revertLocal": "Revert Changes",
+      "openInBank": "Open in Question Bank",
+      "locallyModified": "Edited Here",
+      "locallyModifiedHint": "This question was edited in this composition and differs from the question bank version.",
       "slot": "Blank {index}",
       "number": "Number",
       "scoreUnit": "pts"

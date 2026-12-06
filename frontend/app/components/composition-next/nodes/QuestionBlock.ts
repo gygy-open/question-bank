@@ -17,6 +17,8 @@ export const QuestionBlock = Node.create({
       questionRevision: { default: null },
       // QuestionContentSnapshot；atom 节点里以对象形态存放，走 getJSON 往返（不依赖 HTML 序列化）。
       snapshot: { default: null },
+      // 快照是本稿内修改过的副本（与题库不同）。
+      locallyModified: { default: false },
       // QuestionProps（题号/分值/字段显隐/选项排版）。
       props: { default: null },
     }

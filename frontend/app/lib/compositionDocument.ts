@@ -42,6 +42,8 @@ export interface EditorNode {
   questionId: number | null
   questionRevision: number | null
   questionContent: QuestionContentSnapshot | null
+  // question 节点：questionContent 是本稿内修改过的副本（与题库不同）。
+  locallyModified?: boolean
   // question_group root 的冻结来源：content 为材料快照，children 为所选小题/作答区/说明块。
   // stimulusRevision 钉住材料 content_revision。
   stimulusId?: number | null
@@ -553,6 +555,7 @@ export function documentFromNodes(nodes: CompositionNode[]): EditorDocument {
       node.questionId = n.question_id
       node.questionRevision = n.question_revision
       node.questionContent = (n.content as QuestionContentSnapshot | null) ?? null
+      node.locallyModified = Boolean(n.content_locally_modified)
     } else if (n.node_type === 'question_group') {
       node.content = n.content
       node.stimulusId = n.stimulus_id
@@ -880,6 +883,10 @@ function nodeToInput(node: EditorNode, parentId: string | null): CompositionNode
         node_type: 'question',
         question_id: node.questionId,
         ...(questionInputProps(node) ? { props: questionInputProps(node) } : {}),
+        // 本地副本随节点一起送出：克隆/复制块生成新 id 时服务端据此保留本稿修改。
+        ...(node.locallyModified && node.questionContent
+          ? { content_locally_modified: true, content: node.questionContent }
+          : {}),
       }
     case 'question_group':
       return {
@@ -1018,9 +1025,10 @@ function snapNode(node: EditorNode): Record<string, unknown> {
       base.p = { level: headingLevelOf(node) }
       break
     case 'question':
-      // 忽略 questionRevision / questionContent（服务端钉住，同步时才变）；props 参与脏检测。
+      // 忽略 questionRevision / questionContent（服务端钉住，同步/编辑时才变）；props 参与脏检测。
       base.q = node.questionId
       base.p = questionInputProps(node) ?? null
+      if (node.locallyModified) base.lm = true
       break
     case 'question_group':
       base.st = node.stimulusId
@@ -1097,14 +1105,17 @@ export function questionNodeStatus(
   return { stale, deleted: false }
 }
 
-/** 收集全部过期（stale）的根级 question 节点 UUID（“同步全部”用）；材料题内小题只能随材料题整体同步。 */
+/**
+ * 收集全部过期（stale）的根级 question 节点 UUID（“同步全部”用）；材料题内小题只能随材料题整体同步。
+ * 本稿修改过的题不在其中：同步会覆盖本地修改，须逐题在对比框里决定。
+ */
 export function collectStaleQuestionNodeIds(
   doc: EditorDocument,
   statusMap: Map<number, QuestionRevisionStatus>,
 ): string[] {
   const ids: string[] = []
   for (const node of doc.nodes) {
-    if (node.nodeType !== 'question' || node.questionId == null) continue
+    if (node.nodeType !== 'question' || node.questionId == null || node.locallyModified) continue
     if (questionNodeStatus(node, statusMap.get(node.questionId)).stale) ids.push(node.id)
   }
   return ids

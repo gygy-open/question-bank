@@ -29,6 +29,9 @@ import CompositionQuestionDisplayPanel from '~/components/composition/Compositio
 import CompositionVersionsSheet from '~/components/composition/CompositionVersionsSheet.vue'
 import CompositionTimelineSheet from '~/components/composition/CompositionTimelineSheet.vue'
 import CompositionAiChangesBar from '~/components/composition/CompositionAiChangesBar.vue'
+import CompositionQuestionEditDialog from '~/components/composition/CompositionQuestionEditDialog.vue'
+import CompositionQuestionConflictDialog from '~/components/composition/CompositionQuestionConflictDialog.vue'
+import type { QuestionNodeAction } from '~/components/composition-next/editorContext'
 import { useCompositionExport } from '~/composables/useCompositionExport'
 import { useCompositions, CompositionConflictError } from '~/composables/useCompositions'
 import { useCompositionAiTools } from '~/composables/useCompositionAiTools'
@@ -38,15 +41,15 @@ import { getApiErrorDetail } from '~/lib/apiErrors'
 import {
   applyQuestionNumbers, collectDocumentIssues, collectStaleQuestionNodeIds, documentFromNodes,
   documentQuestionNodes, documentToReplaceRequest, hasAnyQuestionNumber, normalizeDocument,
-  orderedScorableQuestions, patchNode, questionPropsWithScore, questionPropsWithSlot, snapshotDocument,
-  totalScore,
+  orderedScorableQuestions, patchNode, questionContentSnapshotFromQuestion, questionPropsWithScore,
+  questionPropsWithSlot, snapshotDocument, totalScore,
 } from '~/lib/compositionDocument'
 import type { EditorDocument, NumberingMode } from '~/lib/compositionDocument'
 import type { DocumentChange } from '~/lib/compositionDiff'
 import type {
-  AnswerFieldKey, CompositionDetail, CompositionExportFormat, CompositionFolder, CompositionScope,
-  CompositionVersionSummary, QuestionPage, QuestionRevisionStatus,
-  QuestionGroupRevisionStatus,
+  AnswerFieldKey, CompositionDetail, CompositionExportFormat, CompositionFolder, CompositionNode,
+  CompositionScope, CompositionVersionSummary, Question, QuestionContentSnapshot, QuestionPage,
+  QuestionRevisionStatus, QuestionGroupRevisionStatus,
 } from '~/types'
 
 const { t } = useI18n()
@@ -388,18 +391,39 @@ async function syncNodes(nodeIds: string[]) {
   }
 }
 
-async function syncQuestionGroups() {
+// 待同步材料题中含本稿修改过的小题时，先让用户选择保留还是覆盖本地修改。
+const groupSyncChoiceOpen = ref(false)
+
+function staleGroupsHaveLocalEdits(): boolean {
+  const ids = new Set(staleQuestionGroups.value.map((status) => status.node_id))
+  return document.value.nodes.some(
+    (node) => ids.has(node.id) && node.children.some((child) => child.locallyModified),
+  )
+}
+
+async function syncQuestionGroups(localEdits?: 'keep' | 'overwrite') {
   if (!currentSubjectId.value || !composition.value || syncingQuestionGroups.value) return
   const nodeIds = staleQuestionGroups.value.map((status) => status.node_id)
   if (dirty.value || !nodeIds.length) return
-  if (!window.confirm(t('compositionEditor.confirm.syncGroups'))) return
+  if (!localEdits) {
+    if (staleGroupsHaveLocalEdits()) {
+      groupSyncChoiceOpen.value = true
+      return
+    }
+    if (!window.confirm(t('compositionEditor.confirm.syncGroups'))) return
+  }
+  groupSyncChoiceOpen.value = false
   syncingQuestionGroups.value = true
   try {
     const response = await api.syncQuestionGroupNodes(
       currentSubjectId.value,
       scope.value,
       composition.value.id,
-      { expected_revision: composition.value.revision, node_ids: nodeIds },
+      {
+        expected_revision: composition.value.revision,
+        node_ids: nodeIds,
+        ...(localEdits ? { local_edits: localEdits } : {}),
+      },
     )
     document.value = documentFromNodes(response.nodes)
     composition.value = { ...composition.value, revision: response.revision }
@@ -420,6 +444,173 @@ async function syncQuestionGroups() {
 
 function reloadFromServer() {
   load()
+}
+
+// --- 稿件内编辑题目：只改本稿 / 同步到题库 / 另存为新题，以及与题库更新的冲突处理 ---
+interface QuestionNodeTarget {
+  nodeId: string
+  questionId: number
+  snapshot: QuestionContentSnapshot
+  groupMember: boolean
+  // 从冲突框“重新编辑”进入：保存本地副本后还要确认题库最新版本，避免继续提示有更新。
+  acknowledgeAfter?: boolean
+}
+const editTarget = ref<QuestionNodeTarget | null>(null)
+const editOpen = ref(false)
+const conflictTarget = ref<QuestionNodeTarget | null>(null)
+const conflictOpen = ref(false)
+const questionActionBusy = ref(false)
+
+function findQuestionNode(nodeId: string): QuestionNodeTarget | null {
+  for (const root of document.value.nodes) {
+    for (const [node, groupMember] of [[root, false], ...root.children.map((c) => [c, true] as const)] as const) {
+      if (node.id === nodeId && node.nodeType === 'question' && node.questionId != null && node.questionContent) {
+        return { nodeId, questionId: node.questionId, snapshot: node.questionContent, groupMember }
+      }
+    }
+  }
+  return null
+}
+
+// 编辑/撤销/冲突处理都会直接落库并 bump revision：先把画布上的未保存修改存掉。
+async function ensureSaved(): Promise<boolean> {
+  if (metaDirty.value) await saveMeta({ silent: true })
+  if (nodesDirty.value) await saveNodes({ silent: true })
+  if (dirty.value || editConflict.value) {
+    toast.error(t('compositionQuestionEdit.toast.saveFirst'))
+    return false
+  }
+  return true
+}
+
+function applyNodesResponse(resp: { revision: number; nodes: CompositionNode[] }) {
+  if (!composition.value) return
+  document.value = documentFromNodes(resp.nodes)
+  composition.value = { ...composition.value, revision: resp.revision }
+  savedSnapshot.value = snapshotDocument(document.value)
+}
+
+async function runQuestionOp(
+  op: (subjectId: number, revision: number) => Promise<{ revision: number; nodes: CompositionNode[] }>,
+  successKey: string,
+): Promise<boolean> {
+  if (!currentSubjectId.value || !composition.value) return false
+  questionActionBusy.value = true
+  try {
+    applyNodesResponse(await op(currentSubjectId.value, composition.value.revision))
+    toast.success(t(successKey))
+    await loadSourceStatus()
+    return true
+  } catch (err) {
+    if (err instanceof CompositionConflictError && err.kind === 'revision') {
+      editConflict.value = true
+      toast.error(t('compositionEditor.toast.syncConflict'))
+    } else {
+      toast.error(getApiErrorDetail(err, t('common.saveFailed')))
+    }
+    return false
+  } finally {
+    questionActionBusy.value = false
+  }
+}
+
+const syncQuestionNode = (nodeId: string, successKey: string) =>
+  runQuestionOp(
+    (sid, revision) => api.syncQuestionNodes(sid, scope.value, compositionId.value, {
+      expected_revision: revision, node_ids: [nodeId],
+    }),
+    successKey,
+  )
+
+async function handleQuestionAction(action: QuestionNodeAction, nodeId: string) {
+  const target = findQuestionNode(nodeId)
+  if (!target || questionActionBusy.value) return
+  if (action === 'revert' && !window.confirm(t('compositionQuestionEdit.revertConfirm'))) return
+  if (!(await ensureSaved())) return
+  if (action === 'edit') {
+    editTarget.value = target
+    editOpen.value = true
+  } else if (action === 'revert') {
+    await syncQuestionNode(nodeId, 'compositionQuestionEdit.toast.reverted')
+  } else {
+    conflictTarget.value = target
+    conflictOpen.value = true
+  }
+}
+
+async function onEditSaveLocal(content: QuestionContentSnapshot) {
+  const target = editTarget.value
+  if (!target) return
+  const ok = await runQuestionOp(
+    (sid, revision) => api.editQuestionNode(sid, scope.value, compositionId.value, {
+      expected_revision: revision, node_id: target.nodeId, content,
+    }),
+    'compositionQuestionEdit.toast.savedLocal',
+  )
+  if (!ok) return
+  editOpen.value = false
+  if (target.acknowledgeAfter) {
+    await runQuestionOp(
+      (sid, revision) => api.acknowledgeQuestionUpdates(sid, scope.value, compositionId.value, {
+        expected_revision: revision, node_ids: [target.nodeId],
+      }),
+      'compositionQuestionEdit.toast.savedLocal',
+    )
+  }
+}
+
+async function onEditSavedToBank() {
+  const target = editTarget.value
+  if (!target) return
+  editOpen.value = false
+  // 题库已更新：把本节点刷新为题库最新内容（同时清除本地修改标记）。
+  await syncQuestionNode(target.nodeId, 'compositionQuestionEdit.toast.savedToBank')
+}
+
+async function onEditSavedAsNew(question: Question) {
+  const target = editTarget.value
+  if (!target) return
+  editOpen.value = false
+  // 节点改指新题；question_id 变化时服务端按新题重新冻结内容。
+  document.value = {
+    nodes: document.value.nodes.map((node) => node.id === target.nodeId
+      ? {
+          ...node,
+          questionId: question.id,
+          questionRevision: question.content_revision,
+          questionContent: questionContentSnapshotFromQuestion(question),
+          locallyModified: false,
+        }
+      : node),
+  }
+  await saveNodes()
+  if (!dirty.value) toast.success(t('compositionQuestionEdit.toast.savedAsNew'))
+}
+
+async function onConflictOverwrite() {
+  const target = conflictTarget.value
+  if (!target) return
+  if (await syncQuestionNode(target.nodeId, 'compositionQuestionEdit.toast.overwritten')) conflictOpen.value = false
+}
+
+async function onConflictIgnore() {
+  const target = conflictTarget.value
+  if (!target) return
+  const ok = await runQuestionOp(
+    (sid, revision) => api.acknowledgeQuestionUpdates(sid, scope.value, compositionId.value, {
+      expected_revision: revision, node_ids: [target.nodeId],
+    }),
+    'compositionQuestionEdit.toast.ignored',
+  )
+  if (ok) conflictOpen.value = false
+}
+
+function onConflictReEdit(latest: QuestionContentSnapshot) {
+  const target = conflictTarget.value
+  if (!target) return
+  conflictOpen.value = false
+  editTarget.value = { ...target, snapshot: latest, acknowledgeAfter: true }
+  editOpen.value = true
 }
 
 // 题号开关：即时持久化（bump revision）；开启且无题号时本地按全局顺序预填，待“保存内容”落库。
@@ -825,7 +1016,7 @@ onBeforeRouteLeave(() => {
             {{ t('compositionEditor.staleGroups.newQuestions', { count: newStimulusQuestionCount }) }}
           </template>
         </span>
-        <Button v-if="staleQuestionGroups.length" size="sm" variant="outline" :disabled="dirty || syncingQuestionGroups" @click="syncQuestionGroups">
+        <Button v-if="staleQuestionGroups.length" size="sm" variant="outline" :disabled="dirty || syncingQuestionGroups" @click="syncQuestionGroups()">
           <Loader2 v-if="syncingQuestionGroups" class="mr-2 h-4 w-4 animate-spin" />
           <RefreshCw v-else class="mr-2 h-4 w-4" />{{ t('compositionEditor.staleGroups.sync') }}
         </Button>
@@ -852,8 +1043,9 @@ onBeforeRouteLeave(() => {
             :global-display-fields="questionDisplay"
             :question-status="questionStatus"
             :sync-disabled="dirty"
-            :syncing="syncingNodes"
+            :syncing="syncingNodes || questionActionBusy"
             @sync="syncNodes"
+            @question-action="handleQuestionAction"
           />
 
           <p class="text-xs text-muted-foreground">
@@ -890,6 +1082,48 @@ onBeforeRouteLeave(() => {
       </div>
     </div>
   </div>
+
+  <CompositionQuestionEditDialog
+    v-if="editTarget && currentSubjectId"
+    v-model:open="editOpen"
+    :subject-id="currentSubjectId"
+    :composition-scope="scope"
+    :question-id="editTarget.questionId"
+    :snapshot="editTarget.snapshot"
+    :group-member="editTarget.groupMember"
+    @save-local="onEditSaveLocal"
+    @saved-to-bank="onEditSavedToBank"
+    @saved-as-new="onEditSavedAsNew"
+  />
+  <CompositionQuestionConflictDialog
+    v-if="conflictTarget"
+    v-model:open="conflictOpen"
+    :question-id="conflictTarget.questionId"
+    :local="conflictTarget.snapshot"
+    :busy="questionActionBusy"
+    @overwrite="onConflictOverwrite"
+    @ignore="onConflictIgnore"
+    @re-edit="onConflictReEdit"
+  />
+
+  <!-- 材料题同步：含本稿修改过的小题时选择保留或覆盖 -->
+  <Dialog v-model:open="groupSyncChoiceOpen">
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>{{ t('compositionQuestionEdit.groupSync.title') }}</DialogTitle>
+        <DialogDescription>{{ t('compositionQuestionEdit.groupSync.description') }}</DialogDescription>
+      </DialogHeader>
+      <DialogFooter class="gap-2">
+        <Button variant="outline" @click="groupSyncChoiceOpen = false">{{ t('common.cancel') }}</Button>
+        <Button variant="outline" :disabled="syncingQuestionGroups" @click="syncQuestionGroups('overwrite')">
+          {{ t('compositionQuestionEdit.groupSync.overwrite') }}
+        </Button>
+        <Button :disabled="syncingQuestionGroups" @click="syncQuestionGroups('keep')">
+          {{ t('compositionQuestionEdit.groupSync.keep') }}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 
   <!-- 定稿对话框 -->
   <Dialog v-model:open="finalizeOpen">

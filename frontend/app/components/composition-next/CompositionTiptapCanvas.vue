@@ -45,7 +45,7 @@ import {
   ANSWER_SPACE_RULES_KEY,
   DISPLAY_FIELDS_KEY, NUMBERING_ENABLED_KEY, QUESTION_STATUS_KEY, ROOT_NODES_KEY,
   SCORING_ENABLED_KEY, STIMULUS_QUESTIONS_KEY, SYNC_DISABLED_KEY, SYNC_QUESTIONS_KEY, defaultDisplayFields,
-  type EditorNodeLike,
+  QUESTION_ACTION_KEY, type EditorNodeLike, type QuestionNodeAction,
 } from './editorContext'
 
 const WORD_MATH_HTML_RE = /<\s*m:oMath|<\s*math[\s/>]/i
@@ -67,7 +67,10 @@ const props = defineProps<{
   syncDisabled?: boolean
   syncing?: boolean
 }>()
-const emit = defineEmits<{ sync: [nodeIds: string[]] }>()
+const emit = defineEmits<{
+  sync: [nodeIds: string[]]
+  questionAction: [action: QuestionNodeAction, nodeId: string]
+}>()
 
 provide(NUMBERING_ENABLED_KEY, computed(() => props.numberingEnabled ?? false))
 provide(SCORING_ENABLED_KEY, computed(() => props.scoringEnabled ?? false))
@@ -75,6 +78,7 @@ provide(DISPLAY_FIELDS_KEY, computed(() => props.globalDisplayFields ?? defaultD
 provide(QUESTION_STATUS_KEY, computed(() => props.questionStatus ?? new Map()))
 provide(SYNC_DISABLED_KEY, computed(() => (props.syncDisabled ?? false) || (props.syncing ?? false)))
 provide(SYNC_QUESTIONS_KEY, (ids: string[]) => emit('sync', ids))
+provide(QUESTION_ACTION_KEY, (action: QuestionNodeAction, nodeId: string) => emit('questionAction', action, nodeId))
 // 有序根节点（含题目快照），供模块按 scope + 位置实时派生答案。
 provide(ROOT_NODES_KEY, computed(() => model.value.nodes as unknown as EditorNodeLike[]))
 provide(ANSWER_SPACE_RULES_KEY, useSubjectAnswerSpaceRules(() => props.subjectId))

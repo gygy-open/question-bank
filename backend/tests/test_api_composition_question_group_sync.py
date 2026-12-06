@@ -430,7 +430,7 @@ async def test_sync_group_preserves_layout_drops_detached_and_follows_material_o
 
 
 @pytest.mark.asyncio
-async def test_sync_groups_is_atomic_conflicts_and_single_sync_rejects_child(
+async def test_sync_groups_is_atomic_conflicts_and_single_sync_refreshes_child(
     client, db_session, grant_role
 ):
     actor, subject, stimulus, questions = await _seed_group(db_session)
@@ -492,7 +492,12 @@ async def test_sync_groups_is_atomic_conflicts_and_single_sync_rejects_child(
         json={"expected_revision": 2, "node_ids": [first_child["id"]]},
         headers=headers,
     )
-    assert single.status_code == 422, single.text
+    # 仍属于该材料的小题可单独刷新内容(不改动材料与组结构)。
+    assert single.status_code == 200, single.text
+    synced = next(node for node in single.json()["nodes"] if node["id"] == first_child["id"])
+    module = next(node for node in single.json()["nodes"] if node["id"] == module_ids[0])
+    assert module["stimulus_revision"] == 3
+    assert synced["parent_id"] == module_ids[0]
 
 
 @pytest.mark.asyncio

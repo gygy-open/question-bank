@@ -102,6 +102,8 @@ class ErrorCode(StrEnum):
     COMPOSITION_PRIVATE_ITEMS_IN_TARGET = "composition.private_items_in_target"
     COMPOSITION_MOVE_NOT_PERSONAL = "composition.move_not_personal"
     COMPOSITION_MOVE_DELETED = "composition.move_deleted"
+    COMPOSITION_QUESTION_TYPE_LOCKED = "composition.question_type_locked"
+    COMPOSITION_QUESTION_CONTENT_INVALID = "composition.question_content_invalid"
     # common / question / stimulus / question_relation
     SUBJECT_NOT_FOUND = "subject.not_found"
     QUESTION_NOT_FOUND = "question.not_found"

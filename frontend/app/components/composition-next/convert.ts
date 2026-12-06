@@ -77,6 +77,7 @@ function questionRowToPm(node: EditorNode): RichNode {
       questionId: node.questionId,
       questionRevision: node.questionRevision,
       snapshot: node.questionContent,
+      locallyModified: Boolean(node.locallyModified),
       props: node.props,
     },
   }
@@ -195,6 +196,7 @@ function pmQuestionToRow(block: RichNode): EditorNode {
   node.questionId = (block.attrs?.questionId as number | null) ?? null
   node.questionRevision = (block.attrs?.questionRevision as number | null) ?? null
   node.questionContent = (block.attrs?.snapshot as QuestionContentSnapshot | null) ?? null
+  node.locallyModified = Boolean(block.attrs?.locallyModified)
   node.props = (block.attrs?.props as QuestionProps | null) ?? null
   return node
 }

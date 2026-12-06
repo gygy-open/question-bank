@@ -223,7 +223,7 @@ function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank
             </Button>
           </div>
           <QuestionBlockView
-            :node="{ attrs: { uid: child.id, questionId: child.questionId, questionRevision: child.questionRevision, snapshot: child.questionContent, props: child.props } }"
+            :node="{ attrs: { uid: child.id, questionId: child.questionId, questionRevision: child.questionRevision, snapshot: child.questionContent, locallyModified: child.locallyModified, props: child.props } }"
             :update-attributes="attrs => updateQuestion(index, attrs)"
             :delete-node="() => removeQuestion(child.id)"
             :deletable="questionCount > 1"

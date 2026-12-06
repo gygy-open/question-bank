@@ -11,7 +11,7 @@
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -212,9 +212,42 @@ class CompositionSyncNodesInput(CompositionRevisionInput):
 
 class CompositionSyncQuestionGroupNodesInput(CompositionRevisionInput):
     node_ids: List[str] = Field(default_factory=list)
+    local_edits: Literal["keep", "overwrite"] = Field(
+        default="keep",
+        description=(
+            "Member questions edited locally in this composition: 'keep' keeps the local copy and only "
+            "acknowledges the question bank revision; 'overwrite' replaces it with the latest bank content."
+        ),
+    )
 
     @model_validator(mode="after")
     def _check_node_ids(self) -> "CompositionSyncQuestionGroupNodesInput":
+        if not self.node_ids:
+            raise ValueError("node_ids must not be empty")
+        if len(self.node_ids) != len(set(self.node_ids)):
+            raise ValueError("node_ids must be unique")
+        return self
+
+
+class CompositionEditQuestionNodeInput(CompositionRevisionInput):
+    node_id: str = Field(description="Id of the question node to edit.")
+    content: Dict[str, Any] = Field(
+        description=(
+            "Full local copy of the question in the composition node content format: content_schema_version, "
+            "q_type (must equal the current one), content, options, answer, thinking, analysis, summary, "
+            "difficulty, source. Only this composition changes; the question bank is untouched."
+        ),
+    )
+
+
+class CompositionAcknowledgeQuestionUpdatesInput(CompositionRevisionInput):
+    node_ids: List[str] = Field(
+        default_factory=list,
+        description="Question node ids whose question bank updates should be ignored.",
+    )
+
+    @model_validator(mode="after")
+    def _check_node_ids(self) -> "CompositionAcknowledgeQuestionUpdatesInput":
         if not self.node_ids:
             raise ValueError("node_ids must not be empty")
         if len(self.node_ids) != len(set(self.node_ids)):
@@ -327,7 +360,7 @@ class UpdateComposition(Capability[CompositionUpdateInput, Composition]):
 @register
 class ReplaceCompositionNodes(Capability[CompositionReplaceNodesInput, CompositionNodesReplaceResponse]):
     name = "composition.replace_nodes"
-    description = "Replace the whole node tree (layout content) of a composition. Uses optimistic locking: fails with a conflict if expected_revision is stale."
+    description = "Replace the whole node tree (layout content) of a composition. Uses optimistic locking: fails with a conflict if expected_revision is stale. Question nodes keep their stored content unless content_locally_modified is true and content carries a full local copy (same question type)."
     input_model = CompositionReplaceNodesInput
     authz = Authz.PERMISSION
     permission = Permission.EDIT_QUESTION
@@ -356,7 +389,7 @@ class SyncCompositionQuestionNodes(
     Capability[CompositionSyncNodesInput, CompositionQuestionNodesSyncResponse]
 ):
     name = "composition.sync_question_nodes"
-    description = "Re-sync outdated question nodes in a composition with the latest content from the question bank."
+    description = "Re-sync question nodes in a composition with the latest content from the question bank. Works for standalone questions and for members of a question group that still belong to its material. Also discards local edits (content_locally_modified) on those nodes."
     input_model = CompositionSyncNodesInput
     authz = Authz.PERMISSION
     permission = Permission.EDIT_QUESTION
@@ -411,8 +444,82 @@ class SyncCompositionQuestionGroupNodes(
             actor=ctx.actor,
             expected_revision=inp.expected_revision,
             node_ids=inp.node_ids,
+            local_edits=inp.local_edits,
         )
         return CompositionQuestionGroupNodesSyncResponse(revision=revision, nodes=nodes)
+
+
+@register
+class EditCompositionQuestionNode(
+    Capability[CompositionEditQuestionNodeInput, CompositionQuestionNodesSyncResponse]
+):
+    name = "composition.edit_question_node"
+    description = (
+        "Edit the content of a question inside this composition only (stem, options, answer, explanations, "
+        "difficulty, source). The question bank is not changed and the question type cannot change; the node "
+        "is flagged content_locally_modified. To change the bank question instead, use question_update and "
+        "then composition_sync_question_nodes; to save the edit as a new bank question, use "
+        "question_derived_create and point the node at the new question with composition_replace_nodes."
+    )
+    input_model = CompositionEditQuestionNodeInput
+    authz = Authz.PERMISSION
+    permission = Permission.EDIT_QUESTION
+    scope = Scope.SUBJECT
+    mutating = True
+
+    async def load(
+        self, ctx: ExecutionContext, inp: CompositionEditQuestionNodeInput
+    ) -> Composition:
+        return await _load_scoped_composition(ctx, inp)
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: CompositionEditQuestionNodeInput, target: Composition
+    ) -> CompositionQuestionNodesSyncResponse:
+        revision, nodes = await composition_service.edit_question_node(
+            ctx.db,
+            comp=target,
+            actor=ctx.actor,
+            expected_revision=inp.expected_revision,
+            node_id=inp.node_id,
+            content=inp.content,
+        )
+        return CompositionQuestionNodesSyncResponse(revision=revision, nodes=nodes)
+
+
+@register
+class AcknowledgeCompositionQuestionUpdates(
+    Capability[CompositionAcknowledgeQuestionUpdatesInput, CompositionQuestionNodesSyncResponse]
+):
+    name = "composition.acknowledge_question_updates"
+    description = (
+        "Ignore newer question bank revisions for the given question nodes: keep their current content "
+        "(including local edits) and mark them as up to date until the bank question changes again."
+    )
+    input_model = CompositionAcknowledgeQuestionUpdatesInput
+    authz = Authz.PERMISSION
+    permission = Permission.EDIT_QUESTION
+    scope = Scope.SUBJECT
+    mutating = True
+
+    async def load(
+        self, ctx: ExecutionContext, inp: CompositionAcknowledgeQuestionUpdatesInput
+    ) -> Composition:
+        return await _load_scoped_composition(ctx, inp)
+
+    async def execute(
+        self,
+        ctx: ExecutionContext,
+        inp: CompositionAcknowledgeQuestionUpdatesInput,
+        target: Composition,
+    ) -> CompositionQuestionNodesSyncResponse:
+        revision, nodes = await composition_service.acknowledge_question_updates(
+            ctx.db,
+            comp=target,
+            actor=ctx.actor,
+            expected_revision=inp.expected_revision,
+            node_ids=inp.node_ids,
+        )
+        return CompositionQuestionNodesSyncResponse(revision=revision, nodes=nodes)
 
 
 @register

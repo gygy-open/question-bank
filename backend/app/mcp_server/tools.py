@@ -78,6 +78,8 @@ CAPABILITY_OUTPUT_TYPES: Dict[str, Any] = {
     "composition.replace_nodes": CompositionNodesReplaceResponse,
     "composition.sync_question_nodes": CompositionQuestionNodesSyncResponse,
     "composition.sync_question_group_nodes": CompositionQuestionGroupNodesSyncResponse,
+    "composition.edit_question_node": CompositionQuestionNodesSyncResponse,
+    "composition.acknowledge_question_updates": CompositionQuestionNodesSyncResponse,
     "composition.delete": None,
     "composition.restore": CompositionRead,
     "composition.duplicate": CompositionRead,

@@ -716,3 +716,42 @@ describe('选项排版', () => {
     expect(questionOptionLayoutOf(node)).toBe('auto')
   })
 })
+
+describe('本稿修改过的题目（locallyModified）', () => {
+  function localNode(revision = 1): EditorNode {
+    const node = createQuestionNode(fakeQuestion(5, revision))
+    node.questionContent = { ...node.questionContent!, content: richDoc('本稿改过') }
+    node.locallyModified = true
+    return node
+  }
+
+  it('从服务端节点读出标记，并只为本地修改节点送出 content', () => {
+    const server = [
+      { id: 'q1', composition_id: 1, parent_id: null, slot: null, position: 0, node_kind: 'block', node_type: 'question', content: { content_schema_version: 2, q_type: 'free_response', content: richDoc('本地'), options: null, answer: null, thinking: null, analysis: null, summary: null, difficulty: 1, source: null }, props: null, schema_version: 1, question_id: 1, question_revision: 1, content_locally_modified: true, source_question_node_id: null, anchor_before_node_id: null },
+      { id: 'q2', composition_id: 1, parent_id: null, slot: null, position: 1, node_kind: 'block', node_type: 'question', content: { content_schema_version: 2, q_type: 'free_response', content: richDoc('题库'), options: null, answer: null, thinking: null, analysis: null, summary: null, difficulty: 1, source: null }, props: null, schema_version: 1, question_id: 2, question_revision: 1, source_question_node_id: null, anchor_before_node_id: null },
+    ] as CompositionNode[]
+    const d = documentFromNodes(server)
+    expect(d.nodes.map((n) => n.locallyModified)).toEqual([true, false])
+
+    const [local, plain] = documentToReplaceRequest(d, 1).nodes
+    expect(local).toMatchObject({ content_locally_modified: true, content: { content: richDoc('本地') } })
+    expect(plain).not.toHaveProperty('content')
+    expect(plain).not.toHaveProperty('content_locally_modified')
+  })
+
+  it('本地修改标记参与脏检测', () => {
+    const node = localNode()
+    const before = snapshotDocument(doc([{ ...node, locallyModified: false }]))
+    expect(snapshotDocument(doc([node]))).not.toBe(before)
+  })
+
+  it('“同步全部”跳过本稿修改过的过期题', () => {
+    const local = localNode(1)
+    const plain = createQuestionNode(fakeQuestion(6, 1))
+    const statusMap = new Map<number, QuestionRevisionStatus>([
+      [5, { question_id: 5, current_revision: 2, available: true }],
+      [6, { question_id: 6, current_revision: 2, available: true }],
+    ])
+    expect(collectStaleQuestionNodeIds(doc([local, plain]), statusMap)).toEqual([plain.id])
+  })
+})

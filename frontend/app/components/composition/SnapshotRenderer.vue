@@ -108,6 +108,9 @@ function groupChildSnapshot(node: SnapshotTreeNode): CompositionSnapshot {
             <span v-if="resolvedQuestionNumber(node, props.snapshot)" class="text-xs font-medium">{{ resolvedQuestionNumber(node, props.snapshot) }}.</span>
             <Badge variant="secondary" class="text-xs">{{ questionTypeDisplayLabel(node.question.q_type) }}</Badge>
             <span class="text-xs text-muted-foreground">#{{ node.question.id }} · {{ t('compositionNodes.questionRevision', { revision: node.question_revision }) }}</span>
+            <Badge v-if="node.question.locally_modified" variant="outline" class="text-xs" :title="t('compositionNodes.question.locallyModifiedHint')">
+              {{ t('compositionNodes.question.locallyModified') }}
+            </Badge>
             <span v-if="resolvedQuestionScore(node, props.snapshot) != null" class="ml-auto text-xs text-muted-foreground">（{{ resolvedQuestionScore(node, props.snapshot) }} 分）</span>
             <span v-else-if="resolvedSlotScoreText(node, props.snapshot)" class="ml-auto text-xs text-muted-foreground">（{{ resolvedSlotScoreText(node, props.snapshot) }}）</span>
           </div>
