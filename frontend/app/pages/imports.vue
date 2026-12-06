@@ -10,6 +10,7 @@ import {
   MoreHorizontal,
   Plus,
   RotateCcw,
+  Trash2,
   Upload,
 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
@@ -28,7 +29,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { formatRelativeTime } from '@/lib/utils'
 import { getApiErrorDetail } from '@/lib/apiErrors'
-import { groupTasks, statusLine, type ImportGroup } from '@/lib/importTasks'
+import { canDeleteTask, groupTasks, statusLine, type ImportGroup } from '@/lib/importTasks'
 import type { ImportPauseReason, ImportTaskItem } from '@/composables/useImportQueue'
 
 definePageMeta({ layout: 'default' })
@@ -117,6 +118,25 @@ const resumeAll = async () => {
     toast.error(getApiErrorDetail(e, e.message))
   } finally {
     resuming.value = false
+  }
+}
+
+// --- 删除记录 ---
+const deletingId = ref<number | null>(null)
+const deleteTask = async (task: ImportTaskItem) => {
+  const message = task.status === 'completed'
+    ? t('imports.detail.deleteCompletedConfirm')
+    : t('imports.detail.deleteConfirm')
+  if (!confirm(message)) return
+  deletingId.value = task.id
+  try {
+    await queue.deleteTask(task.id)
+    toast.success(t('imports.detail.deleted'))
+    if (selectedId.value === task.id) router.replace('/imports')
+  } catch (e: any) {
+    toast.error(getApiErrorDetail(e, e.message))
+  } finally {
+    deletingId.value = null
   }
 }
 
@@ -269,11 +289,11 @@ const lineClass: Record<ImportGroup, string> = {
           <span class="ml-1 tabular-nums">{{ section.tasks.length }}</span>
         </h3>
         <ul>
-          <li v-for="task in section.tasks" :key="task.id">
+          <li v-for="task in section.tasks" :key="task.id" class="group relative">
             <NuxtLink
               :to="`/imports/${task.id}`"
               class="mx-2 flex items-start gap-3 rounded-md px-2 py-2 hover:bg-accent"
-              :class="selectedId === task.id ? 'bg-accent' : ''"
+              :class="[selectedId === task.id ? 'bg-accent' : '', canDeleteTask(task) ? 'pr-9' : '']"
             >
               <span class="relative mt-0.5 shrink-0">
                 <component :is="fileIcon(task)" class="h-4 w-4 text-muted-foreground" />
@@ -290,6 +310,19 @@ const lineClass: Record<ImportGroup, string> = {
                 </span>
               </span>
             </NuxtLink>
+            <Button
+              v-if="canDeleteTask(task)"
+              variant="ghost"
+              size="icon"
+              class="absolute right-3 top-2 h-7 w-7 text-muted-foreground hover:text-destructive focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+              :disabled="deletingId === task.id"
+              :title="t('imports.detail.delete')"
+              :aria-label="t('imports.detail.delete')"
+              @click="deleteTask(task)"
+            >
+              <Loader2 v-if="deletingId === task.id" class="h-3.5 w-3.5 animate-spin" />
+              <Trash2 v-else class="h-3.5 w-3.5" />
+            </Button>
           </li>
         </ul>
       </nav>

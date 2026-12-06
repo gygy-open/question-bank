@@ -108,6 +108,14 @@ export function useImportQueue() {
     tasks.value = tasks.value.filter((item) => item.id !== id)
   }
 
+  /** 删除导入记录(题库中的题目与生成的稿件保留),并同步列表与角标。 */
+  const deleteTask = async (id: number) => {
+    await $api<unknown>(`/imports/${id}`, { method: 'DELETE' })
+    remove(id)
+    total.value = Math.max(0, total.value - 1)
+    await refreshSummary()
+  }
+
   return {
     tasks,
     total,
@@ -122,5 +130,6 @@ export function useImportQueue() {
     loadMore,
     upsert,
     remove,
+    deleteTask,
   }
 }

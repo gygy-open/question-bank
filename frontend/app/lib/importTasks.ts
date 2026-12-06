@@ -23,6 +23,11 @@ export function groupOf(task: Pick<ImportTaskItem, 'status'>): ImportGroup {
   }
 }
 
+/** 已结束的导入可直接删除记录;进行中/暂停/待审核需先取消或放弃。 */
+export function canDeleteTask(task: Pick<ImportTaskItem, 'status'>): boolean {
+  return task.status === 'completed' || task.status === 'failed' || task.status === 'cancelled'
+}
+
 export function groupTasks(tasks: ImportTaskItem[]): { group: ImportGroup; tasks: ImportTaskItem[] }[] {
   const buckets = new Map<ImportGroup, ImportTaskItem[]>()
   for (const task of tasks) {

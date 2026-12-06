@@ -92,13 +92,14 @@ const cancel = () => {
 const retry = () => run(() => $api<unknown>(`/imports/${id.value}/retry`, { method: 'POST' }), t('imports.detail.retried'))
 const resume = () => run(() => $api<unknown>('/imports/resume', { method: 'POST', body: { ids: [id.value] } }), t('imports.detail.resumed'))
 const remove = async () => {
-  if (!confirm(t('imports.detail.deleteConfirm'))) return
+  const message = task.value?.status === 'completed'
+    ? t('imports.detail.deleteCompletedConfirm')
+    : t('imports.detail.deleteConfirm')
+  if (!confirm(message)) return
   busy.value = true
   try {
-    await $api<unknown>(`/imports/${id.value}`, { method: 'DELETE' })
+    await queue.deleteTask(id.value)
     toast.success(t('imports.detail.deleted'))
-    queue.remove(id.value)
-    await queue.refreshSummary()
     router.replace('/imports')
   } catch (e: any) {
     toast.error(getApiErrorDetail(e, e.message))
@@ -293,6 +294,9 @@ const failure = computed(() => (task.value ? failureMessage(task.value) : null))
           </Button>
           <Button v-if="duplicateCount" variant="outline" @click="duplicatesOpen = true">
             {{ t('imports.detail.viewDuplicates', { count: duplicateCount }) }}
+          </Button>
+          <Button variant="ghost" :disabled="busy" @click="remove">
+            <Trash2 class="mr-2 h-4 w-4" />{{ t('imports.detail.delete') }}
           </Button>
         </div>
         <ImportTaskDuplicatesDialog v-model:open="duplicatesOpen" :duplicates="duplicates" @deleted="load" />

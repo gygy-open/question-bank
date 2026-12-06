@@ -680,6 +680,7 @@
     "imports.detail.retried": "257a51759cb4",
     "imports.detail.delete": "8f22c9908ed4",
     "imports.detail.deleteConfirm": "de9f00df2c80",
+    "imports.detail.deleteCompletedConfirm": "b3fa0bb2a770",
     "imports.detail.deleted": "fb5fe1e266c6",
     "imports.detail.discard": "16f019ba732b",
     "imports.detail.discardConfirm": "a3baf2eee8bb",

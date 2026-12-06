@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createdCount, failureMessage, groupTasks, statusLine } from '../importTasks'
+import { canDeleteTask, createdCount, failureMessage, groupTasks, statusLine } from '../importTasks'
 import type { ImportTaskItem } from '@/composables/useImportQueue'
 
 const task = (overrides: Partial<ImportTaskItem>): ImportTaskItem => ({
@@ -68,5 +68,13 @@ describe('failureMessage', () => {
     expect(failureMessage(task({ progress: { error_code: 'ai_document' } }))).toEqual({ key: 'imports.errors.ai_document' })
     expect(failureMessage(task({ progress: { error_code: 'no_questions', method: 'structured' } })).key).toBe('imports.errors.noQuestionsStructured')
     expect(failureMessage(task({ progress: { error_code: 'something_new' } }))).toEqual({ key: 'imports.errors.generic' })
+  })
+})
+
+describe('canDeleteTask', () => {
+  it('allows deleting only finished imports', () => {
+    const deletable = (['pending', 'processing', 'paused', 'review_ready', 'completed', 'failed', 'cancelled'] as const)
+      .filter((status) => canDeleteTask(task({ status })))
+    expect(deletable).toEqual(['completed', 'failed', 'cancelled'])
   })
 })

@@ -542,3 +542,35 @@ async def test_desktop_notifier_reports_each_change_once(engine, db_session, peo
         "notify.imports_paused:{'count': 2}",
     ]
     assert await poll_once(maker, state, tr) == []
+
+
+async def test_delete_completed_import_keeps_questions_and_compositions(client, db_session, people):
+    from app.models.composition import Composition, ScopeType
+
+    alice = people["alice"]
+    task = await _task(db_session, alice, status=ImportTaskStatus.COMPLETED)
+    question = Question(
+        content='{"type": "doc", "content": [{"type": "paragraph"}]}',
+        q_type="free_response",
+        subject_id=people["subject"].id,
+        import_task_id=task.id,
+        created_by=alice.id,
+    )
+    comp = Composition(
+        title="导入稿", subject_id=people["subject"].id, scope_type=ScopeType.PERSONAL,
+        owner_id=alice.id, source_import_task_id=task.id, created_by=alice.id,
+    )
+    db_session.add_all([question, comp])
+    await db_session.commit()
+
+    r = await client.delete(f"{API}/imports/{task.id}", headers=_auth(people["bob"]))
+    assert r.status_code == 403
+    r = await client.delete(f"{API}/imports/{task.id}", headers=_auth(alice))
+    assert r.status_code == 200, r.text
+
+    assert await db_session.get(ImportTask, task.id, populate_existing=True) is None
+    question = await db_session.get(Question, question.id, populate_existing=True)
+    comp = await db_session.get(Composition, comp.id, populate_existing=True)
+    assert question is not None and question.import_task_id is None
+    assert comp is not None and comp.source_import_task_id is None
+

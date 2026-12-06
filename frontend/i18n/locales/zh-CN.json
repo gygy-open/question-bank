@@ -847,6 +847,7 @@
       "retried": "已重新加入队列",
       "delete": "删除记录",
       "deleteConfirm": "确定要删除这条导入记录吗？",
+      "deleteCompletedConfirm": "确定要删除这条导入记录吗？已入库的题目和生成的稿件会保留，只是不再关联这次导入。",
       "deleted": "已删除",
       "discard": "放弃本次导入",
       "discardConfirm": "放弃后识别结果会被删除，确定吗？",

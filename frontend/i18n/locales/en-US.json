@@ -847,6 +847,7 @@
       "retried": "Added back to the queue",
       "delete": "Delete Record",
       "deleteConfirm": "Delete this import record?",
+      "deleteCompletedConfirm": "Delete this import record? Questions already added to the question bank and generated compositions will be kept, but will no longer be linked to this import.",
       "deleted": "Deleted",
       "discard": "Discard Import",
       "discardConfirm": "Discarding will delete the recognition results. Continue?",
