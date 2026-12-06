@@ -81,6 +81,7 @@ CAPABILITY_OUTPUT_TYPES: Dict[str, Any] = {
     "composition.delete": None,
     "composition.restore": CompositionRead,
     "composition.duplicate": CompositionRead,
+    "composition.move_to_shared": CompositionRead,
     "composition.finalize_version": CompositionVersionRead,
     "knowledge_point.create": schemas.KnowledgePoint,
     "tag.create": schemas.Tag,

@@ -83,6 +83,10 @@ export type {
   CompositionEventActor,
   CompositionEvent,
   CompositionEventPage,
+  CompositionDuplicatePayload,
+  CompositionMoveToSharedPayload,
+  CompositionPrivateItem,
+  CompositionPrivateItems,
 } from './composition'
 export {
   ANSWER_FIELD_KEYS,

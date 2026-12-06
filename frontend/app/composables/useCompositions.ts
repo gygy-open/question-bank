@@ -6,8 +6,11 @@ import type {
   CompositionNodesReplaceRequest,
   CompositionNodesReplaceResponse,
   CompositionDetail,
+  CompositionDuplicatePayload,
   CompositionFolder,
   CompositionMetaUpdatePayload,
+  CompositionMoveToSharedPayload,
+  CompositionPrivateItems,
   CompositionQuestionNodesSyncRequest,
   CompositionQuestionNodesSyncResponse,
   CompositionQuestionGroupNodesSyncRequest,
@@ -27,6 +30,7 @@ import {
   compositionNodesPath,
   compositionItemPath,
   compositionListQuery,
+  compositionMoveToSharedPath,
   compositionQuestionNodesSyncPath,
   compositionQuestionGroupNodesSyncPath,
   compositionQuestionGroupRevisionsPath,
@@ -87,6 +91,22 @@ function mapConflict(err: unknown): never {
     throw new CompositionConflictError(extractDetail(err), extractCode(err))
   }
   throw err
+}
+
+/** 复制/移动被私有题目或材料阻止时返回其清单；其它错误返回 null。 */
+export function extractPrivateItems(err: unknown): CompositionPrivateItems | null {
+  if (extractCode(err) !== 'composition.private_items_in_target') return null
+  const e = err as {
+    data?: { params?: CompositionPrivateItems }
+    response?: { _data?: { params?: CompositionPrivateItems } }
+  }
+  const params = e?.data?.params ?? e?.response?._data?.params
+  if (!params) return null
+  return {
+    count: params.count ?? 0,
+    questions: params.questions ?? [],
+    stimuli: params.stimuli ?? [],
+  }
 }
 
 /**
@@ -207,15 +227,29 @@ export function useCompositions() {
       query: { scope, expected_revision: expectedRevision },
     }).catch(mapConflict)
 
-  // 创建副本：整份克隆为新稿件（新 id/revision，不影响源稿件）。
+  // 创建副本：整份克隆为新稿件（新 id/revision，不影响源稿件），可指定目标空间/目录/名称。
   const duplicateComposition = (
     subjectId: number,
     scope: CompositionScope,
     compositionId: number,
+    payload?: CompositionDuplicatePayload,
   ) =>
     $api<Composition>(compositionDuplicatePath(subjectId, compositionId), {
       method: 'POST',
       query: { scope },
+      body: payload,
+    }).catch(mapConflict)
+
+  // 个人稿原地移入共享空间（保留版本与时间线）。
+  const moveToShared = (
+    subjectId: number,
+    compositionId: number,
+    payload: CompositionMoveToSharedPayload,
+  ) =>
+    $api<Composition>(compositionMoveToSharedPath(subjectId, compositionId), {
+      method: 'POST',
+      query: { scope: 'personal' },
+      body: payload,
     }).catch(mapConflict)
 
   // 画布：整棵 AST 节点整体替换。乐观锁经 expected_revision；409 复用冲突映射。
@@ -366,6 +400,7 @@ export function useCompositions() {
     deleteComposition,
     restoreComposition,
     duplicateComposition,
+    moveToShared,
     replaceNodes,
     getQuestionRevisions,
     syncQuestionNodes,

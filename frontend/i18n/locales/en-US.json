@@ -152,6 +152,9 @@
       "question_needs_group": "Question {question} depends on material {stimulus} and must be added within a group.",
       "stimulus_unavailable": "Material {stimulus} doesn't exist or belongs to a different subject.",
       "private_stimulus": "Private material {stimulus} can't be added to this composition.",
+      "private_items_in_target": "Private questions or materials in this composition can't be placed in the target space: {count}.",
+      "move_not_personal": "Only personal compositions can be moved to Shared.",
+      "move_deleted": "Deleted compositions can't be moved.",
       "version_not_found": "Version not found."
     },
     "refs": {
@@ -1024,8 +1027,30 @@
       "editInfo": "Rename / Description",
       "move": "Move",
       "duplicate": "Duplicate",
+      "moveToShared": "Move to Shared",
       "archive": "Archive",
       "unarchive": "Unarchive"
+    },
+    "transfer": {
+      "copyTitle": "Make a Copy",
+      "copyDescription": "Copies the current content and display settings to the selected space. The original composition stays unchanged. Version history and timeline are not copied.",
+      "moveTitle": "Move to Shared",
+      "moveDescription": "Once moved, all members of this subject can view and edit this composition. Finalized versions and the timeline are kept and become visible to the team.",
+      "defaultTitle": "{title} (Copy)",
+      "targetScope": "Target Space",
+      "targetFolder": "Target Folder",
+      "blockedTitle": "Private items that can't be placed in the target space: {count}",
+      "blockedQuestion": "Question #{id}: {preview}",
+      "blockedStimulus": "Material #{id}: {preview}",
+      "deletedSuffix": " (deleted)",
+      "notYoursSuffix": " (created by others)",
+      "publishHint": "You created all of these items. Make them public (visible to members of this subject) to continue.",
+      "cannotPublishHint": "Some private items were created by others, so you can't make them public. Remove them from the composition first, or ask their creators to change the visibility.",
+      "publishAndContinue": "Make Public and Continue",
+      "copiedTo": "Copied to {scope}.",
+      "moved": "Moved to Shared.",
+      "open": "Open",
+      "moveFailed": "Failed to move."
     },
     "folderDialog": {
       "createTitle": "New Folder",
@@ -1273,7 +1298,8 @@
       "nodesReplaced": "Saved content",
       "questionNodesSynced": "Synced questions",
       "finalized": "Finalized",
-      "mediaReplaced": "Replaced image"
+      "mediaReplaced": "Replaced image",
+      "movedToShared": "Moved to Shared"
     },
     "userFallback": "User #{id}",
     "timeline": {

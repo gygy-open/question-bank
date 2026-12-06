@@ -21,9 +21,11 @@ from app.models.composition import ScopeType
 from app.schemas.composition import (
     CompositionCreateRequest,
     CompositionDetail,
+    CompositionDuplicateRequest,
     CompositionEventPage,
     CompositionExportRequest,
     CompositionMetaUpdateRequest,
+    CompositionMoveToSharedRequest,
     CompositionNodesReplaceRequest,
     CompositionNodesReplaceResponse,
     CompositionQuestionGroupNodesSyncRequest,
@@ -463,18 +465,53 @@ async def duplicate_composition(
     subject_id: int,
     composition_id: int,
     db: deps.SessionDep,
+    payload: Optional[CompositionDuplicateRequest] = None,
+    scope: ScopeType = Query(...),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    scope_type, owner_id = _resolve_scope(scope, current_user)
+    body = payload or CompositionDuplicateRequest()
+    return await capabilities.run(
+        "composition.duplicate",
+        deps.api_context(db, current_user, subject_id=subject_id),
+        composition_caps.CompositionDuplicateInput(
+            subject_id=subject_id,
+            scope_type=scope_type,
+            owner_id=owner_id,
+            composition_id=composition_id,
+            target_scope=body.target_scope,
+            target_folder_id=body.target_folder_id,
+            target_folder_id_provided="target_folder_id" in body.model_fields_set,
+            title=body.title,
+            publish_private=body.publish_private,
+        ),
+    )
+
+
+@router.post(
+    "/{subject_id}/compositions/{composition_id}/move-to-shared",
+    response_model=CompositionRead,
+)
+async def move_composition_to_shared(
+    subject_id: int,
+    composition_id: int,
+    payload: CompositionMoveToSharedRequest,
+    db: deps.SessionDep,
     scope: ScopeType = Query(...),
     current_user: models.User = Depends(deps.get_current_active_user),
 ) -> Any:
     scope_type, owner_id = _resolve_scope(scope, current_user)
     return await capabilities.run(
-        "composition.duplicate",
+        "composition.move_to_shared",
         deps.api_context(db, current_user, subject_id=subject_id),
-        composition_caps.CompositionRefInput(
+        composition_caps.CompositionMoveToSharedInput(
             subject_id=subject_id,
             scope_type=scope_type,
             owner_id=owner_id,
             composition_id=composition_id,
+            expected_revision=payload.expected_revision,
+            target_folder_id=payload.target_folder_id,
+            publish_private=payload.publish_private,
         ),
     )
 

@@ -42,6 +42,10 @@ export function compositionDuplicatePath(subjectId: number, compositionId: numbe
   return `${compositionItemPath(subjectId, compositionId)}/duplicate`
 }
 
+export function compositionMoveToSharedPath(subjectId: number, compositionId: number): string {
+  return `${compositionItemPath(subjectId, compositionId)}/move-to-shared`
+}
+
 /** 整棵 AST 节点整体替换路径。 */
 export function compositionNodesPath(subjectId: number, compositionId: number): string {
   return `${compositionItemPath(subjectId, compositionId)}/nodes`

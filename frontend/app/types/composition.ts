@@ -56,6 +56,34 @@ export interface CompositionCreatePayload {
   folder_id?: number | null
 }
 
+// 复制：不传 target_scope 即复制到源空间；target_folder_id 显式传 null 表示根目录。
+export interface CompositionDuplicatePayload {
+  target_scope?: CompositionScope
+  target_folder_id?: number | null
+  title?: string
+  publish_private?: boolean
+}
+
+export interface CompositionMoveToSharedPayload {
+  expected_revision: number
+  target_folder_id?: number | null
+  publish_private?: boolean
+}
+
+// composition.private_items_in_target 错误的 params：阻止进入目标空间的私有题目/材料。
+export interface CompositionPrivateItem {
+  id: number
+  preview: string
+  deleted: boolean
+  publishable: boolean
+}
+
+export interface CompositionPrivateItems {
+  count: number
+  questions: CompositionPrivateItem[]
+  stimuli: CompositionPrivateItem[]
+}
+
 export interface CompositionMetaUpdatePayload {
   expected_revision: number
   title?: string
@@ -412,7 +440,7 @@ export type CompositionEventType =
   | 'question_nodes_synced'
   | 'finalized'
   | 'media_replaced'
-
+  | 'moved_to_shared'
 export interface CompositionEventActor {
   id: number
   username: string

@@ -2,6 +2,7 @@
 import { ref, computed, watch, onActivated } from 'vue'
 import PageHeader from '~/components/PageHeader.vue'
 import CompositionFolderTree from '~/components/manager/CompositionFolderTree.vue'
+import CompositionTransferDialog from '~/components/composition/CompositionTransferDialog.vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -394,20 +395,38 @@ async function restore(comp: Composition) {
   }
 }
 
-const duplicatingId = ref<number | null>(null)
+const duplicateDialog = ref(false)
+const moveSharedDialog = ref(false)
+const transferTarget = ref<Composition | null>(null)
 
-async function duplicate(comp: Composition) {
-  if (!currentSubjectId.value || duplicatingId.value != null) return
-  duplicatingId.value = comp.id
-  try {
-    await api.duplicateComposition(currentSubjectId.value, scope.value, comp.id)
+function openDuplicate(comp: Composition) {
+  transferTarget.value = comp
+  duplicateDialog.value = true
+}
+
+function openMoveToShared(comp: Composition) {
+  transferTarget.value = comp
+  moveSharedDialog.value = true
+}
+
+async function onDuplicated(result: Composition, targetScope: CompositionScope) {
+  if (targetScope === scope.value) {
     toast.success(t('compositions.toast.duplicated'))
     await loadCompositions()
-  } catch (err) {
-    handleConflict(err, t('compositions.toast.duplicateFailed'))
-  } finally {
-    duplicatingId.value = null
+    return
   }
+  toast.success(t('compositions.transfer.copiedTo', {
+    scope: targetScope === 'shared' ? t('compositions.scope.shared') : t('compositions.scope.personal'),
+  }), {
+    action: { label: t('compositions.transfer.open'), onClick: () => router.push(`/compositions/${targetScope}/${result.id}`) },
+  })
+}
+
+async function onMovedToShared(result: Composition) {
+  toast.success(t('compositions.transfer.moved'), {
+    action: { label: t('compositions.transfer.open'), onClick: () => router.push(`/compositions/shared/${result.id}`) },
+  })
+  await loadCompositions()
 }
 
 function openComposition(comp: Composition) {
@@ -601,8 +620,11 @@ function openComposition(comp: Composition) {
                     <DropdownMenuItem @click="openMoveComposition(comp)">
                       <FolderInput class="mr-2 h-4 w-4" /> {{ t('compositions.actions.move') }}
                     </DropdownMenuItem>
-                    <DropdownMenuItem :disabled="duplicatingId === comp.id" @click="duplicate(comp)">
+                    <DropdownMenuItem @click="openDuplicate(comp)">
                       <Copy class="mr-2 h-4 w-4" /> {{ t('compositions.actions.duplicate') }}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem v-if="scope === 'personal'" @click="openMoveToShared(comp)">
+                      <Users class="mr-2 h-4 w-4" /> {{ t('compositions.actions.moveToShared') }}
                     </DropdownMenuItem>
                     <DropdownMenuItem @click="toggleArchive(comp)">
                       <ArchiveRestore v-if="comp.status === 'archived'" class="mr-2 h-4 w-4" />
@@ -733,4 +755,21 @@ function openComposition(comp: Composition) {
       </DialogFooter>
     </DialogContent>
   </Dialog>
+
+  <CompositionTransferDialog
+    v-model:open="duplicateDialog"
+    mode="copy"
+    :subject-id="currentSubjectId"
+    :source-scope="scope"
+    :composition="transferTarget"
+    @done="onDuplicated"
+  />
+  <CompositionTransferDialog
+    v-model:open="moveSharedDialog"
+    mode="move"
+    :subject-id="currentSubjectId"
+    :source-scope="scope"
+    :composition="transferTarget"
+    @done="onMovedToShared"
+  />
 </template>

@@ -226,6 +226,44 @@ class CompositionFinalizeInput(CompositionRevisionInput):
     label: Optional[str] = None
 
 
+class CompositionDuplicateInput(CompositionRefInput):
+    target_scope: Optional[ScopeType] = Field(
+        default=None,
+        description="Space for the copy. Omit to copy into the same space as the source.",
+    )
+    target_folder_id: Optional[int] = Field(
+        default=None,
+        description=(
+            "Folder in the target space. Omit to keep the source folder (same space) or use the root "
+            "(other space); pass null for the root."
+        ),
+    )
+    target_folder_id_provided: bool = False
+    title: Optional[str] = Field(
+        default=None, description="Title of the copy. Defaults to the source title with a copy suffix."
+    )
+    publish_private: bool = Field(
+        default=False,
+        description=(
+            "When copying into the shared space, make the caller's own private questions/materials in the "
+            "composition public instead of failing with composition.private_items_in_target."
+        ),
+    )
+
+
+class CompositionMoveToSharedInput(CompositionRevisionInput):
+    target_folder_id: Optional[int] = Field(
+        default=None, description="Shared folder to move into; null for the root."
+    )
+    publish_private: bool = Field(
+        default=False,
+        description=(
+            "Make the caller's own private questions/materials referenced by the composition or its "
+            "finalized versions public instead of failing with composition.private_items_in_target."
+        ),
+    )
+
+
 @register
 class CreateComposition(Capability[CompositionCreateInput, Composition]):
     name = "composition.create"
@@ -423,23 +461,66 @@ class RestoreComposition(Capability[CompositionRevisionInput, Composition]):
 
 
 @register
-class DuplicateComposition(Capability[CompositionRefInput, Composition]):
+class DuplicateComposition(Capability[CompositionDuplicateInput, Composition]):
     name = "composition.duplicate"
-    description = "Duplicate a composition. Nodes are copied as-is; questions are not re-synced."
-    input_model = CompositionRefInput
+    description = (
+        "Duplicate a composition, optionally into the other space (personal <-> shared) and folder. "
+        "Nodes are copied as-is; questions are not re-synced. Versions and timeline are not copied."
+    )
+    input_model = CompositionDuplicateInput
     authz = Authz.PERMISSION
     permission = Permission.EDIT_QUESTION
     scope = Scope.SUBJECT
     mutating = True
 
-    async def load(self, ctx: ExecutionContext, inp: CompositionRefInput) -> Composition:
+    async def load(self, ctx: ExecutionContext, inp: CompositionDuplicateInput) -> Composition:
         return await _load_scoped_composition(ctx, inp)
 
     async def execute(
-        self, ctx: ExecutionContext, inp: CompositionRefInput, target: Composition
+        self, ctx: ExecutionContext, inp: CompositionDuplicateInput, target: Composition
     ) -> Composition:
+        target_owner_id: Optional[int] = None
+        if inp.target_scope == ScopeType.PERSONAL:
+            target_owner_id = ctx.actor.id
         return await composition_service.duplicate_composition(
-            ctx.db, source=target, actor=ctx.actor
+            ctx.db,
+            source=target,
+            actor=ctx.actor,
+            target_scope=inp.target_scope,
+            target_owner_id=target_owner_id,
+            target_folder_id=inp.target_folder_id,
+            target_folder_provided=inp.target_folder_id_provided,
+            title=inp.title,
+            publish_private=inp.publish_private,
+        )
+
+
+@register
+class MoveCompositionToShared(Capability[CompositionMoveToSharedInput, Composition]):
+    name = "composition.move_to_shared"
+    description = (
+        "Move a personal composition into the subject's shared space, keeping its nodes, finalized "
+        "versions and timeline. Requires the current revision as expected_revision."
+    )
+    input_model = CompositionMoveToSharedInput
+    authz = Authz.PERMISSION
+    permission = Permission.EDIT_QUESTION
+    scope = Scope.SUBJECT
+    mutating = True
+
+    async def load(self, ctx: ExecutionContext, inp: CompositionMoveToSharedInput) -> Composition:
+        return await _load_scoped_composition(ctx, inp)
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: CompositionMoveToSharedInput, target: Composition
+    ) -> Composition:
+        return await composition_service.move_composition_to_shared(
+            ctx.db,
+            comp=target,
+            actor=ctx.actor,
+            expected_revision=inp.expected_revision,
+            target_folder_id=inp.target_folder_id,
+            publish_private=inp.publish_private,
         )
 
 

@@ -337,21 +337,55 @@ async def duplicate_composition(
     *,
     source: Composition,
     actor: User,
+    target_scope: Optional[ScopeType] = None,
+    target_owner_id: Optional[int] = None,
+    target_folder_id: Optional[int] = None,
+    target_folder_provided: bool = False,
+    title: Optional[str] = None,
+    publish_private: bool = False,
 ) -> Composition:
-    """整份克隆:新建"标题 副本"稿件,原样复制全部节点(id 重生成,question 快照原样保留、不重新冻结)。
+    """整份克隆:新建稿件,原样复制全部节点(id 重生成,question 快照原样保留、不重新冻结)。
 
     与 replace_nodes 不同,此处直接搬运源节点的 content/question_revision,不去读实时题目,
     避免"复制"时静默把过期题目一并同步成最新版本。
+
+    target_scope 为空时复制到源空间;否则复制到目标空间(owner 由调用方按 scope 解析)。
+    跨空间时先校验目标目录与私有内容,任何写入发生前即失败。
     """
+    scope_type = target_scope if target_scope is not None else source.scope_type
+    owner_id = target_owner_id if target_scope is not None else source.owner_id
+    same_space = scope_type == source.scope_type and owner_id == source.owner_id
+    if target_folder_provided:
+        folder_id = target_folder_id
+    else:
+        folder_id = source.folder_id if same_space else None
+    if folder_id is not None:
+        await _validate_folder_ref(
+            db,
+            folder_id=folder_id,
+            subject_id=source.subject_id,
+            scope_type=scope_type,
+            owner_id=owner_id,
+        )
+    if not same_space:
+        await ensure_private_items_allowed(
+            db,
+            comp=source,
+            target_scope=scope_type,
+            actor=actor,
+            include_versions=False,
+            publish_private=publish_private,
+        )
+
     new_comp = await create_composition(
         db,
         subject_id=source.subject_id,
-        scope_type=source.scope_type,
-        owner_id=source.owner_id,
+        scope_type=scope_type,
+        owner_id=owner_id,
         actor=actor,
-        title=f"{source.title} 副本",
+        title=title or f"{source.title} 副本",
         description=source.description,
-        folder_id=source.folder_id,
+        folder_id=folder_id,
     )
 
     if source.numbering_enabled or source.scoring_enabled or source.question_display:
@@ -407,6 +441,10 @@ async def duplicate_composition(
         event_type="duplicated",
         summary=f"Duplicated from composition #{source.id}",
         actor_id=actor.id,
+        payload={
+            "source_composition_id": source.id,
+            "source_scope": ScopeType(source.scope_type).value,
+        },
     )
     await db.commit()
     refreshed = await crud_composition.composition.get_scoped(
@@ -594,6 +632,232 @@ async def restore_composition(
         subject_id=comp.subject_id,
         scope_type=comp.scope_type,
         owner_id=comp.owner_id,
+    )
+    assert refreshed is not None
+    return refreshed
+
+
+# --------------------------------------------------------------------------- #
+# 跨空间:私有内容检查 / 移动到共享
+# --------------------------------------------------------------------------- #
+_PRIVATE_PREVIEW_LEN = 60
+
+
+def _plain_preview(raw: Any) -> str:
+    from app.services.question_content_converter import rich_doc_to_plain_text
+
+    try:
+        text = " ".join(rich_doc_to_plain_text(parse_json_field(raw)).split())
+    except Exception:  # noqa: BLE001 - 预览失败只影响展示
+        text = ""
+    return text if len(text) <= _PRIVATE_PREVIEW_LEN else text[:_PRIVATE_PREVIEW_LEN] + "…"
+
+
+async def _referenced_source_ids(
+    db: AsyncSession, *, comp: Composition, include_versions: bool
+) -> tuple[set[int], set[int]]:
+    """稿件当前节点(及可选的全部版本快照)引用的题目 id 与材料 id。"""
+    question_ids: set[int] = set()
+    stimulus_ids: set[int] = set()
+    for node in await crud_composition.composition.list_nodes(db, composition_id=comp.id):
+        if node.question_id is not None:
+            question_ids.add(node.question_id)
+        if node.stimulus_id is not None:
+            stimulus_ids.add(node.stimulus_id)
+    if include_versions:
+        snapshots = await db.scalars(
+            select(CompositionVersion.snapshot).where(CompositionVersion.composition_id == comp.id)
+        )
+        for snapshot in snapshots.all():
+            for snap_node in (snapshot or {}).get("nodes") or []:
+                if isinstance(snap_node.get("question_id"), int):
+                    question_ids.add(snap_node["question_id"])
+                if isinstance(snap_node.get("stimulus_id"), int):
+                    stimulus_ids.add(snap_node["stimulus_id"])
+    return question_ids, stimulus_ids
+
+
+async def ensure_private_items_allowed(
+    db: AsyncSession,
+    *,
+    comp: Composition,
+    target_scope: ScopeType,
+    actor: User,
+    include_versions: bool,
+    publish_private: bool,
+) -> None:
+    """校验稿件内容能否进入目标空间;否则 422 并列出受阻的题目/材料。
+
+    规则与写入节点时一致:共享空间不收私有题;私有材料仅能进入其创建者的个人空间。
+    已软删除的题目/材料同样检查 —— 冻结快照仍会暴露其内容。
+    publish_private=True 时把全部受阻项改为公开后继续(只 flush 不 commit,由调用方提交);
+    只要有一项不属于当前用户(超管除外),整体拒绝且不做任何修改。
+    """
+    question_ids, stimulus_ids = await _referenced_source_ids(
+        db, comp=comp, include_versions=include_versions
+    )
+    blocked_questions: List[Question] = []
+    if target_scope == ScopeType.SHARED and question_ids:
+        blocked_questions = list(
+            (
+                await db.scalars(
+                    select(Question)
+                    .where(
+                        Question.id.in_(question_ids),
+                        Question.visibility == QuestionVisibility.PRIVATE.value,
+                    )
+                    .order_by(Question.id)
+                )
+            ).all()
+        )
+    blocked_stimuli: List[Stimulus] = []
+    if stimulus_ids:
+        stimuli = (
+            await db.scalars(
+                select(Stimulus).where(Stimulus.id.in_(stimulus_ids)).order_by(Stimulus.id)
+            )
+        ).all()
+        blocked_stimuli = [
+            s for s in stimuli if not _stimulus_accessible(s, scope_type=target_scope, actor=actor)
+        ]
+    if not blocked_questions and not blocked_stimuli:
+        return
+
+    def _publishable(created_by: Optional[int]) -> bool:
+        return bool(actor.is_superuser or created_by == actor.id)
+
+    all_publishable = all(_publishable(q.created_by) for q in blocked_questions) and all(
+        _publishable(s.created_by) for s in blocked_stimuli
+    )
+    if not publish_private or not all_publishable:
+        raise _unprocessable(
+            "The composition contains private questions or materials that are not allowed "
+            "in the target space",
+            ErrorCode.COMPOSITION_PRIVATE_ITEMS_IN_TARGET,
+            {
+                "count": len(blocked_questions) + len(blocked_stimuli),
+                "questions": [
+                    {
+                        "id": q.id,
+                        "preview": _plain_preview(q.content),
+                        "deleted": q.deleted_at is not None,
+                        "publishable": _publishable(q.created_by),
+                    }
+                    for q in blocked_questions
+                ],
+                "stimuli": [
+                    {
+                        "id": s.id,
+                        "preview": _plain_preview(s.content),
+                        "deleted": s.deleted_at is not None,
+                        "publishable": _publishable(s.created_by),
+                    }
+                    for s in blocked_stimuli
+                ],
+            },
+        )
+
+    from app.services.activity_logger import log_activity
+
+    now = datetime.utcnow()
+    # 先材料后小题:公开题不能挂在私有材料下。
+    for stimulus in blocked_stimuli:
+        await db.execute(
+            update(Stimulus)
+            .where(Stimulus.id == stimulus.id)
+            .values(
+                visibility=QuestionVisibility.PUBLIC.value,
+                updated_by=actor.id,
+                updated_at=now,
+                revision=Stimulus.revision + 1,
+            )
+        )
+    for question in blocked_questions:
+        question.visibility = QuestionVisibility.PUBLIC.value
+        question.updated_by = actor.id
+        db.add(question)
+    await db.flush()
+    for question in blocked_questions:
+        await log_activity(
+            db,
+            actor.id,
+            action="update",
+            resource_type="question",
+            resource_id=question.id,
+            details={"message": f"Made question {question.id} public for composition #{comp.id}"},
+        )
+
+
+async def move_composition_to_shared(
+    db: AsyncSession,
+    *,
+    comp: Composition,
+    actor: User,
+    expected_revision: int,
+    target_folder_id: Optional[int] = None,
+    publish_private: bool = False,
+) -> Composition:
+    """把个人稿件原地移入共享空间,保留节点、版本与时间线。
+
+    版本快照随稿件一起对团队可见,所以私有内容检查覆盖全部版本。
+    """
+    if comp.scope_type != ScopeType.PERSONAL:
+        raise _bad_request(
+            "Only personal compositions can be moved to the shared space",
+            ErrorCode.COMPOSITION_MOVE_NOT_PERSONAL,
+        )
+    if comp.deleted_at is not None:
+        raise _conflict("Cannot move a deleted composition", ErrorCode.COMPOSITION_MOVE_DELETED)
+    if comp.revision != expected_revision:
+        raise _conflict("Composition revision mismatch", ErrorCode.COMPOSITION_REVISION_MISMATCH)
+    if target_folder_id is not None:
+        await _validate_folder_ref(
+            db,
+            folder_id=target_folder_id,
+            subject_id=comp.subject_id,
+            scope_type=ScopeType.SHARED,
+            owner_id=None,
+        )
+    await ensure_private_items_allowed(
+        db,
+        comp=comp,
+        target_scope=ScopeType.SHARED,
+        actor=actor,
+        include_versions=True,
+        publish_private=publish_private,
+    )
+    from_owner_id = comp.owner_id
+    new_revision = await _guarded_write(
+        db,
+        composition_id=comp.id,
+        expected_revision=expected_revision,
+        values={
+            "scope_type": ScopeType.SHARED,
+            "owner_id": None,
+            "folder_id": target_folder_id,
+            "updated_by": actor.id,
+            "updated_at": datetime.utcnow(),
+        },
+        require_deleted=False,
+    )
+    await _add_event(
+        db,
+        composition_id=comp.id,
+        composition_revision=new_revision,
+        event_type="moved_to_shared",
+        summary="Moved composition to the shared space",
+        actor_id=actor.id,
+        payload={"from_owner_id": from_owner_id, "folder_id": target_folder_id},
+    )
+    comp_id = comp.id
+    subject_id = comp.subject_id
+    await db.commit()
+    refreshed = await crud_composition.composition.get_scoped(
+        db,
+        composition_id=comp_id,
+        subject_id=subject_id,
+        scope_type=ScopeType.SHARED,
+        owner_id=None,
     )
     assert refreshed is not None
     return refreshed

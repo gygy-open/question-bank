@@ -99,6 +99,9 @@ class ErrorCode(StrEnum):
     COMPOSITION_QUESTION_NEEDS_GROUP = "composition.question_needs_group"
     COMPOSITION_STIMULUS_UNAVAILABLE = "composition.stimulus_unavailable"
     COMPOSITION_PRIVATE_STIMULUS = "composition.private_stimulus"
+    COMPOSITION_PRIVATE_ITEMS_IN_TARGET = "composition.private_items_in_target"
+    COMPOSITION_MOVE_NOT_PERSONAL = "composition.move_not_personal"
+    COMPOSITION_MOVE_DELETED = "composition.move_deleted"
     # common / question / stimulus / question_relation
     SUBJECT_NOT_FOUND = "subject.not_found"
     QUESTION_NOT_FOUND = "question.not_found"

@@ -152,6 +152,9 @@
       "question_needs_group": "题目 {question} 依赖材料 {stimulus}，必须放在题组中添加",
       "stimulus_unavailable": "材料 {stimulus} 不存在或属于其他学科",
       "private_stimulus": "私有材料 {stimulus} 不能加入该稿件",
+      "private_items_in_target": "稿件包含 {count} 项私有题目或材料，不能放入目标空间",
+      "move_not_personal": "只有个人稿件可以移动到共享空间",
+      "move_deleted": "已删除的稿件不能移动",
       "version_not_found": "版本不存在"
     },
     "refs": {
@@ -1024,8 +1027,30 @@
       "editInfo": "重命名 / 描述",
       "move": "移动",
       "duplicate": "创建副本",
+      "moveToShared": "移动到共享空间",
       "archive": "归档",
       "unarchive": "取消归档"
+    },
+    "transfer": {
+      "copyTitle": "创建副本",
+      "copyDescription": "复制当前内容和显示设置到所选空间，原稿件保持不变。版本历史和时间线不会复制。",
+      "moveTitle": "移动到共享空间",
+      "moveDescription": "移动后本学科成员都能查看和编辑这份稿件，已定稿的版本和时间线会一并保留，并对团队可见。",
+      "defaultTitle": "{title} 副本",
+      "targetScope": "目标空间",
+      "targetFolder": "目标文件夹",
+      "blockedTitle": "有 {count} 项私有内容不能放入目标空间",
+      "blockedQuestion": "题目 #{id}：{preview}",
+      "blockedStimulus": "材料 #{id}：{preview}",
+      "deletedSuffix": "（已删除）",
+      "notYoursSuffix": "（他人创建）",
+      "publishHint": "这些内容都是你创建的。可以把它们改为公开（本学科成员可见）后继续。",
+      "cannotPublishHint": "其中有他人创建的私有内容，你无法将其公开。请先从稿件中移除这些内容，或请创建者调整可见性。",
+      "publishAndContinue": "改为公开并继续",
+      "copiedTo": "已复制到{scope}",
+      "moved": "已移动到共享空间",
+      "open": "打开",
+      "moveFailed": "移动失败"
     },
     "folderDialog": {
       "createTitle": "新建文件夹",
@@ -1273,7 +1298,8 @@
       "nodesReplaced": "保存内容",
       "questionNodesSynced": "同步题目",
       "finalized": "定稿",
-      "mediaReplaced": "替换图片"
+      "mediaReplaced": "替换图片",
+      "movedToShared": "移动到共享空间"
     },
     "userFallback": "用户 #{id}",
     "timeline": {

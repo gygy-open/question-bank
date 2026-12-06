@@ -8,7 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 import {
   Loader2, Clock, RefreshCw, AlertTriangle,
-  FilePlus, Pencil, FolderInput, Trash2, RotateCcw, Save, CheckCircle2, Image as ImageIcon,
+  FilePlus, Pencil, FolderInput, Trash2, RotateCcw, Save, CheckCircle2, Image as ImageIcon, Users,
 } from '@lucide/vue'
 import { useCompositions } from '~/composables/useCompositions'
 import type { CompositionEvent, CompositionEventType, CompositionScope } from '~/types'
@@ -41,6 +41,7 @@ const EVENT_META: Record<CompositionEventType, { labelKey: string; icon: unknown
   question_nodes_synced: { labelKey: 'compositionVersions.events.questionNodesSynced', icon: RefreshCw },
   finalized: { labelKey: 'compositionVersions.events.finalized', icon: CheckCircle2 },
   media_replaced: { labelKey: 'compositionVersions.events.mediaReplaced', icon: ImageIcon },
+  moved_to_shared: { labelKey: 'compositionVersions.events.movedToShared', icon: Users },
 }
 
 function metaFor(type: CompositionEventType) {

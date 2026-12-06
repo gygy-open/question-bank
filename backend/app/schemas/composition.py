@@ -610,6 +610,20 @@ class CompositionVersionCreateRequest(BaseModel):
     label: Optional[str] = None
 
 
+class CompositionDuplicateRequest(BaseModel):
+    """复制请求体(可选):不传 target_scope 即复制到源空间;target_folder_id 显式传 null 表示根目录。"""
+    target_scope: Optional[ScopeType] = None
+    target_folder_id: Optional[int] = None
+    title: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    publish_private: bool = False
+
+
+class CompositionMoveToSharedRequest(BaseModel):
+    expected_revision: int
+    target_folder_id: Optional[int] = None
+    publish_private: bool = False
+
+
 class CompositionExportRequest(BaseModel):
     """版本导出请求体:format 决定渲染器,title 可选覆盖导出文件里的标题。"""
     format: OutputFormat
