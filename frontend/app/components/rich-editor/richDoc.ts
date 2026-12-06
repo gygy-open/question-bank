@@ -92,3 +92,42 @@ export function isEmptyRichDoc(doc: RichDoc | null | undefined): boolean {
     }
     return content.every((node) => node.type === 'paragraph' && !nodeHasContent(node))
 }
+
+const TEXTBLOCK_TYPES = new Set(['paragraph', 'heading'])
+
+/**
+ * 把块级位置上的图片包进段落：题目编辑器里 image 是行内节点，
+ * 但旧数据存在 doc/listItem/tableCell 直接包含 image 的情况，原样加载后
+ * 任何插入都会抛 “Called contentMatchAt on a node with invalid content”。
+ * 每张图单独成段以保持原版式，图片的 align 转为段落 textAlign。
+ */
+export function normalizeRichDoc(doc: RichDoc): RichDoc {
+    if (!doc || doc.type !== 'doc' || !doc.content) {
+        return doc
+    }
+    let changed = false
+
+    const wrapImage = (image: RichNode): RichNode => {
+        const { align, ...attrs } = image.attrs ?? {}
+        const paragraph: RichNode = { type: 'paragraph', content: [{ ...image, attrs }] }
+        if (align === 'center' || align === 'right') {
+            paragraph.attrs = { textAlign: align }
+        }
+        return paragraph
+    }
+
+    const normalizeChildren = (children: RichNode[]): RichNode[] =>
+        children.map((child) => {
+            if (child.type === 'image') {
+                changed = true
+                return wrapImage(child)
+            }
+            if (child.content?.length && !TEXTBLOCK_TYPES.has(child.type)) {
+                return { ...child, content: normalizeChildren(child.content) }
+            }
+            return child
+        })
+
+    const content = normalizeChildren(doc.content)
+    return changed ? { ...doc, content } : doc
+}

@@ -26,7 +26,8 @@ import { createMathNodeView, requestMathAutofocus } from './mathFieldExtensions'
 import { createBlankNodeView } from './blankNodeView'
 import { MATH_EDITOR_KEY, type OpenMathEditorParams } from './mathEditorKey'
 import { BLANK_EDITOR_KEY, type OpenBlankEditorParams } from './blankEditorKey'
-import { isEmptyRichDoc } from './richDoc'
+import { isEmptyRichDoc, normalizeRichDoc } from './richDoc'
+import { insertImageAndContinue } from './insertImage'
 import type { RichDoc } from '@/types'
 
 const WORD_MATH_HTML_RE = /<\s*m:oMath|<\s*math[\s/>]/i
@@ -45,7 +46,7 @@ const { uploadImage } = useImageUpload()
 const imagePickerOpen = ref(false)
 
 function insertImage(attrs: UploadedImageAttrs) {
-    editor.value?.chain().focus().insertContent({ type: 'image', attrs }).run()
+    if (editor.value) insertImageAndContinue(editor.value, { ...attrs })
 }
 
 async function insertImageFile(file: File) {
@@ -226,7 +227,7 @@ function duplicateHandleNode() {
 }
 
 const editor = useEditor({
-    content: model.value ?? '',
+    content: normalizeRichDoc(model.value) ?? '',
     extensions: [
         ...getSchemaExtensions({
             mathNodeView: createMathNodeView(),
@@ -302,11 +303,12 @@ watch(model, (value) => {
     if (isEmptyRichDoc(value) && isEmptyRichDoc(current)) {
         return
     }
-    if (JSON.stringify(current) === JSON.stringify(value)) {
+    const next = normalizeRichDoc(value)
+    if (JSON.stringify(current) === JSON.stringify(next)) {
         return
     }
     // emitUpdate: false 防止触发 onUpdate 造成死循环
-    editor.value.commands.setContent(value ?? '', { emitUpdate: false })
+    editor.value.commands.setContent(next ?? '', { emitUpdate: false })
 })
 </script>
 
@@ -398,6 +400,12 @@ watch(model, (value) => {
     max-width: 100%;
     height: auto;
     border-radius: 0.375rem;
+}
+
+/* 行内图片的缩放容器：与只读渲染一致，和文字垂直居中对齐。 */
+:deep(.ProseMirror [data-resize-container][data-node='image']) {
+    vertical-align: middle;
+    max-width: 100%;
 }
 
 :deep(.ProseMirror .ProseMirror-selectednode) {

@@ -27,7 +27,10 @@ const html = computed(() => renderRichContentToHTML(props.content))
 </template>
 
 <style scoped>
+/* 图片是行内节点：覆盖 Tailwind preflight 的 display:block，才能与文字/其它图片同行。 */
 .rich-content :deep(img) {
+    display: inline-block;
+    vertical-align: middle;
     max-width: 100%;
     height: auto;
 }

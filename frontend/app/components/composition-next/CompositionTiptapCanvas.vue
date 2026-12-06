@@ -24,6 +24,7 @@ import RichEditorBlankPopover from '@/components/rich-editor/RichEditorBlankPopo
 import QuestionPicker from '@/components/composition/QuestionPicker.vue'
 import CompositionPicker from '@/components/composition/CompositionPicker.vue'
 import { useImageUpload, type UploadedImageAttrs } from '@/components/rich-editor/useImageUpload'
+import { insertImageAndContinue } from '@/components/rich-editor/insertImage'
 import MediaPickerDialog from '@/components/media/MediaPickerDialog.vue'
 import { provideMediaSubject } from '@/composables/useMedia'
 import { ResetFormatOnEnter } from '@/components/rich-editor/resetFormatExtension'
@@ -97,7 +98,7 @@ const { uploadImage } = useImageUpload()
 const imagePickerOpen = ref(false)
 
 function insertImage(attrs: UploadedImageAttrs) {
-  editor.value?.chain().focus().insertContent({ type: 'image', attrs }).run()
+  if (editor.value) insertImageAndContinue(editor.value, { ...attrs })
 }
 
 async function insertImageFile(file: File) {

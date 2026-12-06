@@ -48,6 +48,7 @@ function syncImageAlign(container: HTMLElement, align: unknown) {
  * 对齐通过设置外层 flex 容器（resize nodeView 的 dom）的 justify-content 实现——
  * wrapper 按图片内容宽度撑开，margin:auto 加在 img/wrapper 上都不生效。
  * 只读渲染（无 nodeView）走 renderHTML 的 data-align + CSS。
+ * 题目编辑器以行内方式使用（align 仅为兼容旧数据保留），组稿编辑器以块级方式使用。
  */
 export const ResizableImage = Image.extend({
     addAttributes() {
@@ -252,8 +253,9 @@ export function getSchemaExtensions(options: SchemaExtensionOptions = {}) {
         Superscript,
         Subscript,
         TextAlign.configure({ types: ['paragraph'] }),
+        // 行内图片：可与文字/其它图片同处一行，对齐走所在段落的 textAlign。
         ResizableImage.configure({
-            inline: false,
+            inline: true,
             resize: options.imageResizable
                 ? {
                     enabled: true,

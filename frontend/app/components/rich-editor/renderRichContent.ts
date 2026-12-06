@@ -2,7 +2,7 @@ import { generateHTML } from '@tiptap/core'
 import katex from 'katex'
 import type { RichDoc } from '@/types'
 import { getSchemaExtensions } from './schemaExtensions'
-import { isEmptyRichDoc } from './richDoc'
+import { isEmptyRichDoc, normalizeRichDoc } from './richDoc'
 
 /**
  * 只读展示场景（题目列表/预览等），把 RichDoc 对象转成静态 HTML，不创建编辑器实例。
@@ -15,7 +15,7 @@ export function renderRichContentToHTML(doc: RichDoc | null | undefined): string
 
     let html: string
     try {
-        html = generateHTML(doc, getSchemaExtensions())
+        html = generateHTML(normalizeRichDoc(doc)!, getSchemaExtensions())
     } catch (error) {
         console.error('renderRichContentToHTML failed:', error)
         return ''
