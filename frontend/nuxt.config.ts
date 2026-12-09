@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 
 const appName = 'QuestionBank'
@@ -50,7 +51,24 @@ export default defineNuxtConfig({
     ],
   },
 
-  modules: ['shadcn-nuxt', '@nuxtjs/i18n'],
+  modules: [
+    'shadcn-nuxt',
+    '@nuxtjs/i18n',
+    // 设计系统预览（docs/specs/ui-hig-refactor.md）：仅开发模式注册 /design/*，不进入正式构建。
+    (_options, nuxt) => {
+      if (!nuxt.options.dev) return
+      nuxt.hook('pages:extend', (pages) => {
+        for (const name of ['index', 'components', 'app', 'moments', 'settings']) {
+          pages.push({
+            name: `design-${name}`,
+            path: name === 'index' ? '/design' : `/design/${name}`,
+            file: fileURLToPath(new URL(`./design-preview/pages/${name}.vue`, import.meta.url)),
+            meta: { layout: false },
+          })
+        }
+      })
+    },
+  ],
 
   typescript: {
     tsConfig: {

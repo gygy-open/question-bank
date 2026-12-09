@@ -5,6 +5,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return
   }
 
+  // 设计系统预览：仅开发模式注册的静态演示页，不需要登录
+  if (to.path === '/design' || to.path.startsWith('/design/')) {
+    return
+  }
+
   // 首次安装向导：无需登录即可访问
   if (to.path === '/setup') {
     return

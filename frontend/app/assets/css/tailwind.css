@@ -2,6 +2,9 @@
 @plugin "@tailwindcss/typography";
 @import "tw-animate-css";
 
+/* 设计系统预览页（frontend/design-preview，仅开发模式注册路由）位于 Vite 根目录 app/ 之外，需显式加入扫描 */
+@source "../../../design-preview";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

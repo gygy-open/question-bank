@@ -1,0 +1,232 @@
+/*
+ * 设计系统预览（docs/specs/ui-hig-refactor.md）的候选 Token。
+ * 仅当页面中存在 .hig-root（即 /design/* 预览页）时生效，不影响现有界面。
+ */
+
+html:has(.hig-root) {
+  --background: #ffffff;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d1f;
+  --primary: #1b7076;
+  --primary-foreground: #ffffff;
+  --primary-hover: #145b60;
+  --primary-active: #10474b;
+  /* 表面四级：background / muted / elevated(secondary) / accented(accent) */
+  --secondary: #f2f2f4;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f5f5f7;
+  --muted-foreground: #6e6e73;
+  --accent: #e8e8ed;
+  --accent-foreground: #1d1d1f;
+  --destructive: #c61724;
+  /* 边框三级：分隔线 5% / 描边 8% / 强调与输入框 14% */
+  --border-muted: rgb(0 0 0 / 0.05);
+  --border: rgb(0 0 0 / 0.08);
+  --border-accented: rgb(0 0 0 / 0.14);
+  --input: var(--border-accented);
+  --ring: rgb(27 112 118 / 0.72);
+  --sidebar: #f5f5f7;
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-border: rgb(0 0 0 / 0.06);
+
+  /* 品牌色阶（霁青，基准 brand-600 = #1B7076） */
+  --brand-50: #eef8f8; --brand-100: #d7f0f1; --brand-200: #b2e0e2; --brand-300: #7ec8cc; --brand-400: #49acb2;
+  --brand-500: #1d7b81; --brand-600: #1b7076; --brand-700: #145b60; --brand-800: #10474b; --brand-900: #0c3437; --brand-950: #071f21;
+
+  /* 新增：品牌着色（仅用于文字/图标/细线；配白字的实心底一律用 --primary）、语义色及其浅底 */
+  --tint: #1b7076;
+  --tint-soft: rgb(27 112 118 / 0.11);
+  --tint-soft-foreground: #145b60;
+  --success: #18742a;
+  --success-soft: rgb(24 116 42 / 0.11);
+  --success-soft-foreground: #135d21;
+  --warning: #9e4700;
+  --warning-soft: rgb(158 71 0 / 0.11);
+  --warning-soft-foreground: #7d3700;
+  --info: #185adb;
+  --info-soft: rgb(24 90 219 / 0.11);
+  --info-soft-foreground: #1246ad;
+  --destructive-soft: rgb(198 23 36 / 0.10);
+  --destructive-soft-foreground: #9e111c;
+  --shadow-float: 0 8px 30px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+html.dark:has(.hig-root) {
+  --background: #1c1c1e;
+  --foreground: #f5f5f7;
+  --card: #2c2c2e;
+  --card-foreground: #f5f5f7;
+  --popover: #2c2c2e;
+  --popover-foreground: #f5f5f7;
+  --primary: #1d7b81;
+  --primary-foreground: #ffffff;
+  --primary-hover: #1a747a;
+  --primary-active: #17696f;
+  --secondary: #2c2c2e;
+  --secondary-foreground: #f5f5f7;
+  --muted: #232325;
+  --muted-foreground: #98989d;
+  /* #3A3A3C 仅作悬停底色，其上辅助文字对比度不足 4.5 */
+  --accent: #3a3a3c;
+  --accent-foreground: #f5f5f7;
+  --destructive: #ff6b63;
+  --border-muted: rgb(255 255 255 / 0.05);
+  --border: rgb(255 255 255 / 0.08);
+  --border-accented: rgb(255 255 255 / 0.14);
+  --input: var(--border-accented);
+  --ring: rgb(107 195 200 / 0.65);
+  --sidebar: #232325;
+  --sidebar-foreground: #f5f5f7;
+  --sidebar-border: rgb(255 255 255 / 0.06);
+
+  --tint: #6bc3c8;
+  --tint-soft: rgb(107 195 200 / 0.14);
+  --tint-soft-foreground: #8ed4d8;
+  --success: #34d058;
+  --success-soft: rgb(52 208 88 / 0.14);
+  --success-soft-foreground: #6be084;
+  --warning: #ffb340;
+  --warning-soft: rgb(255 179 64 / 0.14);
+  --warning-soft-foreground: #ffc870;
+  --info: #66a8ff;
+  --info-soft: rgb(102 168 255 / 0.14);
+  --info-soft-foreground: #91c0ff;
+  --destructive-soft: rgb(255 107 99 / 0.12);
+  --destructive-soft-foreground: #ff948e;
+  --shadow-float: 0 8px 30px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+html:has(.hig-root) body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 动效 Token：200–300ms ease-out */
+:root {
+  --duration-fast: 200ms;
+  --duration-base: 250ms;
+  --duration-slow: 300ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 字号阶梯 */
+/* 正文 14 / 1.55：舒展感来自行高与留白；最小 11px */
+.hig-large-title { font-size: 26px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+.hig-title { font-size: 20px; line-height: 1.3; font-weight: 600; letter-spacing: -0.005em; }
+.hig-headline { font-size: 15px; line-height: 1.4; font-weight: 600; }
+.hig-body { font-size: 14px; line-height: 1.55; }
+.hig-callout { font-size: 13px; line-height: 1.45; }
+.hig-footnote { font-size: 12px; line-height: 1.4; }
+.hig-caption { font-size: 11px; line-height: 1.3; font-weight: 500; }
+/* 阅读正文：题干、解析等含公式的长文本 */
+.hig-reading { font-size: 15px; line-height: 1.6; }
+/* 系统色仅用于图标底块（装饰，配合文字标签），不用于文字 */
+.hig-tile-blue { background: #007aff; } .hig-tile-green { background: #34c759; } .hig-tile-indigo { background: #5856d6; }
+.hig-tile-red { background: #ff3b30; } .hig-tile-purple { background: #af52de; } .hig-tile-orange { background: #ff9500; }
+.hig-tile-teal { background: #30b0c7; } .hig-tile-gray { background: #8e8e93; } .hig-tile-pink { background: #ff2d55; }
+.hig-tile-brand { background: var(--primary); }
+.hig-reading .katex { font-size: 1.05em; }
+/* 等宽：仅用于编号 */
+.hig-mono { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+/* 主按钮使用实色悬停/按下阶梯，而非 /90 透明度 */
+.hig-root [data-slot="button"].bg-primary:hover { background: var(--primary-hover); }
+.hig-root [data-slot="button"].bg-primary:active { background: var(--primary-active); }
+
+/* 半透明材质 */
+.hig-material {
+  background: color-mix(in srgb, var(--background) 72%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+.hig-material-sidebar {
+  background: color-mix(in srgb, var(--sidebar) 82%, transparent);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+}
+@media (prefers-contrast: more) {
+  .hig-material, .hig-material-sidebar { background: var(--background); backdrop-filter: none; }
+}
+
+/* 内嵌分组列表（Inset Grouped） */
+.hig-group {
+  border-radius: 12px;
+  /* 分组卡片用 1px 描边而非阴影 */
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+.hig-group > * + * { box-shadow: inset 0 1px 0 var(--border-muted); }
+.hig-row { display: flex; min-height: 44px; align-items: center; gap: 12px; padding: 10px 14px; }
+.hig-group-label { padding: 0 14px 6px; font-size: 12px; line-height: 1.4; font-weight: 500; color: var(--muted-foreground); }
+.hig-group-footer { padding: 6px 14px 0; font-size: 12px; line-height: 1.45; color: var(--muted-foreground); }
+
+/* 侧栏：圆形彩色图标、32px 行高、分组间距 20px */
+.hig-nav-section + .hig-nav-section { margin-top: 20px; }
+.hig-nav-label { padding: 0 10px 4px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--muted-foreground); }
+.hig-nav-item { display: flex; height: 32px; width: 100%; align-items: center; gap: 10px; border-radius: 8px; padding: 0 10px; font-size: 14px; }
+.hig-nav-item + .hig-nav-item { margin-top: 2px; }
+/* 侧栏选中：不透明浅色品牌底 + 品牌深色文字（半透明叠在灰色侧栏上会发灰） */
+.hig-nav-item.is-active { background: var(--selection); color: var(--tint-soft-foreground); font-weight: 500; }
+html:has(.hig-root) { --selection: color-mix(in oklab, var(--tint) 13%, #ffffff); }
+html.dark:has(.hig-root) { --selection: color-mix(in oklab, var(--tint) 20%, #1c1c1e); }
+.hig-icon-tile { display: inline-flex; width: 22px; height: 22px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; color: #fff; }
+.hig-icon-tile svg { width: 13px; height: 13px; stroke-width: 2.2; }
+
+/* 情绪时刻：轻量庆祝 */
+.hig-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.hig-confetti i {
+  position: absolute; top: -10px; width: 7px; height: 11px; border-radius: 2px; opacity: 0;
+  animation: hig-confetti-fall 1.6s cubic-bezier(.2,.6,.4,1) forwards;
+}
+@keyframes hig-confetti-fall {
+  0% { transform: translateY(0) rotate(0); opacity: 1; }
+  100% { transform: translateY(220px) rotate(540deg); opacity: 0; }
+}
+.hig-pop { animation: hig-pop .45s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes hig-pop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.hig-rise { animation: hig-rise var(--duration-base) var(--ease-out) both; }
+@keyframes hig-rise { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* 减少动效：系统设置或预览页开关 */
+/* 用 0.01ms 而非 none：animationend / transitionend 仍会触发，依赖它们的弹层卸载逻辑不会卡住 */
+@media (prefers-reduced-motion: reduce) {
+  .hig-root *, .hig-root *::before, .hig-root *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+html:has(.hig-reduce-motion) *, html:has(.hig-reduce-motion) *::before, html:has(.hig-reduce-motion) *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
+}
+html:has(.hig-reduce-motion) .hig-confetti { display: none; }
+
+/* 详情/检查器自右侧推入 */
+.hig-push-enter-active, .hig-push-leave-active { transition: transform var(--duration-base) var(--ease-out), opacity var(--duration-base) var(--ease-out); }
+.hig-push-enter-from, .hig-push-leave-to { transform: translateX(24px); opacity: 0; }
+
+/* 所有可点击元素显示手形光标 */
+.hig-root :is(a, summary, select, label[for], [type="button"], [type="submit"], [type="reset"]):not(:disabled) { cursor: pointer; }
+
+/* 主色候选「清透」#007C84（OKLCH 色相 200，已到 sRGB 色域边界的最高饱和度）；由预览页顶部开关切换 */
+html:has(.hig-root.hig-primary-clear) {
+  --primary: #007c84;
+  --primary-hover: #00656b;
+  --primary-active: #005257;
+  --tint: #007c84;
+  --tint-soft: rgb(0 124 132 / 0.10);
+  --tint-soft-foreground: #006166;
+  --ring: rgb(0 124 132 / 0.72);
+}
+html.dark:has(.hig-root.hig-primary-clear) {
+  --primary: #007c84;
+  --primary-hover: #007177;
+  --primary-active: #00656b;
+  --tint: #44d6d6;
+  --tint-soft: rgb(68 214 214 / 0.16);
+  --tint-soft-foreground: #85e4e3;
+  --ring: rgb(68 214 214 / 0.6);
+}
