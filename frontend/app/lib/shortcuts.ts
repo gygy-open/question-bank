@@ -31,3 +31,10 @@ export function isRichEditable(target: EventTarget | null): boolean {
 export function shortcutAllowedIn(action: ShortcutAction, target: EventTarget | null): boolean {
   return action === 'settings' || !isRichEditable(target)
 }
+
+/** List keys (Space, arrows…) apply only when nothing else has focus or a list row itself is focused. */
+export function isListKeyTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  if (!el || el === document.body || el === document.documentElement) return true
+  return !!el.matches?.('[data-list-row]')
+}

@@ -9,6 +9,9 @@ import { Spinner } from '@/components/ui/spinner'
 import KnowledgePointSelector from '~/components/KnowledgePointSelector.vue'
 import TagFilter from '~/components/TagFilter.vue'
 import StatusGlyph from '~/components/StatusGlyph.vue'
+import QuestionSummary from '~/components/QuestionSummary.vue'
+import QuestionDetails from '~/components/QuestionDetails.vue'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getApiErrorDetail } from '@/lib/apiErrors'
 import { questionStatusKind } from '@/lib/status'
 import type { KnowledgePoint, Question, Tag, TagCategory } from '~/types'
@@ -27,6 +30,8 @@ const emit = defineEmits<{ updated: [question: Question] }>()
 const { t } = useI18n()
 const { $api } = useNuxtApp()
 const saving = ref(false)
+// Kept across focused questions so browsing with the arrow keys stays on the same tab.
+const tab = ref<'properties' | 'content'>('properties')
 const sourceDraft = ref(props.question.source ?? '')
 watch(() => props.question.id, () => { sourceDraft.value = props.question.source ?? '' })
 
@@ -94,46 +99,59 @@ const copyId = async () => {
       <Spinner v-if="saving" class="size-4 text-muted-foreground" :aria-label="t('common.saving')" />
     </div>
 
-    <div class="space-y-1.5">
-      <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.difficulty') }}</div>
-      <ToggleGroup v-model="difficulty" type="single" variant="outline" size="sm" :disabled="!canEdit">
-        <ToggleGroupItem v-for="n in 5" :key="n" :value="String(n)" class="w-9 tabular-nums">{{ n }}</ToggleGroupItem>
-      </ToggleGroup>
-    </div>
+    <Tabs v-model="tab">
+      <TabsList class="w-full">
+        <TabsTrigger value="properties" class="flex-1">{{ t('questions.inspector.properties') }}</TabsTrigger>
+        <TabsTrigger value="content" class="flex-1">{{ t('questions.inspector.content') }}</TabsTrigger>
+      </TabsList>
+    </Tabs>
 
-    <div class="space-y-1.5">
-      <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.status') }}</div>
-      <Select v-model="status" :disabled="!canEdit">
-        <SelectTrigger size="sm" class="w-full"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem v-for="s in ['draft', 'pending', 'published', 'archived']" :key="s" :value="s">{{ t(`questions.statuses.${s}`) }}</SelectItem>
-        </SelectContent>
-      </Select>
-    </div>
+    <template v-if="tab === 'content'">
+      <QuestionSummary :item="question" />
+      <QuestionDetails :item="question" class="border-t border-border-muted pt-4" />
+    </template>
+    <template v-else>
+      <div class="space-y-1.5">
+        <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.difficulty') }}</div>
+        <ToggleGroup v-model="difficulty" type="single" variant="outline" size="sm" :disabled="!canEdit">
+          <ToggleGroupItem v-for="n in 5" :key="n" :value="String(n)" class="w-9 tabular-nums">{{ n }}</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
 
-    <div class="space-y-1.5">
-      <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.knowledgePoint') }}</div>
-      <KnowledgePointSelector v-model="knowledgePointIds" :knowledge-points="knowledgePoints" :disabled="!canEdit" />
-    </div>
+      <div class="space-y-1.5">
+        <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.status') }}</div>
+        <Select v-model="status" :disabled="!canEdit">
+          <SelectTrigger size="sm" class="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="s in ['draft', 'pending', 'published', 'archived']" :key="s" :value="s">{{ t(`questions.statuses.${s}`) }}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
 
-    <div class="space-y-1.5">
-      <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.tags') }}</div>
-      <TagFilter v-model="tagIds" :tags="tags" :categories="tagCategories" />
-    </div>
+      <div class="space-y-1.5">
+        <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.knowledgePoint') }}</div>
+        <KnowledgePointSelector v-model="knowledgePointIds" :knowledge-points="knowledgePoints" :disabled="!canEdit" />
+      </div>
 
-    <div class="space-y-1.5">
-      <label :for="`inspector-source-${question.id}`" class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.source') }}</label>
-      <Input
-        :id="`inspector-source-${question.id}`"
-        v-model="sourceDraft"
-        :disabled="!canEdit"
-        :placeholder="t('questionEditor.sourcePlaceholder')"
-        @blur="commitSource"
-        @keydown.enter="commitSource"
-      />
-    </div>
+      <div class="space-y-1.5">
+        <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.tags') }}</div>
+        <TagFilter v-model="tagIds" :tags="tags" :categories="tagCategories" />
+      </div>
 
-    <p v-if="!canEdit" class="text-footnote text-muted-foreground">{{ t('questions.inspector.readOnly') }}</p>
+      <div class="space-y-1.5">
+        <label :for="`inspector-source-${question.id}`" class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.source') }}</label>
+        <Input
+          :id="`inspector-source-${question.id}`"
+          v-model="sourceDraft"
+          :disabled="!canEdit"
+          :placeholder="t('questionEditor.sourcePlaceholder')"
+          @blur="commitSource"
+          @keydown.enter="commitSource"
+        />
+      </div>
+
+      <p v-if="!canEdit" class="text-footnote text-muted-foreground">{{ t('questions.inspector.readOnly') }}</p>
+    </template>
 
     <Button shape="rect" variant="outline" class="w-full" as-child>
       <NuxtLink :to="`/questions/${question.id}`"><FilePenLine class="size-4" />{{ t('questions.inspector.fullEdit') }}</NuxtLink>
