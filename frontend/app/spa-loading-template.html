@@ -1,182 +1,71 @@
 <!--
-  设计灵感：数学之美 - 斐波那契螺旋 (Fibonacci Spiral)
-  
-  这个加载动画基于自然界中的叶序模式（如向日葵、松果）。
-  它使用黄金角（约 137.5 度）呈螺旋状分布点阵。
-  
-  数学公式：
-  - 角度 (Angle) = n * 137.508 度
-  - 半径 (Radius) = c * sqrt(n)
-  
-  动画利用相位延迟的脉冲创造出一种有机的“呼吸”效果，
-  象征着数学增长中有序而充满活力的本质。
+  启动加载页：存在时间很短，不承载品牌表达（HIG Branding）。
+  背景与应用一致（浅色 #FFFFFF / 深色 #1C1C1E，跟随系统配色），居中 logo 与轻量加载指示。
 -->
-<div class="spa-loading-container">
-  <div class="math-loader">
-    <div class="dot" style="--x: 0.00px; --y: 0.00px; --d: -0.00s"></div>
-    <div class="dot" style="--x: -2.95px; --y: 2.70px; --d: -0.05s"></div>
-    <div class="dot" style="--x: 0.49px; --y: -5.64px; --d: -0.10s"></div>
-    <div class="dot" style="--x: 4.22px; --y: 5.50px; --d: -0.15s"></div>
-    <div class="dot" style="--x: -7.88px; --y: -1.39px; --d: -0.20s"></div>
-    <div class="dot" style="--x: 7.55px; --y: -4.80px; --d: -0.25s"></div>
-    <div class="dot" style="--x: -2.54px; --y: 9.46px; --d: -0.30s"></div>
-    <div class="dot" style="--x: -4.88px; --y: -9.39px; --d: -0.35s"></div>
-    <div class="dot" style="--x: 10.63px; --y: 3.88px; --d: -0.40s"></div>
-    <div class="dot" style="--x: -11.09px; --y: 4.58px; --d: -0.45s"></div>
-    <div class="dot" style="--x: 5.36px; --y: -11.46px; --d: -0.50s"></div>
-    <div class="dot" style="--x: 3.97px; --y: 12.66px; --d: -0.55s"></div>
-    <div class="dot" style="--x: -11.99px; --y: -6.95px; --d: -0.60s"></div>
-    <div class="dot" style="--x: 14.09px; --y: -3.10px; --d: -0.65s"></div>
-    <div class="dot" style="--x: -8.61px; --y: 12.24px; --d: -0.70s"></div>
-    <div class="dot" style="--x: -1.99px; --y: -15.36px; --d: -0.75s"></div>
-    <div class="dot" style="--x: 12.23px; --y: 10.31px; --d: -0.80s"></div>
-    <div class="dot" style="--x: -16.48px; --y: 0.68px; --d: -0.85s"></div>
-    <div class="dot" style="--x: 12.03px; --y: -11.97px; --d: -0.90s"></div>
-    <div class="dot" style="--x: -0.81px; --y: 17.42px; --d: -0.95s"></div>
-    <div class="dot" style="--x: -11.46px; --y: -13.74px; --d: -1.00s"></div>
-    <div class="dot" style="--x: 18.17px; --y: 2.45px; --d: -1.05s"></div>
-    <div class="dot" style="--x: -15.40px; --y: 10.71px; --d: -1.10s"></div>
-    <div class="dot" style="--x: 4.21px; --y: -18.72px; --d: -1.15s"></div>
-    <div class="dot" style="--x: 9.74px; --y: 17.00px; --d: -1.20s"></div>
-    <div class="dot" style="--x: -19.05px; --y: -6.08px; --d: -1.25s"></div>
-    <div class="dot" style="--x: 18.52px; --y: -8.55px; --d: -1.30s"></div>
-    <div class="dot" style="--x: -8.03px; --y: 19.17px; --d: -1.35s"></div>
-    <div class="dot" style="--x: -7.16px; --y: -19.92px; --d: -1.40s"></div>
-    <div class="dot" style="--x: 19.07px; --y: 10.02px; --d: -1.45s"></div>
-    <div class="dot" style="--x: -21.19px; --y: 5.58px; --d: -1.50s"></div>
-    <div class="dot" style="--x: 12.05px; --y: -18.73px; --d: -1.55s"></div>
-    <div class="dot" style="--x: 3.83px; --y: 22.30px; --d: -1.60s"></div>
-    <div class="dot" style="--x: -18.17px; --y: -14.07px; --d: -1.65s"></div>
-    <div class="dot" style="--x: 23.24px; --y: -1.92px; --d: -1.70s"></div>
-    <div class="dot" style="--x: -16.07px; --y: 17.37px; --d: -1.75s"></div>
-    <div class="dot" style="--x: 0.12px; --y: -24.00px; --d: -1.80s"></div>
-    <div class="dot" style="--x: 16.34px; --y: 18.02px; --d: -1.85s"></div>
-    <div class="dot" style="--x: -24.55px; --y: -2.28px; --d: -1.90s"></div>
-    <div class="dot" style="--x: 19.90px; --y: -15.10px; --d: -1.95s"></div>
-    <div class="dot" style="--x: -4.53px; --y: 24.89px; --d: -2.00s"></div>
-    <div class="dot" style="--x: -13.64px; --y: -21.68px; --d: -2.05s"></div>
-    <div class="dot" style="--x: 25.00px; --y: 6.86px; --d: -2.10s"></div>
-    <div class="dot" style="--x: -23.34px; --y: 11.97px; --d: -2.15s"></div>
-    <div class="dot" style="--x: 9.23px; --y: -24.88px; --d: -2.20s"></div>
-    <div class="dot" style="--x: 10.11px; --y: 24.85px; --d: -2.25s"></div>
-    <div class="dot" style="--x: -24.51px; --y: -11.62px; --d: -2.30s"></div>
-    <div class="dot" style="--x: 26.21px; --y: -8.07px; --d: -2.35s"></div>
-    <div class="dot" style="--x: -14.02px; --y: 23.91px; --d: -2.40s"></div>
-    <div class="dot" style="--x: -5.87px; --y: -27.38px; --d: -2.45s"></div>
-    <div class="dot" style="--x: 23.06px; --y: 16.38px; --d: -2.50s"></div>
-    <div class="dot" style="--x: -28.35px; --y: 3.53px; --d: -2.55s"></div>
-    <div class="dot" style="--x: 18.70px; --y: -21.96px; --d: -2.60s"></div>
-    <div class="dot" style="--x: 1.05px; --y: 29.10px; --d: -2.65s"></div>
-    <div class="dot" style="--x: -20.63px; --y: -20.94px; --d: -2.70s"></div>
-    <div class="dot" style="--x: 29.63px; --y: 1.52px; --d: -2.75s"></div>
-    <div class="dot" style="--x: -23.08px; --y: 19.06px; --d: -2.80s"></div>
-    <div class="dot" style="--x: 4.18px; --y: -29.91px; --d: -2.85s"></div>
-    <div class="dot" style="--x: 17.27px; --y: 25.09px; --d: -2.90s"></div>
-    <div class="dot" style="--x: -29.94px; --y: -6.90px; --d: -2.95s"></div>
-    <div class="dot" style="--x: 26.96px; --y: -15.27px; --d: -3.00s"></div>
-    <div class="dot" style="--x: -9.65px; --y: 29.71px; --d: -3.05s"></div>
-    <div class="dot" style="--x: -13.06px; --y: -28.66px; --d: -3.10s"></div>
-    <div class="dot" style="--x: 29.22px; --y: 12.41px; --d: -3.15s"></div>
-    <div class="dot" style="--x: -30.17px; --y: 10.68px; --d: -3.20s"></div>
-    <div class="dot" style="--x: 15.15px; --y: -28.47px; --d: -3.25s"></div>
-    <div class="dot" style="--x: 8.12px; --y: 31.47px; --d: -3.30s"></div>
-    <div class="dot" style="--x: -27.45px; --y: -17.85px; --d: -3.35s"></div>
-    <div class="dot" style="--x: 32.54px; --y: -5.42px; --d: -3.40s"></div>
-    <div class="dot" style="--x: -20.48px; --y: 26.16px; --d: -3.45s"></div>
-    <div class="dot" style="--x: -2.59px; --y: -33.37px; --d: -3.50s"></div>
-    <div class="dot" style="--x: 24.62px; --y: 23.02px; --d: -3.55s"></div>
-    <div class="dot" style="--x: -33.94px; --y: -0.34px; --d: -3.60s"></div>
-    <div class="dot" style="--x: 25.43px; --y: -22.83px; --d: -3.65s"></div>
-    <div class="dot" style="--x: -3.35px; --y: 34.25px; --d: -3.70s"></div>
-    <div class="dot" style="--x: -20.80px; --y: -27.70px; --d: -3.75s"></div>
-    <div class="dot" style="--x: 34.28px; --y: 6.42px; --d: -3.80s"></div>
-    <div class="dot" style="--x: -29.80px; --y: 18.54px; --d: -3.85s"></div>
-    <div class="dot" style="--x: 9.51px; --y: -34.02px; --d: -3.90s"></div>
-    <div class="dot" style="--x: 16.07px; --y: 31.71px; --d: -3.95s"></div>
-  </div>
-  <div class="loading-text">Loading...</div>
+<div class="spa-loading-container" role="status" aria-label="Loading">
+  <svg class="spa-loading-logo" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+    <path d="M78 35C72 26 62 20 50 20C33.4315 20 20 33.4315 20 50C20 66.5685 33.4315 80 50 80C60.5 80 69.5 74 74.5 65" opacity="0.3" />
+    <path d="M38 52L52 66L82 30" />
+  </svg>
+  <div class="spa-loading-bar"><span></span></div>
 </div>
 
 <style>
   .spa-loading-container {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    /* 1. 稍微提亮基础色，从 060e0c 改为带有更多绿意的墨深灰 */
-    background: #0f1c18; 
-    /* 2. 大幅提亮中心环境光：透明度从 0.15 提升到 0.4，范围扩大到 70% */
-    background-image: radial-gradient(circle at 50% 50%, rgba(47, 122, 107, 0.4) 0%, transparent 70%);
+    inset: 0;
+    z-index: 9999;
     display: flex;
     flex-direction: column;
-    justify-content: center;
     align-items: center;
-    z-index: 9999;
-    /* 切回克制的无衬线体 */
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    justify-content: center;
+    gap: 28px;
+    background: #ffffff;
   }
 
-  .math-loader {
+  .spa-loading-logo {
+    width: 64px;
+    height: 64px;
+  }
+
+  .spa-loading-logo path {
+    stroke: #007c84;
+    stroke-width: 10;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .spa-loading-bar {
     position: relative;
-    width: 200px;
-    height: 200px;
-    /* 极其缓慢的自转，减少眩晕，保持静谧 */
-    animation: rotate 90s linear infinite;
+    width: 96px;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 0.08);
   }
 
-  .dot {
+  .spa-loading-bar span {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 4px;
-    height: 4px;
-    /* 3. 增强点阵亮度：使用纯粹的冰玉白，让发光体更扎实 */
-    background: rgba(240, 255, 250, 0.95);
-    border-radius: 50%;
-    /* Scale up the coordinates by 2.5 */
-    transform: translate(calc(var(--x) * 2.5), calc(var(--y) * 2.5));
-    opacity: 0;
-    /* 拉长呼吸周期，让波纹有如同水母般的优雅舒展 */
-    animation: ethereal-pulse 4s ease-in-out infinite;
-    animation-delay: var(--d);
+    inset: 0 auto 0 0;
+    width: 40%;
+    border-radius: inherit;
+    background: #007c84;
+    animation: spa-loading-slide 1.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   }
 
-  /* 丝滑的呼吸光晕与缩放 */
-  @keyframes ethereal-pulse {
-    0%, 100% { 
-      /* 4. 提升起始亮度：从 0.05 提到了 0.2，避免暗场里完全消失 */
-      opacity: 0.2; 
-      transform: translate(calc(var(--x) * 2.5), calc(var(--y) * 2.5)) scale(0.6); 
-    }
-    50% { 
-      opacity: 1; 
-      /* 5. 增强呼吸膨胀幅度和发光强度 */
-      transform: translate(calc(var(--x) * 2.5), calc(var(--y) * 2.5)) scale(1.3); 
-      /* 使用大范围的极亮主题色阴影，营造“光柱”感 */
-      box-shadow: 0 0 16px rgba(47, 122, 107, 1), 0 0 8px rgba(255, 255, 255, 0.4);
-    }
+  @keyframes spa-loading-slide {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
   }
 
-  @keyframes rotate {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
+  @media (prefers-color-scheme: dark) {
+    .spa-loading-container { background: #1c1c1e; }
+    .spa-loading-logo path { stroke: #44d6d6; }
+    .spa-loading-bar { background: rgb(255 255 255 / 0.08); }
+    .spa-loading-bar span { background: #44d6d6; }
   }
 
-  .loading-text {
-    margin-top: 3.5rem;
-    font-size: 0.75rem;
-    font-weight: 500;
-    /* 字距拉开，字体缩放适中，营造空旷的排版高级感 */
-    letter-spacing: 0.35em;
-    text-transform: uppercase;
-    /* 6. 提亮文字：更容易阅读，但颜色依然带有一点松石绿的灰度 */
-    color: rgba(200, 225, 218, 0.9); 
-    animation: gentle-fade 3s ease-in-out infinite;
-  }
-
-  @keyframes gentle-fade {
-    0%, 100% { opacity: 0.6; }
-    50% { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    .spa-loading-bar span { animation: none; left: 30%; }
   }
 </style>
