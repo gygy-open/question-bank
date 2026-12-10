@@ -96,7 +96,7 @@
 ### UI Design Rules
 Full rationale and component list: `docs/development/ui-guidelines.md` — read it before adding or reshaping a page.
 - **Templates**: every page is one of A Collection (toolbar → filters → list → `SelectionBar` → optional `Inspector`), B Split view (list/tree + detail), C Document (full-width canvas, `definePageMeta({ documentLayout: true })` collapses the sidebar, at most one primary action), D Focus (`empty` layout). Don't invent layouts.
-- **Toolbar**: start every page with `PageHeader` (`title`, `breadcrumbs`, `#actions`, `#leading`); at most one default-variant (primary) button per toolbar.
+- **Toolbar**: start every page with `PageHeader` (`title`, `breadcrumbs`, `#actions`, `#leading`); at most one default-variant (primary) button per toolbar; when "New" has several kinds use a split button (`ButtonGroup`: main part = most common kind, ▾ = the rest).
 - **Navigation**: destinations live only in `lib/appNav.ts`; no in-page tabs to sibling pages. The current subject is shown only by the global selector — never repeat the subject name or add subject tabs in pages.
 - **Right pane**: the Inspector and the AI panel are mutually exclusive (`useRightPane`). Quick property edits go in an `<Inspector>` and save immediately; rich-text editing uses a full page, not a large dialog (questions: one `QuestionEditor` — `/questions/new`, `/questions/[id]`, embedded in import review). No dialog inside a dialog (confirmations excepted).
 - **Filtering**: frequent filters as `SearchField` + `FilterPill`, the rest in a Filter popover, active ones as `FilterBar` chips; keep filter state in the URL.

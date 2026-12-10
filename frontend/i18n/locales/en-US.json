@@ -604,6 +604,7 @@
     },
     "list": {
       "create": "Create Question",
+      "createMore": "Choose Type to Create",
       "createSingle": "Single Question",
       "createSingleDesc": "A standalone question.",
       "createMaterial": "Material Question",
