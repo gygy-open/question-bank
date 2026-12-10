@@ -2662,8 +2662,11 @@
   },
   "questionEditor": {
     "createTitle": "New Question",
+    "derivedTitle": "New Derived Question",
+    "derivedHint": "Once saved, this becomes a derived question of the source question. View it in \"Question Derivation\".",
     "editTitle": "Edit Question",
     "importTitle": "Edit Imported Question",
+    "backToReview": "Back to Review",
     "update": "Update",
     "discardConfirm": "This question has unsaved changes that will be discarded. Continue?",
     "joinStimulusHint": "Add this question to an existing material question, or create a new one.",

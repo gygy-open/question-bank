@@ -3,7 +3,7 @@ import { IMPORT_TOOLBAR_ACTIONS_ID } from '@/lib/importTasks'
 import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorCodeMessage, getApiErrorDetail } from '@/lib/apiErrors'
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { FileText, AlertCircle, Save, ChevronDown, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -25,7 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import QuestionListItem from '@/components/QuestionListItem.vue'
 import QuestionGroupReview from '@/components/import/QuestionGroupReview.vue'
 import ImportDuplicateNotice from '@/components/dedup/ImportDuplicateNotice.vue'
-import QuestionEditDialog from '@/components/QuestionEditDialog.vue'
+import QuestionEditor from '@/components/QuestionEditor.vue'
 import type { DuplicateCandidate, IntraBatchDuplicate } from '@/lib/questionDedup'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
@@ -412,8 +412,17 @@ const duplicateItem = (index: number) => {
   }
 }
 
+// The editor takes over the review pane in place; the list stays mounted (v-show) so its state survives.
+const reviewRoot = ref<HTMLElement | null>(null)
 const editItem = (uid: string) => {
   editingItemId.value = uid
+  nextTick(() => reviewRoot.value?.scrollIntoView({ block: 'start' }))
+}
+
+const closeEditor = () => {
+  const uid = editingItemId.value
+  editingItemId.value = null
+  nextTick(() => (uid ? document.querySelector(`[data-review-uid="${CSS.escape(uid)}"]`) : null)?.scrollIntoView({ block: 'center' }))
 }
 
 const handleEditSuccess = (updatedQuestion: ImportDraft) => {
@@ -421,10 +430,10 @@ const handleEditSuccess = (updatedQuestion: ImportDraft) => {
     const index = importList.value.findIndex(i => i.uid === editingItemId.value)
     if (index !== -1) importList.value[index] = updatedQuestion
   }
-  editingItemId.value = null
+  closeEditor()
 }
 
-const getEditingItem = () => importList.value.find(item => item.uid === editingItemId.value)
+const editingItem = computed(() => importList.value.find(item => item.uid === editingItemId.value) ?? null)
 
 const duplicateCompositionLink = computed(() => {
   const dup = duplicateOf.value
@@ -445,7 +454,18 @@ const duplicateCompositionLink = computed(() => {
     <AlertDescription>{{ t('apiErrors.import_task.result_unavailable') }}</AlertDescription>
   </Alert>
 
-  <div v-else-if="step === 'review'" class="space-y-4">
+  <div v-if="step === 'review' && editingItem" ref="reviewRoot" class="scroll-mt-14">
+    <QuestionEditor
+      :question="editingItem"
+      :knowledge-points="knowledgePoints ?? []"
+      :subjects="subjects ?? []"
+      :auto-fill-subject-id="subjectId"
+      mode="import"
+      @close="closeEditor"
+      @save="handleEditSuccess"
+    />
+  </div>
+  <div v-if="step === 'review'" v-show="!editingItem" class="space-y-4">
     <!-- 文件级重复提示：只提示，不阻塞 -->
     <Alert v-if="duplicateOf">
       <AlertCircle class="h-4 w-4" />
@@ -494,6 +514,7 @@ const duplicateCompositionLink = computed(() => {
       />
       <QuestionListItem
         v-if="entry.kind === 'question'"
+        :data-review-uid="entry.question.uid"
         :item="entry.question"
         :index="entry.index"
         :all-knowledge-points="knowledgePoints"
@@ -515,19 +536,8 @@ const duplicateCompositionLink = computed(() => {
       />
     </template>
 
-    <QuestionEditDialog
-      :open="!!editingItemId"
-      :question="getEditingItem()"
-      :knowledge-points="knowledgePoints"
-      :subjects="subjects"
-      :auto-fill-subject-id="subjectId"
-      mode="import"
-      @update:open="(v) => !v && (editingItemId = null)"
-      @save="handleEditSuccess"
-    />
-
     <Teleport defer :to="`#${IMPORT_TOOLBAR_ACTIONS_ID}`">
-      <Button size="sm" :disabled="isImporting || selectedCount === 0 || structureErrors.length > 0" @click="handleImport()">
+      <Button v-if="!editingItem" size="sm" :disabled="isImporting || selectedCount === 0 || structureErrors.length > 0" @click="handleImport()">
         <Spinner v-if="isImporting" class="size-4" />
         <Save v-else class="size-4" />
         {{ t('importSmart.review.confirmImport', { count: selectedCount }) }}

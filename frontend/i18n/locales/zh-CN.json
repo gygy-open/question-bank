@@ -2662,8 +2662,11 @@
   },
   "questionEditor": {
     "createTitle": "新增题目",
+    "derivedTitle": "新增派生题",
+    "derivedHint": "保存后会作为来源题的派生题，可在「题目派生关系」中查看",
     "editTitle": "编辑题目",
     "importTitle": "编辑导入题目",
+    "backToReview": "返回审阅",
     "update": "更新",
     "discardConfirm": "本题有未保存的修改，继续将丢弃这些修改。确定继续吗？",
     "joinStimulusHint": "把本题加入已有材料题，或新建一道材料题",

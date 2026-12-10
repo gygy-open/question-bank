@@ -10,11 +10,6 @@ import type {
   Subject,
   QuestionType,
 } from '@/types'
-import {
-  Dialog,
-  DialogScrollContent,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
@@ -47,7 +42,8 @@ import QuestionDraftEditor from './QuestionDraftEditor.vue'
 import StimulusTargetPickerDialog from './stimuli/StimulusTargetPickerDialog.vue'
 import DuplicateHint from './dedup/DuplicateHint.vue'
 import DuplicateConfirmDialog from './dedup/DuplicateConfirmDialog.vue'
-import { createReusableTemplate, useDebounceFn } from '@vueuse/core'
+import PageHeader from './PageHeader.vue'
+import { useDebounceFn } from '@vueuse/core'
 import { ArrowLeft } from '@lucide/vue'
 import { type DuplicateCandidate, duplicateCandidatesFromError } from '@/lib/questionDedup'
 import AnswerDisplay from './AnswerDisplay.vue'
@@ -63,32 +59,27 @@ import {
   validateQuestionDraft,
 } from '@/lib/questionModel'
 
+// Single question editor. `create`/`edit` render as a full page (document template) with the
+// unified toolbar; `import` is embedded in the import review pane and only hands the draft back.
 interface Props {
-  open: boolean
   question?: ImportDraft | Question | Partial<Question> | null
   knowledgePoints?: KnowledgePoint[]
   subjects?: Subject[]
   mode?: 'import' | 'create' | 'edit'
   autoFillSubjectId?: number | null
   derivedFromQuestionId?: number | null
-  /** Render as a page (no dialog chrome); the parent keeps `open` true and handles close. */
-  inline?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   mode: 'create',
   autoFillSubjectId: null,
   derivedFromQuestionId: null,
-  inline: false,
 })
 
-// The editor body is shared between dialog mode and the full-page editor.
-const [DefineEditorBody, EditorBody] = createReusableTemplate()
-
 const emit = defineEmits<{
-  (e: 'update:open', value: boolean): void
   (e: 'success', data: Question): void
   (e: 'save', question: ImportDraft): void
+  (e: 'close'): void
 }>()
 
 const { t } = useI18n()
@@ -175,15 +166,27 @@ const initState = () => {
   }
 }
 
-watch(() => props.question, initState, { immediate: true })
-watch(() => props.open, (isOpen) => { if (isOpen) initState() })
-watch(() => props.mode, initState)
-
 const initialDraft = ref('')
-watch(() => props.question, () => { initialDraft.value = JSON.stringify(draft.value) }, { immediate: true })
-watch(() => props.open, (isOpen) => { if (isOpen) initialDraft.value = JSON.stringify(draft.value) })
+const reset = () => {
+  initState()
+  initialDraft.value = JSON.stringify(draft.value)
+}
+watch(() => [props.question, props.mode], reset, { immediate: true })
 
-const title = computed(() => (props.mode === 'edit' ? t('questionEditor.editTitle') : t('questionEditor.createTitle')))
+const dirty = computed(() => !!draft.value && JSON.stringify(draft.value) !== initialDraft.value)
+const confirmDiscard = async () => !dirty.value
+  || await confirmAction({ title: t('questionEditor.discardConfirm'), confirmLabel: t('confirm.discard'), destructive: true })
+
+// Guard navigation away (including switching import tasks); skipped once the user confirmed or saved.
+let leaving = false
+const guardLeave = async () => leaving || await confirmDiscard()
+onBeforeRouteLeave(guardLeave)
+onBeforeRouteUpdate(guardLeave)
+
+const title = computed(() => {
+  if (props.mode === 'edit') return t('questionEditor.editTitle')
+  return props.derivedFromQuestionId ? t('questionEditor.derivedTitle') : t('questionEditor.createTitle')
+})
 
 const canConvertToStimulus = computed(() => {
   const question = props.question as Partial<Question> | null | undefined
@@ -191,10 +194,9 @@ const canConvertToStimulus = computed(() => {
 })
 const stimulusPickerOpen = ref(false)
 const joinStimulus = async (stimulusId: number | null) => {
-  if (draft.value && JSON.stringify(draft.value) !== initialDraft.value
-    && !await confirmAction({ title: t('questionEditor.discardConfirm'), confirmLabel: t('confirm.discard'), destructive: true })) return
+  if (!await confirmDiscard()) return
+  leaving = true
   const questionId = String((props.question as Partial<Question>).id)
-  emit('update:open', false)
   await navigateTo(stimulusId == null
     ? { path: '/materials/new', query: { from_question: questionId } }
     : { path: `/materials/${stimulusId}/edit`, query: { add_question: questionId } })
@@ -205,7 +207,11 @@ const joinStimulus = async (stimulusId: number | null) => {
 const handleSaveImport = () => {
   if (!draft.value || !importMeta.value) return
   emit('save', { ...(draft.value as ImportDraft), ...importMeta.value })
-  emit('update:open', false)
+}
+
+const handleBack = async () => {
+  if (!await confirmDiscard()) return
+  emit('close')
 }
 
 // --- 查重 ---
@@ -216,7 +222,7 @@ const confirmDuplicatesOpen = ref(false)
 let checkSeq = 0
 
 const dedupInput = computed(() => {
-  if (!props.open || isImportMode.value || !draft.value) return null
+  if (isImportMode.value || !draft.value) return null
   const d = draft.value
   if (!d.content || !d.content.content?.length) return null
   const question = props.question as Partial<Question> | null | undefined
@@ -249,7 +255,6 @@ const runDuplicateCheck = useDebounceFn(async (body: string | null) => {
 }, 800)
 
 watch(dedupInput, (body) => { runDuplicateCheck(body) }, { immediate: true })
-watch(() => props.open, (isOpen) => { if (!isOpen) liveDuplicates.value = [] })
 
 const handlePublish = async (allowDuplicate = false) => {
   if (!draft.value) return
@@ -269,8 +274,9 @@ const handlePublish = async (allowDuplicate = false) => {
     } else {
       saved = await $api<Question>('/questions', { method: 'POST', body: payload })
     }
+    initialDraft.value = JSON.stringify(draft.value)
+    leaving = true
     emit('success', saved)
-    emit('update:open', false)
   } catch (err: unknown) {
     const candidates = duplicateCandidatesFromError(err)
     if (candidates) {
@@ -282,17 +288,6 @@ const handlePublish = async (allowDuplicate = false) => {
     toast.error(t('common.saveFailed'), { description: err instanceof Error ? err.message : undefined })
   } finally {
     isSubmitting.value = false
-  }
-}
-
-const handleClose = () => emit('update:open', false)
-
-// MathLive 虚拟键盘渲染在弹窗之外，点击它会触发 Dialog 的“点击外部关闭”；目标在键盘内时阻止关闭。
-const onInteractOutside = (event: Event) => {
-  const detail = (event as CustomEvent).detail as { originalEvent?: Event } | undefined
-  const target = (detail?.originalEvent?.target ?? event.target) as HTMLElement | null
-  if (target?.closest?.('[class*="ML__keyboard"], [class*="MLK__"], [class*="ML__virtual-keyboard"]')) {
-    event.preventDefault()
   }
 }
 
@@ -310,43 +305,54 @@ const toggleTag = (tagId: number) => {
 </script>
 
 <template>
-  <DefineEditorBody>
-      <div class="flex w-full flex-col bg-background min-h-screen lg:h-full">
-        <!-- Header -->
-        <div class="sticky top-0 z-50 flex items-center justify-between border-b border-border/50 px-6 py-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:static lg:bg-background">
-          <div class="flex min-w-0 items-center gap-2">
-            <Button v-if="inline" variant="ghost" size="icon-sm" :aria-label="t('common.back')" :title="t('common.back')" @click="handleClose"><ArrowLeft /></Button>
-            <component :is="inline ? 'h1' : DialogTitle" class="truncate text-headline">{{ isImportMode ? t('questionEditor.importTitle') : title }}</component>
-          </div>
-          <div class="flex items-center gap-2">
-            <Button
-              v-if="canConvertToStimulus"
-              variant="outline"
-              size="sm"
-              :title="t('questionEditor.joinStimulusHint')"
-              @click="stimulusPickerOpen = true"
-            >
-              <Layers3 class="mr-2 h-4 w-4" />
-              {{ t('stimuli.targetPicker.title') }}
-            </Button>
-            <Button v-if="!isImportMode" size="sm" @click="handlePublish()" :disabled="isSubmitting">
-              <Spinner v-if="isSubmitting" class="mr-2 h-4 w-4" />
-              <Save v-else class="mr-2 h-4 w-4" />
-              {{ mode === 'create' ? t('common.save') : t('questionEditor.update') }}
-            </Button>
-            <Button v-else size="sm" @click="handleSaveImport">
-              <Save class="mr-2 h-4 w-4" />
-              {{ t('common.save') }}
-            </Button>
-            <Button v-if="!inline" variant="outline" size="sm" @click="handleClose">{{ t('common.close') }}</Button>
-          </div>
-        </div>
+  <div class="flex w-full flex-1 flex-col bg-background" :class="isImportMode ? 'rounded-xl border' : ''">
+    <PageHeader
+      v-if="!isImportMode"
+      :title="title"
+      :description="derivedFromQuestionId ? t('questionEditor.derivedHint') : undefined"
+      :breadcrumbs="[{ label: t('nav.questions'), to: '/questions' }]"
+    >
+      <template #actions>
+        <Button
+          v-if="canConvertToStimulus"
+          variant="outline"
+          :title="t('questionEditor.joinStimulusHint')"
+          @click="stimulusPickerOpen = true"
+        >
+          <Layers3 class="mr-2 size-4" />
+          {{ t('stimuli.targetPicker.title') }}
+        </Button>
+        <Button :disabled="isSubmitting" @click="handlePublish()">
+          <Spinner v-if="isSubmitting" class="mr-2 size-4" />
+          <Save v-else class="mr-2 size-4" />
+          {{ mode === 'create' ? t('common.save') : t('questionEditor.update') }}
+        </Button>
+      </template>
+    </PageHeader>
+    <div
+      v-else
+      class="material sticky top-13 z-10 flex items-center justify-between gap-2 rounded-t-xl border-b border-border/60 px-3 py-2"
+    >
+      <div class="flex min-w-0 items-center gap-1">
+        <Button variant="ghost" size="sm" @click="handleBack">
+          <ArrowLeft class="mr-1 size-4" />{{ t('questionEditor.backToReview') }}
+        </Button>
+        <h2 class="truncate text-headline">{{ t('questionEditor.importTitle') }}</h2>
+      </div>
+      <Button size="sm" @click="handleSaveImport">
+        <Save class="mr-2 size-4" />
+        {{ t('common.save') }}
+      </Button>
+    </div>
 
         <!-- Content -->
-        <div class="flex-1 lg:min-h-0">
-          <div class="grid gap-0 lg:grid-cols-[minmax(0,60%)_minmax(0,40%)] lg:h-full">
+        <div class="flex-1">
+          <div
+            class="grid gap-0 lg:grid-cols-[minmax(0,60%)_minmax(0,40%)]"
+            :class="isImportMode ? '' : 'lg:h-[calc(100svh-3.25rem)]'"
+          >
             <!-- Editor (Left) -->
-            <section class="border-b border-border/50 bg-background px-6 py-6 lg:border-b-0 lg:border-r lg:h-full lg:overflow-y-auto">
+            <section class="border-b border-border/50 px-6 py-6 lg:border-b-0 lg:border-r" :class="isImportMode ? '' : 'lg:h-full lg:overflow-y-auto'">
               <div class="mx-auto max-w-3xl space-y-6">
 
                 <DuplicateHint v-if="!isImportMode" :candidates="liveDuplicates" />
@@ -464,7 +470,7 @@ const toggleTag = (tagId: number) => {
             </section>
 
             <!-- Preview (Right) -->
-            <aside class="border-t border-border/50 bg-muted/20 px-6 py-6 lg:border-t-0 lg:border-l lg:h-full lg:overflow-y-auto">
+            <aside class="border-t border-border/50 bg-muted/20 px-6 py-6 lg:border-t-0 lg:border-l" :class="isImportMode ? 'rounded-br-xl' : 'lg:h-full lg:overflow-y-auto'">
               <div class="mx-auto max-w-3xl space-y-6">
 
                 <!-- v2 preview: RichContent (all modes) -->
@@ -516,17 +522,6 @@ const toggleTag = (tagId: number) => {
           </div>
         </div>
       </div>
-  </DefineEditorBody>
-  <EditorBody v-if="inline" />
-  <Dialog v-else :open="open" @update:open="handleClose">
-    <DialogScrollContent
-      :show-close-button="false"
-      class="bg-background !my-0 !max-w-none !min-w-full !p-0 !rounded-none !border-none !shadow-none !min-h-screen lg:!h-screen lg:overflow-hidden"
-      @interact-outside="onInteractOutside"
-    >
-      <EditorBody />
-    </DialogScrollContent>
-  </Dialog>
   <StimulusTargetPickerDialog
     v-if="canConvertToStimulus"
     v-model:open="stimulusPickerOpen"

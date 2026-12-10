@@ -7,7 +7,6 @@ import type { Question, KnowledgePoint, TagCategory, Subject, QuestionPage, TagP
 import { useAPI } from '~/composables/useAPI'
 import KnowledgePointTreeSelector from '~/components/KnowledgePointTreeSelector.vue'
 import QuestionListItem from '~/components/QuestionListItem.vue'
-import QuestionEditDialog from '~/components/QuestionEditDialog.vue'
 import QuestionStructureSheet from '~/components/QuestionStructureSheet.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import CompositionTargetPicker from '~/components/CompositionTargetPicker.vue'
@@ -73,10 +72,6 @@ const router = useRouter()
 // --- State ---
 const page = ref(1)
 const pageSize = ref(10)
-const editingQuestion = ref<Question | null>(null)
-const isDialogOpen = ref(false)
-const dialogMode = ref<'create' | 'edit'>('create')
-const derivedFromQuestionId = ref<number | null>(null)
 
 // --- Selection & Batch Actions ---
 const selectedIds = ref<Set<number>>(new Set())
@@ -117,7 +112,7 @@ const syncQuery = () => {
 // Returning from the full-page editor: the kept-alive list may be stale.
 let refreshOnReturn = false
 onBeforeRouteLeave((to) => {
-  if (/^\/questions\/\d+$/.test(to.path)) refreshOnReturn = true
+  if (/^\/questions\/(\d+|new)$/.test(to.path)) refreshOnReturn = true
 })
 onActivated(() => {
   isPageActive.value = true
@@ -371,19 +366,8 @@ const userOptions = computed(() => {
 // --- Actions ---
 const deleteQuestion = (id: number) => deleteQuestions([id])
 
-const createQuestion = () => {
-  editingQuestion.value = null
-  derivedFromQuestionId.value = null
-  dialogMode.value = 'create'
-  isDialogOpen.value = true
-}
-
-const decomposeQuestion = (parent: Question) => {
-  editingQuestion.value = null
-  derivedFromQuestionId.value = parent.id
-  dialogMode.value = 'create'
-  isDialogOpen.value = true
-}
+const createQuestion = () => navigateTo('/questions/new')
+const decomposeQuestion = (parent: Question) => navigateTo({ path: '/questions/new', query: { derived_from: String(parent.id) } })
 
 const editQuestion = (question: Question) => navigateTo(`/questions/${question.id}`)
 
@@ -396,13 +380,6 @@ const focusQuestion = (event: MouseEvent, id: number) => {
   if (window.getSelection()?.toString()) return
   focusedId.value = id
   pane.openInspector()
-}
-
-const handleEditSuccess = () => {
-  isDialogOpen.value = false
-  editingQuestion.value = null
-  derivedFromQuestionId.value = null
-  refreshQuestions()
 }
 
 // Filter helpers
@@ -443,20 +420,6 @@ const filterChips = computed(() =>
   }).map(chip => ({ key: chip.key, label: t(chip.labelKey, chip.params) })),
 )
 const popoverCount = computed(() => popoverFilterCount(filters))
-
-// Watch for query param to open dialog
-watch(() => route.query.create, (newVal) => {
-  if (newVal === 'true') {
-    createQuestion()
-  }
-}, { immediate: true })
-
-// Clear query param when dialog closes
-watch(isDialogOpen, (newVal) => {
-  if (!newVal && route.query.create) {
-    router.replace({ query: { ...route.query, create: undefined } })
-  }
-})
 
 const handleQuestionUpdate = (newQuestion: Question) => {
   if (questionPage.value && questionPage.value.items) {
@@ -702,18 +665,6 @@ useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
     />
   </Inspector>
 
-  <!-- Edit Dialog -->
-  <QuestionEditDialog
-    :open="isDialogOpen"
-    :question="editingQuestion"
-    :knowledge-points="knowledgePoints"
-    :subjects="subjects"
-    :mode="dialogMode"
-    :auto-fill-subject-id="currentSubjectId ?? undefined"
-    :derived-from-question-id="derivedFromQuestionId"
-    @update:open="(v) => isDialogOpen = v"
-    @success="handleEditSuccess"
-  />
   
   <QuestionStructureSheet
     v-model:open="structureSheetOpen"
