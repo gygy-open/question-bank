@@ -9,7 +9,7 @@ import { useEditor, EditorContent } from '@tiptap/vue-3'
 import Placeholder from '@tiptap/extension-placeholder'
 import { NodeRange } from '@tiptap/extension-node-range'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
-import { GripVertical, FileQuestion, Files, ListChecks, RefreshCw, Copy, Trash2, Plus, ArrowUpToLine, ArrowDownToLine } from '@lucide/vue'
+import { GripVertical, SquareCheckBig, Files, ListChecks, RefreshCw, Copy, Trash2, Plus, ArrowUpToLine, ArrowDownToLine } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -463,7 +463,7 @@ watch(
         <Tooltip>
           <TooltipTrigger as-child>
             <Button :aria-label="t('questionPicker.title')" type="button" variant="ghost" size="icon" class="size-8" @mousedown.prevent @click="openQuestionPicker">
-              <FileQuestion class="size-4" />
+              <SquareCheckBig class="size-4" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>{{ t('questionPicker.title') }}</TooltipContent>

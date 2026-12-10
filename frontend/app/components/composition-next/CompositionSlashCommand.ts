@@ -9,7 +9,7 @@ import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion
 import {
   Type, Heading1, Heading2, Heading3, List, ListOrdered, Quote, Code, Minus,
   Table as TableIcon, Sigma, SquareSigma, ImageIcon, SeparatorHorizontal,
-  FileQuestion, Files, ListChecks, PencilLine,
+  SquareCheckBig, Files, ListChecks, PencilLine,
 } from '@lucide/vue'
 import SlashCommandList from '@/components/rich-editor/SlashCommandList.vue'
 import { resolveAnswerSpacePropsOrFallback } from '@/lib/answerSpaceRules'
@@ -96,7 +96,7 @@ const ITEMS: CompositionSlashItemDef[] = [
     },
   },
   {
-    titleKey: 'compositionEditor.slash.items.question', icon: FileQuestion, groupKey: 'compositionEditor.slash.groups.composition', aliases: ['question', 'timu', 'q'],
+    titleKey: 'compositionEditor.slash.items.question', icon: SquareCheckBig, groupKey: 'compositionEditor.slash.groups.composition', aliases: ['question', 'timu', 'q'],
     command: ({ editor, range, options }) => {
       editor.chain().focus().deleteRange(range).run()
       options.onInsertQuestion?.()

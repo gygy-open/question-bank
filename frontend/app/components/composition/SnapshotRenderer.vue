@@ -6,7 +6,7 @@ import { computed } from 'vue'
 import RichContent from '@/components/rich-editor/RichContent.vue'
 import AnswerDisplay from '@/components/AnswerDisplay.vue'
 import { Badge } from '@/components/ui/badge'
-import { FileQuestion, Files, ListChecks, AlertTriangle } from '@lucide/vue'
+import { SquareCheckBig, Files, ListChecks, AlertTriangle } from '@lucide/vue'
 import { questionTypeDisplayLabel } from '@/lib/answerFormat'
 import {
   buildSnapshotTree, effectiveAnswerFields, effectiveQuestionDisplay,
@@ -104,7 +104,7 @@ function groupChildSnapshot(node: SnapshotTreeNode): CompositionSnapshot {
       <div v-else-if="node.node_type === 'question'" class="rounded-lg border bg-card p-4">
         <div class="space-y-3">
           <div class="flex items-center gap-2">
-            <FileQuestion class="h-3.5 w-3.5 text-muted-foreground" />
+            <SquareCheckBig class="h-3.5 w-3.5 text-muted-foreground" />
             <span v-if="resolvedQuestionNumber(node, props.snapshot)" class="text-xs font-medium">{{ resolvedQuestionNumber(node, props.snapshot) }}.</span>
             <Badge variant="secondary" class="text-xs">{{ questionTypeDisplayLabel(node.question.q_type) }}</Badge>
             <span class="text-xs text-muted-foreground">#{{ node.question.id }} · {{ t('compositionNodes.questionRevision', { revision: node.question_revision }) }}</span>
@@ -206,7 +206,7 @@ function groupChildSnapshot(node: SnapshotTreeNode): CompositionSnapshot {
                 <AlertTriangle class="h-3.5 w-3.5" /> {{ t('compositionNodes.details.unavailableAtFinalize') }}
               </div>
               <div v-else-if="anyVisible(node, child)" class="flex gap-2 text-sm">
-                <FileQuestion class="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <SquareCheckBig class="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <div class="min-w-0 flex-1 space-y-2">
                   <span class="text-xs text-muted-foreground">#{{ sourceQuestion(child)!.id }}</span>
                   <template v-for="key in ANSWER_FIELD_KEYS" :key="key">
