@@ -188,7 +188,7 @@ const removeMember = async (userId: number) => {
               </Select>
             </TableCell>
             <TableCell class="text-right">
-              <Button variant="ghost" size="icon" class="text-destructive" @click="removeMember(m.user_id)">
+              <Button :aria-label="t('common.delete')" variant="ghost" size="icon" class="text-destructive" @click="removeMember(m.user_id)">
                 <Trash2 class="w-4 h-4" />
               </Button>
             </TableCell>

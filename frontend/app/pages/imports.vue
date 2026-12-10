@@ -237,7 +237,7 @@ useNewShortcut(() => openNew())
       </Button>
       <DropdownMenu v-if="isSuperuser">
         <DropdownMenuTrigger as-child>
-          <Button variant="ghost" size="icon" class="h-8 w-8" :title="t('imports.menu.more')">
+          <Button variant="ghost" size="icon" class="h-8 w-8" :title="t('imports.menu.more')" :aria-label="t('imports.menu.more')">
             <MoreHorizontal class="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>

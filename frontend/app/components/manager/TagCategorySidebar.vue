@@ -76,7 +76,7 @@ const cancelAdd = () => {
             </div>
             <Popover :open="isAdding" @update:open="(v) => !v && cancelAdd()">
                 <PopoverTrigger as-child>
-                    <Button v-if="canManage" variant="ghost" size="icon" class="h-5 w-5" :disabled="disabled" :aria-label="t('tagCategories.create')" :title="t('tagCategories.create')" @click="isAdding = true">
+                    <Button v-if="canManage" variant="ghost" size="icon" class="size-7" :disabled="disabled" :aria-label="t('tagCategories.create')" :title="t('tagCategories.create')" @click="isAdding = true">
                         <Plus class="h-3.5 w-3.5" />
                     </Button>
                 </PopoverTrigger>
@@ -131,17 +131,17 @@ const cancelAdd = () => {
                         <TooltipProvider :delay-duration="300">
                             <Tooltip>
                                 <TooltipTrigger as-child>
-                                    <Button v-if="canCreateTag" variant="ghost" size="icon" class="h-6 w-6" :aria-label="t('tagCategories.createTagIn', { name: cat.name })" @click.stop="emit('create-tag', cat.id)">
+                                    <Button v-if="canCreateTag" variant="ghost" size="icon" class="size-7" :aria-label="t('tagCategories.createTagIn', { name: cat.name })" @click.stop="emit('create-tag', cat.id)">
                                         <Tag class="h-3 w-3" />
                                     </Button>
                                 </TooltipTrigger>
                                 <TooltipContent side="right">{{ t('tagCategories.createTagHere') }}</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
-                        <Button v-if="canManage" variant="ghost" size="icon" class="h-6 w-6" :aria-label="t('tagCategories.editNamed', { name: cat.name })" @click.stop="startEdit(cat)">
+                        <Button v-if="canManage" variant="ghost" size="icon" class="size-7" :aria-label="t('tagCategories.editNamed', { name: cat.name })" @click.stop="startEdit(cat)">
                             <Pencil class="h-3 w-3" />
                         </Button>
-                        <Button v-if="canManage" variant="ghost" size="icon" class="h-6 w-6 text-destructive hover:text-destructive" :aria-label="t('tagCategories.deleteNamed', { name: cat.name })" @click.stop="emit('delete', cat.id)">
+                        <Button v-if="canManage" variant="ghost" size="icon" class="size-7 text-destructive hover:text-destructive" :aria-label="t('tagCategories.deleteNamed', { name: cat.name })" @click.stop="emit('delete', cat.id)">
                             <Trash2 class="h-3 w-3" />
                         </Button>
                     </div>

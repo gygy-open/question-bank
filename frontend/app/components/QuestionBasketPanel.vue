@@ -127,7 +127,7 @@ const onAdded = () => {
                   </div>
                   <p class="truncate">{{ item.content_preview || t('basket.noContent') }}</p>
                 </div>
-                <Button variant="ghost" size="icon" class="h-6 w-6 shrink-0" @click="remove(item.id)">
+                <Button :aria-label="t('basket.remove')" variant="ghost" size="icon" class="size-7 shrink-0" @click="remove(item.id)">
                   <X class="h-3.5 w-3.5" />
                 </Button>
               </div>

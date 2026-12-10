@@ -296,7 +296,7 @@ const submit = async () => {
               <component :is="fileIcon(file)" v-else class="h-4 w-4 shrink-0 text-muted-foreground" />
               <span class="min-w-0 flex-1 truncate" :title="file.name">{{ file.name }}</span>
               <span class="shrink-0 text-xs text-muted-foreground">{{ (file.size / 1024 / 1024).toFixed(2) }} MB</span>
-              <Button variant="ghost" size="icon" class="h-6 w-6 shrink-0" :title="t('imports.newDialog.remove')" @click="removeFile(file)">
+              <Button variant="ghost" size="icon" class="size-7 shrink-0" :title="t('imports.newDialog.remove')" :aria-label="t('imports.newDialog.remove')" @click="removeFile(file)">
                 <X class="h-3.5 w-3.5" />
               </Button>
             </li>

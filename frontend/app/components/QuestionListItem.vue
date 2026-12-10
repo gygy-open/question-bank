@@ -250,7 +250,7 @@ const sourcePreviewQuery = computed(() => {
               variant="ghost"
               size="icon"
               class="h-8 w-8"
-              :title="t('common.edit')"
+              :title="t('common.edit')" :aria-label="t('common.edit')"
               @click="emit('edit')"
             >
               <Pencil class="h-4 w-4" />
@@ -261,7 +261,7 @@ const sourcePreviewQuery = computed(() => {
               variant="ghost"
               size="icon"
               class="h-8 w-8 text-success hover:text-success-soft-foreground hover:bg-success-soft"
-              :title="t('questionItem.approve')"
+              :title="t('questionItem.approve')" :aria-label="t('questionItem.approve')"
               @click.stop="handleReview"
               :disabled="isReviewing"
             >
@@ -274,7 +274,7 @@ const sourcePreviewQuery = computed(() => {
               size="icon"
               class="h-8 w-8"
               :class="inBasket ? 'text-tint' : 'text-muted-foreground'"
-              :title="inBasket ? t('basket.remove') : t('basket.add')"
+              :title="inBasket ? t('basket.remove') : t('basket.add')" :aria-label="inBasket ? t('basket.remove') : t('basket.add')"
               @click="toggleBasket"
             >
               <ShoppingBasket class="h-4 w-4" />
@@ -293,7 +293,7 @@ const sourcePreviewQuery = computed(() => {
               variant="ghost"
               size="icon"
               class="h-8 w-8 text-muted-foreground"
-              :title="t('questionItem.viewSource')"
+              :title="t('questionItem.viewSource')" :aria-label="t('questionItem.viewSource')"
             >
               <NuxtLink :to="{ path: '/preview', query: sourcePreviewQuery }" target="_blank">
                 <FileText class="h-4 w-4" />
@@ -303,7 +303,7 @@ const sourcePreviewQuery = computed(() => {
             <!-- Lower-frequency/destructive actions grouped to reduce icon clutter -->
             <DropdownMenu v-if="mode === 'library'">
               <DropdownMenuTrigger as-child>
-                <Button variant="ghost" size="icon" class="h-8 w-8" :title="t('common.moreActions')">
+                <Button variant="ghost" size="icon" class="h-8 w-8" :title="t('common.moreActions')" :aria-label="t('common.moreActions')">
                   <MoreVertical class="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -338,7 +338,7 @@ const sourcePreviewQuery = computed(() => {
               variant="ghost"
               size="icon"
               class="h-8 w-8"
-              :title="t('common.copy')"
+              :title="t('common.copy')" :aria-label="t('common.copy')"
               @click="emit('duplicate')"
             >
               <Copy class="h-4 w-4" />
@@ -349,7 +349,7 @@ const sourcePreviewQuery = computed(() => {
               variant="ghost"
               size="icon"
               class="h-8 w-8 text-destructive hover:text-destructive-soft-foreground hover:bg-destructive-soft"
-              :title="t('common.delete')"
+              :title="t('common.delete')" :aria-label="t('common.delete')"
               @click="emit('delete')"
             >
               <Trash2 class="h-4 w-4" />

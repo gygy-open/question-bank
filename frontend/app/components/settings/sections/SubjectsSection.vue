@@ -132,13 +132,13 @@ const deleteSubject = async (id: number) => {
               <TableCell class="text-muted-foreground">{{ subject.description || '-' }}</TableCell>
               <TableCell class="text-right">
                 <div class="flex justify-end gap-2">
-                  <Button v-if="canManageMembers(subject.id)" variant="ghost" size="icon" :title="t('subjects.members')" @click="openMembersDialog(subject)">
+                  <Button v-if="canManageMembers(subject.id)" variant="ghost" size="icon" :title="t('subjects.members')" :aria-label="t('subjects.members')" @click="openMembersDialog(subject)">
                     <Users class="w-4 h-4" />
                   </Button>
-                  <Button v-if="isAdmin" variant="ghost" size="icon" @click="openEditDialog(subject)">
+                  <Button :aria-label="t('common.edit')" v-if="isAdmin" variant="ghost" size="icon" @click="openEditDialog(subject)">
                     <Pencil class="w-4 h-4" />
                   </Button>
-                  <Button v-if="isAdmin" variant="ghost" size="icon" class="text-destructive" @click="deleteSubject(subject.id)">
+                  <Button :aria-label="t('common.delete')" v-if="isAdmin" variant="ghost" size="icon" class="text-destructive" @click="deleteSubject(subject.id)">
                     <Trash2 class="w-4 h-4" />
                   </Button>
                 </div>

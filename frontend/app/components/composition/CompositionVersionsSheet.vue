@@ -140,7 +140,7 @@ function formatTime(iso: string): string {
             </NuxtLink>
             <DropdownMenu>
               <DropdownMenuTrigger as-child>
-                <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0" :disabled="isRowExporting(v.version_no)">
+                <Button :aria-label="t('compositionEditor.download.label')" variant="ghost" size="icon" class="h-8 w-8 shrink-0" :disabled="isRowExporting(v.version_no)">
                   <Spinner v-if="isRowExporting(v.version_no)" class="h-4 w-4" />
                   <Download v-else class="h-4 w-4" />
                 </Button>

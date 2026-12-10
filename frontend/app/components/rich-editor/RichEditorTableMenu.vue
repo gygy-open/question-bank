@@ -32,7 +32,7 @@ function confirm() {
 <template>
     <Popover :open="open" @update:open="(v) => (open = v)">
         <PopoverTrigger as-child>
-            <Button type="button" size="icon" class="size-8" variant="ghost" :title="t('richEditor.table.insert')" @mousedown.prevent>
+            <Button type="button" size="icon" class="size-8" variant="ghost" :title="t('richEditor.table.insert')" :aria-label="t('richEditor.table.insert')" @mousedown.prevent>
                 <TableIcon class="size-4" />
             </Button>
         </PopoverTrigger>

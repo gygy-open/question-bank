@@ -20,7 +20,7 @@ const activeItem = computed(() => items.find((item) => item.isActive?.()) ?? ite
 <template>
     <DropdownMenu>
         <DropdownMenuTrigger as-child>
-            <Button type="button" size="icon" class="size-8" variant="ghost" :title="t('richEditor.align.title')">
+            <Button type="button" size="icon" class="size-8" variant="ghost" :title="t('richEditor.align.title')" :aria-label="t('richEditor.align.title')">
                 <component :is="activeItem.icon" class="size-4" />
             </Button>
         </DropdownMenuTrigger>

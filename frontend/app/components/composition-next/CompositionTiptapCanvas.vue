@@ -462,7 +462,7 @@ watch(
       >
         <Tooltip>
           <TooltipTrigger as-child>
-            <Button type="button" variant="ghost" size="icon" class="size-8" @mousedown.prevent @click="openQuestionPicker">
+            <Button :aria-label="t('questionPicker.title')" type="button" variant="ghost" size="icon" class="size-8" @mousedown.prevent @click="openQuestionPicker">
               <FileQuestion class="size-4" />
             </Button>
           </TooltipTrigger>
@@ -470,7 +470,7 @@ watch(
         </Tooltip>
         <Tooltip>
           <TooltipTrigger as-child>
-            <Button type="button" variant="ghost" size="icon" class="size-8" @mousedown.prevent @click="openCompositionPicker">
+            <Button :aria-label="t('compositionEditor.picker.title')" type="button" variant="ghost" size="icon" class="size-8" @mousedown.prevent @click="openCompositionPicker">
               <Files class="size-4" />
             </Button>
           </TooltipTrigger>
@@ -478,7 +478,7 @@ watch(
         </Tooltip>
         <Tooltip>
           <TooltipTrigger as-child>
-            <Button type="button" variant="ghost" size="icon" class="size-8" @mousedown.prevent @click="insertModule">
+            <Button :aria-label="t('compositionEditor.canvas.insertModule')" type="button" variant="ghost" size="icon" class="size-8" @mousedown.prevent @click="insertModule">
               <ListChecks class="size-4" />
             </Button>
           </TooltipTrigger>

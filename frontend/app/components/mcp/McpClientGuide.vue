@@ -55,7 +55,7 @@ const copyText = async (id: string, text: string) => {
             size="icon"
             variant="ghost"
             class="absolute right-1.5 top-1.5 size-8"
-            :title="t('common.copy')"
+            :title="t('common.copy')" :aria-label="t('common.copy')"
             @click="copyText(c.id, snippets[c.id])"
           >
             <Check v-if="copied && copiedId === c.id" class="size-4 text-success" />
@@ -74,7 +74,7 @@ const copyText = async (id: string, text: string) => {
               size="icon"
               variant="ghost"
               class="size-7"
-              :title="t('common.copy')"
+              :title="t('common.copy')" :aria-label="t('common.copy')"
               @click="copyText(row.id, row.value)"
             >
               <Check v-if="copied && copiedId === row.id" class="size-3.5 text-success" />

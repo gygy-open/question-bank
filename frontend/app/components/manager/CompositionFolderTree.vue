@@ -70,10 +70,10 @@ const emit = defineEmits<{
         </button>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
-            <Button
+            <Button :aria-label="t('common.moreActions')"
               variant="ghost"
               size="icon"
-              class="h-6 w-6 shrink-0 opacity-0 group-hover/row:opacity-100 data-[state=open]:opacity-100"
+              class="size-7 shrink-0 opacity-0 group-hover/row:opacity-100 data-[state=open]:opacity-100"
               @click.stop
             >
               <MoreHorizontal class="h-3.5 w-3.5" />

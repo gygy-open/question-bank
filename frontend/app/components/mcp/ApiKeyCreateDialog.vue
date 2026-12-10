@@ -117,7 +117,7 @@ const { copy, copied, isSupported } = useClipboard({ copiedDuring: 1500 })
             <code class="min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 font-mono text-sm" data-testid="mcp-new-key">
               {{ created.key }}
             </code>
-            <Button v-if="isSupported" size="icon" variant="outline" :title="t('common.copy')" @click="copy(created.key)">
+            <Button v-if="isSupported" size="icon" variant="outline" :title="t('common.copy')" :aria-label="t('common.copy')" @click="copy(created.key)">
               <Check v-if="copied" class="size-4 text-success" />
               <Copy v-else class="size-4" />
             </Button>

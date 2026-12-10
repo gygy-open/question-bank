@@ -98,7 +98,7 @@ const visibleFieldKeys = computed(() => ANSWER_FIELD_KEYS.filter((k) => detail.v
           </label>
         </PopoverContent>
       </Popover>
-      <Button variant="ghost" size="icon" class="h-6 w-6 text-destructive hover:text-destructive" :title="t('compositionNodes.module.delete')" @click="deleteNode()">
+      <Button variant="ghost" size="icon" class="size-7 text-destructive hover:text-destructive" :title="t('compositionNodes.module.delete')" :aria-label="t('compositionNodes.module.delete')" @click="deleteNode()">
         <Trash2 class="h-3.5 w-3.5" />
       </Button>
     </div>

@@ -279,21 +279,21 @@ const copyContent = () => {
         <!-- Actions (Copy, Edit, Delete) -->
         <div v-if="!loading && !isEditing" class="absolute -bottom-6 right-0 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
             <template v-if="role === 'assistant'">
-                <Button variant="ghost" size="icon" class="h-6 w-6" @click="exportDocx" :title="t('chat.message.exportDocx')" :disabled="exporting">
+                <Button variant="ghost" size="icon" class="size-7" @click="exportDocx" :title="t('chat.message.exportDocx')" :aria-label="t('chat.message.exportDocx')" :disabled="exporting">
                     <Spinner v-if="exporting" class="w-3 h-3" />
                     <FileDown v-else class="w-3 h-3 text-muted-foreground" />
                 </Button>
             </template>
-            <Button variant="ghost" size="icon" class="h-6 w-6" @click="copyContent" :title="t('chat.copyMarkdown')">
+            <Button variant="ghost" size="icon" class="size-7" @click="copyContent" :title="t('chat.copyMarkdown')" :aria-label="t('chat.copyMarkdown')">
                     <Check v-if="copied" class="w-3 h-3 text-success" />
                     <Copy v-else class="w-3 h-3 text-muted-foreground" />
                 </Button>
             
             <!-- Edit/Delete for both user and assistant -->
-            <Button v-if="id" variant="ghost" size="icon" class="h-6 w-6" @click="startEditing" :title="t('common.edit')">
+            <Button v-if="id" variant="ghost" size="icon" class="size-7" @click="startEditing" :title="t('common.edit')" :aria-label="t('common.edit')">
                 <Pencil class="w-3 h-3 text-muted-foreground" />
             </Button>
-            <Button v-if="id" variant="ghost" size="icon" class="h-6 w-6" @click="deleteMessage" :title="t('common.delete')">
+            <Button v-if="id" variant="ghost" size="icon" class="size-7" @click="deleteMessage" :title="t('common.delete')" :aria-label="t('common.delete')">
                 <Trash2 class="w-3 h-3 text-muted-foreground hover:text-destructive" />
             </Button>
         </div>

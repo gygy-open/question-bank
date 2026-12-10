@@ -118,7 +118,7 @@ const onKey = (e: KeyboardEvent) => {
         variant="ghost"
         size="icon"
         class="h-8 w-8 text-muted-foreground"
-        :title="t('compositions.quickAdd.trigger')"
+        :title="t('compositions.quickAdd.trigger')" :aria-label="t('compositions.quickAdd.trigger')"
       >
         <FilePlus class="h-4 w-4" />
       </Button>

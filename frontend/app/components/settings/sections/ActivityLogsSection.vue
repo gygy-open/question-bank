@@ -93,7 +93,7 @@ const logLabel = (group: 'actions' | 'resourceTypes', value?: string | null) => 
               </SelectItem>
             </SelectContent>
           </Select>
-          <Button v-if="selectedUserId !== 'all'" variant="ghost" size="icon" @click="resetFilter">
+          <Button :aria-label="t('common.clear')" v-if="selectedUserId !== 'all'" variant="ghost" size="icon" @click="resetFilter">
             <X class="w-4 h-4" />
           </Button>
         </div>

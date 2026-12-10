@@ -221,7 +221,7 @@ const scoreDisplay = computed(() => `（${questionScore.value != null ? `${quest
       </Button>
       <Button
         v-if="questionAction && locallyModified && !isDeleted"
-        variant="ghost" size="icon" class="h-6 w-6"
+        variant="ghost" size="icon" class="size-7"
         :disabled="syncDisabled"
         :aria-label="t('compositionNodes.question.revertLocal')"
         :title="t('compositionNodes.question.revertLocal')"
@@ -262,7 +262,7 @@ const scoreDisplay = computed(() => `（${questionScore.value != null ? `${quest
         </PopoverContent>
       </Popover>
       <Button
-        variant="ghost" size="icon" class="h-6 w-6"
+        variant="ghost" size="icon" class="size-7"
         :class="previewAll ? 'text-tint' : ''"
         :aria-label="previewAll ? t('compositionNodes.question.exitPreviewAll') : t('compositionNodes.question.previewAll')"
         :title="previewAll ? t('compositionNodes.question.exitPreviewAll') : t('compositionNodes.question.previewAll')"
@@ -274,7 +274,7 @@ const scoreDisplay = computed(() => `（${questionScore.value != null ? `${quest
       <!-- 更多：低频/危险操作收纳，避免与常用操作误触 -->
       <DropdownMenu v-model:open="moreOpen">
         <DropdownMenuTrigger as-child>
-          <Button variant="ghost" size="icon" class="h-6 w-6" :aria-label="t('common.moreActions')" :title="t('common.moreActions')">
+          <Button variant="ghost" size="icon" class="size-7" :aria-label="t('common.moreActions')" :title="t('common.moreActions')">
             <Ellipsis class="h-3.5 w-3.5" />
           </Button>
         </DropdownMenuTrigger>
