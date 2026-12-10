@@ -562,11 +562,8 @@
       "createMaterial": "材料题",
       "createMaterialDesc": "一段材料 + 多道小题，如阅读理解",
       "description": "题库中的全部题目，包括单题和材料题的小题。小题加入稿件时会带上所属材料。",
-      "importTaskBanner": "正在查看最新导入的题目任务",
-      "resetFilters": "重置筛选",
       "selectAllPage": "全选本页",
       "invertSelection": "反选",
-      "selectedCount": "已选 {count} 项",
       "addToComposition": "直接加入稿件",
       "editSource": "修改来源",
       "total": "共 {total} 道题目",
@@ -576,11 +573,14 @@
       "batchDeleted": "已删除 {count} 道题目",
       "batchDeleteFailed": "批量删除失败",
       "sourceUpdated": "已更新 {count} 道题目的来源",
-      "sourceUpdateFailed": "批量更新来源失败"
+      "sourceUpdateFailed": "批量更新来源失败",
+      "perPageOption": "每页 {count} 题",
+      "subjectFiltersCleared": "已切换学科，知识点和标签筛选已清除"
     },
     "filters": {
       "keyword": "关键词",
       "keywordPlaceholder": "搜索题目内容...",
+      "filter": "筛选",
       "id": "题目ID",
       "idPlaceholder": "按ID精确查找",
       "status": "状态",
@@ -590,13 +590,10 @@
       "difficulty": "难度",
       "allDifficulties": "全部难度",
       "knowledgePoint": "知识点",
-      "knowledgePointSelected": "已选 {count} 个知识点",
-      "selectedCount": "已选 {count} 个",
       "tags": "标签",
       "membership": "归属",
       "membershipIndependent": "单题",
       "membershipGrouped": "材料题小题",
-      "more": "更多筛选",
       "source": "来源",
       "sourcePlaceholder": "搜索来源...",
       "importTask": "导入任务",
@@ -607,6 +604,25 @@
       "allCreators": "全部创建人",
       "reviewer": "审核人",
       "allReviewers": "全部审核人"
+    },
+    "chips": {
+      "keyword": "关键词：{value}",
+      "type": "题型：{value}",
+      "difficulty": "难度：{value}",
+      "status": "状态：{value}",
+      "id": "题目 #{value}",
+      "knowledgePoint": "知识点：{value}",
+      "tag": "标签：{value}",
+      "membership": {
+        "independent": "仅单题",
+        "grouped": "仅材料题小题"
+      },
+      "source": "来源：{value}",
+      "importTask": "导入任务 #{value}",
+      "importTaskName": "导入任务：{value}",
+      "reviewCount": "审核次数：{value}",
+      "creator": "录入人：{value}",
+      "reviewer": "审核人：{value}"
     },
     "batchSource": {
       "title": "批量修改来源",
