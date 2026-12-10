@@ -72,7 +72,8 @@ export const zh: LocaleEntry = {
           text: '入门',
           items: [
             { text: '产品简介', link: '/guide/introduction' },
-            { text: '版本与选型', link: '/guide/editions' }
+            { text: '版本与选型', link: '/guide/editions' },
+            { text: '界面与快捷键', link: '/guide/interface' }
           ]
         }
       ],

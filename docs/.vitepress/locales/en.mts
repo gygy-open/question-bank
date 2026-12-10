@@ -73,7 +73,8 @@ export const en: LocaleEntry = {
           text: 'Getting Started',
           items: [
             { text: 'Introduction', link: '/en/guide/introduction' },
-            { text: 'Editions', link: '/en/guide/editions' }
+            { text: 'Editions', link: '/en/guide/editions' },
+            { text: 'Interface & Shortcuts', link: '/en/guide/interface' }
           ]
         }
       ],
