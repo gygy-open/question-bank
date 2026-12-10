@@ -324,6 +324,10 @@ class QuestionBatchDelete(BaseModel):
     ids: List[int]
 
 
+class QuestionBatchRestore(BaseModel):
+    ids: List[int]
+
+
 class QuestionBatchUpdate(BaseModel):
     ids: List[int]
     source: Optional[str] = None
