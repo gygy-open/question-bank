@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Spinner } from '@/components/ui/spinner'
-import { ref, reactive, computed, watch, onActivated } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onActivated, onBeforeUnmount, onDeactivated } from 'vue'
+import { watchDebounced } from '@vueuse/core'
 import type { Question, KnowledgePoint, TagCategory, Subject, QuestionPage, TagPage, User } from '~/types'
 import { useAPI } from '~/composables/useAPI'
 import KnowledgePointTreeSelector from '~/components/KnowledgePointTreeSelector.vue'
@@ -14,10 +15,16 @@ import QuestionBasketPanel from '~/components/QuestionBasketPanel.vue'
 import TagFilter from '~/components/TagFilter.vue'
 import { useQuestionBasket } from '~/composables/useQuestionBasket'
 import { richDocToPlainText } from '~/components/rich-editor/richDoc'
-import { Plus, X, Trash2, ShoppingBasket, FileText, ListTree, Edit, SlidersHorizontal, ChevronsUpDown, ChevronLeft, ChevronRight, ChevronDown, Layers3 } from '@lucide/vue'
+import { Plus, Trash2, ShoppingBasket, FileText, Edit, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronDown, Layers3, Search } from '@lucide/vue'
+import FilterBar from '~/components/FilterBar.vue'
+import FilterPill from '~/components/FilterPill.vue'
+import SelectionBar from '~/components/SelectionBar.vue'
+import {
+  QUESTION_QUERY_KEYS, emptyQuestionFilters, hasQuestionQuery, popoverFilterCount, questionApiParams,
+  questionFilterChips, queryToQuestionState, questionStateToQuery, removeQuestionFilter, type QuestionFilters,
+} from '@/lib/questionFilters'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Popover,
@@ -79,45 +86,51 @@ const questionBasket = useQuestionBasket()
 useAiScene().useSceneWhileMounted('question_library')
 const basketPanelOpen = ref(false)
 
-// --- Filters ---
-const filters = reactive({
-  subject_id: undefined as string | undefined,
-  knowledge_point_ids: [] as string[],
-  tag_ids: [] as string[],
-  q_type: undefined as string | undefined,
-  difficulty: undefined as string | undefined,
-  status: undefined as string | undefined,
-  import_task_id: undefined as string | undefined,
-  import_task_name: undefined as string | undefined,
-  review_count: undefined as string | undefined,
-  creator_id: undefined as string | undefined,
-  reviewer_id: undefined as string | undefined,
-  keyword: undefined as string | undefined,
-  id: undefined as string | undefined,
-  source: undefined as string | undefined,
-  root_only: false,
-  membership: 'all' as 'all' | 'independent' | 'grouped',
-})
-
-// Initialize filters from route query
-if (route.query.import_task_id) {
-    filters.import_task_id = route.query.import_task_id as string
+// --- Filters (synced to the URL so refresh/share/back restore the list) ---
+const filters = reactive<QuestionFilters>(emptyQuestionFilters())
+// Applying URL state sets filters and page together; don't let the filter watcher reset the page.
+let applyingQuery = false
+const applyQueryState = () => {
+  applyingQuery = true
+  const state = queryToQuestionState(route.query)
+  Object.assign(filters, state.filters)
+  page.value = state.page
+  pageSize.value = state.size
+  nextTick(() => { applyingQuery = false })
 }
-if (route.query.id) {
-    filters.id = route.query.id as string
-}
+if (hasQuestionQuery(route.query)) applyQueryState()
 
-// 页面被全局 keepalive 缓存，setup 只跑一次；重新进入时按最新 query 同步筛选，触发接口重载
+// Pages are kept alive: a URL carrying list state (e.g. from an import) wins on re-entry,
+// while a bare /questions keeps the user's current filters and writes them back to the URL.
+const isPageActive = ref(true)
+const syncQuery = () => {
+  if (!isPageActive.value) return
+  const rest = Object.fromEntries(
+    Object.entries(router.currentRoute.value.query).filter(([k]) => !(QUESTION_QUERY_KEYS as readonly string[]).includes(k)),
+  )
+  router.replace({ query: { ...rest, ...questionStateToQuery(filters, page.value, pageSize.value) } })
+}
 onActivated(() => {
-    if (route.query.import_task_id) {
-        filters.import_task_id = route.query.import_task_id as string
-        page.value = 1
-    }
-    if (route.query.id) {
-        filters.id = route.query.id as string
-        page.value = 1
-    }
+  isPageActive.value = true
+  if (hasQuestionQuery(route.query)) applyQueryState()
 })
+// Write state back once navigation has finished (a replace issued mid-navigation is dropped).
+const stopPageFinish = useNuxtApp().hook('page:finish', () => {
+  const current = router.currentRoute.value
+  if (isPageActive.value && current.path === '/questions' && !hasQuestionQuery(current.query)) syncQuery()
+})
+onBeforeUnmount(stopPageFinish)
+onDeactivated(() => { isPageActive.value = false })
+watch(() => questionStateToQuery(filters, page.value, pageSize.value), syncQuery, { deep: true })
+watch(
+  () => JSON.stringify(filters),
+  () => { if (!applyingQuery) page.value = 1 },
+)
+
+// Search is debounced so typing doesn't fire a request per keystroke.
+const keywordInput = ref(filters.keyword ?? '')
+watchDebounced(keywordInput, (v) => { filters.keyword = v.trim() || undefined }, { debounce: 300 })
+watch(() => filters.keyword, (v) => { if ((v ?? '') !== keywordInput.value.trim()) keywordInput.value = v ?? '' })
 
 // --- Data Fetching ---
 const { data: subjects, refresh: refreshSubjects } = await useAPI<Subject[]>('/subjects')
@@ -133,56 +146,18 @@ const selectedSubjectId = computed<string>({
   },
 })
 
-// Keep the query filter and pagination in sync with the global subject.
-watch(
-  selectedSubjectId,
-  (newVal) => {
-    filters.subject_id = newVal
-    page.value = 1
-  },
-  { immediate: true }
-)
-
-const queryParams = computed(() => {
-  const params: Record<string, any> = {
-    page: page.value,
-    size: pageSize.value
-  }
-  if (filters.subject_id && filters.subject_id !== '0') params.subject_id = filters.subject_id
-  if (filters.id) params.id = filters.id
-
-  if (filters.knowledge_point_ids && filters.knowledge_point_ids.length > 0) params.knowledge_point_ids = filters.knowledge_point_ids
-  if (filters.tag_ids && filters.tag_ids.length > 0) params.tag_ids = filters.tag_ids
-  if (filters.q_type && filters.q_type !== '0') params.q_type = filters.q_type
-  if (filters.difficulty && filters.difficulty !== '0') params.difficulty = filters.difficulty
-  if (filters.status && filters.status !== '0') params.status = filters.status
-  if (filters.import_task_id) params.import_task_id = filters.import_task_id
-  if (filters.import_task_name) params.import_task_name = filters.import_task_name
-  if (filters.review_count) params.review_count = filters.review_count
-  if (filters.creator_id && filters.creator_id !== '0') params.creator_id = filters.creator_id
-  if (filters.reviewer_id && filters.reviewer_id !== '0') params.reviewer_id = filters.reviewer_id
-  if (filters.keyword) params.keyword = filters.keyword
-  if (filters.source) params.source = filters.source
-  if (filters.root_only) params.root_only = true
-  if (filters.membership !== 'all') params.has_stimulus = filters.membership === 'grouped'
-  
-  return params
-})
-
-watch(() => filters.membership, () => {
+// Switching subject keeps subject-independent filters; knowledge points and tags belong to a subject.
+watch(selectedSubjectId, (_next, previous) => {
+  if (previous === undefined) return
   page.value = 1
+  if (filters.knowledge_point_ids.length || filters.tag_ids.length) {
+    filters.knowledge_point_ids = []
+    filters.tag_ids = []
+    toast.info(t('questions.list.subjectFiltersCleared'))
+  }
 })
 
-// Count of active filters tucked away in the "more filters" popover, so it can carry a badge.
-const secondaryFilterCount = computed(() => {
-  let count = 0
-  if (filters.source) count++
-  if (filters.import_task_name) count++
-  if (filters.review_count) count++
-  if (filters.creator_id && filters.creator_id !== '0') count++
-  if (filters.reviewer_id && filters.reviewer_id !== '0') count++
-  return count
-})
+const queryParams = computed(() => questionApiParams(filters, currentSubjectId.value, page.value, pageSize.value))
 
 const { data: questionPage, refresh: refreshQuestions, status: questionsStatus } = await useAPI<QuestionPage>('/questions', {
   query: queryParams
@@ -425,23 +400,11 @@ const handleEditSuccess = () => {
 
 // Filter helpers
 const filteredKnowledgePoints = computed(() => {
-  if (!filters.subject_id || filters.subject_id === '0') return knowledgePoints.value
-  return knowledgePoints.value?.filter(c => String(c.subject_id) === filters.subject_id)
+  if (currentSubjectId.value == null) return knowledgePoints.value
+  return knowledgePoints.value?.filter(c => c.subject_id === currentSubjectId.value)
 })
 
-// Knowledge point filter now lives in a popover trigger instead of a dedicated sidebar column.
-const kpPopoverOpen = ref(false)
-const selectedKnowledgePointNames = computed(() => {
-  return filters.knowledge_point_ids
-    .map(id => knowledgePoints.value?.find(kp => String(kp.id) === id)?.name)
-    .filter((name): name is string => Boolean(name))
-})
-const knowledgePointFilterLabel = computed(() => {
-  const names = selectedKnowledgePointNames.value
-  if (names.length === 0) return t('knowledgePoint.all')
-  if (names.length === 1) return names[0]
-  return t('questions.filters.knowledgePointSelected', { count: names.length })
-})
+// Knowledge point filter lives in the Filter popover.
 const toggleKnowledgePoint = (id: string) => {
   const index = filters.knowledge_point_ids.indexOf(id)
   if (index >= 0) {
@@ -455,37 +418,24 @@ const clearKnowledgePoints = () => {
 }
 
 const resetFilters = () => {
-  filters.id = undefined
-  
-  // If no subject is selected (e.g. coming from ID/Task view), select the first one
-  const firstSubject = subjects.value?.[0]
-  if ((!selectedSubjectId.value || selectedSubjectId.value === '0') && firstSubject) {
-    selectedSubjectId.value = String(firstSubject.id)
-  }
-
-  filters.subject_id = selectedSubjectId.value
-  filters.knowledge_point_ids = []
-  filters.tag_ids = []
-  filters.q_type = undefined
-  filters.difficulty = undefined
-  filters.status = undefined
-  filters.import_task_id = undefined
-  filters.import_task_name = undefined
-  filters.review_count = undefined
-  filters.creator_id = undefined
-  filters.reviewer_id = undefined
-  filters.keyword = undefined
-  filters.source = undefined
-  filters.root_only = false
-  filters.membership = 'all'
+  Object.assign(filters, emptyQuestionFilters())
   page.value = 1
-  
-  // Remove query param
-  const query = { ...route.query }
-  delete query.import_task_id
-  delete query.id
-  router.replace({ query })
 }
+
+// Active filters as chips; labels are translated here (never cached, pages are kept alive).
+const filterChips = computed(() =>
+  questionFilterChips(filters, {
+    knowledgePointName: (id) => knowledgePoints.value?.find(kp => String(kp.id) === id)?.name,
+    tagName: (id) => tags.value?.find(tag => String(tag.id) === id)?.name,
+    userName: (id) => {
+      const u = users.value?.find(u => String(u.id) === id)
+      return u ? (u.full_name || u.username) : undefined
+    },
+    typeLabel: (v) => qTypeOptions.value.find(o => o.value === v)?.label ?? v,
+    statusLabel: (v) => statusOptions.value.find(o => o.value === v)?.label ?? v,
+  }).map(chip => ({ key: chip.key, label: t(chip.labelKey, chip.params) })),
+)
+const popoverCount = computed(() => popoverFilterCount(filters))
 
 // Watch for query param to open dialog
 watch(() => route.query.create, (newVal) => {
@@ -563,74 +513,38 @@ const viewStructure = (question: Question) => {
     </template>
   </PageHeader>
   <div class="flex flex-1 flex-col">
-    <div class="@container/main flex flex-1 flex-col px-4 space-y-6 py-6">
-      <div v-if="filters.import_task_id" class="bg-tint-soft text-tint-soft-foreground px-4 py-3 rounded-md flex items-center justify-between">
-          <span class="text-sm font-medium">{{ t('questions.list.importTaskBanner') }}</span>
-          <Button variant="ghost" size="sm" @click="resetFilters" class="h-8 hover:bg-primary/20">
-              <X class="mr-2 h-4 w-4" />
-              {{ t('questions.list.resetFilters') }}
-          </Button>
-      </div>
-
-      <div v-if="currentSubjectId != null" :key="selectedSubjectId" class="space-y-6">
-          <div class="space-y-6">
-              <!-- Filters: only the high-frequency fields stay always visible to reduce visual clutter -->
-              <div class="space-y-4 p-4 rounded-lg bg-muted/40">
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                  <!-- Keyword Filter -->
-                  <div class="space-y-2 sm:col-span-2 xl:col-span-1">
-                    <Label class="text-xs font-medium">{{ t('questions.filters.keyword') }}</Label>
-                    <ClearableInput v-model="filters.keyword" :placeholder="t('questions.filters.keywordPlaceholder')" />
-                  </div>
-
-                  <!-- ID Filter: exact match, scoped to the current subject like every other filter here -->
-                  <div class="space-y-2">
-                    <Label class="text-xs font-medium">{{ t('questions.filters.id') }}</Label>
-                    <ClearableInput v-model="filters.id" type="number" :placeholder="t('questions.filters.idPlaceholder')" />
-                  </div>
-
-                  <!-- Status Filter -->
-                  <div class="space-y-2">
-                    <Label class="text-xs font-medium">{{ t('questions.filters.status') }}</Label>
-                    <ClearableSelect v-model="filters.status" :options="statusOptions" :placeholder="t('questions.filters.allStatuses')" />
-                  </div>
-
-                  <!-- Type Filter -->
-                  <div class="space-y-2">
-                    <Label class="text-xs font-medium">{{ t('questions.filters.type') }}</Label>
-                    <ClearableSelect v-model="filters.q_type" :options="qTypeOptions" :placeholder="t('questions.filters.allTypes')" />
-                  </div>
-
-                  <!-- Difficulty Filter -->
-                  <div class="space-y-2">
-                    <Label class="text-xs font-medium">{{ t('questions.filters.difficulty') }}</Label>
-                    <ClearableSelect v-model="filters.difficulty" :options="difficultyOptions" :placeholder="t('questions.filters.allDifficulties')" />
-                  </div>
+    <div class="@container/main flex flex-1 flex-col px-4 py-4">
+      <div v-if="currentSubjectId != null" :key="selectedSubjectId" class="space-y-4">
+          <div class="space-y-4">
+              <!-- High-frequency filters stay visible; the rest live in the Filter popover. -->
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="relative w-full sm:w-64">
+                  <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    v-model="keywordInput"
+                    type="search"
+                    class="h-8 rounded-full border-transparent bg-muted pl-9 text-callout shadow-none"
+                    :placeholder="t('questions.filters.keywordPlaceholder')"
+                    :aria-label="t('questions.filters.keyword')"
+                  />
                 </div>
+                <FilterPill v-model="filters.q_type" :label="t('questions.filters.type')" :options="qTypeOptions" />
+                <FilterPill v-model="filters.difficulty" :label="t('questions.filters.difficulty')" :options="difficultyOptions" />
+                <FilterPill v-model="filters.status" :label="t('questions.filters.status')" :options="statusOptions" />
 
-                <div class="flex flex-wrap items-end gap-4">
-                  <!-- Fields group: grows to fill available space, capped so it doesn't stretch unbounded on wide screens -->
-                  <div class="flex flex-1 flex-wrap gap-4">
-                  <!-- Knowledge Point Filter: popover replaces the old dedicated sidebar column -->
-                  <div class="space-y-2 flex-1 min-w-[200px] max-w-sm">
-                    <Label class="text-xs font-medium">{{ t('questions.filters.knowledgePoint') }}</Label>
-                    <Popover v-model:open="kpPopoverOpen">
-                      <PopoverTrigger as-child>
-                        <Button shape="rect" variant="outline" role="combobox" :aria-expanded="kpPopoverOpen" class="h-9 w-full justify-between font-normal">
-                          <div class="flex items-center truncate">
-                            <ListTree class="mr-2 h-4 w-4 shrink-0 opacity-50" />
-                            <span class="truncate">{{ knowledgePointFilterLabel }}</span>
-                          </div>
-                          <div class="flex items-center gap-1 shrink-0">
-                            <Badge v-if="selectedKnowledgePointNames.length > 0" variant="secondary" class="px-1.5">
-                              {{ selectedKnowledgePointNames.length }}
-                            </Badge>
-                            <ChevronsUpDown class="h-4 w-4 opacity-50" />
-                          </div>
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent class="w-80 p-2" align="start">
-                        <div class="max-h-96 overflow-y-auto">
+                <Popover>
+                  <PopoverTrigger as-child>
+                    <Button variant="ghost" size="sm" class="h-8 bg-muted hover:bg-accent" :class="popoverCount ? 'bg-tint-soft text-tint-soft-foreground hover:bg-tint-soft' : ''">
+                      <SlidersHorizontal class="size-4" />
+                      {{ t('questions.filters.filter') }}
+                      <span v-if="popoverCount" class="rounded-full bg-primary px-1.5 text-caption text-primary-foreground tabular-nums">{{ popoverCount }}</span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent class="w-[min(26rem,calc(100vw-2rem))] p-0" align="start">
+                    <div class="max-h-[70vh] space-y-4 overflow-y-auto p-4">
+                      <div class="space-y-2">
+                        <Label class="text-footnote text-muted-foreground">{{ t('questions.filters.knowledgePoint') }}</Label>
+                        <div class="max-h-56 overflow-y-auto rounded-md border p-1">
                           <KnowledgePointTreeSelector
                             :knowledge-points="filteredKnowledgePoints || []"
                             :selected-ids="filters.knowledge_point_ids"
@@ -638,154 +552,76 @@ const viewStructure = (question: Question) => {
                             @clear="clearKnowledgePoints"
                           />
                         </div>
-                        <div v-if="selectedKnowledgePointNames.length > 0" class="flex items-center justify-between pt-2 mt-1 border-t px-1">
-                          <span class="text-xs text-muted-foreground">{{ t('questions.filters.selectedCount', { count: selectedKnowledgePointNames.length }) }}</span>
-                          <Button variant="ghost" size="sm" class="h-auto px-2 py-1 text-xs" @click="clearKnowledgePoints">{{ t('common.clear') }}</Button>
-                        </div>
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-
-                  <!-- Tag Filter -->
-                  <div class="space-y-2 flex-1 min-w-[240px] max-w-sm">
-                    <Label class="text-xs font-medium">{{ t('questions.filters.tags') }}</Label>
-                    <TagFilter 
-                      v-model="filters.tag_ids" 
-                      :tags="tags || []" 
-                      :categories="tagCategories || []" 
-                    />
-                  </div>
-                  </div>
-
-                  <div class="space-y-2">
-                    <Label class="text-xs font-medium">{{ t('questions.filters.membership') }}</Label>
-                    <ToggleGroup
-                      :model-value="filters.membership"
-                      type="single"
-                      variant="outline"
-                      size="sm"
-                      @update:model-value="filters.membership = ($event || 'all') as typeof filters.membership"
-                    >
-                      <ToggleGroupItem value="all">{{ t('common.all') }}</ToggleGroupItem>
-                      <ToggleGroupItem value="independent">{{ t('questions.filters.membershipIndependent') }}</ToggleGroupItem>
-                      <ToggleGroupItem value="grouped">{{ t('questions.filters.membershipGrouped') }}</ToggleGroupItem>
-                    </ToggleGroup>
-                  </div>
-
-                  <!-- Actions group: pinned to the row's trailing edge, visually separate from the filter fields -->
-                  <div class="flex items-center gap-2 ml-auto shrink-0">
-                  <!-- More Filters Popover: source / import task / review count / creator / reviewer -->
-                  <Popover>
-                    <PopoverTrigger as-child>
-                      <Button variant="secondary">
-                        <SlidersHorizontal class="mr-2 h-4 w-4" />
-                        {{ t('questions.filters.more') }}
-                        <Badge v-if="secondaryFilterCount > 0" variant="secondary" class="ml-1 px-1.5">
-                          {{ secondaryFilterCount }}
-                        </Badge>
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent class="w-80" align="start">
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <!-- Source Filter -->
+                      </div>
+                      <div class="space-y-2">
+                        <Label class="text-footnote text-muted-foreground">{{ t('questions.filters.tags') }}</Label>
+                        <TagFilter v-model="filters.tag_ids" :tags="tags || []" :categories="tagCategories || []" />
+                      </div>
+                      <div class="space-y-2">
+                        <Label class="text-footnote text-muted-foreground">{{ t('questions.filters.membership') }}</Label>
+                        <ToggleGroup
+                          :model-value="filters.membership"
+                          type="single"
+                          variant="outline"
+                          size="sm"
+                          @update:model-value="filters.membership = ($event || 'all') as typeof filters.membership"
+                        >
+                          <ToggleGroupItem value="all">{{ t('common.all') }}</ToggleGroupItem>
+                          <ToggleGroupItem value="independent">{{ t('questions.filters.membershipIndependent') }}</ToggleGroupItem>
+                          <ToggleGroupItem value="grouped">{{ t('questions.filters.membershipGrouped') }}</ToggleGroupItem>
+                        </ToggleGroup>
+                      </div>
+                      <div class="grid grid-cols-2 gap-3">
                         <div class="space-y-2">
-                          <Label class="text-xs font-medium">{{ t('questions.filters.source') }}</Label>
+                          <Label class="text-footnote text-muted-foreground">{{ t('questions.filters.id') }}</Label>
+                          <ClearableInput v-model="filters.id" type="number" :placeholder="t('questions.filters.idPlaceholder')" />
+                        </div>
+                        <div class="space-y-2">
+                          <Label class="text-footnote text-muted-foreground">{{ t('questions.filters.source') }}</Label>
                           <ClearableInput v-model="filters.source" :placeholder="t('questions.filters.sourcePlaceholder')" />
                         </div>
-
-                        <!-- Import Task Name Filter -->
                         <div class="space-y-2">
-                          <Label class="text-xs font-medium">{{ t('questions.filters.importTask') }}</Label>
+                          <Label class="text-footnote text-muted-foreground">{{ t('questions.filters.importTask') }}</Label>
                           <ClearableInput v-model="filters.import_task_name" :placeholder="t('questions.filters.importTaskPlaceholder')" />
                         </div>
-
-                        <!-- Review Count Filter -->
                         <div class="space-y-2">
-                          <Label class="text-xs font-medium">{{ t('questions.filters.reviewCount') }}</Label>
+                          <Label class="text-footnote text-muted-foreground">{{ t('questions.filters.reviewCount') }}</Label>
                           <ClearableInput v-model="filters.review_count" type="number" :placeholder="t('questions.filters.reviewCountPlaceholder')" />
                         </div>
-
-                        <!-- Creator Filter -->
                         <div class="space-y-2">
-                          <Label class="text-xs font-medium">{{ t('questions.filters.creator') }}</Label>
+                          <Label class="text-footnote text-muted-foreground">{{ t('questions.filters.creator') }}</Label>
                           <ClearableSelect v-model="filters.creator_id" :options="userOptions" :placeholder="t('questions.filters.allCreators')" />
                         </div>
-
-                        <!-- Reviewer Filter -->
-                        <div class="space-y-2 sm:col-span-2">
-                          <Label class="text-xs font-medium">{{ t('questions.filters.reviewer') }}</Label>
+                        <div class="space-y-2">
+                          <Label class="text-footnote text-muted-foreground">{{ t('questions.filters.reviewer') }}</Label>
                           <ClearableSelect v-model="filters.reviewer_id" :options="userOptions" :placeholder="t('questions.filters.allReviewers')" />
                         </div>
                       </div>
-                    </PopoverContent>
-                  </Popover>
+                    </div>
+                  </PopoverContent>
+                </Popover>
 
-                  <!-- Hierarchy Filter -->
-                  <!-- <div class="flex items-center space-x-2">
-                    <Checkbox id="root-only" :checked="filters.root_only" @update:checked="(v) => filters.root_only = v" />
-                    <Label for="root-only" class="text-sm font-medium leading-none cursor-pointer">
-                      仅显示原题
-                    </Label>
-                  </div> -->
-
-                  <!-- Reset Button -->
-                  <Button variant="secondary" @click="resetFilters">
-                    <X class="mr-2 h-4 w-4" />
-                    {{ t('common.reset') }}
-                  </Button>
-                  </div>
+                <div class="ml-auto flex items-center gap-3 text-callout text-muted-foreground">
+                  <span class="tabular-nums">{{ t('questions.list.total', { total }) }}</span>
+                  <Select :model-value="String(pageSize)" @update:model-value="(v) => pageSize = Number(v)">
+                    <SelectTrigger size="sm" class="h-8 w-auto gap-1" :aria-label="t('questions.list.perPage')">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem v-for="n in [10, 20, 50, 100]" :key="n" :value="String(n)">{{ t('questions.list.perPageOption', { count: n }) }}</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
+              <FilterBar :chips="filterChips" @remove="(key) => removeQuestionFilter(filters, key)" @clear="resetFilters" />
+
               <!-- Question List -->
               <div class="space-y-4">
-                <div class="flex justify-between items-center sticky top-0 z-10 bg-background/95 backdrop-blur py-2 border-b px-2" v-if="questionsStatus !== 'pending'">
-                  <div class="flex items-center space-x-2">
-                    <Checkbox 
-                      id="select-all" 
-                      :model-value="isAllPageSelected" 
-                      @update:model-value="toggleAllPage" 
-                    />
-                    <Label for="select-all" class="text-sm font-medium cursor-pointer">{{ t('questions.list.selectAllPage') }}</Label>
-                    <Button variant="link" size="sm" class="h-auto p-0 text-muted-foreground" @click="invertSelection">{{ t('questions.list.invertSelection') }}</Button>
-                    
-                    <div v-if="selectedIds.size > 0" class="flex items-center gap-2 ml-4 animate-in fade-in slide-in-from-left-5 duration-300">
-                      <span class="text-sm text-muted-foreground">{{ t('questions.list.selectedCount', { count: selectedIds.size }) }}</span>
-                      <Button size="sm" variant="outline" class="h-7 px-2" @click="batchAddToBasket">
-                        <ShoppingBasket class="mr-1 h-3 w-3" />
-                        {{ t('basket.add') }}
-                      </Button>
-                      <Button size="sm" variant="outline" class="h-7 px-2" @click="batchAddDirectlyToComposition">
-                        <FileText class="mr-1 h-3 w-3" />
-                        {{ t('questions.list.addToComposition') }}
-                      </Button>
-                      <Button size="sm" variant="outline" class="h-7 px-2" @click="openBatchUpdateSourceDialog">
-                        <Edit class="mr-1 h-3 w-3" />
-                        {{ t('questions.list.editSource') }}
-                      </Button>
-                      <Button size="sm" variant="destructive" class="h-7 px-2" @click="batchDelete">
-                        <Trash2 class="mr-1 h-3 w-3" />
-                        {{ t('common.delete') }}
-                      </Button>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-4">
-                    <span class="text-sm text-muted-foreground">{{ t('questions.list.total', { total }) }}</span>
-                    <div class="flex items-center gap-2">
-                      <span class="text-sm text-muted-foreground">{{ t('questions.list.perPage') }}</span>
-                      <Select :model-value="String(pageSize)" @update:model-value="(v) => pageSize = Number(v)">
-                        <SelectTrigger class="h-8 w-[80px]">
-                          <SelectValue :placeholder="String(pageSize)" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="10">10</SelectItem>
-                          <SelectItem value="20">20</SelectItem>
-                          <SelectItem value="50">50</SelectItem>
-                          <SelectItem value="100">100</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
+                <div v-if="questionsStatus !== 'pending' && questions.length" class="flex items-center gap-2 border-b border-border-muted px-1 pb-2">
+                  <Checkbox id="select-all" :model-value="isAllPageSelected" @update:model-value="toggleAllPage" />
+                  <Label for="select-all" class="text-callout">{{ t('questions.list.selectAllPage') }}</Label>
+                  <Button variant="link" size="sm" class="h-auto p-0 text-muted-foreground" @click="invertSelection">{{ t('questions.list.invertSelection') }}</Button>
                 </div>
                 <div v-if="questionsStatus === 'pending'" class="flex justify-center py-8">
                   <Spinner class="h-8 w-8 text-muted-foreground" />
@@ -838,6 +674,13 @@ const viewStructure = (question: Question) => {
                     </PaginationContent>
                   </Pagination>
                 </div>
+
+                <SelectionBar :count="selectedIds.size" @clear="selectedIds.clear()">
+                  <Button variant="ghost" size="sm" @click="batchAddToBasket"><ShoppingBasket class="size-4" />{{ t('basket.add') }}</Button>
+                  <Button variant="ghost" size="sm" @click="batchAddDirectlyToComposition"><FileText class="size-4" />{{ t('questions.list.addToComposition') }}</Button>
+                  <Button variant="ghost" size="sm" @click="openBatchUpdateSourceDialog"><Edit class="size-4" />{{ t('questions.list.editSource') }}</Button>
+                  <Button variant="ghost" size="sm" class="text-destructive hover:text-destructive" @click="batchDelete"><Trash2 class="size-4" />{{ t('common.delete') }}</Button>
+                </SelectionBar>
               </div>
           </div>
       </div>

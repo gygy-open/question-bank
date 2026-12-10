@@ -562,11 +562,8 @@
       "createMaterial": "Material Question",
       "createMaterialDesc": "A material with several sub-questions, such as reading comprehension.",
       "description": "All questions in the question bank, including single questions and sub-questions of material questions. Adding a sub-question to a composition also adds its material.",
-      "importTaskBanner": "Viewing questions from the latest import task.",
-      "resetFilters": "Reset Filters",
       "selectAllPage": "Select Page",
       "invertSelection": "Invert Selection",
-      "selectedCount": "Selected: {count}",
       "addToComposition": "Add to Composition",
       "editSource": "Edit Source",
       "total": "Total questions: {total}",
@@ -576,11 +573,14 @@
       "batchDeleted": "Questions deleted: {count}.",
       "batchDeleteFailed": "Failed to delete questions.",
       "sourceUpdated": "Source updated for questions: {count}.",
-      "sourceUpdateFailed": "Failed to update sources."
+      "sourceUpdateFailed": "Failed to update sources.",
+      "perPageOption": "{count} per page",
+      "subjectFiltersCleared": "Subject changed. Knowledge point and tag filters have been cleared."
     },
     "filters": {
       "keyword": "Keyword",
       "keywordPlaceholder": "Search question content...",
+      "filter": "Filter",
       "id": "Question ID",
       "idPlaceholder": "Find by exact ID",
       "status": "Status",
@@ -590,13 +590,10 @@
       "difficulty": "Difficulty",
       "allDifficulties": "All Difficulties",
       "knowledgePoint": "Knowledge Point",
-      "knowledgePointSelected": "Knowledge Points: {count}",
-      "selectedCount": "Selected: {count}",
       "tags": "Tags",
       "membership": "Membership",
       "membershipIndependent": "Single Question",
       "membershipGrouped": "Material Sub-question",
-      "more": "More Filters",
       "source": "Source",
       "sourcePlaceholder": "Search sources...",
       "importTask": "Import Task",
@@ -607,6 +604,25 @@
       "allCreators": "All Creators",
       "reviewer": "Reviewer",
       "allReviewers": "All Reviewers"
+    },
+    "chips": {
+      "keyword": "Keyword: {value}",
+      "type": "Question Type: {value}",
+      "difficulty": "Difficulty: {value}",
+      "status": "Status: {value}",
+      "id": "Question #{value}",
+      "knowledgePoint": "Knowledge Point: {value}",
+      "tag": "Tag: {value}",
+      "membership": {
+        "independent": "Standalone Questions Only",
+        "grouped": "Material Sub-questions Only"
+      },
+      "source": "Source: {value}",
+      "importTask": "Import Task #{value}",
+      "importTaskName": "Import Task: {value}",
+      "reviewCount": "Review Count: {value}",
+      "creator": "Entered By: {value}",
+      "reviewer": "Reviewed By: {value}"
     },
     "batchSource": {
       "title": "Edit Source in Bulk",
