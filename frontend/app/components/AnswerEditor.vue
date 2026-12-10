@@ -276,12 +276,12 @@ function clearAnswer() {
                             <X class="h-4 w-4" />
                         </Button>
                     </div>
-                    <Button variant="outline" size="sm" class="h-8 w-full border-dashed" @click="addAccept(bIdx)">
+                    <Button shape="rect" variant="outline" size="sm" class="h-8 w-full border-dashed" @click="addAccept(bIdx)">
                         <Plus class="mr-1 h-3 w-3" /> {{ t('answerEditor.blank.addAccept') }}
                     </Button>
                 </div>
             </div>
-            <Button v-if="!stemDriven" variant="outline" class="w-full border-dashed" @click="addBlank">
+            <Button shape="rect" v-if="!stemDriven" variant="outline" class="w-full border-dashed" @click="addBlank">
                 <Plus class="mr-2 h-4 w-4" /> {{ t('answerEditor.blank.addBlank') }}
             </Button>
         </div>
@@ -339,7 +339,7 @@ function clearAnswer() {
                 {{ t('answerEditor.matching.duplicated') }}
             </p>
             <p v-if="options.length === 0" class="text-xs text-muted-foreground">{{ t('answerEditor.addOptionsFirst') }}</p>
-            <Button v-if="!stemDriven" variant="outline" class="w-full border-dashed" @click="addSlot">
+            <Button shape="rect" v-if="!stemDriven" variant="outline" class="w-full border-dashed" @click="addSlot">
                 <Plus class="mr-2 h-4 w-4" /> {{ t('answerEditor.matching.addSlot') }}
             </Button>
         </div>

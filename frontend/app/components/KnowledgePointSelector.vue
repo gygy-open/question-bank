@@ -58,7 +58,7 @@ const remove = (id: number) => {
 <template>
   <Popover v-model:open="open">
     <PopoverTrigger as-child>
-      <Button
+      <Button shape="rect"
         variant="outline"
         role="combobox"
         :aria-expanded="open"

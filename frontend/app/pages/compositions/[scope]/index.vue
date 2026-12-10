@@ -520,7 +520,7 @@ function openComposition(comp: Composition) {
           <p v-else class="px-2 py-2 text-xs text-muted-foreground">{{ t('compositions.noFolders') }}</p>
 
           <div class="mt-auto border-t pt-2">
-            <Button
+            <Button shape="rect"
               variant="ghost"
               size="sm"
               class="w-full justify-start"

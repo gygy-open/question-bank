@@ -629,7 +629,7 @@ const viewStructure = (question: Question) => {
                     <Label class="text-xs font-medium">{{ t('questions.filters.knowledgePoint') }}</Label>
                     <Popover v-model:open="kpPopoverOpen">
                       <PopoverTrigger as-child>
-                        <Button variant="outline" role="combobox" :aria-expanded="kpPopoverOpen" class="h-9 w-full justify-between font-normal">
+                        <Button shape="rect" variant="outline" role="combobox" :aria-expanded="kpPopoverOpen" class="h-9 w-full justify-between font-normal">
                           <div class="flex items-center truncate">
                             <ListTree class="mr-2 h-4 w-4 shrink-0 opacity-50" />
                             <span class="truncate">{{ knowledgePointFilterLabel }}</span>

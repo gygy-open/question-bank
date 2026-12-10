@@ -232,7 +232,7 @@ function confirmInsert() {
           <span class="text-xs font-medium text-muted-foreground">{{ t('questions.filters.knowledgePoint') }}</span>
           <Popover v-model:open="kpPopoverOpen">
             <PopoverTrigger as-child>
-              <Button variant="outline" role="combobox" class="h-9 w-full justify-between font-normal">
+              <Button shape="rect" variant="outline" role="combobox" class="h-9 w-full justify-between font-normal">
                 <span class="flex items-center truncate">
                   <ListTree class="mr-2 h-4 w-4 shrink-0 opacity-50" />
                   <span class="truncate">{{ knowledgePointFilterLabel }}</span>

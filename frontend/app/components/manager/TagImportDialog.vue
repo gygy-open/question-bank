@@ -162,7 +162,7 @@ const backToUpload = () => { step.value = 'upload' }
                     <p class="text-muted-foreground mt-1">{{ t('tagImport.templateColumns', { name: '名称', category: '分类', color: '颜色' }) }}</p>
                   </div>
                 </div>
-                <Button variant="outline" class="mt-3 w-full" @click="downloadTemplate">
+                <Button shape="rect" variant="outline" class="mt-3 w-full" @click="downloadTemplate">
                   <Download class="w-4 h-4 mr-2" />{{ t('importDialog.downloadTemplate') }}
                 </Button>
               </CardContent>

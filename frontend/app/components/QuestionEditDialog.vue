@@ -408,7 +408,7 @@ const toggleTag = (tagId: number) => {
                   </div>
                   <Popover v-model:open="openTagSelect">
                     <PopoverTrigger as-child>
-                      <Button variant="outline" role="combobox" :aria-expanded="openTagSelect" class="w-full justify-between">
+                      <Button shape="rect" variant="outline" role="combobox" :aria-expanded="openTagSelect" class="w-full justify-between">
                         {{ t('tagFilter.placeholder') }}
                         <ChevronsUpDown class="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>

@@ -100,7 +100,7 @@ const removeOption = (index: number) => {
             <Trash2 class="h-3 w-3" />
           </Button>
         </div>
-        <Button variant="outline" class="w-full border-dashed" @click="addOption">
+        <Button shape="rect" variant="outline" class="w-full border-dashed" @click="addOption">
           <Plus class="mr-2 h-4 w-4" /> {{ t('questionEditor.addOption') }}
         </Button>
       </div>

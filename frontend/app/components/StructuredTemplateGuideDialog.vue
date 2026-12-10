@@ -146,7 +146,7 @@ const copyExample = async (text: string) => {
             </Table>
 
             <Tabs default-value="single" class="mt-2">
-                <TabsList class="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-5">
+                <TabsList class="grid h-auto w-full grid-cols-2 gap-1 rounded-2xl sm:grid-cols-5">
                     <TabsTrigger v-for="ex in examples" :key="ex.key" :value="ex.key">{{ t(ex.labelKey) }}</TabsTrigger>
                 </TabsList>
                 <TabsContent v-for="ex in examples" :key="ex.key" :value="ex.key" class="mt-3">
