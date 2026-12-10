@@ -2,11 +2,13 @@
 import { undoToast } from '@/lib/undoToast'
 import { Spinner } from '@/components/ui/spinner'
 import { ref, reactive, computed, watch, nextTick, onActivated, onBeforeUnmount, onDeactivated } from 'vue'
-import { watchDebounced } from '@vueuse/core'
+import { useEventListener, watchDebounced } from '@vueuse/core'
+import { isListKeyTarget } from '@/lib/shortcuts'
 import type { Question, KnowledgePoint, TagCategory, Subject, QuestionPage, TagPage, User } from '~/types'
 import { useAPI } from '~/composables/useAPI'
 import KnowledgePointTreeSelector from '~/components/KnowledgePointTreeSelector.vue'
 import QuestionRow from '~/components/QuestionRow.vue'
+import QuestionQuickLook from '~/components/QuestionQuickLook.vue'
 import QuestionStructureSheet from '~/components/QuestionStructureSheet.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import CompositionTargetPicker from '~/components/CompositionTargetPicker.vue'
@@ -378,12 +380,47 @@ const editQuestion = (question: Question) => navigateTo(`/questions/${question.i
 const pane = useRightPane()
 const focusedId = ref<number | null>(null)
 const focusedQuestion = computed(() => questions.value.find(q => q.id === focusedId.value) ?? null)
+const rowElement = (id: number) => document.querySelector<HTMLElement>(`[data-list-row][data-question-id="${id}"]`)
 const focusQuestion = (event: MouseEvent, id: number) => {
   if ((event.target as HTMLElement).closest('button, a, input, textarea, select, label, [role="checkbox"], [role="menuitem"]')) return
   if (window.getSelection()?.toString()) return
   focusedId.value = id
+  rowElement(id)?.focus({ preventScroll: true })
   pane.openInspector()
 }
+// Moves the focus (and the inspector) to the next / previous question on this page.
+const stepFocus = (delta: 1 | -1) => {
+  const list = questions.value
+  if (!list.length) return
+  const index = list.findIndex(q => q.id === focusedId.value)
+  const next = index < 0 ? list[delta > 0 ? 0 : list.length - 1] : list[Math.min(list.length - 1, Math.max(0, index + delta))]
+  if (!next) return
+  focusedId.value = next.id
+  nextTick(() => {
+    const el = rowElement(next.id)
+    if (!quickLookOpen.value) el?.focus({ preventScroll: true })
+    el?.scrollIntoView({ block: 'nearest' })
+  })
+}
+
+// Quick Look (Space): read-only preview of the focused question.
+const quickLookOpen = ref(false)
+const openQuickLook = (id?: number) => {
+  if (id != null) focusedId.value = id
+  if (focusedQuestion.value) quickLookOpen.value = true
+}
+watch(quickLookOpen, (open) => {
+  // Return keyboard focus to the row so Space / arrows keep working.
+  if (!open && focusedId.value != null) nextTick(() => rowElement(focusedId.value!)?.focus({ preventScroll: true }))
+})
+useEventListener('keydown', (e: KeyboardEvent) => {
+  if (!isPageActive.value || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+  if (!isListKeyTarget(e.target)) return
+  if (e.code === 'Space' && focusedQuestion.value) {
+    e.preventDefault()
+    openQuickLook()
+  }
+})
 
 // Filter helpers
 const filteredKnowledgePoints = computed(() => {
@@ -636,6 +673,7 @@ useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
                     @update="handleQuestionUpdate"
                     @view-structure="viewStructure"
                     @decompose="decomposeQuestion"
+                    @quick-look="openQuickLook(question.id)"
                     @click="focusQuestion($event, question.id)"
                   />
                 </div>
@@ -694,6 +732,8 @@ useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
   </Inspector>
 
   
+  <QuestionQuickLook v-model:open="quickLookOpen" :question="focusedQuestion" @step="stepFocus" />
+
   <QuestionStructureSheet
     v-model:open="structureSheetOpen"
     :question-id="structureQuestionId"

@@ -691,7 +691,14 @@
     "inspector": {
       "title": "Question Properties",
       "fullEdit": "Full Edit",
-      "readOnly": "You don't have permission to edit this question. Properties are read-only."
+      "readOnly": "You don't have permission to edit this question. Properties are read-only.",
+      "properties": "Properties",
+      "content": "Content"
+    },
+    "quickLook": {
+      "open": "Quick Look",
+      "closeHint": "Close",
+      "stepHint": "Previous / Next"
     }
   },
   "materials": {

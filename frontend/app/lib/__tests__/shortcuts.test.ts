@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchShortcut } from '../shortcuts'
+import { isListKeyTarget, matchShortcut } from '../shortcuts'
 
 const key = (code: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) => ({
   code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods,
@@ -25,5 +25,16 @@ describe('matchShortcut', () => {
     expect(matchShortcut(key('KeyJ', { ctrlKey: true, shiftKey: true }), false)).toBeNull()
     expect(matchShortcut(key('KeyN', { ctrlKey: true }), false)).toBe('new')
     expect(matchShortcut(key('KeyJ', { metaKey: true }), true)).toBe('ai')
+  })
+})
+
+describe('list key target', () => {
+  it('accepts the page body and a focused list row, but not controls inside the row', () => {
+    document.body.innerHTML = '<div data-list-row tabindex="-1"><button>edit</button><input></div>'
+    const row = document.querySelector('[data-list-row]')
+    expect(isListKeyTarget(document.body)).toBe(true)
+    expect(isListKeyTarget(row)).toBe(true)
+    expect(isListKeyTarget(row!.querySelector('button'))).toBe(false)
+    expect(isListKeyTarget(row!.querySelector('input'))).toBe(false)
   })
 })

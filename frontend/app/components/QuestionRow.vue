@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
-import { CheckCircle, ChevronDown, FileText, GitFork, MoreHorizontal, Pencil, ShoppingBasket, Trash2, Workflow } from '@lucide/vue'
+import { CheckCircle, Eye, FileText, GitFork, MoreHorizontal, Pencil, ShoppingBasket, Trash2, Workflow } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
 import QuestionSummary from '@/components/QuestionSummary.vue'
-import QuestionDetails from '@/components/QuestionDetails.vue'
+import { Kbd } from '@/components/ui/kbd'
 import CompositionQuickAdd from '@/components/CompositionQuickAdd.vue'
 import { useQuestionBasket } from '@/composables/useQuestionBasket'
 import { richDocToPlainText } from '@/components/rich-editor/richDoc'
@@ -28,6 +28,7 @@ const emit = defineEmits<{
   update: [question: Question]
   'view-structure': [question: Question]
   decompose: [question: Question]
+  'quick-look': []
 }>()
 
 const { t } = useI18n()
@@ -71,24 +72,24 @@ const sourcePreviewQuery = computed(() => {
 })
 const hasRelations = computed(() => !!(props.question.incoming_relation_count || props.question.outgoing_relation_count))
 
-const expanded = ref(false)
 const checked = computed({ get: () => props.selected, set: (v) => emit('select', !!v) })
 </script>
 
 <template>
   <div
-    class="group relative flex gap-3 px-3 py-3 transition-colors"
+    class="group relative flex gap-3 px-3 py-3 outline-none transition-colors"
     :class="[
       selected ? 'bg-selection' : 'hover:bg-muted/50',
       focused && 'shadow-[inset_3px_0_0_var(--tint)]',
     ]"
     :data-question-id="question.id"
+    data-list-row
+    tabindex="-1"
   >
     <Checkbox v-model="checked" class="mt-1" :aria-label="t('questions.list.selectQuestion', { id: question.id })" />
 
     <div class="min-w-0 flex-1">
       <QuestionSummary :item="question" clamp />
-      <QuestionDetails v-if="expanded" :item="question" class="mt-3 border-t border-border-muted pt-3" />
     </div>
 
     <div class="flex shrink-0 items-start gap-0.5">
@@ -111,17 +112,6 @@ const checked = computed({ get: () => props.selected, set: (v) => emit('select',
           <ShoppingBasket />
         </Button>
         <CompositionQuickAdd :question-id="question.id" :subject-id="question.subject_id ?? null" />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          class="text-muted-foreground"
-          :title="expanded ? t('questionItem.collapse') : t('questionItem.expand')"
-          :aria-label="expanded ? t('questionItem.collapse') : t('questionItem.expand')"
-          :aria-expanded="expanded"
-          @click="expanded = !expanded"
-        >
-          <ChevronDown class="transition-transform" :class="expanded && 'rotate-180'" />
-        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
             <Button variant="ghost" size="icon-sm" :title="t('common.moreActions')" :aria-label="t('common.moreActions')">
@@ -129,6 +119,10 @@ const checked = computed({ get: () => props.selected, set: (v) => emit('select',
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem @click="emit('quick-look')">
+              <Eye class="size-4" />{{ t('questions.quickLook.open') }}
+              <Kbd class="ml-auto">Space</Kbd>
+            </DropdownMenuItem>
             <DropdownMenuItem v-if="sourcePreviewQuery" as-child>
               <NuxtLink :to="{ path: '/preview', query: sourcePreviewQuery }" target="_blank">
                 <FileText class="size-4" />{{ t('questionItem.viewSource') }}
