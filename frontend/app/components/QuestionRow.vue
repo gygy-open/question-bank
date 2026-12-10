@@ -121,13 +121,14 @@ const actions = computed<RowAction[]>(() => {
         class="group relative flex gap-3 px-4 py-4 outline-none transition-colors"
         :class="[
           selected ? 'bg-selection' : focused ? 'bg-muted' : 'hover:bg-muted/50',
-          focused && 'shadow-[inset_3px_0_0_var(--tint)]',
         ]"
         :data-question-id="question.id"
         data-list-row
         tabindex="-1"
         v-bind="$attrs"
       >
+        <!-- Focus bar as an inset pill, so the list's rounded corners never clip it. -->
+        <span v-if="focused" class="pointer-events-none absolute inset-y-3 left-1 w-[3px] rounded-full bg-tint" aria-hidden="true" />
         <Checkbox v-model="checked" class="mt-1" :aria-label="t('questions.list.selectQuestion', { id: question.id })" @click.capture="rememberShift" />
 
         <QuestionSummary :item="question" clamp trailing-status class="flex-1" />
