@@ -36,8 +36,10 @@ const { data } = await useAPI('/endpoint')
 
 ## 样式
 
+界面设计原则、页面模板与视觉规范见 [界面设计规范](./ui-guidelines)。
+
 - Tailwind v4 utility class 优先，尽量避免 scoped CSS。
-- 图标统一使用 `lucide-vue-next`。
+- 图标统一使用 `@lucide/vue`。
 - UI 组件位于 `app/components/ui/`（Shadcn 风格）。
 
 ## 富文本与数学

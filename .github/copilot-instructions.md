@@ -43,7 +43,7 @@
   - Auth headers are auto-injected by `app/plugins/api.ts`.
 - **Composables** (`app/composables/`): `useAPI`, `useAuth`, `useChatState`, `usePaperBasket`, `useUpdateCheck`.
 - **App structure** (`app/`): `pages/` (Nuxt file-based routing), `layouts/`, `middleware/`, `components/`, `composables/`, `plugins/`, `extensions/` (tiptap), `lib/`, `assets/`, `types/` (shared TS types).
-- **Components**: `app/components/ui/` (Shadcn primitives) and `app/components/manager/` (domain/admin components). Use `lucide-vue-next` for icons.
+- **Components**: `app/components/ui/` (Shadcn primitives), `app/components/manager/` (domain/admin components) and shared shell pieces in `app/components/` (`PageHeader`, `Inspector`, `FilterBar`, `FilterPill`, `SearchField`, `SelectionBar`, `StatusGlyph`, `DifficultyBars`). Use `@lucide/vue` for icons.
 - **Rich Text/Math**: `tiptap` for editing, `katex` for rendering, `mathlive` for input.
 
 ## Critical Workflows
@@ -91,6 +91,19 @@
   - Never translate "content language" (values sent to the backend, enum values, text that ends up in exported papers/question data, parser constants) — only display labels.
   - Dates/numbers: use `formatRelativeTime` (`@/lib/utils`) and `formatDateTime` / `formatDate` / `formatNumber` (`@/lib/locale`) instead of bare `toLocaleString()`.
   - Escape `@` and `|` in messages as `{'@'}` / `{'|'}` (vue-i18n syntax).
+
+### UI Design Rules
+Full rationale and component list: `docs/development/ui-guidelines.md` — read it before adding or reshaping a page.
+- **Templates**: every page is one of A Collection (toolbar → filters → list → `SelectionBar` → optional `Inspector`), B Split view (list/tree + detail), C Document (full-width canvas, `definePageMeta({ documentLayout: true })` collapses the sidebar, at most one primary action), D Focus (`empty` layout). Don't invent layouts.
+- **Toolbar**: start every page with `PageHeader` (`title`, `breadcrumbs`, `#actions`, `#leading`); at most one default-variant (primary) button per toolbar.
+- **Navigation**: destinations live only in `lib/appNav.ts`; no in-page tabs to sibling pages. The current subject is shown only by the global selector — never repeat the subject name or add subject tabs in pages.
+- **Right pane**: the Inspector and the AI panel are mutually exclusive (`useRightPane`). Quick property edits go in an `<Inspector>` and save immediately; rich-text editing uses a full page, not a large dialog. No dialog inside a dialog (confirmations excepted).
+- **Filtering**: frequent filters as `SearchField` + `FilterPill`, the rest in a Filter popover, active ones as `FilterBar` chips; keep filter state in the URL.
+- **Delete & confirm**: delete immediately with `undoToast()`; confirm only irreversible actions via `confirmAction()` (never `window.confirm`/`alert`).
+- **Color & type**: semantic tokens only (`tint`, `tint-soft`, `success`/`warning`/`info`/`destructive` and their `-soft` pairs, `muted-foreground`); no palette classes (`text-blue-500`) or raw RGB. Status always has a shape (`StatusGlyph`, `DifficultyBars`), loading uses `Spinner`. Text styles: `text-title`, `text-headline`, `text-body`, `text-callout`, `text-footnote`, `text-caption`. Buttons are capsules; use `shape="rect"` for full-width ones. No shadowed list cards.
+- **Accessibility**: icon-only buttons need `aria-label`; hit targets ≥ 28px (`icon-sm` or `size-7`, not `icon-xs`); keep focus rings. New color tokens must pass `lib/__tests__/colorContrast.test.ts` (WCAG AA in light and dark).
+- **Shortcuts**: register globals in `lib/shortcuts.ts`, a page's "New" via `useNewShortcut()`; show hints with `modKey()`/`altModKey()`; never take editor keys (⌘B, ⌘I…) or act while a rich editor has focus.
+- **Copy & delight**: empty states say what to do and offer a button; errors don't blame and say whether data is safe; key moments use `useMoments()` (rate-limited) and respect `useReduceEffects()` / `prefers-reduced-motion`.
 
 ## Key Files
 - `backend/run.py`: Unified desktop/server launcher (tray/server roles).

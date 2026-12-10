@@ -26,7 +26,7 @@
 
 - `<script setup lang="ts">`；优先 `ref`。
 - 表单校验用 `zod` + `vee-validate`。
-- Tailwind v4 utility class，避免 scoped CSS；图标用 `lucide-vue-next`。
+- Tailwind v4 utility class，避免 scoped CSS；图标用 `@lucide/vue`；界面遵循 [界面设计规范](./ui-guidelines)。
 - API 走 `useAPI`。
 
 详见 [后端约定](/development/backend) 与 [前端约定](/development/frontend)。

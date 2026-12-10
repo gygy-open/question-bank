@@ -36,8 +36,10 @@ Use `zod` schemas + `vee-validate`.
 
 ## Styling
 
+Design principles, page templates and visual rules are in [UI Guidelines](./ui-guidelines).
+
 - Prefer Tailwind v4 utility classes and avoid scoped CSS where possible.
-- Use `lucide-vue-next` for all icons.
+- Use `@lucide/vue` for all icons.
 - UI components live in `app/components/ui/` (Shadcn style).
 
 ## Rich Text and Math
