@@ -4,7 +4,8 @@
 
 - **Sidebar**: pages are grouped into Work, Question Bank, Compositions and Subject Structure. It collapses to icons in narrow windows, and also when you open an editor (compositions, materials, question editing); the button in the top-left corner reopens it.
 - **Toolbar**: every page shows where you are, a search entry and the page's actions. Click search or press <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd> on Windows) to open the command palette: jump to a page, switch light/dark mode or start an import.
-- **Right pane**: the question bank and the composition editor have an **Inspector** for the selected item's properties; the AI assistant opens on the right as well. Only one of them is shown at a time.
+- **Inspector**: the question bank and the composition editor have an **Inspector** column to the right of the content, for viewing and editing the selected item's properties; in narrow windows it slides in when you select an item. Press <kbd>⌥⌘I</kbd> (<kbd>Ctrl+Alt+I</kbd> on Windows) to hide or show it.
+- **AI assistant**: open it on any page with the **AI Assistant** button at the right of the toolbar or <kbd>⌘J</kbd>; it docks at the window's right edge. In wide windows it sits beside the Inspector; otherwise the Inspector folds away while the assistant is open and comes back when you close it.
 
 ## Settings
 

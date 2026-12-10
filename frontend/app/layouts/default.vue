@@ -4,6 +4,7 @@ import AppSidebar from '~/components/AppSidebar.vue'
 import ChatSidePanel from '~/components/chat/ChatSidePanel.vue'
 import SidebarToggle from '~/components/SidebarToggle.vue'
 import CommandPalette from '~/components/CommandPalette.vue'
+import { INSPECTOR_TARGET_ID } from '@/composables/useRightPane'
 import { toast } from 'vue-sonner'
 import { useLocalStorage, useSessionStorage, useWindowSize } from '@vueuse/core'
 
@@ -84,7 +85,16 @@ useGlobalShortcuts()
       >
         {{ t('layout.noSubjectHint') }}
       </div>
-      <slot />
+      <div class="flex min-h-0 flex-1">
+        <div class="flex min-w-0 flex-1 flex-col"><slot /></div>
+        <!-- The active page's inspector (part of the page, left of the global AI panel). -->
+        <aside
+          v-show="rightPane.inspectorShown.value"
+          :id="INSPECTOR_TARGET_ID"
+          :aria-label="t('rightPane.inspector')"
+          class="sticky top-0 h-svh w-80 shrink-0 overflow-y-auto border-l border-border/60 bg-background"
+        />
+      </div>
     </SidebarInset>
     <ChatSidePanel />
   </SidebarProvider>

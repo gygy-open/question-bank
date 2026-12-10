@@ -69,9 +69,7 @@ export function useGlobalShortcuts() {
         break
       case 'ai':
         e.preventDefault()
-        // Closing AI brings back the inspector if the page has one.
-        if (chat.isOpen.value) chat.close()
-        else pane.openAi()
+        chat.toggle()
         break
     }
   })

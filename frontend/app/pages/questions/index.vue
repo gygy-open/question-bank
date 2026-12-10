@@ -2,7 +2,7 @@
 import { undoToast } from '@/lib/undoToast'
 import { Spinner } from '@/components/ui/spinner'
 import { ref, reactive, computed, watch, nextTick, onActivated, onBeforeUnmount, onDeactivated } from 'vue'
-import { useEventListener, useMediaQuery, watchDebounced } from '@vueuse/core'
+import { useEventListener, watchDebounced } from '@vueuse/core'
 import { isListKeyTarget, matchListKey } from '@/lib/shortcuts'
 import { isMacPlatform } from '@/lib/platform'
 import type { Question, KnowledgePoint, TagCategory, Subject, QuestionPage, TagPage, User } from '~/types'
@@ -384,13 +384,7 @@ const editQuestion = (question: Question) => navigateTo(`/questions/${question.i
 const pane = useRightPane()
 const focusedId = ref<number | null>(null)
 const focusedQuestion = computed(() => questions.value.find(q => q.id === focusedId.value) ?? null)
-// Wide windows have room for the detail pane (like Mail): keep a question focused so the inspector
-// shows something. Whether the pane is open is still the user's choice (⌥⌘I / toolbar button).
-const wideWindow = useMediaQuery('(min-width: 1280px)')
-watch([questions, wideWindow], ([list, wide]) => {
-  if (!wide || !list.length) return
-  if (focusedId.value == null || !list.some(q => q.id === focusedId.value)) focusedId.value = list[0]!.id
-}, { immediate: true })
+
 const rowElement = (id: number) => document.querySelector<HTMLElement>(`[data-list-row][data-question-id="${id}"]`)
 const isRowControl = (event: MouseEvent) =>
   !!(event.target as HTMLElement).closest('button, a, input, textarea, select, label, [role="checkbox"], [role="menuitem"]')
@@ -402,7 +396,7 @@ const focusQuestion = (event: MouseEvent, id: number) => {
   else if (isMac ? event.metaKey : event.ctrlKey) handleSelect(id, !selectedIds.value.has(id))
   focusedId.value = id
   rowElement(id)?.focus({ preventScroll: true })
-  pane.openInspector()
+  pane.revealInspector()
 }
 // Moves the focus (and the inspector) to the next / previous question on this page.
 const stepFocus = (delta: 1 | -1) => {
@@ -788,16 +782,19 @@ useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
     </div>
   </div>
 
-  <Inspector v-if="focusedQuestion" :title="t('questions.inspector.title')">
-    <QuestionInspector
-      :question="focusedQuestion"
-      :knowledge-points="knowledgePoints?.filter(kp => kp.subject_id === focusedQuestion?.subject_id) ?? []"
-      :tags="tags ?? []"
-      :tag-categories="tagCategories ?? []"
-      :can-edit="can(Capability.EDIT_QUESTION, focusedQuestion.subject_id)"
-      :type-label="qTypeOptions.find(o => o.value === focusedQuestion?.q_type)?.label ?? focusedQuestion.q_type"
-      @updated="handleQuestionUpdate"
-    />
+  <Inspector v-if="currentSubjectId != null" :title="t('questions.inspector.title')">
+    <template v-if="focusedQuestion">
+      <QuestionInspector
+        :question="focusedQuestion"
+        :knowledge-points="knowledgePoints?.filter(kp => kp.subject_id === focusedQuestion?.subject_id) ?? []"
+        :tags="tags ?? []"
+        :tag-categories="tagCategories ?? []"
+        :can-edit="can(Capability.EDIT_QUESTION, focusedQuestion.subject_id)"
+        :type-label="qTypeOptions.find(o => o.value === focusedQuestion?.q_type)?.label ?? focusedQuestion.q_type"
+        @updated="handleQuestionUpdate"
+      />
+    </template>
+    <p v-else class="px-6 py-16 text-center text-callout text-muted-foreground">{{ t('questions.inspector.empty') }}</p>
   </Inspector>
 
   

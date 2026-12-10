@@ -1,46 +1,54 @@
+import { useMediaQuery } from '@vueuse/core'
 import { useGlobalChat } from '@/composables/useGlobalChat'
-
-export type RightPaneMode = 'inspector' | 'ai'
 
 export const INSPECTOR_TARGET_ID = 'qb-inspector-target'
 
+/** Below this width the inspector is a sheet and the AI assistant a full-screen sheet. */
+export const COMPACT_QUERY = '(max-width: 1023px)'
+/** From this width the inspector stays beside the AI assistant; below it, opening AI folds the inspector away. */
+const ROOMY_QUERY = '(min-width: 1500px)'
+
 /**
- * The right pane hosts either the page inspector or the AI assistant — never both.
- * AI open state stays in useGlobalChat (persisted); the inspector is available only
- * while the active page renders an <Inspector>.
+ * Two independent right-hand surfaces:
+ * - the inspector is part of the page (only pages rendering an <Inspector> have one), a column next to the content;
+ * - the AI assistant is global (useGlobalChat) and docks at the window's right edge.
+ * When both don't fit, the inspector yields to AI temporarily and comes back when AI closes.
  */
 export const useRightPane = () => {
   const chat = useGlobalChat()
-  const inspectorWanted = useState('right-pane-inspector-open', () => true)
+  const compact = useMediaQuery(COMPACT_QUERY)
+  const roomy = useMediaQuery(ROOMY_QUERY)
+  // User preference (⌥⌘I), persisted for the session; the column is shown by default.
+  const inspectorHidden = useState('inspector-hidden', () => false)
+  const inspectorSheetOpen = useState('inspector-sheet-open', () => false)
   const inspectorProviders = useState('right-pane-inspector-providers', () => 0)
 
   const hasInspector = computed(() => inspectorProviders.value > 0)
-  const mode = computed<RightPaneMode | null>(() => {
-    if (chat.isOpen.value) return 'ai'
-    if (hasInspector.value && inspectorWanted.value) return 'inspector'
-    return null
-  })
-  const isOpen = computed(() => mode.value !== null)
+  /** The inspector column is visible (desktop only; compact widths use the sheet). */
+  const inspectorShown = computed(() =>
+    hasInspector.value && !compact.value && !inspectorHidden.value && (!chat.isOpen.value || roomy.value),
+  )
+  /** Anything is docked on the right (the layout uses this to give the content room). */
+  const isOpen = computed(() => inspectorShown.value || (chat.isOpen.value && !compact.value))
 
-  const openInspector = () => {
-    inspectorWanted.value = true
-    if (chat.isOpen.value) chat.close()
-  }
-  const openAi = () => {
-    if (!chat.isOpen.value) chat.open()
-  }
-  const close = () => {
-    if (chat.isOpen.value) chat.close()
-    inspectorWanted.value = false
+  /** A page item was activated: on compact widths bring up the inspector sheet. */
+  const revealInspector = () => {
+    if (compact.value && hasInspector.value) inspectorSheetOpen.value = true
   }
   const toggleInspector = () => {
-    if (mode.value === 'inspector') inspectorWanted.value = false
-    else openInspector()
+    if (compact.value) inspectorSheetOpen.value = !inspectorSheetOpen.value
+    else if (chat.isOpen.value && !roomy.value) {
+      // Asking for the inspector while AI has the space: the user wants the inspector now.
+      chat.close()
+      inspectorHidden.value = false
+    } else inspectorHidden.value = !inspectorHidden.value
   }
-  const setMode = (next: RightPaneMode) => (next === 'ai' ? openAi() : openInspector())
 
   const registerInspector = () => { inspectorProviders.value++ }
-  const unregisterInspector = () => { inspectorProviders.value = Math.max(0, inspectorProviders.value - 1) }
+  const unregisterInspector = () => {
+    inspectorProviders.value = Math.max(0, inspectorProviders.value - 1)
+    if (inspectorProviders.value === 0) inspectorSheetOpen.value = false
+  }
 
-  return { mode, isOpen, hasInspector, openInspector, openAi, close, toggleInspector, setMode, registerInspector, unregisterInspector }
+  return { compact, hasInspector, inspectorShown, inspectorSheetOpen, isOpen, revealInspector, toggleInspector, registerInspector, unregisterInspector }
 }
