@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AiDataNotice from '~/components/AiDataNotice.vue'
+import { formatDestination } from '@/lib/aiDestinations'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -36,6 +38,11 @@ const chat = useGlobalChat()
         >
           <AiMascot class="mb-3 size-12 text-tint/60" />
           <p class="text-sm">{{ t('chat.messages.empty') }}</p>
+          <AiDataNotice
+            v-if="chat.currentModel.value"
+            class="mt-3 max-w-64 px-4"
+            :message="t('aiData.chat', { destination: formatDestination({ provider_name: chat.currentModel.value.providerName, model_name: chat.currentModel.value.name, host: null }) })"
+          />
         </div>
 
         <MessageScrollerContent class="gap-6 p-4">

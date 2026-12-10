@@ -72,3 +72,17 @@ export interface UserAIPreference {
 
 /** 区分全局（管理员维护）与个人服务商的 API 前缀。 */
 export type AIConfigScope = 'global' | 'personal'
+
+/** Where content is sent by default for one purpose (GET /ai-config/me/effective); never includes secrets. */
+export interface AiDestination {
+  provider_name: string
+  model_name: string
+  interface_type: InterfaceType
+  host: string | null
+  source: 'personal' | 'global' | 'explicit'
+}
+
+export interface EffectiveAiDestinations {
+  text: AiDestination | null
+  vision: AiDestination | null
+}

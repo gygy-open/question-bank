@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AiDataNotice from '~/components/AiDataNotice.vue'
+import { destinationLabels } from '@/lib/aiDestinations'
 import { Spinner } from '@/components/ui/spinner'
 import { computed, ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
@@ -35,7 +37,7 @@ const emit = defineEmits<{
   created: [items: ImportTaskItem[]]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { $api } = useNuxtApp()
 const { user } = useAuth()
 // 学科是全局上下文:导入到当前学科,不在表单里单独选择。
@@ -98,7 +100,14 @@ const reset = () => {
   source.value = 'file'
 }
 
+const { effective: aiDestinations, refresh: refreshAiDestinations } = useAiDestinations()
+const aiDestinationText = computed(() => {
+  const labels = destinationLabels(aiDestinations.value, ['text', 'vision'])
+  return labels.length ? t('aiData.import', { destinations: new Intl.ListFormat(locale.value).format(labels) }) : ''
+})
+
 watch(() => props.open, (open) => {
+  if (open) refreshAiDestinations()
   if (!open) return
   reset()
   mode.value = 'extract'
@@ -319,6 +328,7 @@ const submit = async () => {
             {{ prefs.method === 'auto' ? t('imports.newDialog.methodAutoHint', { tag: '【题目】' }) : prefs.method === 'ai' ? t('imports.newDialog.methodAiHint') : t('imports.newDialog.methodStructuredHint', { tags: '【题目】【答案】' }) }}
           </p>
         </div>
+        <AiDataNotice v-if="mayUseAi && aiDestinationText" :message="aiDestinationText" change-link />
         <!-- 「由 AI 补全答案」只对 AI 识别生效;纯标签解析时不显示 -->
         <div v-if="mayUseAi" class="grid gap-1.5">
           <Label>{{ t('imports.newDialog.answers') }}</Label>

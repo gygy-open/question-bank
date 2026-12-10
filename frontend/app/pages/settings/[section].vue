@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import PageHeader from '~/components/PageHeader.vue'
+import AiDataNotice from '~/components/AiDataNotice.vue'
 import AccountSection from '~/components/settings/sections/AccountSection.vue'
 import AppearanceSection from '~/components/settings/sections/AppearanceSection.vue'
 import GeneralSection from '~/components/settings/sections/GeneralSection.vue'
@@ -45,6 +46,7 @@ watch(section, (current) => {
     <PageHeader :title="t(section.labelKey)" :description="t(section.descriptionKey)" />
     <div class="flex flex-1 flex-col px-6 py-6">
       <div class="mx-auto w-full" :class="section.wide ? 'max-w-5xl' : 'max-w-[560px]'">
+        <AiDataNotice v-if="section.key === 'global-ai' || section.key === 'my-ai'" class="mb-4" :message="t('aiData.providers')" />
         <component :is="SECTION_COMPONENTS[section.key]" />
       </div>
     </div>

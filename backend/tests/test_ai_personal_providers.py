@@ -245,3 +245,30 @@ async def test_deleting_user_removes_personal_providers(db_session):
     await db_session.commit()
     assert (await db_session.execute(select(AIProvider))).scalars().all() == []
     assert (await db_session.execute(select(AIModel))).scalars().all() == []
+
+
+async def test_effective_models_report_where_content_goes_without_secrets(client, db_session):
+    alice = await _user(db_session, "alice")
+    headers = _auth(alice)
+    assert (await client.get(f"{API}/me/effective", headers=headers)).json() == {"text": None, "vision": None}
+
+    global_model = await _global_model(db_session, name="g-chat")
+    db_session.add(SystemSetting(key="AI_TEXT_MODEL_ID", value=str(global_model.id)))
+    await db_session.commit()
+    body = (await client.get(f"{API}/me/effective", headers=headers)).json()
+    assert body["text"]["model_name"] == "g-chat" and body["text"]["source"] == "global"
+    assert body["vision"] is None
+
+    created = (await client.post(f"{API}/me/providers", json=_provider_body("Mine", {"name": "my-chat"}), headers=headers)).json()
+    my_model_id = created["models"][0]["id"]
+    assert (await client.put(f"{API}/me/preferences", json={"text_model_id": my_model_id}, headers=headers)).status_code == 200
+    resp = await client.get(f"{API}/me/effective", headers=headers)
+    text = resp.json()["text"]
+    assert text == {
+        "provider_name": "Mine",
+        "model_name": "my-chat",
+        "interface_type": "openai",
+        "host": "example.test",
+        "source": "personal",
+    }
+    assert "sk-secret-123" not in resp.text
