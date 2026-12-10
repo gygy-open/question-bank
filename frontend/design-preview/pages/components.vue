@@ -115,7 +115,7 @@ function removeNote(n: string) {
         <div class="relative w-80">
           <Search class="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
-            class="h-8 w-full rounded-md bg-muted pr-14 pl-8 hig-body outline-none placeholder:text-muted-foreground focus:bg-background focus:ring-3 focus:ring-ring/50"
+            class="hig-capsule h-8 w-full bg-muted pr-14 pl-8 hig-body outline-none placeholder:text-muted-foreground focus:bg-background focus:ring-3 focus:ring-ring/50"
             placeholder="搜索书名、作者、摘录"
           >
           <KbdGroup class="absolute top-1/2 right-2 -translate-y-1/2"><Kbd>⌘</Kbd><Kbd>K</Kbd></KbdGroup>

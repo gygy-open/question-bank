@@ -16,7 +16,7 @@ const greeting = computed(() => {
   return { title: '晚上好，林小满', line: '今天读了 46 页，比上周平均多了一点。' }
 })
 
-const confettiColors = ['#1b7076', '#6bc3c8', '#ffb340', '#ff6961', '#64a8ff', '#c58af9']
+const confettiColors = ['#007c84', '#44d6d6', '#ffb340', '#ff6961', '#64a8ff', '#c58af9']
 const firstKey = ref(0)
 const pieces = computed(() => Array.from({ length: 36 }, (_, i) => ({
   left: `${(i * 37) % 100}%`,

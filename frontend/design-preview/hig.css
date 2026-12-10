@@ -10,10 +10,10 @@ html:has(.hig-root) {
   --card-foreground: #1d1d1f;
   --popover: #ffffff;
   --popover-foreground: #1d1d1f;
-  --primary: #1b7076;
+  --primary: #007c84;
   --primary-foreground: #ffffff;
-  --primary-hover: #145b60;
-  --primary-active: #10474b;
+  --primary-hover: #00656b;
+  --primary-active: #005257;
   /* 表面四级：background / muted / elevated(secondary) / accented(accent) */
   --secondary: #f2f2f4;
   --secondary-foreground: #1d1d1f;
@@ -27,19 +27,19 @@ html:has(.hig-root) {
   --border: rgb(0 0 0 / 0.08);
   --border-accented: rgb(0 0 0 / 0.14);
   --input: var(--border-accented);
-  --ring: rgb(27 112 118 / 0.72);
+  --ring: rgb(0 124 132 / 0.72);
   --sidebar: #f5f5f7;
   --sidebar-foreground: #1d1d1f;
   --sidebar-border: rgb(0 0 0 / 0.06);
 
-  /* 品牌色阶（霁青，基准 brand-600 = #1B7076） */
-  --brand-50: #eef8f8; --brand-100: #d7f0f1; --brand-200: #b2e0e2; --brand-300: #7ec8cc; --brand-400: #49acb2;
-  --brand-500: #1d7b81; --brand-600: #1b7076; --brand-700: #145b60; --brand-800: #10474b; --brand-900: #0c3437; --brand-950: #071f21;
+  /* 品牌色阶（清透，OKLCH 色相 200°，基准 brand-600 = #007C84） */
+  --brand-50: #eafbfc; --brand-100: #d3f4f6; --brand-200: #a8e8ec; --brand-300: #6ed4d9; --brand-400: #28bac1;
+  --brand-500: #009ba3; --brand-600: #007c84; --brand-700: #00656b; --brand-800: #005257; --brand-900: #003a3d; --brand-950: #002325;
 
   /* 新增：品牌着色（仅用于文字/图标/细线；配白字的实心底一律用 --primary）、语义色及其浅底 */
-  --tint: #1b7076;
-  --tint-soft: rgb(27 112 118 / 0.11);
-  --tint-soft-foreground: #145b60;
+  --tint: #007c84;
+  --tint-soft: rgb(0 124 132 / 0.10);
+  --tint-soft-foreground: #006166;
   --success: #18742a;
   --success-soft: rgb(24 116 42 / 0.11);
   --success-soft-foreground: #135d21;
@@ -61,10 +61,10 @@ html.dark:has(.hig-root) {
   --card-foreground: #f5f5f7;
   --popover: #2c2c2e;
   --popover-foreground: #f5f5f7;
-  --primary: #1d7b81;
+  --primary: #007c84;
   --primary-foreground: #ffffff;
-  --primary-hover: #1a747a;
-  --primary-active: #17696f;
+  --primary-hover: #007177;
+  --primary-active: #00656b;
   --secondary: #2c2c2e;
   --secondary-foreground: #f5f5f7;
   --muted: #232325;
@@ -77,14 +77,14 @@ html.dark:has(.hig-root) {
   --border: rgb(255 255 255 / 0.08);
   --border-accented: rgb(255 255 255 / 0.14);
   --input: var(--border-accented);
-  --ring: rgb(107 195 200 / 0.65);
+  --ring: rgb(68 214 214 / 0.6);
   --sidebar: #232325;
   --sidebar-foreground: #f5f5f7;
   --sidebar-border: rgb(255 255 255 / 0.06);
 
-  --tint: #6bc3c8;
-  --tint-soft: rgb(107 195 200 / 0.14);
-  --tint-soft-foreground: #8ed4d8;
+  --tint: #44d6d6;
+  --tint-soft: rgb(68 214 214 / 0.16);
+  --tint-soft-foreground: #85e4e3;
   --success: #34d058;
   --success-soft: rgb(52 208 88 / 0.14);
   --success-soft-foreground: #6be084;
@@ -167,7 +167,7 @@ html:has(.hig-root) body {
 .hig-group-label { padding: 0 14px 6px; font-size: 12px; line-height: 1.4; font-weight: 500; color: var(--muted-foreground); }
 .hig-group-footer { padding: 6px 14px 0; font-size: 12px; line-height: 1.45; color: var(--muted-foreground); }
 
-/* 侧栏：圆形彩色图标、32px 行高、分组间距 20px */
+/* 侧栏：圆角方形彩色图标（与圆形图标按钮、头像区分）、32px 行高、分组间距 20px */
 .hig-nav-section + .hig-nav-section { margin-top: 20px; }
 .hig-nav-label { padding: 0 10px 4px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--muted-foreground); }
 .hig-nav-item { display: flex; height: 32px; width: 100%; align-items: center; gap: 10px; border-radius: 8px; padding: 0 10px; font-size: 14px; }
@@ -176,7 +176,7 @@ html:has(.hig-root) body {
 .hig-nav-item.is-active { background: var(--selection); color: var(--tint-soft-foreground); font-weight: 500; }
 html:has(.hig-root) { --selection: color-mix(in oklab, var(--tint) 13%, #ffffff); }
 html.dark:has(.hig-root) { --selection: color-mix(in oklab, var(--tint) 20%, #1c1c1e); }
-.hig-icon-tile { display: inline-flex; width: 22px; height: 22px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; color: #fff; }
+.hig-icon-tile { display: inline-flex; width: 22px; height: 22px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 6px; color: #fff; }
 .hig-icon-tile svg { width: 13px; height: 13px; stroke-width: 2.2; }
 
 /* 情绪时刻：轻量庆祝 */
@@ -211,22 +211,45 @@ html:has(.hig-reduce-motion) .hig-confetti { display: none; }
 /* 所有可点击元素显示手形光标 */
 .hig-root :is(a, summary, select, label[for], [type="button"], [type="submit"], [type="reset"]):not(:disabled) { cursor: pointer; }
 
-/* 主色候选「清透」#007C84（OKLCH 色相 200，已到 sRGB 色域边界的最高饱和度）；由预览页顶部开关切换 */
-html:has(.hig-root.hig-primary-clear) {
-  --primary: #007c84;
-  --primary-hover: #00656b;
-  --primary-active: #005257;
-  --tint: #007c84;
-  --tint-soft: rgb(0 124 132 / 0.10);
-  --tint-soft-foreground: #006166;
-  --ring: rgb(0 124 132 / 0.72);
+/* 对照：原候选「霁青」#1B7076（已弃用，仅供预览对比） */
+html:has(.hig-root.hig-primary-jade) {
+  --primary: #1b7076; --primary-hover: #145b60; --primary-active: #10474b;
+  --tint: #1b7076; --tint-soft: rgb(27 112 118 / 0.11); --tint-soft-foreground: #145b60; --ring: rgb(27 112 118 / 0.72);
 }
-html.dark:has(.hig-root.hig-primary-clear) {
-  --primary: #007c84;
-  --primary-hover: #007177;
-  --primary-active: #00656b;
-  --tint: #44d6d6;
-  --tint-soft: rgb(68 214 214 / 0.16);
-  --tint-soft-foreground: #85e4e3;
-  --ring: rgb(68 214 214 / 0.6);
+html.dark:has(.hig-root.hig-primary-jade) {
+  --primary: #1d7b81; --primary-hover: #1a747a; --primary-active: #17696f;
+  --tint: #6bc3c8; --tint-soft: rgb(107 195 200 / 0.14); --tint-soft-foreground: #8ed4d8; --ring: rgb(107 195 200 / 0.65);
 }
+
+/* 主色候选「无主色」：界面框架全中性，强调靠明度与字重；品牌色只留在 logo、AI 伙伴与情绪时刻 */
+html:has(.hig-root.hig-primary-mono) {
+  --primary: #1d1d1f;
+  --primary-foreground: #ffffff;
+  --primary-hover: #3a3a3c;
+  --primary-active: #000000;
+  --tint: #1d1d1f;
+  --tint-soft: rgb(0 0 0 / 0.06);
+  --tint-soft-foreground: #1d1d1f;
+  --selection: rgb(0 0 0 / 0.08);
+  --ring: #8e8e93;
+}
+html.dark:has(.hig-root.hig-primary-mono) {
+  --primary: #f5f5f7;
+  --primary-foreground: #1d1d1f;
+  --primary-hover: #ffffff;
+  --primary-active: #d1d1d6;
+  --tint: #f5f5f7;
+  --tint-soft: rgb(255 255 255 / 0.08);
+  --tint-soft-foreground: #f5f5f7;
+  --selection: rgb(255 255 255 / 0.10);
+  --ring: #8e8e93;
+}
+
+/* 圆角规则（HIG Buttons：单独/横排按钮用胶囊，纯图标按钮用圆形，竖排与整行按钮用圆角矩形）
+   预览页顶部“圆角”开关选“当前”时加 .hig-shape-rect，回到 shadcn 默认 8px 以便对比 */
+.hig-root:not(.hig-shape-rect) [data-slot="button"],
+html:has(.hig-root:not(.hig-shape-rect)) [role="alertdialog"] button { border-radius: 9999px; }
+.hig-root:not(.hig-shape-rect) [data-slot="button"].hig-rect { border-radius: 8px; }
+.hig-root:not(.hig-shape-rect) .hig-capsule { border-radius: 9999px; }
+.hig-root.hig-shape-rect .hig-capsule { border-radius: 8px; }
+.hig-root.hig-shape-rect .hig-capsule-inner { border-radius: 6px; }

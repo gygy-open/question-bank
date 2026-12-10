@@ -58,7 +58,7 @@ const registration = ref(false)
       <!-- 侧栏按钮：固定在左上角，展开/收起时屏幕位置不变 -->
       <button
         type="button"
-        class="absolute top-3 left-3 z-20 flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-black/5 hover:text-foreground dark:hover:bg-white/8"
+        class="absolute top-3 left-3 z-20 flex size-7 items-center justify-center hig-capsule text-muted-foreground hover:bg-black/5 hover:text-foreground dark:hover:bg-white/8"
         :aria-label="sidebarOpen ? '隐藏侧栏' : '显示侧栏'"
         :aria-expanded="sidebarOpen"
         :title="sidebarOpen ? '隐藏侧栏（⌃⌘S）' : '显示侧栏（⌃⌘S）'"
@@ -73,7 +73,7 @@ const registration = ref(false)
         <div class="px-3 pb-3">
           <div class="relative">
             <Search class="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input v-model="query" class="h-7 w-full rounded-md bg-black/5 pl-7 hig-body outline-none placeholder:text-muted-foreground focus:ring-3 focus:ring-ring/50 dark:bg-white/8" placeholder="搜索">
+            <input v-model="query" class="hig-capsule h-7 w-full bg-black/5 pl-7 hig-body outline-none placeholder:text-muted-foreground focus:ring-3 focus:ring-ring/50 dark:bg-white/8" placeholder="搜索">
           </div>
         </div>
         <nav class="flex-1 overflow-y-auto px-3 pb-4">

@@ -9,7 +9,7 @@ const model = defineModel<T>({ required: true })
 </script>
 
 <template>
-  <div role="radiogroup" class="inline-flex items-center rounded-lg bg-muted p-0.5">
+  <div role="radiogroup" class="hig-capsule inline-flex items-center bg-muted p-0.5">
     <button
       v-for="o in options"
       :key="o.value"
@@ -17,7 +17,7 @@ const model = defineModel<T>({ required: true })
       role="radio"
       :aria-checked="model === o.value"
       :aria-label="o.ariaLabel || o.label"
-      class="flex items-center justify-center gap-1.5 rounded-md font-medium transition-all hig-callout focus-visible:outline-2 focus-visible:outline-ring"
+      class="hig-capsule hig-capsule-inner flex items-center justify-center gap-1.5 font-medium transition-all hig-callout focus-visible:outline-2 focus-visible:outline-ring"
       :class="[
         size === 'sm' ? 'h-6 px-2' : 'h-7 px-3',
         model === o.value ? 'bg-background text-foreground shadow-sm dark:bg-accent' : 'text-muted-foreground hover:text-foreground',

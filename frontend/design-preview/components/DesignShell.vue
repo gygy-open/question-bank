@@ -12,7 +12,8 @@ withDefaults(defineProps<{ fullBleed?: boolean }>(), { fullBleed: false })
 const route = useRoute()
 const colorMode = useColorMode()
 const reduceMotion = useLocalStorage('hig-preview-reduce-motion', false)
-const primaryVariant = useLocalStorage<'jade' | 'clear'>('hig-preview-primary', 'jade')
+const shape = useLocalStorage<'capsule' | 'rect'>('hig-preview-shape', 'capsule')
+const primaryVariant = useLocalStorage<'jade' | 'clear' | 'mono'>('hig-preview-primary-v2', 'clear')
 
 const pages = [
   { to: '/design', label: '基础' },
@@ -25,19 +26,19 @@ const pages = [
 
 <template>
   <TooltipProvider :delay-duration="400">
-    <div class="hig-root flex min-h-svh flex-col bg-background text-foreground" :class="{ 'hig-reduce-motion': reduceMotion, 'hig-primary-clear': primaryVariant === 'clear' }">
+    <div class="hig-root flex min-h-svh flex-col bg-background text-foreground" :class="{ 'hig-reduce-motion': reduceMotion, 'hig-primary-jade': primaryVariant === 'jade', 'hig-shape-rect': shape === 'rect', 'hig-primary-mono': primaryVariant === 'mono' }">
       <header class="hig-material sticky top-0 z-40 flex h-12 shrink-0 items-center gap-3 border-b px-4">
         <a href="/" class="flex items-center gap-1.5 text-muted-foreground hover:text-foreground hig-callout">
           <ArrowLeft class="size-4" />返回应用
         </a>
         <span class="h-4 w-px bg-border" />
         <span class="hig-headline">设计系统预览</span>
-        <nav class="ml-4 flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
+        <nav class="hig-capsule ml-4 flex items-center gap-0.5 bg-muted p-0.5">
           <RouterLink
             v-for="p in pages"
             :key="p.to"
             :to="p.to"
-            class="rounded-md px-3 py-1 hig-callout transition-colors"
+            class="hig-capsule hig-capsule-inner px-3 py-1 hig-callout transition-colors"
             :class="route.path === p.to ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground hover:text-foreground'"
           >
             {{ p.label }}
@@ -45,8 +46,12 @@ const pages = [
         </nav>
         <div class="ml-auto flex items-center gap-4">
           <div class="flex items-center gap-2 hig-callout text-muted-foreground">
+            圆角
+            <SegmentedControl v-model="shape" size="sm" :options="[{ value: 'capsule', label: '胶囊' }, { value: 'rect', label: '当前' }]" />
+          </div>
+          <div class="flex items-center gap-2 hig-callout text-muted-foreground">
             主色
-            <SegmentedControl v-model="primaryVariant" size="sm" :options="[{ value: 'jade', label: '霁青 #1B7076' }, { value: 'clear', label: '清透 #007C84' }]" />
+            <SegmentedControl v-model="primaryVariant" size="sm" :options="[{ value: 'clear', label: '清透（采用）' }, { value: 'jade', label: '霁青' }, { value: 'mono', label: '无主色' }]" />
           </div>
           <label class="flex items-center gap-2 hig-callout text-muted-foreground">
             减少动效
@@ -54,7 +59,7 @@ const pages = [
           </label>
           <button
             type="button"
-            class="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            class="hig-capsule flex size-8 items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground"
             :aria-label="colorMode === 'dark' ? '切换到浅色' : '切换到深色'"
             @click="colorMode = colorMode === 'dark' ? 'light' : 'dark'"
           >

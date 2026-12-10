@@ -85,16 +85,16 @@ const numbers = [[1, 128, 96.5], [12, 2048, 100], [7, 64, 88.25]]
         </div>
       </div>
       <div class="mt-6 flex items-baseline justify-between">
-        <div class="hig-headline">品牌色阶 · 霁青</div>
-        <div class="hig-footnote text-muted-foreground">基准 600 <code>#1B7076</code>（由 <code>#2F7A6B</code> 同色相微调）</div>
+        <div class="hig-headline">品牌色阶 · 清透</div>
+        <div class="hig-footnote text-muted-foreground">基准 600 <code>#007C84</code>（由 <code>#2F7A6B</code> 调整色相并提升饱和度）</div>
       </div>
       <div class="mt-2 grid grid-cols-11 overflow-hidden rounded-xl shadow-[0_0_0_1px_var(--border)]">
         <div v-for="n in brandScale" :key="n" class="flex h-16 flex-col justify-end p-1.5" :style="{ background: `var(--brand-${n})` }">
-          <span class="hig-caption font-medium tabular-nums" :class="n >= 500 ? 'text-white' : 'text-[#0c3437]'">{{ n }}</span>
+          <span class="hig-caption font-medium tabular-nums" :class="n >= 500 ? 'text-white' : 'text-[#003a3d]'">{{ n }}</span>
         </div>
       </div>
       <div class="mt-3 grid grid-cols-2 gap-3">
-        <div v-for="c in [{ name: '现行 #2F7A6B', hex: '#2f7a6b', note: '偏绿，与“成功”色相近' }, { name: '推荐 #1B7076', hex: '#1b7076', note: '偏青，与成功绿、信息蓝都拉开距离' }]" :key="c.hex" class="flex items-center gap-3 rounded-xl bg-muted p-3">
+        <div v-for="c in [{ name: '现行 #2F7A6B', hex: '#2f7a6b', note: '偏绿，与“成功”色相近' }, { name: '采用 #007C84', hex: '#007c84', note: '清透青，与成功绿、信息蓝都拉开距离' }]" :key="c.hex" class="flex items-center gap-3 rounded-xl bg-muted p-3">
           <span class="inline-flex h-8 items-center rounded-md px-3 hig-callout font-medium text-white" :style="{ background: c.hex }">主按钮</span>
           <span class="inline-flex h-7 items-center rounded-full bg-(--success-soft) px-2.5 hig-footnote text-(--success-soft-foreground)">已保存</span>
           <div class="min-w-0">

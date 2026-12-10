@@ -137,7 +137,7 @@ watch(focusedId, (id) => { if (id != null && pane.value === null) pane.value = '
       <!-- 侧栏按钮：固定在左上角，展开/收起时屏幕位置不变 -->
       <button
         type="button"
-        class="absolute top-3 left-3 z-30 flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-black/5 hover:text-foreground dark:hover:bg-white/8"
+        class="absolute top-3 left-3 z-30 flex size-7 items-center justify-center hig-capsule text-muted-foreground hover:bg-black/5 hover:text-foreground dark:hover:bg-white/8"
         :aria-label="sidebarOpen ? '隐藏侧栏' : '显示侧栏'"
         :aria-expanded="sidebarOpen"
         :title="sidebarOpen ? '隐藏侧栏（⌃⌘S）' : '显示侧栏（⌃⌘S）'"
@@ -208,7 +208,7 @@ watch(focusedId, (id) => { if (id != null && pane.value === null) pane.value = '
             <div class="ml-auto flex items-center gap-1.5">
               <div class="relative w-60">
                 <Search class="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <input v-model="keyword" class="h-8 w-full rounded-md bg-muted pr-14 pl-8 hig-callout outline-none placeholder:text-muted-foreground focus:bg-background focus:ring-3 focus:ring-ring/50" placeholder="搜索书名或作者">
+                <input v-model="keyword" class="hig-capsule h-8 w-full bg-muted pr-14 pl-8 hig-callout outline-none placeholder:text-muted-foreground focus:bg-background focus:ring-3 focus:ring-ring/50" placeholder="搜索书名或作者">
                 <button type="button" class="absolute top-1/2 right-2 -translate-y-1/2" aria-label="打开命令面板" @click="commandOpen = true">
                   <KbdGroup><Kbd>⌘</Kbd><Kbd>K</Kbd></KbdGroup>
                 </button>
