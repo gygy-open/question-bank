@@ -9,6 +9,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -17,6 +19,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -24,7 +28,35 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-soft-foreground: var(--destructive-soft-foreground);
+  --color-tint: var(--tint);
+  --color-tint-soft: var(--tint-soft);
+  --color-tint-soft-foreground: var(--tint-soft-foreground);
+  --color-selection: var(--selection);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--success-soft-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-soft-foreground: var(--info-soft-foreground);
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-950: var(--brand-950);
   --color-border: var(--border);
+  --color-border-muted: var(--border-muted);
+  --color-border-accented: var(--border-accented);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
@@ -40,93 +72,222 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --shadow-float: var(--shadow-float);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
   --radius: 0.625rem;
-  --background: #fcfcfc;
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: #2F7A6B;
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
+  --duration-fast: 200ms;
+  --duration-base: 250ms;
+  --duration-slow: 300ms;
+
+  /* 品牌色阶（OKLCH 色相 200°，基准 600 = #007C84）；500 及更浅的阶不得配白字 */
+  --brand-50: #eafbfc;
+  --brand-100: #d3f4f6;
+  --brand-200: #a8e8ec;
+  --brand-300: #6ed4d9;
+  --brand-400: #28bac1;
+  --brand-500: #009ba3;
+  --brand-600: #007c84;
+  --brand-700: #00656b;
+  --brand-800: #005257;
+  --brand-900: #003a3d;
+  --brand-950: #002325;
+
+  /* 表面四级：background / muted / secondary（抬升）/ accent（悬停） */
+  --background: #ffffff;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d1f;
+  --secondary: #f2f2f4;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f5f5f7;
+  --muted-foreground: #6e6e73;
+  --accent: #e8e8ed;
+  --accent-foreground: #1d1d1f;
+
+  /* 配白字的实心底用 --primary；--tint 只用于文字、图标、细线、进度条 */
+  --primary: #007c84;
+  --primary-foreground: #ffffff;
+  --primary-hover: #00656b;
+  --primary-active: #005257;
+  --tint: #007c84;
+  --tint-soft: rgb(0 124 132 / 0.10);
+  --tint-soft-foreground: #006166;
+  /* 不透明浅色品牌底，用于侧栏与列表选中项 */
+  --selection: color-mix(in oklab, var(--tint) 13%, #ffffff);
+
+  --success: #18742a;
+  --success-soft: rgb(24 116 42 / 0.11);
+  --success-soft-foreground: #135d21;
+  --warning: #9e4700;
+  --warning-soft: rgb(158 71 0 / 0.11);
+  --warning-soft-foreground: #7d3700;
+  --info: #185adb;
+  --info-soft: rgb(24 90 219 / 0.11);
+  --info-soft-foreground: #1246ad;
+  --destructive: #c61724;
+  --destructive-soft: rgb(198 23 36 / 0.10);
+  --destructive-soft-foreground: #9e111c;
+
+  /* 边框三级：分隔线 / 描边 / 输入框与强调 */
+  --border-muted: rgb(0 0 0 / 0.05);
+  --border: rgb(0 0 0 / 0.08);
+  --border-accented: rgb(0 0 0 / 0.14);
+  --input: var(--border-accented);
+  --ring: rgb(0 124 132 / 0.72);
+
+  --shadow-float: 0 8px 30px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.08);
+
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: #fcfcfc;
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: #2F7A6B;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+
+  --sidebar: #f5f5f7;
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: rgb(0 0 0 / 0.06);
+  --sidebar-ring: var(--ring);
 }
 
 .dark {
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: #2F7A6B;
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.552 0.016 285.938);
+  --background: #1c1c1e;
+  --foreground: #f5f5f7;
+  --card: #2c2c2e;
+  --card-foreground: #f5f5f7;
+  --popover: #2c2c2e;
+  --popover-foreground: #f5f5f7;
+  --secondary: #2c2c2e;
+  --secondary-foreground: #f5f5f7;
+  --muted: #232325;
+  --muted-foreground: #98989d;
+  /* #3A3A3C 仅作悬停底色，其上辅助文字对比度不足 4.5 */
+  --accent: #3a3a3c;
+  --accent-foreground: #f5f5f7;
+
+  --primary: #007c84;
+  --primary-foreground: #ffffff;
+  --primary-hover: #007177;
+  --primary-active: #00656b;
+  /* 深色下 --tint 为浅青，配白字仅 2.07:1，不得用作实心底 */
+  --tint: #44d6d6;
+  --tint-soft: rgb(68 214 214 / 0.16);
+  --tint-soft-foreground: #85e4e3;
+  --selection: color-mix(in oklab, var(--tint) 20%, #1c1c1e);
+
+  --success: #34d058;
+  --success-soft: rgb(52 208 88 / 0.14);
+  --success-soft-foreground: #6be084;
+  --warning: #ffb340;
+  --warning-soft: rgb(255 179 64 / 0.14);
+  --warning-soft-foreground: #ffc870;
+  --info: #66a8ff;
+  --info-soft: rgb(102 168 255 / 0.14);
+  --info-soft-foreground: #91c0ff;
+  --destructive: #ff6b63;
+  --destructive-soft: rgb(255 107 99 / 0.12);
+  --destructive-soft-foreground: #ff948e;
+
+  --border-muted: rgb(255 255 255 / 0.05);
+  --border: rgb(255 255 255 / 0.08);
+  --border-accented: rgb(255 255 255 / 0.14);
+  --input: var(--border-accented);
+  --ring: rgb(68 214 214 / 0.6);
+
+  --shadow-float: 0 8px 30px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.06);
+
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: #2F7A6B;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.552 0.016 285.938);
+
+  --sidebar: #232325;
+  --sidebar-foreground: #f5f5f7;
+  --sidebar-border: rgb(255 255 255 / 0.06);
+}
+
+/* 字号阶梯：页面内不得使用阶梯外的字号 */
+@utility text-large-title {
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+@utility text-title {
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+@utility text-headline {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+@utility text-body {
+  font-size: 14px;
+  line-height: 1.55;
+}
+@utility text-callout {
+  font-size: 13px;
+  line-height: 1.45;
+}
+@utility text-footnote {
+  font-size: 12px;
+  line-height: 1.4;
+}
+@utility text-caption {
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 500;
+}
+/* 阅读正文：题干、选项、解析等含公式的长文本 */
+@utility text-reading {
+  font-size: 15px;
+  line-height: 1.6;
+}
+/* 等宽仅用于编号（题目 ID、批次号、版本号） */
+@utility font-id {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+@utility material {
+  background: color-mix(in srgb, var(--background) 72%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+@utility material-sidebar {
+  background: color-mix(in srgb, var(--sidebar) 82%, transparent);
+  backdrop-filter: saturate(180%) blur(24px);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground text-body;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   /* https://github.com/shadcn-ui/ui/issues/6843#issuecomment-2698105214 */
-  button:not([disabled]), [role="button"]:not([disabled]) {
+  button:not([disabled]), [role="button"]:not([disabled]),
+  summary, select:not(:disabled), label[for] {
     cursor: pointer;
   }
 
-  /* SPA 挂载后从暗色加载页平滑淡入，缓解明暗跳变 */
+  /* SPA 挂载后从加载页平滑淡入 */
   #__nuxt {
-    animation: app-fade-in 0.25s ease-out;
+    animation: app-fade-in var(--duration-base) var(--ease-out);
   }
 
   @keyframes app-fade-in {
@@ -158,4 +319,28 @@
     0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
     50% { transform: scale(0.55) rotate(45deg); opacity: 0.6; }
   }
+}
+
+/* 用 0.01ms 而非 none：animationend / transitionend 仍会触发，依赖它们卸载的弹层不会卡住 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border-muted: rgb(0 0 0 / 0.14);
+    --border: rgb(0 0 0 / 0.22);
+    --border-accented: rgb(0 0 0 / 0.36);
+  }
+  .dark {
+    --border-muted: rgb(255 255 255 / 0.16);
+    --border: rgb(255 255 255 / 0.24);
+    --border-accented: rgb(255 255 255 / 0.38);
+  }
+  .material { background: var(--background); backdrop-filter: none; }
+  .material-sidebar { background: var(--sidebar); backdrop-filter: none; }
 }

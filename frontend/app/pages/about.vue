@@ -72,7 +72,7 @@ onMounted(async () => {
   <!-- 环境背景设计：进一步弱化光晕，让它变成非常非常微弱的氛围光 -->
   <div class="pointer-events-none absolute inset-x-0 top-0 z-0 h-[800px] overflow-hidden">
     <div class="absolute inset-0 bg-[linear-gradient(to_right,#e5e7eb_1px,transparent_1px),linear-gradient(to_bottom,#e5e7eb_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,#27272a_1px,transparent_1px),linear-gradient(to_bottom,#27272a_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_60%_80%_at_50%_0%,#000_80%,transparent_100%)]"></div>
-    <!-- 调低不透明度，减小高度，避免抢戏。改为主题色 #2F7A6B 对应的 Tailwind 绿/蓝绿色系（使用 primary/teal 变体）以保证风格统一 -->
+    <!-- 调低不透明度，减小高度，避免抢戏；颜色取自主题 Token -->
     <div class="absolute top-0 left-1/2 h-[300px] w-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/15 blur-[100px] dark:bg-primary/20"></div>
   </div>
 
@@ -132,7 +132,7 @@ onMounted(async () => {
         <div 
           v-for="c in contributors" 
           :key="c.name"
-          class="group relative flex flex-col justify-center items-center overflow-hidden rounded-[20px] bg-background/50 border border-border/50 p-6 text-center transition-all hover:bg-card hover:border-primary/20 hover:shadow-[0_8px_30px_rgb(47,122,107,0.06)] dark:hover:border-primary/40"
+          class="group relative flex flex-col justify-center items-center overflow-hidden rounded-[20px] bg-background/50 border border-border/50 p-6 text-center transition-all hover:bg-card hover:border-primary/20 hover:shadow-[0_8px_30px] hover:shadow-primary/6 dark:hover:border-primary/40"
         >
           <!-- 卡片内部悬浮光晕（极光效果，采用系统主题色与辅助淡蓝交织） -->
           <div class="absolute -bottom-8 -right-8 h-32 w-32 rounded-full bg-primary/10 blur-2xl transition-transform duration-700 group-hover:scale-150 group-hover:bg-primary/15 dark:bg-primary/20"></div>

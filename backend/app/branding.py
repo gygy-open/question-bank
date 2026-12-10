@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw
 
 RGBA = Tuple[int, int, int, int]
 
-_STABLE = (47, 122, 107)  # #2F7A6B, keep in sync with frontend/public/logo.svg
+_STABLE = (0, 124, 132)  # #007C84, keep in sync with frontend/public/logo.svg
 _PREVIEW = (180, 83, 9)  # #B45309 (Tailwind amber-700)
 _RING_ALPHA = 77  # ring at ~0.3 opacity
 
