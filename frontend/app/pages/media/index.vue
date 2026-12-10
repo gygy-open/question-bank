@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import SelectionBar from '~/components/SelectionBar.vue'
 import { Spinner } from '@/components/ui/spinner'
 import { computed, onActivated, ref, watch } from 'vue'
-import { AlertCircle, ChevronLeft, ChevronRight, Download, ImageOff, LayoutGrid, List, Music, RotateCw, Tag, Trash2, Upload, X } from '@lucide/vue'
+import { AlertCircle, ChevronLeft, ChevronRight, Download, ImageOff, LayoutGrid, List, Music, RotateCw, Tag, Trash2, Upload } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import PageHeader from '@/components/PageHeader.vue'
 import ClearableInput from '@/components/ClearableInput.vue'
@@ -356,18 +357,14 @@ function usageLabel(count: number) {
             </tbody>
         </table>
 
-        <div v-if="checked.size" class="sticky bottom-4 z-10 flex flex-wrap items-center gap-2 rounded-md border bg-background p-2 shadow-md">
-            <span class="px-2 text-sm">{{ t('media.selectedCount', { count: checked.size }) }}</span>
+        <SelectionBar :count="checked.size" @clear="toggleAll(false)">
             <Button variant="ghost" size="sm" @click="toggleAll(!allChecked)">{{ allChecked ? t('media.deselectAll') : t('media.selectPage') }}</Button>
-            <div class="ml-auto flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" @click="downloadChecked"><Download class="mr-2 size-4" />{{ t('common.download') }}</Button>
-                <template v-if="canEdit">
-                    <Button variant="outline" size="sm" :disabled="batchBusy" @click="batchSource = ''; sourceDialogOpen = true"><Tag class="mr-2 size-4" />{{ t('media.batch.setSource') }}</Button>
-                    <Button variant="outline" size="sm" class="text-destructive" :disabled="batchBusy" @click="deleteChecked"><Trash2 class="mr-2 size-4" />{{ t('media.batch.deleteUnused') }}</Button>
-                </template>
-                <Button variant="ghost" size="icon" :title="t('media.clearSelection')" :aria-label="t('media.clearSelection')" @click="toggleAll(false)"><X class="size-4" /></Button>
-            </div>
-        </div>
+            <Button variant="ghost" size="sm" @click="downloadChecked"><Download class="mr-1.5 size-4" />{{ t('common.download') }}</Button>
+            <template v-if="canEdit">
+                <Button variant="ghost" size="sm" :disabled="batchBusy" @click="batchSource = ''; sourceDialogOpen = true"><Tag class="mr-1.5 size-4" />{{ t('media.batch.setSource') }}</Button>
+                <Button variant="ghost" size="sm" class="text-destructive hover:text-destructive" :disabled="batchBusy" @click="deleteChecked"><Trash2 class="mr-1.5 size-4" />{{ t('media.batch.deleteUnused') }}</Button>
+            </template>
+        </SelectionBar>
 
         <div v-if="total > 0" class="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
             <span>{{ t('media.total', { count: total }) }}</span>

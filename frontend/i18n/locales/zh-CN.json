@@ -373,6 +373,19 @@
     "newImport": "新建导入",
     "toggleTheme": "切换深色 / 浅色模式"
   },
+  "rightPane": {
+    "inspector": "检查器",
+    "toggleInspector": "显示或隐藏检查器"
+  },
+  "filterBar": {
+    "remove": "移除筛选：{label}",
+    "clearAll": "清除全部"
+  },
+  "selectionBar": {
+    "label": "批量操作",
+    "selected": "已选 {count} 项",
+    "clear": "取消选择"
+  },
   "dashboard": {
     "refresh": "刷新",
     "retry": "重试",
@@ -1936,8 +1949,6 @@
       "usage": "使用",
       "uploadedAt": "上传时间"
     },
-    "selectedCount": "已选 {count} 张",
-    "clearSelection": "清除选择",
     "total": "共 {count} 个文件",
     "pageIndicator": "第 {page} / {pages} 页",
     "unnamedImage": "图片 #{id}",

@@ -373,6 +373,19 @@
     "newImport": "New Import",
     "toggleTheme": "Toggle Dark / Light Mode"
   },
+  "rightPane": {
+    "inspector": "Inspector",
+    "toggleInspector": "Show or Hide Inspector"
+  },
+  "filterBar": {
+    "remove": "Remove filter: {label}",
+    "clearAll": "Clear All"
+  },
+  "selectionBar": {
+    "label": "Batch Actions",
+    "selected": "Selected: {count}",
+    "clear": "Clear Selection"
+  },
   "dashboard": {
     "refresh": "Refresh",
     "retry": "Retry",
@@ -1936,8 +1949,6 @@
       "usage": "Usage",
       "uploadedAt": "Uploaded"
     },
-    "selectedCount": "{count} selected",
-    "clearSelection": "Clear Selection",
     "total": "{count} files",
     "pageIndicator": "Page {page} of {pages}",
     "unnamedImage": "Image #{id}",
