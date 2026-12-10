@@ -59,7 +59,7 @@ const mode = ref<NumberingMode>('global')
           </label>
         </RadioGroup>
       </div>
-      <Button
+      <Button shape="rect"
         size="sm"
         variant="outline"
         class="mt-3 w-full"

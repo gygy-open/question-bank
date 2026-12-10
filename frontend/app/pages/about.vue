@@ -96,22 +96,22 @@ onMounted(async () => {
         {{ t('about.currentVersion', { version: localVersion }) }}
       </p>
       <div class="flex flex-wrap items-center justify-center gap-3 pt-4">
-        <Button v-if="isSuperuser" variant="default" class="rounded-full px-6 shadow-md" @click="handleCheckUpdate">
+        <Button v-if="isSuperuser" variant="default" class="px-6 shadow-md" @click="handleCheckUpdate">
           <Download v-if="updateState.hasUpdate" class="mr-2 h-4 w-4" />
           <RefreshCw v-else class="mr-2 h-4 w-4" :class="updateState.checking ? 'animate-spin' : ''" />
           {{ updateState.hasUpdate ? t('about.downloadNew', { version: updateState.latest }) : t('about.checkUpdate') }}
         </Button>
-        <Button v-else variant="secondary" disabled class="rounded-full px-6 opacity-80">
+        <Button v-else variant="secondary" disabled class="px-6 opacity-80">
           <Download v-if="updateState.hasUpdate" class="mr-2 h-4 w-4" />
           <RefreshCw v-else class="mr-2 h-4 w-4" :class="updateState.checking ? 'animate-spin' : ''" />
           {{ updateState.hasUpdate ? t('about.newVersionContactAdmin', { version: updateState.latest }) : (updateState.checking ? t('about.checking') : t('about.upToDate')) }}
         </Button>
-        <Button variant="outline" class="rounded-full px-5" as-child>
+        <Button variant="outline" class="px-5" as-child>
           <a :href="ISSUE_URL" target="_blank" rel="noopener noreferrer">
             <Bug class="mr-2 h-4 w-4 text-orange-500" /> {{ t('about.feedback') }}
           </a>
         </Button>
-        <Button variant="ghost" class="rounded-full px-5" as-child>
+        <Button variant="ghost" class="px-5" as-child>
           <a :href="REPO_URL" target="_blank" rel="noopener noreferrer">
             <ExternalLink class="mr-2 h-4 w-4" /> GitHub
           </a>

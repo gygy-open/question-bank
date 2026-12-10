@@ -230,7 +230,7 @@ async function createAdmin() {
             </Button>
           </div>
 
-          <Button type="button" class="w-full" :disabled="submitting" @click="configureDatabase">
+          <Button shape="rect" type="button" class="w-full" :disabled="submitting" @click="configureDatabase">
             <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
             {{ dbType === 'sqlite' ? t('setup.startNow') : t('setup.next') }}
           </Button>
@@ -250,7 +250,7 @@ async function createAdmin() {
             <Label>{{ t('setup.admin.confirm') }}</Label>
             <Input v-model="admin.confirm" type="password" :placeholder="t('setup.admin.confirmPlaceholder')" />
           </div>
-          <Button type="button" class="w-full" :disabled="submitting" @click="createAdmin">
+          <Button shape="rect" type="button" class="w-full" :disabled="submitting" @click="createAdmin">
             <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
             {{ t('setup.finish') }}
           </Button>

@@ -15,7 +15,7 @@ const selectSession = (id: string) => {
 <template>
   <div class="flex h-full flex-col">
     <div class="border-b p-2">
-      <Button class="w-full justify-start gap-2" size="sm" @click="chat.createNewSession()">
+      <Button shape="rect" class="w-full justify-start gap-2" size="sm" @click="chat.createNewSession()">
         <Plus class="h-4 w-4" />
         {{ t('chat.newSession') }}
       </Button>
@@ -70,7 +70,7 @@ const selectSession = (id: string) => {
           {{ t('chat.history.empty') }}
         </div>
 
-        <Button
+        <Button shape="rect"
           v-if="chat.hasMoreSessions.value"
           variant="ghost"
           size="sm"

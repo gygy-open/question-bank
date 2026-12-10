@@ -141,7 +141,7 @@ onMounted(() => {
     <!-- Left Sidebar Navigation -->
     <aside class="w-full md:w-56 shrink-0 md:border-r border-border p-4 md:pr-6 md:pt-8 bg-muted/20 md:bg-transparent">
       <nav class="flex flex-row md:flex-col gap-1 overflow-x-auto md:overflow-visible pb-2 md:pb-0 md:sticky md:top-8">
-        <Button
+        <Button shape="rect"
           v-if="isAdmin"
           :variant="activeTab === 'general' ? 'secondary' : 'ghost'" 
           class="justify-start gap-2 whitespace-nowrap lg:w-full"
@@ -150,7 +150,7 @@ onMounted(() => {
           <Settings class="w-4 h-4" />
           {{ t('settings.nav.general') }}
         </Button>
-        <Button
+        <Button shape="rect"
           v-if="isAdmin"
           :variant="activeTab === 'ai' ? 'secondary' : 'ghost'" 
           class="justify-start gap-2 whitespace-nowrap lg:w-full"
@@ -159,7 +159,7 @@ onMounted(() => {
           <Cpu class="w-4 h-4" />
           {{ t('settings.nav.globalAi') }}
         </Button>
-        <Button
+        <Button shape="rect"
           :variant="activeTab === 'my-ai' ? 'secondary' : 'ghost'" 
           class="justify-start gap-2 whitespace-nowrap lg:w-full"
           @click="updateActiveTab('my-ai')"
@@ -167,7 +167,7 @@ onMounted(() => {
           <Sparkles class="w-4 h-4" />
           {{ t('settings.nav.myAi') }}
         </Button>
-        <Button
+        <Button shape="rect"
           v-if="canEditPrompts"
           :variant="activeTab === 'prompts' ? 'secondary' : 'ghost'" 
           class="justify-start gap-2 whitespace-nowrap lg:w-full"
@@ -176,7 +176,7 @@ onMounted(() => {
           <MessageSquareText class="w-4 h-4" />
           {{ t('settings.nav.prompts') }}
         </Button>
-        <Button
+        <Button shape="rect"
           :variant="activeTab === 'mcp' ? 'secondary' : 'ghost'"
           class="justify-start gap-2 whitespace-nowrap lg:w-full"
           @click="updateActiveTab('mcp')"
@@ -184,7 +184,7 @@ onMounted(() => {
           <Plug class="w-4 h-4" />
           {{ t('settings.nav.mcp') }}
         </Button>
-        <Button
+        <Button shape="rect"
           v-if="isAdmin"
           :variant="activeTab === 'registration' ? 'secondary' : 'ghost'" 
           class="justify-start gap-2 whitespace-nowrap lg:w-full"

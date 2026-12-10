@@ -105,7 +105,7 @@ const handleReject = async () => {
         </CardDescription>
       </CardHeader>
       <CardFooter>
-        <Button @click="openDialog" variant="default" size="sm" class="w-full">
+        <Button shape="rect" @click="openDialog" variant="default" size="sm" class="w-full">
           {{ t('batchImport.review') }}
         </Button>
       </CardFooter>

@@ -41,7 +41,7 @@ const copyText = async (id: string, text: string) => {
 <template>
   <div class="space-y-3">
     <Tabs default-value="claudeCode">
-      <TabsList class="h-auto flex-wrap">
+      <TabsList class="h-auto flex-wrap rounded-2xl">
         <TabsTrigger v-for="c in snippetClients" :key="c.id" :value="c.id">{{ c.label }}</TabsTrigger>
         <TabsTrigger value="generic">{{ t('settings.mcp.guide.generic') }}</TabsTrigger>
       </TabsList>

@@ -166,7 +166,7 @@ const onSubmit = form.handleSubmit(async (values) => {
               </FormItem>
             </FormField>
 
-            <Button type="submit" :disabled="isLoading" class="w-full">
+            <Button shape="rect" type="submit" :disabled="isLoading" class="w-full">
               <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
               {{ t('auth.login.submit') }}
             </Button>

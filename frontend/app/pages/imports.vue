@@ -328,7 +328,7 @@ const lineClass: Record<ImportGroup, string> = {
       </nav>
 
       <div v-if="hasMore" class="p-3">
-        <Button variant="ghost" size="sm" class="w-full" @click="queue.loadMore()">{{ t('imports.loadMore') }}</Button>
+        <Button shape="rect" variant="ghost" size="sm" class="w-full" @click="queue.loadMore()">{{ t('imports.loadMore') }}</Button>
       </div>
     </aside>
 

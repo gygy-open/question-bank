@@ -142,7 +142,7 @@ onBeforeUnmount(() => {
                         :min="BLANK_WIDTH_MIN_EM"
                         :max="BLANK_WIDTH_MAX_EM"
                         :value="local"
-                        class="h-7 w-14 rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                        class="h-7 w-14 rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         @input="onNumberInput"
                     />
                     <span class="text-xs text-muted-foreground">em</span>

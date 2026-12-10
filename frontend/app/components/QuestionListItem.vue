@@ -461,7 +461,7 @@ const sourcePreviewQuery = computed(() => {
 
         <!-- Expand Button: also gates the metadata footer below, so the card stays compact by default -->
         <div v-if="mode === 'import' || mode === 'library'" class="flex justify-center">
-          <Button
+          <Button shape="rect"
             variant="ghost"
             size="sm"
             class="h-6 w-full gap-1 text-muted-foreground hover:bg-muted/50"

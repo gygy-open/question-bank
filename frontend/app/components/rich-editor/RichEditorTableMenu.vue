@@ -51,7 +51,7 @@ function confirm() {
                 <Checkbox v-model="withHeaderRow" />
                 {{ t('richEditor.table.withHeaderRow') }}
             </label>
-            <Button type="button" size="sm" class="w-full" @click="confirm">{{ t('richEditor.insert') }}</Button>
+            <Button shape="rect" type="button" size="sm" class="w-full" @click="confirm">{{ t('richEditor.insert') }}</Button>
         </PopoverContent>
     </Popover>
 </template>

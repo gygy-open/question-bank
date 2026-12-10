@@ -322,7 +322,7 @@ const saveModel = async () => {
           {{ t('aiProviders.noModels') }}
           <button v-if="!review" type="button" class="underline" @click="openAddModels(p)">{{ t('aiProviders.addModels') }}</button>
         </div>
-        <Button v-else-if="!review" variant="ghost" size="sm" class="mt-1 w-full text-muted-foreground" @click="openAddModels(p)">
+        <Button shape="rect" v-else-if="!review" variant="ghost" size="sm" class="mt-1 w-full text-muted-foreground" @click="openAddModels(p)">
           <Plus class="mr-1 h-4 w-4" />{{ t('aiProviders.addModels') }}
         </Button>
       </CardContent>

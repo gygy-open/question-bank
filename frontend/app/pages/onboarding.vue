@@ -116,7 +116,7 @@ const submit = async () => {
       </CardContent>
 
       <CardFooter>
-        <Button class="w-full" :disabled="submitting" @click="submit">
+        <Button shape="rect" class="w-full" :disabled="submitting" @click="submit">
           <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
           <template v-else>
             {{ t('onboarding.start') }}

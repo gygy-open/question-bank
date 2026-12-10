@@ -208,7 +208,7 @@ const modeName = computed(() => importMode.value === 'incremental' ? t('kpImport
                     <p class="text-muted-foreground mt-1">{{ t('kpImport.templateColumns', { subject: t('kpImport.columns.subject'), level1: t('kpImport.columns.level1'), level2: t('kpImport.columns.level2'), level8: t('kpImport.columns.level8') }) }}</p>
                   </div>
                 </div>
-                <Button variant="outline" class="mt-3 w-full" @click="downloadTemplate">
+                <Button shape="rect" variant="outline" class="mt-3 w-full" @click="downloadTemplate">
                   <Download class="w-4 h-4 mr-2" />{{ t('importDialog.downloadTemplate') }}
                 </Button>
               </CardContent>

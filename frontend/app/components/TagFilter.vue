@@ -77,7 +77,7 @@ const clearTags = () => {
   <div class="flex items-center space-x-2">
     <Popover v-model:open="open">
       <PopoverTrigger as-child>
-        <Button
+        <Button shape="rect"
           variant="outline"
           role="combobox"
           :aria-expanded="open"

@@ -160,7 +160,7 @@ const backToUpload = () => { step.value = 'upload' }
                     <p class="text-muted-foreground mt-1">{{ t('userImport.templateColumns', { username: t('userImport.columns.username'), fullName: t('userImport.columns.fullName'), password: t('userImport.columns.password'), admin: t('userImport.columns.admin'), yes: t('userImport.columns.yes') }) }}</p>
                   </div>
                 </div>
-                <Button variant="outline" class="mt-3 w-full" @click="downloadTemplate">
+                <Button shape="rect" variant="outline" class="mt-3 w-full" @click="downloadTemplate">
                   <Download class="w-4 h-4 mr-2" />{{ t('importDialog.downloadTemplate') }}
                 </Button>
               </CardContent>

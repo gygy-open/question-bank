@@ -114,7 +114,7 @@ onMounted(() => {
                 <!-- List -->
                 <div class="w-1/3 border-r flex flex-col bg-muted/10">
                     <div class="p-4 border-b">
-                        <Button class="w-full justify-start gap-2" variant="outline" @click="resetForm">
+                        <Button shape="rect" class="w-full justify-start gap-2" variant="outline" @click="resetForm">
                             <Plus class="w-4 h-4" />
                             {{ t('prompts.manager.new') }}
                         </Button>
