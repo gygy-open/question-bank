@@ -125,17 +125,15 @@ const restoreItem = async (stimulus: StimulusListItem) => {
 </script>
 
 <template>
-  <PageHeader :title="t('nav.questionBank')">
+  <PageHeader :title="t('nav.materials')" :description="t('materials.description')">
     <template #actions>
       <Button v-if="canEdit" as-child size="sm">
         <NuxtLink to="/materials/new"><Plus class="mr-2 size-4" />{{ t('materials.create') }}</NuxtLink>
       </Button>
     </template>
   </PageHeader>
-  <QuestionBankNav />
 
   <main class="flex flex-1 flex-col gap-5 px-4 py-6">
-    <p class="text-sm text-muted-foreground">{{ t('materials.description') }}</p>
     <Tabs v-model="view">
       <TabsList><TabsTrigger value="active">{{ t('materials.tabs.active') }}</TabsTrigger><TabsTrigger value="deleted">{{ t('materials.tabs.deleted') }}</TabsTrigger></TabsList>
     </Tabs>

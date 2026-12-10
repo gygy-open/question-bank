@@ -9,7 +9,6 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
@@ -22,7 +21,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   Plus, FolderPlus, MoreVertical, Pencil, FolderInput, Trash2, ArchiveRestore,
-  Archive, FileText, Clock, Trash, RotateCcw, Users, Lock, Home, Copy,} from '@lucide/vue'
+  Archive, FileText, Clock, Trash, RotateCcw, Users, Home, Copy } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { useCompositions, CompositionConflictError } from '~/composables/useCompositions'
 import {
@@ -148,11 +147,6 @@ watch(scope, () => {
   loadFolders()
 })
 watch([currentSubjectId, scope, selectedFolderId, view], loadCompositions)
-
-function switchScope(next: string | number) {
-  const value = String(next) as CompositionScope
-  if (value !== scope.value) router.push(`/compositions/${value}`)
-}
 
 function toggleFolder(id: number) {
   const set = new Set(expanded.value)
@@ -435,7 +429,7 @@ function openComposition(comp: Composition) {
 </script>
 
 <template>
-  <PageHeader :title="t('compositions.title')">
+  <PageHeader :title="scope === 'shared' ? t('nav.sharedSpace') : t('nav.personalSpace')" :description="scopeHint">
     <template #actions>
       <Button
         v-if="currentSubject && view === 'active'"
@@ -460,21 +454,6 @@ function openComposition(comp: Composition) {
     </div>
 
     <template v-else>
-      <!-- scope 切换 + 说明 -->
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <Tabs :model-value="scope" @update:model-value="switchScope">
-          <TabsList>
-            <TabsTrigger value="shared">
-              <Users class="mr-1.5 h-4 w-4" /> {{ t('compositions.scope.shared') }}
-            </TabsTrigger>
-            <TabsTrigger value="personal">
-              <Lock class="mr-1.5 h-4 w-4" /> {{ t('compositions.scope.personal') }}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <p class="text-xs text-muted-foreground">{{ scopeHint }}</p>
-      </div>
-
       <div class="grid flex-1 gap-4 md:grid-cols-[260px_1fr]">
         <!-- 文件夹导航 -->
         <aside class="flex flex-col gap-2 rounded-md border bg-card p-2">

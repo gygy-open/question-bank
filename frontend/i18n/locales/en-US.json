@@ -500,11 +500,6 @@
     "noneAvailable": "No subjects available",
     "contactAdmin": "Contact an administrator for access."
   },
-  "questionBankNav": {
-    "label": "Question Bank Categories",
-    "questions": "Questions",
-    "materials": "Material Questions"
-  },
   "basket": {
     "title": "Question Basket",
     "description": "Saved questions you can add to a composition in one click.",
@@ -876,7 +871,8 @@
       "discardConfirm": "Discarding will delete the recognition results. Continue?",
       "discarded": "Discarded",
       "completedDescription": "Questions imported: {count}.",
-      "viewDuplicates": "View Possible Duplicates ({count})"
+      "viewDuplicates": "View Possible Duplicates ({count})",
+      "subjectSwitched": "Switched to subject \"{name}\" so you can view the questions from this import."
     },
     "errors": {
       "no_questions": "No questions were recognized.",

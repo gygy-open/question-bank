@@ -18,7 +18,6 @@ import { Plus, X, Trash2, ShoppingBasket, FileText, ListTree, Edit, SlidersHoriz
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Popover,
@@ -310,15 +309,6 @@ watch([page, pageSize], () => {
 })
 
 // Auto-select subject tab if viewing a task and no subject selected
-watch(questions, (newQuestions) => {
-  if ((filters.import_task_id || filters.import_task_name) && newQuestions.length > 0 && !selectedSubjectId.value) {
-    const firstQ = newQuestions[0]
-    if (firstQ?.subject_id) {
-      selectedSubjectId.value = String(firstQ.subject_id)
-    }
-  }
-}, { immediate: true })
-
 const { data: knowledgePoints, refresh: refreshKnowledgePoints } = await useAPI<KnowledgePoint[]>('/knowledge-points', {
   query: { limit: -1 }
 })
@@ -542,7 +532,7 @@ const viewStructure = (question: Question) => {
 
 <template>
   <!-- Header -->
-  <PageHeader :title="t('nav.questionBank')">
+  <PageHeader :title="t('nav.questions')" :description="t('questions.list.description')">
     <template #actions>
       <QuestionBasketButton @click="basketPanelOpen = true" />
       <DropdownMenu v-if="canEditCurrentSubject">
@@ -572,11 +562,8 @@ const viewStructure = (question: Question) => {
       </DropdownMenu>
     </template>
   </PageHeader>
-  <QuestionBankNav />
   <div class="flex flex-1 flex-col">
     <div class="@container/main flex flex-1 flex-col px-4 space-y-6 py-6">
-      <p class="text-sm text-muted-foreground">{{ t('questions.list.description') }}</p>
-      
       <div v-if="filters.import_task_id" class="bg-tint-soft text-tint-soft-foreground px-4 py-3 rounded-md flex items-center justify-between">
           <span class="text-sm font-medium">{{ t('questions.list.importTaskBanner') }}</span>
           <Button variant="ghost" size="sm" @click="resetFilters" class="h-8 hover:bg-primary/20">
@@ -585,8 +572,7 @@ const viewStructure = (question: Question) => {
           </Button>
       </div>
 
-      <Tabs v-model="selectedSubjectId" class="w-full">
-        <TabsContent v-for="subject in subjects" :key="subject.id" :value="String(subject.id)" class="mt-4 space-y-6">
+      <div v-if="currentSubjectId != null" :key="selectedSubjectId" class="space-y-6">
           <div class="space-y-6">
               <!-- Filters: only the high-frequency fields stay always visible to reduce visual clutter -->
               <div class="space-y-4 p-4 rounded-lg bg-muted/40">
@@ -854,8 +840,7 @@ const viewStructure = (question: Question) => {
                 </div>
               </div>
           </div>
-        </TabsContent>
-      </Tabs>
+      </div>
     </div>
   </div>
 

@@ -50,7 +50,18 @@ export default defineNuxtConfig({
     ],
   },
 
-  modules: ['shadcn-nuxt', '@nuxtjs/i18n'],
+  modules: [
+    'shadcn-nuxt',
+    '@nuxtjs/i18n',
+    // pages/test.vue 是组卷画布的 Spike 演示，只在开发模式注册，不进入正式产物。
+    (_options, nuxt) => {
+      if (nuxt.options.dev) return
+      nuxt.hook('pages:extend', (pages) => {
+        const index = pages.findIndex((page) => page.path === '/test')
+        if (index !== -1) pages.splice(index, 1)
+      })
+    },
+  ],
 
   typescript: {
     tsConfig: {
