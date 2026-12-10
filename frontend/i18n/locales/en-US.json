@@ -1417,6 +1417,13 @@
       "distribution": "Score Distribution",
       "total": "Total: {score} pts",
       "empty": "No questions on the canvas yet"
+    },
+    "inspectorTitle": "Layout & Scoring",
+    "outline": {
+      "title": "Outline",
+      "empty": "Add section headings (e.g., \"Part I: Multiple Choice\") to see the paper structure here.",
+      "untitled": "Untitled Heading",
+      "questionCount": "{count} Q"
     }
   },
   "questionPicker": {

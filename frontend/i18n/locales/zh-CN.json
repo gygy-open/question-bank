@@ -1417,6 +1417,13 @@
       "distribution": "分数分布",
       "total": "合计 {score} 分",
       "empty": "画布中还没有题目"
+    },
+    "inspectorTitle": "排版与分值",
+    "outline": {
+      "title": "大纲",
+      "empty": "添加章节标题（如「一、选择题」）后，这里会显示试卷结构",
+      "untitled": "未命名标题",
+      "questionCount": "{count} 题"
     }
   },
   "questionPicker": {

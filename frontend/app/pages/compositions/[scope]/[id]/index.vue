@@ -23,7 +23,8 @@ import {
   Download, AlertTriangle, RefreshCw, History, CheckCircle2, Clock,} from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import CompositionTiptapCanvas from '~/components/composition-next/CompositionTiptapCanvas.vue'
-import CompositionSettingsPanel from '~/components/composition/CompositionSettingsPanel.vue'
+import Inspector from '~/components/Inspector.vue'
+import CompositionOutline from '~/components/composition/CompositionOutline.vue'
 import CompositionNumberingPanel from '~/components/composition/CompositionNumberingPanel.vue'
 import CompositionScoringPanel from '~/components/composition/CompositionScoringPanel.vue'
 import CompositionQuestionDisplayPanel from '~/components/composition/CompositionQuestionDisplayPanel.vue'
@@ -947,7 +948,7 @@ onBeforeRouteLeave(async () => {
       <Spinner class="h-6 w-6 text-muted-foreground" />
     </div>
 
-    <div v-else-if="composition" class="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div v-else-if="composition" class="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <!-- 元数据：标题即文档大标题，无独立保存入口，自动保存 -->
       <div class="space-y-1">
         <Input
@@ -997,7 +998,7 @@ onBeforeRouteLeave(async () => {
       </div>
 
       <!-- 画布 + 题号面板 -->
-      <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
+      <div class="flex flex-col gap-6">
         <div class="flex min-w-0 flex-1 flex-col gap-6">
           <CompositionAiChangesBar
             v-if="pendingAiEdit"
@@ -1028,34 +1029,38 @@ onBeforeRouteLeave(async () => {
           </p>
         </div>
 
-        <aside class="lg:sticky lg:top-6 lg:w-72 lg:shrink-0">
-          <CompositionSettingsPanel>
-            <CompositionNumberingPanel
-              :enabled="numberingEnabled"
-              :disabled="saving"
-              @update:enabled="toggleNumbering"
-              @autofill="autofillNumbers"
-            />
-            <Separator />
-            <CompositionScoringPanel
-              :enabled="scoringEnabled"
-              :numbering-enabled="numberingEnabled"
-              :disabled="saving"
-              :items="scorableQuestions"
-              @update:enabled="toggleScoring"
-              @update-score="updateQuestionScore"
-            />
-            <Separator />
-            <CompositionQuestionDisplayPanel
-              :fields="questionDisplay"
-              :disabled="saving"
-              @toggle="toggleDisplayField"
-            />
-          </CompositionSettingsPanel>
-        </aside>
       </div>
     </div>
   </div>
+
+  <!-- Layout & scoring settings live in the shared right pane (mutually exclusive with the AI panel). -->
+  <Inspector v-if="composition" :title="t('compositionPanels.inspectorTitle')">
+    <div class="space-y-4 p-4">
+      <CompositionOutline :document="document" />
+      <Separator />
+      <CompositionNumberingPanel
+        :enabled="numberingEnabled"
+        :disabled="saving"
+        @update:enabled="toggleNumbering"
+        @autofill="autofillNumbers"
+      />
+      <Separator />
+      <CompositionScoringPanel
+        :enabled="scoringEnabled"
+        :numbering-enabled="numberingEnabled"
+        :disabled="saving"
+        :items="scorableQuestions"
+        @update:enabled="toggleScoring"
+        @update-score="updateQuestionScore"
+      />
+      <Separator />
+      <CompositionQuestionDisplayPanel
+        :fields="questionDisplay"
+        :disabled="saving"
+        @toggle="toggleDisplayField"
+      />
+    </div>
+  </Inspector>
 
   <CompositionQuestionEditDialog
     v-if="editTarget && currentSubjectId"
