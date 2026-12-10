@@ -576,6 +576,7 @@
     "remove": "移出试题篮",
     "added": "已加入试题篮",
     "removed": "已移出试题篮",
+    "inBasket": "已在试题篮",
     "addedMany": "已将 {count} 道题加入试题篮",
     "types": {
       "singleChoice": "单选",
@@ -741,6 +742,7 @@
     "difficulty": "难度",
     "difficultyValue": "难度 {level}",
     "approve": "通过审核",
+    "approveShort": "通过",
     "viewSource": "查看源文件",
     "createDerived": "创建派生题",
     "viewDerived": "查看派生关系",

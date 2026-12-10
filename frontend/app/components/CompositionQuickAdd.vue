@@ -1,26 +1,27 @@
 <script setup lang="ts">
 import { Spinner } from '@/components/ui/spinner'
-import { ref } from 'vue'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Button } from '@/components/ui/button'
+import { ref, watch } from 'vue'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Badge } from '@/components/ui/badge'
-import { FilePlus, Clock, Plus } from '@lucide/vue'
+import { Clock, Plus } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { useCompositions, CompositionConflictError } from '@/composables/useCompositions'
 import { useAddQuestionsToComposition } from '@/composables/useAddQuestionsToComposition'
 import { formatDate } from '@/lib/locale'
 import type { Composition } from '~/types'
 
+// Opened by the caller (row menu / context menu); the default slot is the element it anchors to.
 const props = defineProps<{
   questionId: number
   subjectId: number | null
 }>()
+const open = defineModel<boolean>('open', { default: false })
+watch(open, (value) => { if (value) loadCompositions() }, { flush: 'post' })
 
 const { t } = useI18n()
 const { listCompositions, createComposition } = useCompositions()
 const { addQuestionsToComposition } = useAddQuestionsToComposition()
 
-const open = ref(false)
 const loading = ref(false)
 const adding = ref(false)
 const compositions = ref<Composition[]>([])
@@ -43,10 +44,6 @@ const loadCompositions = async () => {
   }
 }
 
-const onOpenChange = (value: boolean) => {
-  open.value = value
-  if (value) loadCompositions()
-}
 
 const handleConflict = (err: unknown) => {
   if (err instanceof CompositionConflictError && err.kind === 'revision') {
@@ -112,17 +109,8 @@ const onKey = (e: KeyboardEvent) => {
 </script>
 
 <template>
-  <Popover :open="open" @update:open="onOpenChange">
-    <PopoverTrigger as-child>
-      <Button
-        variant="ghost"
-        size="icon"
-        class="h-8 w-8 text-muted-foreground"
-        :title="t('compositions.quickAdd.trigger')" :aria-label="t('compositions.quickAdd.trigger')"
-      >
-        <FilePlus class="h-4 w-4" />
-      </Button>
-    </PopoverTrigger>
+  <Popover v-model:open="open">
+    <PopoverAnchor class="inline-flex"><slot /></PopoverAnchor>
 
     <PopoverContent class="w-80 p-0" align="end" @keydown="onKey">
       <div v-if="loading" class="p-6 flex items-center justify-center">
