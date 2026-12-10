@@ -18,6 +18,9 @@ import type { Question } from '@/types'
 
 // One row of the question library: content on the left, quiet status marks on the right.
 // Actions live in the ⋯ menu (on hover / focus / selection) and the identical right-click menu.
+// The root is ContextMenu (no element of its own): page listeners and ARIA go on the row itself.
+defineOptions({ inheritAttrs: false })
+
 const props = withDefaults(defineProps<{
   question: Question
   selected?: boolean
@@ -117,12 +120,13 @@ const actions = computed<RowAction[]>(() => {
       <div
         class="group relative flex gap-3 px-4 py-4 outline-none transition-colors"
         :class="[
-          selected ? 'bg-selection' : 'hover:bg-muted/50',
+          selected ? 'bg-selection' : focused ? 'bg-muted' : 'hover:bg-muted/50',
           focused && 'shadow-[inset_3px_0_0_var(--tint)]',
         ]"
         :data-question-id="question.id"
         data-list-row
         tabindex="-1"
+        v-bind="$attrs"
       >
         <Checkbox v-model="checked" class="mt-1" :aria-label="t('questions.list.selectQuestion', { id: question.id })" @click.capture="rememberShift" />
 
