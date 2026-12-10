@@ -7,6 +7,7 @@ import RichContent from '@/components/rich-editor/RichContent.vue'
 import { questionStatusKind } from '@/lib/status'
 import { questionTypeLabelKey } from '@/lib/answerFormat'
 import { hasOptionPool, type ImportDraft } from '@/lib/questionModel'
+import { optionColumns } from '@/lib/optionLayout'
 import type { KnowledgePoint, Question } from '@/types'
 
 // Read-only question summary: the stem leads, options follow, everything else is one quiet meta line.
@@ -16,7 +17,9 @@ const props = withDefaults(defineProps<{
   clamp?: boolean
   /** Resolves `knowledge_point_ids` for unsaved drafts. */
   allKnowledgePoints?: KnowledgePoint[]
-}>(), { clamp: false, allKnowledgePoints: () => [] })
+  /** The caller shows difficulty, status and visibility itself (list rows' trailing column). */
+  trailingStatus?: boolean
+}>(), { clamp: false, allKnowledgePoints: () => [], trailingStatus: false })
 
 const { t } = useI18n()
 const MAX_CHIPS = 3
@@ -43,7 +46,16 @@ const knowledgePointNames = computed<string[]>(() => {
   return ids.map(id => props.allKnowledgePoints.find(kp => kp.id === id)?.name ?? `#${id}`)
 })
 const tags = computed(() => saved.value?.tags ?? [])
+// Some tags carry invalid colors (the old default was "#grey"); show those as neutral dots.
+const tagColor = (color?: string | null) =>
+  color && (typeof CSS === 'undefined' || CSS.supports('color', color)) ? color : 'var(--muted-foreground)'
 const options = computed(() => (hasOptionPool(props.item.q_type) ? props.item.options ?? [] : []))
+// Column count by option length; container queries keep narrow hosts (inspector) to fewer columns.
+const optionGrid = computed(() => ({
+  4: 'grid-cols-2 @md:grid-cols-4',
+  2: 'grid-cols-1 @md:grid-cols-2',
+  1: 'grid-cols-1',
+})[optionColumns(options.value.map(o => o.content))])
 
 // Fade the clamped stem only when it actually overflows.
 const stemEl = ref<HTMLElement | null>(null)
@@ -55,17 +67,17 @@ useResizeObserver(stemEl, () => {
 </script>
 
 <template>
-  <div class="min-w-0 space-y-1.5">
+  <div class="@container min-w-0 space-y-2.5">
     <div
       ref="stemEl"
-      class="text-body [&_.prose]:max-w-none [&_.prose_p]:my-1 [&_.rich-content>div>:first-child]:mt-0 [&_.rich-content>div>:last-child]:mb-0"
+      class="max-w-3xl text-body leading-relaxed [&_.prose]:max-w-none [&_.prose_p]:my-1 [&_.rich-content>div>:first-child]:mt-0 [&_.rich-content>div>:last-child]:mb-0"
       :class="[clamp && 'max-h-[4.75rem] overflow-hidden', overflowing && 'qb-fade-bottom']"
     >
       <RichContent :content="item.content" :empty-text="t('questionItem.emptyContent')" />
     </div>
 
-    <div v-if="options.length" class="flex flex-wrap gap-x-6 gap-y-1">
-      <div v-for="opt in options" :key="opt.id" class="flex max-w-full items-baseline gap-1.5 text-callout">
+    <div v-if="options.length" class="grid max-w-3xl gap-x-6 gap-y-1.5" :class="optionGrid">
+      <div v-for="opt in options" :key="opt.id" class="flex min-w-0 items-baseline gap-1.5 text-callout">
         <span class="shrink-0 font-medium text-muted-foreground">{{ opt.label }}.</span>
         <div class="min-w-0 text-foreground/85 [&_.prose]:my-0 [&_.prose]:text-callout [&_.prose]:leading-normal [&_.prose_p]:my-0">
           <RichContent :content="opt.content" />
@@ -75,9 +87,11 @@ useResizeObserver(stemEl, () => {
 
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-muted-foreground">
       <span>{{ typeLabel }}</span>
-      <span aria-hidden="true">·</span>
-      <DifficultyBars :level="item.difficulty" />
-      <template v-if="saved?.status">
+      <template v-if="!trailingStatus">
+        <span aria-hidden="true">·</span>
+        <DifficultyBars :level="item.difficulty" />
+      </template>
+      <template v-if="saved?.status && !trailingStatus">
         <span aria-hidden="true">·</span>
         <span class="inline-flex items-center gap-1">
           <StatusGlyph v-if="statusKind" :kind="statusKind" :size="12" />
@@ -86,7 +100,7 @@ useResizeObserver(stemEl, () => {
         </span>
       </template>
       <span
-        v-if="saved?.visibility === 'private'"
+        v-if="saved?.visibility === 'private' && !trailingStatus"
         class="inline-flex"
         role="img"
         :aria-label="t('questionItem.private')"
@@ -113,7 +127,7 @@ useResizeObserver(stemEl, () => {
       <template v-if="tags.length">
         <span aria-hidden="true">·</span>
         <span v-for="tag in tags.slice(0, MAX_CHIPS)" :key="tag.id" class="inline-flex items-center gap-1">
-          <span class="size-1.5 rounded-full" :style="{ backgroundColor: tag.color || 'var(--muted-foreground)' }" aria-hidden="true" />{{ tag.name }}
+          <span class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: tagColor(tag.color) }" aria-hidden="true" />{{ tag.name }}
         </span>
         <span v-if="tags.length > MAX_CHIPS" :title="tags.map(tag => tag.name).join('、')">+{{ tags.length - MAX_CHIPS }}</span>
       </template>

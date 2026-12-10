@@ -29,7 +29,8 @@ The question list follows the subject selected at the top of the sidebar.
 
 ## Editing and Properties
 
-- Each question shows its stem (long stems are cut to a few lines), its options, and one line with type, difficulty, status, knowledge points and tags. Actions such as Edit and Add to Basket appear when you hover over a question; the basket mark and the **Approve** button of pending questions are always shown.
+- Each question shows its stem (long stems are cut to a few lines), its options (four, two or one per line depending on length) and one line with type, knowledge points and tags on the left; difficulty bars and the status shape sit on the right. All actions are in the **⋯** menu at the right of the question and in its right-click menu; questions in the basket show a basket mark, and pending questions show an **Approve** button.
+- In wide windows the first question is selected automatically, so opening the Inspector shows it right away.
 - Click a question to show its difficulty, status, knowledge points, tags and source in the Inspector on the right; changes save immediately, without a dialog. Switch the Inspector to **Content** to read the full stem, answer, explanation and review history.
 - Press <kbd>Space</kbd> for a Quick Look at the current question, use the arrow keys to move on, and <kbd>Space</kbd> again to close. See [Interface & Shortcuts](../guide/interface.md#question-list) for all list keys.
 - Use **Edit** on a question to open the full editor for the stem, options, answer and explanation. Creating a single question and **Create Derived Question** use the same editor page.

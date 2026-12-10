@@ -576,6 +576,7 @@
     "remove": "Remove from Question Basket",
     "added": "Added to Question Basket.",
     "removed": "Removed from Question Basket.",
+    "inBasket": "In Question Basket",
     "addedMany": "Questions added to Question Basket: {count}.",
     "types": {
       "singleChoice": "Single",
@@ -741,6 +742,7 @@
     "difficulty": "Difficulty",
     "difficultyValue": "Difficulty {level}",
     "approve": "Approve",
+    "approveShort": "Approve",
     "viewSource": "View Source File",
     "createDerived": "Create Derived Question",
     "viewDerived": "View Derivations",
