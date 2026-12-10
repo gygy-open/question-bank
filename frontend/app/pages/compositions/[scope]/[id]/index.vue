@@ -57,6 +57,7 @@ import type {
 
 // Document page: full-width canvas, sidebar collapses on entry.
 definePageMeta({ documentLayout: true })
+const moments = useMoments()
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
@@ -814,7 +815,18 @@ async function doFinalize() {
     finalizeOpen.value = false
     latestVersionLoaded.value = false
     const quickFormat = exportApi.lastFormat()
-    toast.success(t('compositionEditor.toast.finalized', { version: version.version_no }), {
+    // Finalizing is a milestone: summarize the result instead of a bare "done".
+    const questionCount = scorableQuestions.value.length
+    const summary = scoringEnabled.value
+      ? t('moments.finalized.summaryWithScore', { count: questionCount, score: totalScoreValue.value })
+      : t('moments.finalized.summary', { count: questionCount })
+    const firstFinalize = !moments.hasSeen('first-finalize')
+    moments.markSeen('first-finalize')
+    const finalizedTitle = firstFinalize
+      ? t('moments.finalized.firstTitle', { version: version.version_no })
+      : t('compositionEditor.toast.finalized', { version: version.version_no })
+    const finalizedOptions = {
+      description: summary,
       action: {
         label: quickFormat === 'latex' ? t('compositionEditor.download.latex') : t('compositionEditor.download.word'),
         onClick: () => {
@@ -829,7 +841,9 @@ async function doFinalize() {
           })
         },
       },
-    })
+    }
+    if (firstFinalize) moments.celebrate(finalizedTitle, finalizedOptions)
+    else toast.success(finalizedTitle, finalizedOptions)
     versionsOpen.value = true
     versionsSheet.value?.refresh()
   } catch (err) {

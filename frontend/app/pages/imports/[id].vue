@@ -50,6 +50,11 @@ const load = async () => {
   try {
     const data = await $api<ImportTaskItem>(`/imports/${id.value}`)
     if (data.id !== id.value) return
+    // Recognition just finished: make the work AI did visible.
+    const previous = task.value
+    if (previous?.id === data.id && isActiveImport(previous) && data.status === 'review_ready' && data.progress?.count) {
+      toast.success(t('moments.recognized', { count: data.progress.count }))
+    }
     task.value = data
     missing.value = false
     queue.upsert(data)

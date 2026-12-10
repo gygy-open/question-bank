@@ -12,6 +12,8 @@ import QualityCard from '~/components/dashboard/QualityCard.vue'
 import KnowledgeCoverage from '~/components/dashboard/KnowledgeCoverage.vue'
 import ContributorBoard from '~/components/dashboard/ContributorBoard.vue'
 import type { DashboardStats } from '~/types/dashboard'
+import { useLocalStorage } from '@vueuse/core'
+import { crossedMilestone, dayPeriod } from '@/lib/moments'
 
 const { t } = useI18n()
 const { $api } = useNuxtApp()
@@ -63,10 +65,36 @@ onActivated(() => {
 })
 
 const isEmpty = computed(() => stats.value?.overview.total_questions === 0)
+
+// A light, time-aware greeting; hidden when the user reduces prompts.
+const { user } = useAuth()
+const moments = useMoments()
+const greeting = computed(() => {
+  if (moments.reduced.value) return undefined
+  const name = user.value?.full_name || user.value?.username || ''
+  return t(`dashboard.greeting.${dayPeriod(new Date().getHours())}`, { name })
+})
+
+// Recognize question-count milestones once, the first time the dashboard sees them crossed.
+const lastCounts = useLocalStorage<Record<string, number>>('qb-question-counts', {})
+watch(stats, (value) => {
+  if (!value) return
+  const key = String(value.subject_id)
+  const current = value.overview.total_questions
+  const previous = lastCounts.value[key]
+  lastCounts.value = { ...lastCounts.value, [key]: current }
+  if (previous === undefined) return
+  const milestone = crossedMilestone(previous, current)
+  if (milestone) {
+    moments.celebrateOnce(`milestone-${key}-${milestone}`, t('moments.milestone.title', { count: milestone }), {
+      description: t('moments.milestone.description', { subject: currentSubject.value?.name ?? '' }),
+    })
+  }
+})
 </script>
 
 <template>
-  <PageHeader :title="t('nav.dashboard')">
+  <PageHeader :title="t('nav.dashboard')" :description="greeting">
     <template #actions>
       <span v-if="currentSubject" class="text-muted-foreground hidden text-sm sm:inline">{{ currentSubject.name }}</span>
       <Button variant="ghost" size="icon" :disabled="loading" :title="t('dashboard.refresh')" :aria-label="t('dashboard.refresh')" @click="refresh">

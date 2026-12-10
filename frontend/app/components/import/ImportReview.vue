@@ -49,6 +49,7 @@ import {
 import type { ImportTaskItem } from '@/composables/useImportQueue'
 
 const props = defineProps<{ task: ImportTaskItem }>()
+const moments = useMoments()
 const emit = defineEmits<{ committed: []; discarded: [] }>()
 
 const { t } = useI18n()
@@ -337,7 +338,17 @@ const handleImport = async (proceedWithPartial = false) => {
     if (skipped > 0) {
       toast.warning(t('importSmart.review.importedWithSkipped', { skipped, created: res.created_count }))
     } else {
-      toast.success(t('importSmart.review.imported', { count: res.created_count }))
+      // The very first import gets a warm welcome with the obvious next step.
+      const importTaskId = String(props.task.id)
+      const celebrated = res.created_count > 0 && moments.celebrateOnce(
+        'first-import',
+        t('moments.firstImport.title', { count: res.created_count }),
+        {
+          description: t('moments.firstImport.description'),
+          action: { label: t('moments.firstImport.action'), onClick: () => navigateTo({ path: '/questions', query: { import_task_id: importTaskId } }) },
+        },
+      )
+      if (!celebrated) toast.success(t('importSmart.review.imported', { count: res.created_count }))
     }
     emit('committed')
   } catch (e: any) {

@@ -397,6 +397,23 @@
     "restored": "Restored — nothing was lost.",
     "failed": "Couldn't undo. You can restore it manually from the Trash."
   },
+  "moments": {
+    "firstImport": {
+      "title": "Your first questions are in. Questions added: {count}",
+      "description": "They're in the question bank now, ready to search and use in papers anytime.",
+      "action": "Take a Look"
+    },
+    "recognized": "Recognition finished. Questions ready for your review: {count}",
+    "finalized": {
+      "firstTitle": "Your first paper is finalized (v{version})",
+      "summary": "Questions: {count}. Ready to download and use.",
+      "summaryWithScore": "Questions: {count}, total score: {score}. Ready to download and use."
+    },
+    "milestone": {
+      "title": "Your question bank has reached {count} questions",
+      "description": "Every {subject} question here was added one at a time. Thank you for all your work."
+    }
+  },
   "confirm": {
     "discard": "Discard",
     "leave": "Leave",
@@ -471,6 +488,12 @@
       "papersTitle": "Recently Edited Papers",
       "allPapers": "All Papers",
       "noPapers": "No papers yet. Pick questions from the Question Bank to build one."
+    },
+    "greeting": {
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}. Thanks for all your hard work",
+      "night": "It's getting late, {name}. Your work is saved automatically, so get some rest soon"
     }
   },
   "userMenu": {
@@ -2217,7 +2240,9 @@
       "themeHint": "\"System\" switches automatically with your operating system's light or dark setting.",
       "light": "Light",
       "dark": "Dark",
-      "system": "System"
+      "system": "System",
+      "reduceEffects": "Reduce Prompts and Motion",
+      "reduceEffectsHint": "Turns off celebration animations, greetings, and mascot motion, and keeps tips shorter. Applies automatically when your system's Reduce Motion setting is on."
     },
     "subjects": {
       "description": "Create subjects and assign owners and members to each one."

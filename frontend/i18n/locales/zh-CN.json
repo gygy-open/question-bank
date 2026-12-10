@@ -397,6 +397,23 @@
     "restored": "已恢复，什么都没丢",
     "failed": "撤销失败，可在回收站中手动恢复"
   },
+  "moments": {
+    "firstImport": {
+      "title": "第一批题目入库了：{count} 道",
+      "description": "它们已经在题库里，可以随时检索和组卷。",
+      "action": "去看看"
+    },
+    "recognized": "识别完成：找到 {count} 道题，等你审阅",
+    "finalized": {
+      "firstTitle": "第一份试卷定稿了（v{version}）",
+      "summary": "共 {count} 道题，可以直接下载使用。",
+      "summaryWithScore": "共 {count} 道题，总分 {score}，可以直接下载使用。"
+    },
+    "milestone": {
+      "title": "题库达到 {count} 道题了",
+      "description": "{subject} 的每一道题都是一点一点攒下来的，谢谢你的投入。"
+    }
+  },
   "confirm": {
     "discard": "放弃",
     "leave": "离开",
@@ -471,6 +488,12 @@
       "papersTitle": "最近编辑的试卷",
       "allPapers": "全部试卷",
       "noPapers": "还没有试卷，从题库挑题开始组卷吧"
+    },
+    "greeting": {
+      "morning": "早上好，{name}",
+      "afternoon": "下午好，{name}",
+      "evening": "晚上好，{name}，辛苦了",
+      "night": "夜深了，{name}，内容都会自动保存，记得早点休息"
     }
   },
   "userMenu": {
@@ -2217,7 +2240,9 @@
       "themeHint": "“跟随系统”会随操作系统的深浅色设置自动切换。",
       "light": "浅色",
       "dark": "深色",
-      "system": "跟随系统"
+      "system": "跟随系统",
+      "reduceEffects": "减少提示与动效",
+      "reduceEffectsHint": "关闭庆祝动画、问候语和吉祥物动作，提示也会更简短。系统开启“减少动态效果”时会自动生效。"
     },
     "subjects": {
       "description": "创建学科，并为每个学科分配负责人和成员。"
