@@ -26,6 +26,17 @@ const { t } = useI18n()
 const { $api } = useNuxtApp()
 const route = useRoute()
 const router = useRouter()
+const { currentSubjectId, subjects, setSubject } = useSubjectContext()
+
+// The question list follows the global subject; switch to the task's subject first so its questions show up.
+const viewImported = async (task: { id: number; subject_id: number | null }) => {
+  if (task.subject_id != null && task.subject_id !== currentSubjectId.value) {
+    await setSubject(task.subject_id)
+    const name = subjects.value.find((s) => s.id === task.subject_id)?.name ?? `#${task.subject_id}`
+    toast.info(t('imports.detail.subjectSwitched', { name }))
+  }
+  await router.push(`/questions?import_task_id=${task.id}`)
+}
 const queue = useImportQueue()
 
 const id = computed(() => Number(route.params.id))
@@ -288,8 +299,8 @@ const failure = computed(() => (task.value ? failureMessage(task.value) : null))
           <Button v-if="compositionLink" as-child>
             <NuxtLink :to="compositionLink">{{ t('importSmart.success.openComposition') }}</NuxtLink>
           </Button>
-          <Button as-child :variant="compositionLink ? 'outline' : 'default'">
-            <NuxtLink :to="`/questions?import_task_id=${task.id}`">{{ t('importSmart.success.viewImported') }}</NuxtLink>
+          <Button :variant="compositionLink ? 'outline' : 'default'" @click="viewImported(task)">
+            {{ t('importSmart.success.viewImported') }}
           </Button>
           <Button v-if="duplicateCount" variant="outline" @click="duplicatesOpen = true">
             {{ t('imports.detail.viewDuplicates', { count: duplicateCount }) }}

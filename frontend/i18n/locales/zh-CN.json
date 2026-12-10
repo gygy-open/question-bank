@@ -500,11 +500,6 @@
     "noneAvailable": "暂无可用学科",
     "contactAdmin": "请联系管理员开通"
   },
-  "questionBankNav": {
-    "label": "题库分类",
-    "questions": "题目",
-    "materials": "材料题"
-  },
   "basket": {
     "title": "试题篮",
     "description": "暂存的题目，可一键加入稿件",
@@ -876,7 +871,8 @@
       "discardConfirm": "放弃后识别结果会被删除，确定吗？",
       "discarded": "已放弃",
       "completedDescription": "共导入 {count} 道题目。",
-      "viewDuplicates": "查看疑似重复（{count}）"
+      "viewDuplicates": "查看疑似重复（{count}）",
+      "subjectSwitched": "已切换到学科「{name}」，以便查看本次导入的题目"
     },
     "errors": {
       "no_questions": "没有识别到题目。",

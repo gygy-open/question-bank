@@ -4,7 +4,6 @@ import PageHeader from '~/components/PageHeader.vue'
 import type { KnowledgePoint, Subject, VectorStatus, ReindexResult } from '~/types'
 import { useAPI } from '~/composables/useAPI'
 import { Plus, Save, X, Folder, Upload, Download, RefreshCw, Database } from '@lucide/vue'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -30,15 +29,10 @@ const { data: currentUser } = await useAPI<{ is_superuser?: boolean }>('/users/m
 const isSuperuser = computed(() => !!currentUser.value?.is_superuser)
 
 // Subject is driven by the global subject context (sidebar selector).
-const { currentSubjectId, setSubject } = useSubjectContext()
+const { currentSubjectId } = useSubjectContext()
 const { can } = usePermissions()
 const canManage = computed(() => can(Capability.EDIT_TAXONOMY, currentSubjectId.value))
-const selectedSubjectId = computed<string>({
-  get: () => (currentSubjectId.value != null ? String(currentSubjectId.value) : ''),
-  set: (val) => {
-    if (val) setSubject(Number(val)).catch(() => {})
-  },
-})
+const selectedSubjectId = computed(() => (currentSubjectId.value != null ? String(currentSubjectId.value) : ''))
 
 const selectedSubjectName = computed(() =>
   subjects.value?.find(s => String(s.id) === selectedSubjectId.value)?.name || ''
@@ -281,7 +275,7 @@ onMounted(fetchVectorStatus)
         {{ t('kpManager.noSubjects') }}
       </div>
 
-      <Tabs v-else v-model="selectedSubjectId" class="w-full">
+      <div v-else class="w-full">
         <div class="mt-4 border rounded-lg p-4 min-h-[500px] bg-card">
           <div class="flex justify-between items-center mb-4 gap-2 flex-wrap">
             <h3 class="text-lg font-medium">{{ t('kpManager.treeTitle') }}</h3>
@@ -349,7 +343,7 @@ onMounted(fetchVectorStatus)
               @update="handleUpdate" @delete="handleDelete" @create="handleCreateChild" @move="handleMove" />
           </div>
         </div>
-      </Tabs>
+      </div>
     </div>
 
     <KnowledgePointImportDialog
