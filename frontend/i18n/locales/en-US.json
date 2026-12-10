@@ -44,7 +44,8 @@
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
     "scrollToEnd": "Scroll to bottom",
-    "scrollToStart": "Scroll to top"
+    "scrollToStart": "Scroll to top",
+    "saving": "Saving…"
   },
   "language": {
     "label": "Language",
@@ -640,6 +641,11 @@
       "label": "Source",
       "placeholder": "e.g., 2024 Final Exam",
       "submit": "Save Changes"
+    },
+    "inspector": {
+      "title": "Question Properties",
+      "fullEdit": "Full Edit",
+      "readOnly": "You don't have permission to edit this question. Properties are read-only."
     }
   },
   "materials": {
@@ -2637,7 +2643,8 @@
       "derived": "Derived Questions",
       "view": "View Question",
       "noDerived": "No derived questions yet."
-    }
+    },
+    "notFound": "Question not found or you don't have permission to view it."
   },
   "questionDedup": {
     "level": {

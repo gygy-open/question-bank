@@ -20,6 +20,8 @@ import { Plus, Trash2, ShoppingBasket, FileText, Edit, SlidersHorizontal, Chevro
 import FilterBar from '~/components/FilterBar.vue'
 import FilterPill from '~/components/FilterPill.vue'
 import SelectionBar from '~/components/SelectionBar.vue'
+import Inspector from '~/components/Inspector.vue'
+import QuestionInspector from '~/components/QuestionInspector.vue'
 import {
   QUESTION_QUERY_KEYS, emptyQuestionFilters, hasQuestionQuery, popoverFilterCount, questionApiParams,
   questionFilterChips, queryToQuestionState, questionStateToQuery, removeQuestionFilter, type QuestionFilters,
@@ -111,9 +113,18 @@ const syncQuery = () => {
   )
   router.replace({ query: { ...rest, ...questionStateToQuery(filters, page.value, pageSize.value) } })
 }
+// Returning from the full-page editor: the kept-alive list may be stale.
+let refreshOnReturn = false
+onBeforeRouteLeave((to) => {
+  if (/^\/questions\/\d+$/.test(to.path)) refreshOnReturn = true
+})
 onActivated(() => {
   isPageActive.value = true
   if (hasQuestionQuery(route.query)) applyQueryState()
+  if (refreshOnReturn) {
+    refreshOnReturn = false
+    refreshQuestions()
+  }
 })
 // Write state back once navigation has finished (a replace issued mid-navigation is dropped).
 const stopPageFinish = useNuxtApp().hook('page:finish', () => {
@@ -373,11 +384,17 @@ const decomposeQuestion = (parent: Question) => {
   isDialogOpen.value = true
 }
 
-const editQuestion = (question: Question) => {
-  editingQuestion.value = question
-  derivedFromQuestionId.value = null
-  dialogMode.value = 'edit'
-  isDialogOpen.value = true
+const editQuestion = (question: Question) => navigateTo(`/questions/${question.id}`)
+
+// Focused question drives the inspector; clicks on controls inside a card don't change focus.
+const pane = useRightPane()
+const focusedId = ref<number | null>(null)
+const focusedQuestion = computed(() => questions.value.find(q => q.id === focusedId.value) ?? null)
+const focusQuestion = (event: MouseEvent, id: number) => {
+  if ((event.target as HTMLElement).closest('button, a, input, textarea, select, label, [role="checkbox"], [role="menuitem"]')) return
+  if (window.getSelection()?.toString()) return
+  focusedId.value = id
+  pane.openInspector()
 }
 
 const handleEditSuccess = () => {
@@ -622,6 +639,8 @@ const viewStructure = (question: Question) => {
                   <QuestionListItem 
                     v-for="question in questions" 
                     :key="question.id"
+                    :class="['rounded-xl transition-shadow', focusedId === question.id && 'ring-2 ring-ring']"
+                    :aria-current="focusedId === question.id || undefined"
                     :item="question"
                     mode="library"
                     selectable
@@ -632,6 +651,7 @@ const viewStructure = (question: Question) => {
                     @update="handleQuestionUpdate"
                     @view-structure="viewStructure"
                     @decompose="decomposeQuestion"
+                    @click="focusQuestion($event, question.id)"
                   />
                 </div>
 
@@ -675,6 +695,18 @@ const viewStructure = (question: Question) => {
       </div>
     </div>
   </div>
+
+  <Inspector v-if="focusedQuestion" :title="t('questions.inspector.title')">
+    <QuestionInspector
+      :question="focusedQuestion"
+      :knowledge-points="knowledgePoints?.filter(kp => kp.subject_id === focusedQuestion?.subject_id) ?? []"
+      :tags="tags ?? []"
+      :tag-categories="tagCategories ?? []"
+      :can-edit="can(Capability.EDIT_QUESTION, focusedQuestion.subject_id)"
+      :type-label="qTypeOptions.find(o => o.value === focusedQuestion?.q_type)?.label ?? focusedQuestion.q_type"
+      @updated="handleQuestionUpdate"
+    />
+  </Inspector>
 
   <!-- Edit Dialog -->
   <QuestionEditDialog

@@ -17,7 +17,11 @@ const hasPrompted = useSessionStorage('update-prompted', false)
 // 按可用宽度逐级收起:窄屏常驻图标栏;中等宽度打开右侧栏时让出侧栏宽度。
 const { width } = useWindowSize()
 const rightPane = useRightPane()
-const autoCollapseSidebar = computed(() => width.value < 1280 || (width.value < 1440 && rightPane.isOpen.value))
+const route = useRoute()
+// Document pages (definePageMeta({ documentLayout: true })) give the canvas the full width.
+const autoCollapseSidebar = computed(() =>
+  !!route.meta.documentLayout || width.value < 1280 || (width.value < 1440 && rightPane.isOpen.value),
+)
 
 // 普通用户未被分配任何学科时的空状态提示(管理员不受限)。
 const showNoSubjectHint = computed(
