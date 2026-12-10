@@ -65,7 +65,7 @@ const api = useCompositions()
 const exportApi = useCompositionExport()
 const { $api } = useNuxtApp()
 const { can } = usePermissions()
-const { currentSubjectId, currentSubject } = useSubjectContext()
+const { currentSubjectId } = useSubjectContext()
 
 const scope = computed<CompositionScope>(() => normalizeScope(route.params.scope))
 const compositionId = computed(() => Number(route.params.id))
@@ -1038,7 +1038,7 @@ onBeforeRouteLeave(async () => {
           />
 
           <p class="text-xs text-muted-foreground">
-            {{ t('compositionEditor.footer.meta', { subject: currentSubject?.name || '—', revision: composition.revision }) }}
+            {{ t('compositionEditor.footer.revision', { revision: composition.revision }) }}
             <template v-if="scoringEnabled"> · {{ t('compositionEditor.footer.totalScore', { score: totalScoreValue }) }}</template>
           </p>
         </div>

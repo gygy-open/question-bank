@@ -1254,7 +1254,7 @@
       "sync": "Sync Material Questions"
     },
     "footer": {
-      "meta": "Subject: {subject} · Revision r{revision}",
+      "revision": "Revision r{revision}",
       "totalScore": "Total: {score} pts"
     },
     "aiChanges": {
