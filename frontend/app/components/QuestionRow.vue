@@ -8,8 +8,7 @@ import { Spinner } from '@/components/ui/spinner'
 import QuestionSummary from '@/components/QuestionSummary.vue'
 import { Kbd } from '@/components/ui/kbd'
 import CompositionQuickAdd from '@/components/CompositionQuickAdd.vue'
-import { useQuestionBasket } from '@/composables/useQuestionBasket'
-import { richDocToPlainText } from '@/components/rich-editor/richDoc'
+import { basketItemFromQuestion, useQuestionBasket } from '@/composables/useQuestionBasket'
 import type { Question } from '@/types'
 
 // One row of the question library. Row actions appear on hover / focus / selection; the only
@@ -22,7 +21,8 @@ const props = withDefaults(defineProps<{
 }>(), { selected: false, focused: false, canEdit: true })
 
 const emit = defineEmits<{
-  select: [value: boolean]
+  /** `range`: the checkbox was ⇧-clicked, extend from the last toggled question. */
+  select: [value: boolean, range: boolean]
   edit: []
   delete: []
   update: [question: Question]
@@ -56,13 +56,7 @@ const inBasket = computed(() => basket.has(props.question.id))
 const toggleBasket = () => {
   const q = props.question
   const wasIn = inBasket.value
-  basket.toggle({
-    id: q.id,
-    subject_id: q.subject_id ?? 0,
-    content_preview: richDocToPlainText(q.content).slice(0, 40),
-    q_type: q.q_type,
-    difficulty: q.difficulty,
-  })
+  basket.toggle(basketItemFromQuestion(q))
   toast.success(wasIn ? t('basket.removed') : t('basket.added'))
 }
 
@@ -72,7 +66,9 @@ const sourcePreviewQuery = computed(() => {
 })
 const hasRelations = computed(() => !!(props.question.incoming_relation_count || props.question.outgoing_relation_count))
 
-const checked = computed({ get: () => props.selected, set: (v) => emit('select', !!v) })
+let shiftClick = false
+const rememberShift = (e: MouseEvent) => { shiftClick = e.shiftKey }
+const checked = computed({ get: () => props.selected, set: (v) => emit('select', !!v, shiftClick) })
 </script>
 
 <template>
@@ -86,7 +82,7 @@ const checked = computed({ get: () => props.selected, set: (v) => emit('select',
     data-list-row
     tabindex="-1"
   >
-    <Checkbox v-model="checked" class="mt-1" :aria-label="t('questions.list.selectQuestion', { id: question.id })" />
+    <Checkbox v-model="checked" class="mt-1" @click.capture="rememberShift" :aria-label="t('questions.list.selectQuestion', { id: question.id })" />
 
     <div class="min-w-0 flex-1">
       <QuestionSummary :item="question" clamp />
@@ -97,7 +93,7 @@ const checked = computed({ get: () => props.selected, set: (v) => emit('select',
         class="flex items-start gap-0.5 transition-opacity has-[[data-state=open]]:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
         :class="selected || focused ? 'opacity-100' : 'opacity-0'"
       >
-        <Button v-if="canEdit" variant="ghost" size="icon-sm" :title="t('common.edit')" :aria-label="t('common.edit')" @click="emit('edit')">
+        <Button v-if="canEdit" variant="ghost" size="icon-sm" :title="`${t('common.edit')} (↩)`" :aria-label="t('common.edit')" @click="emit('edit')">
           <Pencil />
         </Button>
         <Button
@@ -105,7 +101,7 @@ const checked = computed({ get: () => props.selected, set: (v) => emit('select',
           variant="ghost"
           size="icon-sm"
           class="text-muted-foreground"
-          :title="t('basket.add')"
+          :title="`${t('basket.add')} (B)`"
           :aria-label="t('basket.add')"
           @click="toggleBasket"
         >
@@ -138,6 +134,7 @@ const checked = computed({ get: () => props.selected, set: (v) => emit('select',
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" @click="emit('delete')">
                 <Trash2 class="size-4" />{{ t('common.delete') }}
+                <Kbd class="ml-auto">⌫</Kbd>
               </DropdownMenuItem>
             </template>
           </DropdownMenuContent>

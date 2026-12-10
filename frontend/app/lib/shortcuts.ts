@@ -38,3 +38,36 @@ export function isListKeyTarget(target: EventTarget | null): boolean {
   if (!el || el === document.body || el === document.documentElement) return true
   return !!el.matches?.('[data-list-row]')
 }
+
+export type ListAction =
+  | 'next' | 'prev' | 'extendNext' | 'extendPrev'
+  | 'open' | 'preview' | 'delete' | 'basket' | 'selectAll' | 'clearSelection'
+
+/**
+ * Keys for a focused list (question library): ↑↓ move, ⇧↑↓ extend the selection, ↩ open, Space Quick Look,
+ * Delete / ⌫ (⌘⌫ on macOS) delete, B basket, ⌘A / Ctrl+A select the page, Esc clear the selection.
+ */
+export function matchListKey(e: KeyLike, isMac: boolean): ListAction | null {
+  if (e.altKey) return null
+  const primary = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
+  if (primary) {
+    if (e.shiftKey) return null
+    if (e.code === 'KeyA') return 'selectAll'
+    if (isMac && e.code === 'Backspace') return 'delete'
+    return null
+  }
+  if (e.metaKey || e.ctrlKey) return null
+  if (e.code === 'ArrowDown') return e.shiftKey ? 'extendNext' : 'next'
+  if (e.code === 'ArrowUp') return e.shiftKey ? 'extendPrev' : 'prev'
+  if (e.shiftKey) return null
+  switch (e.code) {
+    case 'Enter':
+    case 'NumpadEnter': return 'open'
+    case 'Space': return 'preview'
+    case 'Delete':
+    case 'Backspace': return 'delete'
+    case 'KeyB': return 'basket'
+    case 'Escape': return 'clearSelection'
+    default: return null
+  }
+}
