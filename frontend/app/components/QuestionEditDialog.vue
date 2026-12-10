@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import { ref, computed, watch } from 'vue'
 import type {
@@ -184,7 +185,7 @@ const canConvertToStimulus = computed(() => {
 const stimulusPickerOpen = ref(false)
 const joinStimulus = async (stimulusId: number | null) => {
   if (draft.value && JSON.stringify(draft.value) !== initialDraft.value
-    && !window.confirm(t('questionEditor.discardConfirm'))) return
+    && !await confirmAction({ title: t('questionEditor.discardConfirm'), confirmLabel: t('confirm.discard'), destructive: true })) return
   const questionId = String((props.question as Partial<Question>).id)
   emit('update:open', false)
   await navigateTo(stimulusId == null

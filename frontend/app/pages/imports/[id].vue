@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from 'vue'
 import {
@@ -95,8 +96,8 @@ const run = async (action: () => Promise<unknown>, success?: string) => {
   }
 }
 
-const cancel = () => {
-  if (!confirm(t('imports.detail.cancelConfirm'))) return
+const cancel = async () => {
+  if (!await confirmAction({ title: t('imports.detail.cancelConfirm'), confirmLabel: t('confirm.stopImport'), destructive: true })) return
   run(() => $api<unknown>(`/imports/${id.value}/cancel`, { method: 'POST' }), t('imports.detail.cancelled'))
 }
 const retry = () => run(() => $api<unknown>(`/imports/${id.value}/retry`, { method: 'POST' }), t('imports.detail.retried'))
@@ -105,7 +106,7 @@ const remove = async () => {
   const message = task.value?.status === 'completed'
     ? t('imports.detail.deleteCompletedConfirm')
     : t('imports.detail.deleteConfirm')
-  if (!confirm(message)) return
+  if (!await confirmAction({ title: message, confirmLabel: t('common.delete'), destructive: true })) return
   busy.value = true
   try {
     await queue.deleteTask(id.value)

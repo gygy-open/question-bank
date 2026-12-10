@@ -389,6 +389,18 @@
     "providers": "Imported files, question content, and AI chats are sent to the providers configured here for processing. How data is stored is governed by each provider's privacy policy. API keys are stored encrypted and never shown in the interface.",
     "change": "Change"
   },
+  "undo": {
+    "undo": "Undo",
+    "restored": "Restored — nothing was lost.",
+    "failed": "Couldn't undo. You can restore it manually from the Trash."
+  },
+  "confirm": {
+    "discard": "Discard",
+    "leave": "Leave",
+    "remove": "Remove",
+    "revert": "Revert",
+    "stopImport": "Stop Import"
+  },
   "dashboard": {
     "refresh": "Refresh",
     "retry": "Retry",
@@ -568,8 +580,6 @@
       "editSource": "Edit Source",
       "total": "Total questions: {total}",
       "perPage": "Per Page",
-      "deleteConfirm": "Are you sure you want to delete this question?",
-      "batchDeleteConfirm": "Delete the selected questions ({count})? This action cannot be undone.",
       "batchDeleted": "Questions deleted: {count}.",
       "batchDeleteFailed": "Failed to delete questions.",
       "sourceUpdated": "Source updated for questions: {count}.",
@@ -658,7 +668,6 @@
     "total": "Total material questions: {total}",
     "pageInfo": "Page {page} of {pages}",
     "detailLoadFailed": "Failed to load material question.",
-    "deleteConfirm": "Delete material question #{id}?",
     "movedToTrash": "Material question moved to trash.",
     "deleteFailed": "Failed to delete material question.",
     "restored": "Material question restored.",
@@ -1052,8 +1061,7 @@
       "duplicateFailed": "Failed to create copy"
     },
     "confirm": {
-      "deleteFolder": "Delete folder “{name}”? It can only be deleted if empty.",
-      "moveToTrash": "Move “{title}” to trash?"
+      "deleteFolder": "Delete folder “{name}”? It can only be deleted if empty."
     },
     "empty": {
       "selectSubject": "Select a subject on the left first.",

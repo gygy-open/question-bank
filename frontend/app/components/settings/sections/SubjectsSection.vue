@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { ref } from 'vue'
 import { useAPI } from '~/composables/useAPI'
 import type { Subject } from '~/types'
@@ -88,7 +89,7 @@ const saveSubject = async () => {
 }
 
 const deleteSubject = async (id: number) => {
-  if (!confirm(t('subjects.deleteConfirmWithImpact'))) return
+  if (!await confirmAction({ title: t('subjects.deleteConfirmWithImpact'), confirmLabel: t('common.delete'), destructive: true })) return
   try {
     await $api(`/api/v1/subjects/${id}`, { method: 'DELETE' })
     await refresh()

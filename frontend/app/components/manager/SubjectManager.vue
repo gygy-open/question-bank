@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
@@ -70,7 +71,7 @@ const openEditDialog = (subject: Subject) => {
 }
 
 const deleteSubject = async (id: number) => {
-  if (!confirm(t('subjects.deleteConfirm'))) return
+  if (!await confirmAction({ title: t('subjects.deleteConfirm'), confirmLabel: t('common.delete'), destructive: true })) return
   try {
     await $api(`/subjects/${id}`, {
       method: 'DELETE',

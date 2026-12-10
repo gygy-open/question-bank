@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from 'vue'
 import {
@@ -127,7 +128,7 @@ const deleteTask = async (task: ImportTaskItem) => {
   const message = task.status === 'completed'
     ? t('imports.detail.deleteCompletedConfirm')
     : t('imports.detail.deleteConfirm')
-  if (!confirm(message)) return
+  if (!await confirmAction({ title: message, confirmLabel: t('common.delete'), destructive: true })) return
   deletingId.value = task.id
   try {
     await queue.deleteTask(task.id)
@@ -160,7 +161,7 @@ const ownerValue = computed({
 watch(ownerFilter, () => queue.refresh())
 
 const resetStuck = async () => {
-  if (!confirm(t('imports.menu.resetStuckConfirm'))) return
+  if (!await confirmAction({ title: t('imports.menu.resetStuckConfirm') })) return
   try {
     const data = await $api<{ count: number }>('/imports/reset-stuck', { method: 'POST' })
     toast.success(t('imports.menu.resetDone', { count: data.count }))

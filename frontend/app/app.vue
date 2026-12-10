@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Toaster } from '~/components/ui/sonner'
+import GlobalConfirmDialog from '~/components/GlobalConfirmDialog.vue'
 
 const { locale, t } = useI18n()
 const { appName } = useRuntimeConfig().public
@@ -16,5 +17,6 @@ useHead({
       <NuxtPage />
     </NuxtLayout>
     <Toaster />
+    <GlobalConfirmDialog />
   </div>
 </template>
