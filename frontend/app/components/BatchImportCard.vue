@@ -6,7 +6,8 @@ import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from '@/comp
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { CheckCircle2, XCircle, FileText } from '@lucide/vue'
 import { toast } from 'vue-sonner'
-import QuestionListItem from '@/components/QuestionListItem.vue'
+import QuestionSummary from '@/components/QuestionSummary.vue'
+import QuestionDetails from '@/components/QuestionDetails.vue'
 
 const props = defineProps<{
   questionIds: number[]
@@ -134,14 +135,10 @@ const handleReject = async () => {
           <div v-if="loading" class="flex justify-center py-8">
             <Spinner class="w-8 h-8 text-muted-foreground" />
           </div>
-          <div v-else class="space-y-6 py-4">
-            <div v-for="(q, index) in questions" :key="q.id">
-              <QuestionListItem 
-                :item="q" 
-                :index="index" 
-                mode="library"
-                class="border rounded-lg p-4 bg-card"
-              />
+          <div v-else class="my-4 divide-y divide-border-muted rounded-xl border border-border-muted">
+            <div v-for="q in questions" :key="q.id" class="space-y-3 px-4 py-3">
+              <QuestionSummary :item="q" />
+              <QuestionDetails :item="q" />
             </div>
           </div>
         </div>

@@ -6,7 +6,7 @@ import { watchDebounced } from '@vueuse/core'
 import type { Question, KnowledgePoint, TagCategory, Subject, QuestionPage, TagPage, User } from '~/types'
 import { useAPI } from '~/composables/useAPI'
 import KnowledgePointTreeSelector from '~/components/KnowledgePointTreeSelector.vue'
-import QuestionListItem from '~/components/QuestionListItem.vue'
+import QuestionRow from '~/components/QuestionRow.vue'
 import QuestionStructureSheet from '~/components/QuestionStructureSheet.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import CompositionTargetPicker from '~/components/CompositionTargetPicker.vue'
@@ -15,7 +15,9 @@ import QuestionBasketPanel from '~/components/QuestionBasketPanel.vue'
 import TagFilter from '~/components/TagFilter.vue'
 import { useQuestionBasket } from '~/composables/useQuestionBasket'
 import { richDocToPlainText } from '~/components/rich-editor/richDoc'
-import { Plus, Trash2, ShoppingBasket, FileText, Edit, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronDown, Layers3 } from '@lucide/vue'
+import { Plus, Trash2, ShoppingBasket, FileText, Edit, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronDown, Layers3, SearchX, SquareCheckBig, Upload } from '@lucide/vue'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import FilterBar from '~/components/FilterBar.vue'
 import FilterPill from '~/components/FilterPill.vue'
 import SearchField from '~/components/SearchField.vue'
@@ -23,7 +25,7 @@ import SelectionBar from '~/components/SelectionBar.vue'
 import Inspector from '~/components/Inspector.vue'
 import QuestionInspector from '~/components/QuestionInspector.vue'
 import {
-  QUESTION_QUERY_KEYS, emptyQuestionFilters, hasQuestionQuery, popoverFilterCount, questionApiParams,
+  DEFAULT_QUESTION_PAGE_SIZE, QUESTION_QUERY_KEYS, emptyQuestionFilters, hasQuestionQuery, popoverFilterCount, questionApiParams,
   questionFilterChips, queryToQuestionState, questionStateToQuery, removeQuestionFilter, type QuestionFilters,
 } from '@/lib/questionFilters'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -72,7 +74,7 @@ const router = useRouter()
 
 // --- State ---
 const page = ref(1)
-const pageSize = ref(10)
+const pageSize = ref(DEFAULT_QUESTION_PAGE_SIZE)
 
 // --- Selection & Batch Actions ---
 const selectedIds = ref<Set<number>>(new Set())
@@ -593,22 +595,41 @@ useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
                   <Label for="select-all" class="text-callout">{{ t('questions.list.selectAllPage') }}</Label>
                   <Button variant="link" size="sm" class="h-auto p-0 text-muted-foreground" @click="invertSelection">{{ t('questions.list.invertSelection') }}</Button>
                 </div>
-                <div v-if="questionsStatus === 'pending'" class="flex justify-center py-8">
-                  <Spinner class="h-8 w-8 text-muted-foreground" />
+                <!-- Divider list (no cards): selection is a fill, focus is a tint bar on the leading edge. -->
+                <div v-if="questionsStatus === 'pending'" class="divide-y divide-border-muted overflow-hidden rounded-xl border border-border-muted" :aria-label="t('common.loading')" aria-busy="true">
+                  <div v-for="n in 5" :key="n" class="flex gap-3 px-3 py-3">
+                    <Skeleton class="mt-1 size-4 rounded" />
+                    <div class="flex-1 space-y-2">
+                      <Skeleton class="h-4 w-4/5" />
+                      <Skeleton class="h-4 w-3/5" />
+                      <Skeleton class="h-3 w-2/5" />
+                    </div>
+                  </div>
                 </div>
-                <div v-else-if="questions.length === 0" class="text-center py-8 text-muted-foreground">
-                  {{ t('common.noData') }}
-                </div>
-                <div v-else class="space-y-4">
-                  <QuestionListItem 
-                    v-for="question in questions" 
+                <Empty v-else-if="questions.length === 0" class="border border-dashed border-border-muted">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon"><component :is="filterChips.length ? SearchX : SquareCheckBig" /></EmptyMedia>
+                    <EmptyTitle>{{ filterChips.length ? t('questions.empty.noMatchTitle') : t('questions.empty.title') }}</EmptyTitle>
+                    <EmptyDescription>{{ filterChips.length ? t('questions.empty.noMatchDescription') : (canEditCurrentSubject ? t('questions.empty.description') : t('questions.empty.readOnlyDescription')) }}</EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <Button v-if="filterChips.length" variant="outline" @click="resetFilters">{{ t('questions.empty.clearFilters') }}</Button>
+                    <div v-else-if="canEditCurrentSubject" class="flex flex-wrap justify-center gap-2">
+                      <Button as-child><NuxtLink to="/imports?new=1"><Upload class="size-4" />{{ t('questions.empty.import') }}</NuxtLink></Button>
+                      <Button variant="outline" @click="createQuestion"><Plus class="size-4" />{{ t('questions.empty.create') }}</Button>
+                    </div>
+                  </EmptyContent>
+                </Empty>
+                <div v-else class="divide-y divide-border-muted overflow-hidden rounded-xl border border-border-muted" role="list">
+                  <QuestionRow
+                    v-for="question in questions"
                     :key="question.id"
-                    :class="['rounded-xl transition-shadow', focusedId === question.id && 'ring-2 ring-ring']"
-                    :aria-current="focusedId === question.id || undefined"
-                    :item="question"
-                    mode="library"
-                    selectable
+                    role="listitem"
+                    :question="question"
                     :selected="selectedIds.has(question.id)"
+                    :focused="focusedId === question.id"
+                    :aria-current="focusedId === question.id || undefined"
+                    :can-edit="can(Capability.EDIT_QUESTION, question.subject_id)"
                     @select="(v) => handleSelect(question.id, v)"
                     @edit="editQuestion(question)"
                     @delete="deleteQuestion(question.id)"

@@ -46,6 +46,9 @@ type ScalarKey = typeof SCALAR_KEYS[number]
 /** Query keys owned by the question list (other keys, e.g. `create`, are left alone). */
 export const QUESTION_QUERY_KEYS = [...SCALAR_KEYS, 'kp', 'tag', 'membership', 'page', 'size'] as const
 
+/** Rows per page when the URL doesn't say otherwise. */
+export const DEFAULT_QUESTION_PAGE_SIZE = 20
+
 // Legacy selects used '0' to mean "any".
 const isSet = (v: string | undefined): v is string => v !== undefined && v !== '' && v !== '0'
 
@@ -72,7 +75,7 @@ export function queryToQuestionState(query: LocationQuery): { filters: QuestionF
   return {
     filters,
     page: Number.isInteger(page) && page > 0 ? page : 1,
-    size: [10, 20, 50, 100].includes(size) ? size : 10,
+    size: [10, 20, 50, 100].includes(size) ? size : DEFAULT_QUESTION_PAGE_SIZE,
   }
 }
 
@@ -87,7 +90,7 @@ export function questionStateToQuery(filters: QuestionFilters, page: number, siz
   if (filters.tag_ids.length) query.tag = [...filters.tag_ids]
   if (filters.membership !== 'all') query.membership = filters.membership
   if (page > 1) query.page = String(page)
-  if (size !== 10) query.size = String(size)
+  if (size !== DEFAULT_QUESTION_PAGE_SIZE) query.size = String(size)
   return query
 }
 

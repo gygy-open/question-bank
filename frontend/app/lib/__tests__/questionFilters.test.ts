@@ -15,17 +15,17 @@ const lookups = {
 describe('question filter URL state', () => {
   it('round-trips filters, pagination and multi-value lists through the query', () => {
     const filters = { ...emptyQuestionFilters(), keyword: '导数', q_type: 'single_choice', knowledge_point_ids: ['7', '9'], tag_ids: ['2'], membership: 'grouped' as const }
-    const query = questionStateToQuery(filters, 3, 20)
-    expect(query).toEqual({ keyword: '导数', q_type: 'single_choice', kp: ['7', '9'], tag: ['2'], membership: 'grouped', page: '3', size: '20' })
-    expect(queryToQuestionState(query as never)).toEqual({ filters, page: 3, size: 20 })
+    const query = questionStateToQuery(filters, 3, 50)
+    expect(query).toEqual({ keyword: '导数', q_type: 'single_choice', kp: ['7', '9'], tag: ['2'], membership: 'grouped', page: '3', size: '50' })
+    expect(queryToQuestionState(query as never)).toEqual({ filters, page: 3, size: 50 })
   })
 
   it('omits defaults and legacy "0" placeholders, and ignores invalid paging', () => {
-    expect(questionStateToQuery({ ...emptyQuestionFilters(), status: '0', creator_id: '' }, 1, 10)).toEqual({})
+    expect(questionStateToQuery({ ...emptyQuestionFilters(), status: '0', creator_id: '' }, 1, 20)).toEqual({})
     const state = queryToQuestionState({ kp: '5', page: '-2', size: '33', membership: 'nope' })
     expect(state.filters.knowledge_point_ids).toEqual(['5'])
     expect(state.filters.membership).toBe('all')
-    expect([state.page, state.size]).toEqual([1, 10])
+    expect([state.page, state.size]).toEqual([1, 20])
   })
 
   it('detects whether a URL carries list state', () => {

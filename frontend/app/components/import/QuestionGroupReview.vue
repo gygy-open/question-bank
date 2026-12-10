@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { FileText } from '@lucide/vue'
-import QuestionListItem from '@/components/QuestionListItem.vue'
+import ImportQuestionItem from '@/components/import/ImportQuestionItem.vue'
 import ImportDuplicateNotice from '@/components/dedup/ImportDuplicateNotice.vue'
 import type { DuplicateCandidate, IntraBatchDuplicate } from '@/lib/questionDedup'
 import RichContent from '@/components/rich-editor/RichContent.vue'
@@ -46,7 +46,7 @@ const { t } = useI18n()
           :batch="batchDuplicates?.[member.question.temp_id]"
           :number-of="numberOf"
         />
-        <QuestionListItem
+        <ImportQuestionItem
           :data-review-uid="member.question.uid"
           :item="member.question"
           :index="memberIndex"
