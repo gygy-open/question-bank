@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { generateHTML, generateJSON } from '@tiptap/core'
-import type { RichDoc } from '@/types'
+import type { RichDoc, RichDocNode } from '@/types'
 import { getSchemaExtensions, clampBlankWidthEm } from '../schemaExtensions'
 import { richContentFixture } from './richContent.fixture'
 
@@ -96,7 +96,7 @@ describe('blank widthEm 渲染与规整', () => {
 })
 
 describe('image align 渲染与回读', () => {
-    function imageDoc(align: unknown): RichDoc {
+    function imageDoc(align: unknown): RichDocNode {
         return {
             type: 'doc',
             content: [{ type: 'image', attrs: { src: '/x.png', align } }],

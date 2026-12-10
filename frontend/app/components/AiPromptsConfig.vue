@@ -53,8 +53,9 @@ const saving = reactive<Record<string, boolean>>({})
 const fetchSubjects = async () => {
   try {
     availableSubjects.value = await $api<Subject[]>('/subjects')
-    if (subjects.value.length && !selectedSubjectId.value) {
-      selectedSubjectId.value = String(subjects.value[0].id)
+    const first = subjects.value[0]
+    if (first && !selectedSubjectId.value) {
+      selectedSubjectId.value = String(first.id)
     }
   } catch (error) {
     toast.error(t('prompts.toast.fetchSubjectsFailed'), { description: (error as any).message })
@@ -119,7 +120,7 @@ const reset = async (p: SubjectPrompt) => {
 watch(selectedSubjectId, fetchPrompts)
 watch(subjects, (manageable) => {
   if (manageable.some(subject => String(subject.id) === selectedSubjectId.value)) return
-  selectedSubjectId.value = manageable.length ? String(manageable[0].id) : ''
+  selectedSubjectId.value = manageable[0] ? String(manageable[0].id) : ''
 })
 
 onMounted(async () => {

@@ -3,6 +3,7 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
 import QuestionBlockView from './QuestionBlockView.vue'
+import { asNodeView } from './nodeView'
 
 export const QuestionBlock = Node.create({
   name: 'question',
@@ -33,6 +34,6 @@ export const QuestionBlock = Node.create({
   },
 
   addNodeView() {
-    return VueNodeViewRenderer(QuestionBlockView)
+    return VueNodeViewRenderer(asNodeView(QuestionBlockView))
   },
 })

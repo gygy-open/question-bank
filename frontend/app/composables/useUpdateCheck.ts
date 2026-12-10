@@ -72,9 +72,11 @@ function compareVersions(latest: string, current: string): number {
   if (b.prerelease === null) return -1
   const preLen = Math.max(a.prerelease.length, b.prerelease.length)
   for (let i = 0; i < preLen; i++) {
-    if (a.prerelease[i] === undefined) return -1
-    if (b.prerelease[i] === undefined) return 1
-    const diff = compareIdentifier(a.prerelease[i], b.prerelease[i])
+    const pa = a.prerelease[i]
+    const pb = b.prerelease[i]
+    if (pa === undefined) return -1
+    if (pb === undefined) return 1
+    const diff = compareIdentifier(pa, pb)
     if (diff !== 0) return diff
   }
   return 0

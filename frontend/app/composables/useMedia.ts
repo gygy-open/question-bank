@@ -22,6 +22,7 @@ export interface MediaAsset {
     original_filename?: string | null
     alt?: string | null
     source?: string | null
+    subject_id?: number | null
     owner_user_id?: number | null
 }
 

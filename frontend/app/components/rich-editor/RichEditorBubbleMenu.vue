@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/vue-3'
+import type { Editor as CoreEditor } from '@tiptap/core'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
 import { Button } from '@/components/ui/button'
 import { getInlineFormatItems } from './inlineFormatItems'
@@ -16,7 +17,7 @@ const tableItemGroups = getTableFormatItemGroups(props.editor)
 
 // 图片/表格选中时只展示对应操作按钮；question/questionDetails 等模块节点不展示气泡菜单。
 const NO_BUBBLE_NODES = ['question', 'questionDetails']
-function shouldShow({ editor, from, to }: { editor: Editor; from: number; to: number }): boolean {
+function shouldShow({ editor, from, to }: { editor: CoreEditor; from: number; to: number }): boolean {
     if (editor.isActive('image')) {
         return true
     }

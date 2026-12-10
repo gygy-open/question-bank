@@ -26,7 +26,7 @@ const processedAction = ref<'approved' | 'rejected' | null>(null)
 const fetchQuestions = async () => {
   loading.value = true
   try {
-    const data = await $api('/questions', {
+    const data = await $api<{ items: any[] }>('/questions', {
       query: {
         ids: props.questionIds,
         size: 100
