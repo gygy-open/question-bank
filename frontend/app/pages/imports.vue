@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { IMPORT_TOOLBAR_ACTIONS_ID } from '@/lib/importTasks'
 import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from 'vue'
@@ -227,7 +228,9 @@ const { aiSettingsPath } = useSettingsSections()
 <template>
   <PageHeader :title="t('imports.title')">
     <template #actions>
-      <Button size="sm" @click="openNew()">
+      <!-- The review page teleports its primary "confirm import" action here. -->
+      <div :id="IMPORT_TOOLBAR_ACTIONS_ID" class="contents" />
+      <Button size="sm" :variant="selectedId ? 'outline' : 'default'" @click="openNew()">
         <Plus class="mr-1.5 h-4 w-4" />{{ t('imports.new') }}
       </Button>
       <DropdownMenu v-if="isSuperuser">
@@ -262,7 +265,7 @@ const { aiSettingsPath } = useSettingsSections()
     @drop.prevent="onDrop"
   >
     <aside
-      class="border-r md:sticky md:top-0 md:h-[calc(100svh-4rem)] md:overflow-y-auto"
+      class="border-r md:sticky md:top-0 md:h-[calc(100svh-3.25rem)] md:overflow-y-auto"
       :class="selectedId ? 'hidden md:block' : ''"
     >
       <div v-if="pausedReason" class="m-3 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm">
@@ -295,11 +298,12 @@ const { aiSettingsPath } = useSettingsSections()
             <NuxtLink
               :to="`/imports/${task.id}`"
               class="mx-2 flex items-start gap-3 rounded-md px-2 py-2 hover:bg-accent"
-              :class="[selectedId === task.id ? 'bg-accent' : '', canDeleteTask(task) ? 'pr-9' : '']"
+              :class="[selectedId === task.id ? 'bg-tint-soft text-tint-soft-foreground hover:bg-tint-soft' : '', canDeleteTask(task) ? 'pr-9' : '']"
+              :aria-current="selectedId === task.id ? 'page' : undefined"
             >
               <span class="relative mt-0.5 shrink-0">
                 <component :is="fileIcon(task)" class="h-4 w-4 text-muted-foreground" />
-                <span v-if="task.status === 'review_ready'" class="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-primary" />
+                <span v-if="task.status === 'review_ready'" class="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-tint" />
               </span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-medium" :title="task.original_filename">{{ task.original_filename }}</span>
@@ -341,7 +345,7 @@ const { aiSettingsPath } = useSettingsSections()
 
     <div
       v-if="dragDepth > 0"
-      class="pointer-events-none absolute inset-0 z-30 m-3 flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-primary bg-background/90"
+      class="pointer-events-none absolute inset-0 z-30 m-3 flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-tint bg-background/90"
     >
       <Upload class="h-8 w-8 text-tint" />
       <p class="text-base font-medium">{{ t('imports.dropHint') }}</p>

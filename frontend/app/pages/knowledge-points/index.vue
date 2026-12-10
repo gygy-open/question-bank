@@ -4,11 +4,12 @@ import { Spinner } from '@/components/ui/spinner'
 import PageHeader from '~/components/PageHeader.vue'
 import type { KnowledgePoint, Subject, VectorStatus, ReindexResult } from '~/types'
 import { useAPI } from '~/composables/useAPI'
-import { Plus, Save, X, Folder, Upload, Download, RefreshCw, Database } from '@lucide/vue'
+import { Plus, Save, X, Folder, Upload, Download, RefreshCw, Database, ListTree } from '@lucide/vue'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import KnowledgePointImportDialog from '@/components/manager/KnowledgePointImportDialog.vue'
+import KnowledgePointDetail from '@/components/manager/KnowledgePointDetail.vue'
 import { toast } from 'vue-sonner'
 
 const { t } = useI18n()
@@ -228,6 +229,11 @@ watch(newRootName, (val) => {
 })
 
 // --- Batch import & vector sync ---
+// Split view selection; cleared when the subject changes or the node disappears.
+const selectedId = ref<number | null>(null)
+const selectedKnowledgePoint = computed(() => knowledgePoints.value?.find(kp => kp.id === selectedId.value) ?? null)
+watch(currentSubjectId, () => { selectedId.value = null })
+
 const showImportDialog = ref(false)
 const vectorStatus = ref<VectorStatus | null>(null)
 const vectorReason = computed(() =>
@@ -271,24 +277,23 @@ onMounted(fetchVectorStatus)
   <PageHeader :title="t('nav.knowledgePoints')" :description="t('kpManager.pageDescription')" />
 
   <div class="flex flex-1 flex-col">
-    <div class="@container/main flex flex-1 flex-col px-4 space-y-6 py-6">
+    <div class="@container/main flex flex-1 flex-col gap-4 px-4 py-4">
       <div v-if="!subjects || subjects.length === 0" class="text-center py-10 text-muted-foreground">
         {{ t('kpManager.noSubjects') }}
       </div>
 
-      <div v-else class="w-full">
-        <div class="mt-4 border rounded-lg p-4 min-h-[500px] bg-card">
+      <div v-else class="grid flex-1 gap-4 lg:grid-cols-[minmax(18rem,22rem)_1fr]">
+        <div class="flex min-h-[500px] flex-col rounded-xl border bg-card p-3">
           <div class="flex justify-between items-center mb-4 gap-2 flex-wrap">
-            <h3 class="text-lg font-medium">{{ t('kpManager.treeTitle') }}</h3>
+            <h3 class="text-headline">{{ t('kpManager.treeTitle') }}</h3>
             <div class="flex items-center gap-2">
               <template v-if="isSuperuser">
-                <Button variant="outline" size="sm" @click="showImportDialog = true">
-                  <Upload class="w-4 h-4 mr-2" />{{ t('kpManager.batchImport') }}
+                <Button variant="ghost" size="icon-sm" :title="t('kpManager.batchImport')" :aria-label="t('kpManager.batchImport')" @click="showImportDialog = true">
+                  <Upload />
                 </Button>
               </template>
-              <Button v-if="canManage && !isCreatingRoot" size="sm" @click="isCreatingRoot = true">
-                <Plus class="w-4 h-4 mr-2" />
-                {{ t('kpManager.addRoot') }}
+              <Button v-if="canManage && !isCreatingRoot" variant="ghost" size="icon-sm" :title="t('kpManager.addRoot')" :aria-label="t('kpManager.addRoot')" @click="isCreatingRoot = true">
+                <Plus />
               </Button>
             </div>
           </div>
@@ -315,12 +320,12 @@ onMounted(fetchVectorStatus)
           </Alert>
 
           <!-- Root Creation Form -->
-          <div v-if="isCreatingRoot" class="mb-4 p-3 border rounded-md bg-muted/30 flex items-center gap-2">
+          <div v-if="isCreatingRoot" class="mb-3 p-2 border rounded-md bg-muted/30 flex flex-wrap items-center gap-2">
             <div class="mr-2 text-muted-foreground">
               <Folder class="w-4 h-4" />
             </div>
-            <Input v-model="newRootName" class="h-8 text-sm w-64" :placeholder="t('kpManager.rootNamePlaceholder')" />
-            <Input v-model="newRootSlug" class="h-8 text-sm w-32" placeholder="Slug" />
+            <Input v-model="newRootName" class="h-8 text-sm min-w-0 flex-1" :placeholder="t('kpManager.rootNamePlaceholder')" />
+            <Input v-model="newRootSlug" class="h-8 text-sm w-24" placeholder="Slug" />
             <Button size="sm" class="h-8" @click="handleCreateRoot">
               <Save class="w-4 h-4 mr-2" /> {{ t('common.save') }}
             </Button>
@@ -341,7 +346,21 @@ onMounted(fetchVectorStatus)
             </div>
 
             <ManagerKnowledgePointTreeItem v-for="node in knowledgePointTree" :key="node.id" :knowledge-point="node" :editable="canManage"
+              :selected-id="selectedId" @select="(id) => selectedId = id"
               @update="handleUpdate" @delete="handleDelete" @create="handleCreateChild" @move="handleMove" />
+          </div>
+        </div>
+
+        <div class="rounded-xl border bg-card p-6">
+          <KnowledgePointDetail
+            v-if="selectedKnowledgePoint"
+            :knowledge-point="selectedKnowledgePoint"
+            :all="knowledgePoints ?? []"
+            @select="(id) => selectedId = id"
+          />
+          <div v-else class="flex h-full min-h-60 flex-col items-center justify-center gap-2 text-center text-muted-foreground">
+            <ListTree class="size-8 opacity-50" aria-hidden="true" />
+            <p class="text-callout">{{ t('kpManager.detail.empty') }}</p>
           </div>
         </div>
       </div>

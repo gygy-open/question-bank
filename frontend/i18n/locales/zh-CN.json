@@ -45,7 +45,9 @@
     "expandSidebar": "展开侧边栏",
     "scrollToEnd": "滚动到底部",
     "scrollToStart": "滚动到顶部",
-    "saving": "正在保存"
+    "saving": "正在保存",
+    "expand": "展开",
+    "collapse": "收起"
   },
   "language": {
     "label": "语言",
@@ -460,6 +462,15 @@
       "created": "出题 {count}",
       "reviewed": "审核 {count}",
       "empty": "这段时间还没有出题或审核记录"
+    },
+    "continue": {
+      "reviewTitle": "待审阅的导入",
+      "openQueue": "导入队列",
+      "moreReviews": "还有 {count} 个待审阅",
+      "noReviews": "没有待审阅的导入，都处理完了",
+      "papersTitle": "最近编辑的试卷",
+      "allPapers": "全部试卷",
+      "noPapers": "还没有试卷，从题库挑题开始组卷吧"
     }
   },
   "userMenu": {
@@ -1849,6 +1860,14 @@
       "moveFailed": "移动失败: {error}",
       "reindexed": "向量索引已重建（{count} 个知识点，耗时 {duration}s）",
       "reindexFailed": "重建失败: {error}"
+    },
+    "detail": {
+      "path": "所在位置",
+      "questions": "关联题目",
+      "viewQuestions": "在题库中查看",
+      "children": "下级知识点（{count}）",
+      "noChildren": "没有下级知识点",
+      "empty": "在左侧选择一个知识点，查看它的位置、下级与关联题目"
     }
   },
   "tags": {
@@ -1857,7 +1876,6 @@
     "create": "新建标签",
     "edit": "编辑标签",
     "total": "共 {count} 个标签",
-    "batchDelete": "批量删除 ({count})",
     "category": "分类",
     "color": "颜色",
     "empty": "暂无标签",
@@ -1874,7 +1892,8 @@
       "saveFailed": "保存标签失败",
       "batchDeleted": "成功删除 {count} 个标签",
       "batchDeleteFailed": "批量删除失败"
-    }
+    },
+    "viewQuestions": "查看使用此标签的题目"
   },
   "activityLogs": {
     "selectUser": "选择用户",

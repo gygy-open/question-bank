@@ -5,6 +5,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Skeleton } from '@/components/ui/skeleton'
 import PageHeader from '~/components/PageHeader.vue'
 import StatCards from '~/components/dashboard/StatCards.vue'
+import ContinueWork from '~/components/dashboard/ContinueWork.vue'
 import TrendChart from '~/components/dashboard/TrendChart.vue'
 import TypeDonut from '~/components/dashboard/TypeDonut.vue'
 import QualityCard from '~/components/dashboard/QualityCard.vue'
@@ -68,13 +69,13 @@ const isEmpty = computed(() => stats.value?.overview.total_questions === 0)
   <PageHeader :title="t('nav.dashboard')">
     <template #actions>
       <span v-if="currentSubject" class="text-muted-foreground hidden text-sm sm:inline">{{ currentSubject.name }}</span>
-      <Button variant="ghost" size="icon" :disabled="loading" :title="t('dashboard.refresh')" @click="refresh">
+      <Button variant="ghost" size="icon" :disabled="loading" :title="t('dashboard.refresh')" :aria-label="t('dashboard.refresh')" @click="refresh">
         <RefreshCw class="size-4" :class="loading ? 'animate-spin' : ''" />
       </Button>
     </template>
   </PageHeader>
 
-  <div class="mx-auto grid w-full max-w-7xl gap-6 p-6">
+  <div class="mx-auto grid w-full max-w-7xl gap-4 p-4 md:p-6">
     <Empty v-if="currentSubjectId == null" class="border">
       <EmptyHeader>
         <EmptyTitle>{{ t('dashboard.noSubject') }}</EmptyTitle>
@@ -101,6 +102,8 @@ const isEmpty = computed(() => stats.value?.overview.total_questions === 0)
     </template>
 
     <template v-else>
+      <!-- Pick up unfinished work first; statistics come after. -->
+      <ContinueWork :subject-id="stats.subject_id" :refresh-key="refreshKey" />
       <StatCards :overview="stats.overview" />
 
       <Empty v-if="isEmpty" class="border">

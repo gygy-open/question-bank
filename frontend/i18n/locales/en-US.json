@@ -45,7 +45,9 @@
     "expandSidebar": "Expand sidebar",
     "scrollToEnd": "Scroll to bottom",
     "scrollToStart": "Scroll to top",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "expand": "Expand",
+    "collapse": "Collapse"
   },
   "language": {
     "label": "Language",
@@ -460,6 +462,15 @@
       "created": "Created: {count}",
       "reviewed": "Reviewed: {count}",
       "empty": "No questions created or reviewed in this period"
+    },
+    "continue": {
+      "reviewTitle": "Imports Awaiting Review",
+      "openQueue": "Import Queue",
+      "moreReviews": "{count} more awaiting review",
+      "noReviews": "No imports awaiting review. You're all caught up.",
+      "papersTitle": "Recently Edited Papers",
+      "allPapers": "All Papers",
+      "noPapers": "No papers yet. Pick questions from the Question Bank to build one."
     }
   },
   "userMenu": {
@@ -1849,6 +1860,14 @@
       "moveFailed": "Move failed: {error}",
       "reindexed": "Vector index rebuilt ({count} knowledge points, took {duration}s).",
       "reindexFailed": "Rebuild failed: {error}"
+    },
+    "detail": {
+      "path": "Location",
+      "questions": "Linked Questions",
+      "viewQuestions": "View in Question Bank",
+      "children": "Child Knowledge Points ({count})",
+      "noChildren": "No child knowledge points.",
+      "empty": "Select a knowledge point on the left to see its location, children, and linked questions."
     }
   },
   "tags": {
@@ -1857,7 +1876,6 @@
     "create": "New Tag",
     "edit": "Edit Tag",
     "total": "{count} tags",
-    "batchDelete": "Delete Selected ({count})",
     "category": "Category",
     "color": "Color",
     "empty": "No tags yet",
@@ -1874,7 +1892,8 @@
       "saveFailed": "Failed to save tag.",
       "batchDeleted": "Deleted {count} tags.",
       "batchDeleteFailed": "Batch delete failed."
-    }
+    },
+    "viewQuestions": "View questions with this tag"
   },
   "activityLogs": {
     "selectUser": "Select User",

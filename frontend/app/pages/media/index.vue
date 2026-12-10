@@ -6,8 +6,8 @@ import { computed, onActivated, ref, watch } from 'vue'
 import { AlertCircle, ChevronLeft, ChevronRight, Download, ImageOff, LayoutGrid, List, Music, RotateCw, Tag, Trash2, Upload } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import PageHeader from '@/components/PageHeader.vue'
-import ClearableInput from '@/components/ClearableInput.vue'
-import ClearableSelect from '@/components/ClearableSelect.vue'
+import SearchField from '@/components/SearchField.vue'
+import FilterPill from '@/components/FilterPill.vue'
 import MediaDetailSheet from '@/components/media/MediaDetailSheet.vue'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -227,7 +227,7 @@ function usageLabel(count: number) {
 </script>
 
 <template>
-    <PageHeader :title="t('nav.media')">
+    <PageHeader :title="t('nav.media')" :description="t('media.pageDescription')">
         <template #actions>
             <Button v-if="canEdit && currentSubjectId" size="sm" :disabled="uploading" @click="fileInputRef?.click()">
                 <Spinner v-if="uploading" class="mr-2 size-4" /><Upload v-else class="mr-2 size-4" />{{ t('media.upload') }}
@@ -237,40 +237,28 @@ function usageLabel(count: number) {
     <input ref="fileInputRef" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,audio/wav,audio/x-wav,.mp3,.m4a,.ogg,.wav" class="hidden" @change="onFileChange" />
 
     <main
-        class="flex flex-1 flex-col gap-5 px-4 py-6"
-        :class="dragOver ? 'outline-2 outline-dashed outline-primary -outline-offset-4' : ''"
+        class="flex flex-1 flex-col gap-4 px-4 py-4"
+        :class="dragOver ? 'outline-2 outline-dashed outline-tint -outline-offset-4' : ''"
         @dragover.prevent="dragOver = canEdit"
         @dragleave.self="dragOver = false"
         @drop.prevent="onDrop"
     >
-        <p class="text-sm text-muted-foreground">{{ t('media.pageDescription') }}</p>
-
-        <div class="grid gap-3 bg-muted/40 p-4 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] sm:items-end">
-            <div class="space-y-2">
-                <Label class="text-xs">{{ t('media.filters.search') }}</Label>
-                <ClearableInput v-model="keyword" :placeholder="t('media.filters.searchPlaceholder')" />
-            </div>
-            <div class="space-y-2">
-                <Label class="text-xs">{{ t('media.filters.kind') }}</Label>
-                <ClearableSelect v-model="kindFilter" :options="kindOptions" />
-            </div>
-            <div class="space-y-2">
-                <Label class="text-xs">{{ t('media.filters.usage') }}</Label>
-                <ClearableSelect v-model="usage" :options="usageOptions" />
-            </div>
-            <div class="space-y-2">
-                <Label class="text-xs">{{ t('media.filters.sort') }}</Label>
+        <div class="flex flex-wrap items-center gap-2">
+            <SearchField v-model="keyword" :placeholder="t('media.filters.searchPlaceholder')" :label="t('media.filters.search')" />
+            <FilterPill v-model="kindFilter" :label="t('media.filters.kind')" :options="kindOptions" />
+            <FilterPill v-model="usage" :label="t('media.filters.usage')" :options="usageOptions" />
+            <div class="ml-auto flex items-center gap-2">
                 <Select v-model="sort">
-                    <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                    <SelectTrigger size="sm" class="h-8 w-auto gap-1 rounded-full border-transparent bg-muted text-callout" :aria-label="t('media.filters.sort')"><SelectValue /></SelectTrigger>
                     <SelectContent>
                         <SelectItem v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</SelectItem>
                     </SelectContent>
                 </Select>
+                <ToggleGroup v-model="view" type="single" variant="outline" size="sm" :aria-label="t('media.view.label')">
+                    <ToggleGroupItem value="grid" :aria-label="t('media.view.grid')" :title="t('media.view.grid')"><LayoutGrid class="size-4" /></ToggleGroupItem>
+                    <ToggleGroupItem value="list" :aria-label="t('media.view.list')" :title="t('media.view.list')"><List class="size-4" /></ToggleGroupItem>
+                </ToggleGroup>
             </div>
-            <ToggleGroup v-model="view" type="single" variant="outline" :aria-label="t('media.view.label')">
-                <ToggleGroupItem value="grid" :aria-label="t('media.view.grid')" :title="t('media.view.grid')"><LayoutGrid class="size-4" /></ToggleGroupItem>
-                <ToggleGroupItem value="list" :aria-label="t('media.view.list')" :title="t('media.view.list')"><List class="size-4" /></ToggleGroupItem>
-            </ToggleGroup>
         </div>
 
         <div v-if="!currentSubjectId" class="py-16 text-center text-sm text-muted-foreground">{{ t('media.selectSubjectFirst') }}</div>
@@ -294,8 +282,8 @@ function usageLabel(count: number) {
             <div v-for="item in items" :key="item.id" class="group relative">
                 <button
                     type="button"
-                    class="flex w-full flex-col gap-1.5 rounded-md border p-2 text-left transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
-                    :class="checked.has(item.id) ? 'border-primary' : ''"
+                    class="flex w-full flex-col gap-1.5 rounded-md border p-2 text-left transition-colors hover:border-foreground/30 focus-visible:outline-2 focus-visible:outline-ring"
+                    :class="checked.has(item.id) ? 'border-tint ring-1 ring-tint' : ''"
                     @click="openDetail(item)"
                 >
                     <div class="flex aspect-square flex-col items-center justify-center gap-1 overflow-hidden rounded bg-muted">

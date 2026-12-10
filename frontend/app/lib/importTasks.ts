@@ -94,3 +94,6 @@ export function statusGlyph(task: Pick<ImportTaskItem, 'status'>): StatusKind | 
     default: return 'todo'
   }
 }
+
+/** Toolbar slot on /imports where the review page renders its primary action. */
+export const IMPORT_TOOLBAR_ACTIONS_ID = 'qb-import-toolbar-actions'
