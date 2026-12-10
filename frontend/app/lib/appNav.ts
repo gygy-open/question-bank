@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import { BookOpenText, FileQuestion, FolderLock, Images, Inbox, LayoutDashboard, ListTree, Tags, Users } from '@lucide/vue'
+import { BookOpenText, FileQuestion, FolderLock, Images, Inbox, House, ListTree, Tags, Users } from '@lucide/vue'
 
 export interface AppNavItem {
   key: string
@@ -22,7 +22,7 @@ export const APP_NAV: AppNavGroup[] = [
   {
     key: 'main',
     items: [
-      { key: 'dashboard', to: '/', icon: LayoutDashboard, labelKey: 'nav.dashboard' },
+      { key: 'dashboard', to: '/', icon: House, labelKey: 'nav.dashboard' },
       { key: 'imports', to: '/imports', icon: Inbox, labelKey: 'nav.import', prefixes: ['/import/'] },
     ],
   },
