@@ -354,6 +354,17 @@ async def delete_questions_batch(
         "question.batch_delete", deps.api_context(db, current_user), delete_data
     )
 
+@router.post("/batch-restore", response_model=Any)
+async def restore_questions_batch(
+    *,
+    db: deps.SessionDep,
+    restore_data: schemas.QuestionBatchRestore,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "question.batch_restore", deps.api_context(db, current_user), restore_data
+    )
+
 @router.post("/batch-update", response_model=Any)
 async def update_questions_batch(
     *,

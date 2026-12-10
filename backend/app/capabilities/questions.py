@@ -16,7 +16,7 @@ from sqlalchemy import select
 from app import crud, models, schemas
 from app.core import permissions
 from app.core.permissions import Permission
-from app.crud.crud_question import is_question_visible, release_stimulus_slot
+from app.crud.crud_question import is_question_visible, reclaim_stimulus_slot, release_stimulus_slot
 from app.core.file_paths import sanitize_client_source_path
 from app.models.import_task import ImportTask, ImportTaskStatus
 from app.models.question import Question, QuestionStatus
@@ -516,6 +516,46 @@ class BatchDeleteQuestions(Capability[schemas.QuestionBatchDelete, dict]):
             "message": f"Successfully deleted {deleted_count} questions.",
             "deleted_count": deleted_count,
         }
+
+
+@register
+class BatchRestoreQuestions(Capability[schemas.QuestionBatchRestore, dict]):
+    name = "question.batch_restore"
+    description = (
+        "Restore soft-deleted questions (undo a delete). Only users who could delete a question can restore it; "
+        "others are skipped."
+    )
+    input_model = schemas.QuestionBatchRestore
+    authz = Authz.CUSTOM
+    scope = Scope.SUBJECT
+    mutating = True
+
+    async def execute(self, ctx: ExecutionContext, inp: schemas.QuestionBatchRestore, target: Any) -> dict:
+        if not inp.ids:
+            return {"restored_count": 0, "restored_ids": []}
+        stmt = select(Question).where(Question.id.in_(inp.ids), Question.deleted_at.is_not(None))
+        questions = list((await ctx.db.execute(stmt)).scalars().all())
+
+        restored_ids: List[int] = []
+        for question in questions:
+            if not can_delete_question(question, ctx.actor):
+                continue
+            question.deleted_at = None
+            question.updated_by = ctx.actor.id
+            await reclaim_stimulus_slot(ctx.db, question)
+            ctx.db.add(question)
+            restored_ids.append(question.id)
+            await log_activity(
+                ctx.db,
+                ctx.actor.id,
+                action="restore",
+                resource_type="question",
+                resource_id=question.id,
+                details={"message": f"Restored question {question.id}"},
+            )
+
+        await ctx.db.commit()
+        return {"restored_count": len(restored_ids), "restored_ids": sorted(restored_ids)}
 
 
 @register

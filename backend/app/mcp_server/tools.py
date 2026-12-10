@@ -68,6 +68,7 @@ CAPABILITY_OUTPUT_TYPES: Dict[str, Any] = {
     "question.review": schemas.Question,
     "question.delete": schemas.Question,
     "question.batch_delete": dict,
+    "question.batch_restore": dict,
     "question.batch_update": dict,
     "question.batch_confirm": dict,
     "composition.create_folder": FolderRead,
