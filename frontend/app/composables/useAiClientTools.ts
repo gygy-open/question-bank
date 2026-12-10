@@ -24,7 +24,7 @@ const COMPOSITION_SCOPES = new Set(['shared', 'personal'])
 const PAGE_ROUTES: Record<string, string> = {
     question_library: '/questions',
     knowledge_points: '/knowledge-points',
-    subjects: '/subjects',
+    subjects: '/settings/subjects',
     tags: '/tags',
     compositions_shared: '/compositions/shared',
     compositions_personal: '/compositions/personal',

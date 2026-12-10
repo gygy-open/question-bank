@@ -153,6 +153,7 @@ const methodLabel = computed(() => {
   return method ? t(`imports.detail.methods.${method}`) : null
 })
 const failure = computed(() => (task.value ? failureMessage(task.value) : null))
+const { aiSettingsPath } = useSettingsSections()
 </script>
 
 <template>
@@ -230,7 +231,7 @@ const failure = computed(() => (task.value ? failureMessage(task.value) : null))
         <div class="mt-4 flex flex-wrap justify-end gap-2">
           <Button variant="ghost" :disabled="busy" @click="cancel">{{ t('imports.detail.cancel') }}</Button>
           <Button v-if="task.paused_reason === 'auth' || task.paused_reason === 'model'" variant="outline" as-child>
-            <NuxtLink to="/settings"><Settings class="mr-2 h-4 w-4" />{{ t('imports.paused.openSettings') }}</NuxtLink>
+            <NuxtLink :to="aiSettingsPath"><Settings class="mr-2 h-4 w-4" />{{ t('imports.paused.openSettings') }}</NuxtLink>
           </Button>
           <Button :disabled="busy" @click="resume">
             <Play class="mr-2 h-4 w-4" />{{ t('imports.detail.resume') }}

@@ -298,7 +298,7 @@ onMounted(fetchVectorStatus)
             <AlertDescription class="flex items-center justify-between gap-2">
               <span class="text-sm">{{ t('kpManager.vector.notConfigured', { reason: vectorReason }) }}</span>
               <Button size="sm" variant="outline" as-child>
-                <NuxtLink to="/settings">{{ t('kpManager.vector.goToSettings') }}</NuxtLink>
+                <NuxtLink to="/settings/global-ai">{{ t('kpManager.vector.goToSettings') }}</NuxtLink>
               </Button>
             </AlertDescription>
           </Alert>

@@ -220,6 +220,7 @@ const lineClass: Record<ImportGroup, string> = {
   failed: 'text-destructive',
   history: 'text-muted-foreground',
 }
+const { aiSettingsPath } = useSettingsSections()
 </script>
 
 <template>
@@ -270,7 +271,7 @@ const lineClass: Record<ImportGroup, string> = {
         </div>
         <div class="mt-2 flex flex-wrap justify-end gap-2">
           <Button v-if="pausedReason === 'auth' || pausedReason === 'model'" size="sm" variant="outline" as-child>
-            <NuxtLink to="/settings">{{ t('imports.paused.openSettings') }}</NuxtLink>
+            <NuxtLink :to="aiSettingsPath">{{ t('imports.paused.openSettings') }}</NuxtLink>
           </Button>
           <Button size="sm" variant="outline" :disabled="resuming" @click="resumeAll">
             <Spinner v-if="resuming" class="mr-1.5 h-3.5 w-3.5" />

@@ -352,7 +352,7 @@ const submit = async () => {
           <AlertCircle class="h-4 w-4" />
           <AlertDescription>
             <i18n-t scope="global" keypath="importSmart.alerts.embeddingNotConfigured">
-              <template #link><NuxtLink to="/settings" class="font-medium underline">{{ t('nav.systemSettings') }}</NuxtLink></template>
+              <template #link><NuxtLink to="/settings/global-ai" class="font-medium underline">{{ t('settings.nav.globalAi') }}</NuxtLink></template>
             </i18n-t>
           </AlertDescription>
         </Alert>

@@ -349,12 +349,9 @@
     "tags": "Tags",
     "media": "Media Library",
     "system": "System",
-    "manage": "Administration",
     "users": "Users",
     "activityLogs": "Activity Logs",
     "subjects": "Subjects",
-    "systemSettings": "System Settings",
-    "settings": "Settings",
     "importReviewBadge": "Imports awaiting review: {count}"
   },
   "toolbar": {
@@ -447,8 +444,6 @@
     }
   },
   "userMenu": {
-    "profile": "Profile",
-    "changePassword": "Change Password",
     "lightMode": "Light Mode",
     "darkMode": "Dark Mode",
     "about": "About",
@@ -689,13 +684,10 @@
     "selectedCount": "Selected: {count}"
   },
   "profile": {
-    "title": "Profile",
-    "description": "Update your personal information.",
     "uploadAvatar": "Upload Avatar",
     "username": "Username",
     "fullName": "Full Name",
     "selectImage": "Please select an image file.",
-    "avatarUploaded": "Avatar uploaded",
     "updated": "Profile updated"
   },
   "changePassword": {
@@ -2037,15 +2029,24 @@
     "noRecent": "No {noun} inserted yet"
   },
   "settings": {
-    "title": "Settings",
-    "titleAdmin": "System Settings",
+    "back": "Back",
+    "search": "Search Settings",
+    "searchEmpty": "No matching settings.",
+    "groups": {
+      "personal": "Personal",
+      "subject": "Subject",
+      "system": "System"
+    },
     "nav": {
       "general": "General",
       "globalAi": "Global AI Models",
       "myAi": "My AI Models",
       "prompts": "Prompts",
       "registration": "Sign-Up",
-      "mcp": "MCP access"
+      "mcp": "MCP access",
+      "account": "Account",
+      "appearance": "Appearance & Language",
+      "lanShare": "LAN Sharing"
     },
     "toast": {
       "fetchFailed": "Failed to load settings.",
@@ -2142,6 +2143,38 @@
         "description": "Administrators can view and revoke any user's keys, but cannot see the key values.",
         "empty": "No API keys yet"
       }
+    },
+    "account": {
+      "description": "Your avatar, name, and sign-in password.",
+      "nameHint": "Username and name are changed by an administrator in User Management.",
+      "changePassword": "Change Password…"
+    },
+    "appearance": {
+      "description": "Choose the interface appearance and display language.",
+      "theme": "Appearance",
+      "themeHint": "\"System\" switches automatically with your operating system's light or dark setting.",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "subjects": {
+      "description": "Create subjects and assign owners and members to each one."
+    },
+    "users": {
+      "description": "Manage accounts, roles, and active status."
+    },
+    "activityLogs": {
+      "description": "View all members' changes to the question bank."
+    },
+    "lanShare": {
+      "status": "Sharing Status",
+      "on": "Sharing",
+      "off": "Off",
+      "toggleHint": "Turn LAN sharing on or off from the tray menu in the desktop app. When on, devices on the same network can access this computer's question bank at the addresses below, but each person still signs in with their own account.",
+      "addresses": "Addresses"
+    },
+    "about": {
+      "description": "Version info, updates, and feedback channels."
     }
   },
   "setup": {

@@ -349,12 +349,9 @@
     "tags": "标签",
     "media": "媒体库",
     "system": "系统",
-    "manage": "管理",
     "users": "用户管理",
     "activityLogs": "行为日志",
     "subjects": "学科管理",
-    "systemSettings": "系统设置",
-    "settings": "设置",
     "importReviewBadge": "{count} 个导入待审核"
   },
   "toolbar": {
@@ -447,8 +444,6 @@
     }
   },
   "userMenu": {
-    "profile": "个人资料",
-    "changePassword": "修改密码",
     "lightMode": "浅色模式",
     "darkMode": "深色模式",
     "about": "关于系统",
@@ -689,13 +684,10 @@
     "selectedCount": "已选 {count} 个"
   },
   "profile": {
-    "title": "个人资料",
-    "description": "修改您的个人信息。",
     "uploadAvatar": "上传头像",
     "username": "用户名",
     "fullName": "姓名",
     "selectImage": "请选择图片文件",
-    "avatarUploaded": "头像上传成功",
     "updated": "个人信息更新成功"
   },
   "changePassword": {
@@ -2037,15 +2029,24 @@
     "noRecent": "还没有插入过{noun}"
   },
   "settings": {
-    "title": "设置",
-    "titleAdmin": "系统设置",
+    "back": "返回",
+    "search": "搜索设置",
+    "searchEmpty": "没有匹配的设置",
+    "groups": {
+      "personal": "个人",
+      "subject": "学科",
+      "system": "系统"
+    },
     "nav": {
       "general": "常规设置",
       "globalAi": "全局 AI 模型",
       "myAi": "我的 AI 模型",
       "prompts": "提示词配置",
       "registration": "注册设置",
-      "mcp": "MCP 接入"
+      "mcp": "MCP 接入",
+      "account": "账户",
+      "appearance": "外观与语言",
+      "lanShare": "局域网共享"
     },
     "toast": {
       "fetchFailed": "获取设置失败",
@@ -2142,6 +2143,38 @@
         "description": "管理员可以查看并撤销任何用户的 Key，但看不到 Key 的内容。",
         "empty": "暂无任何 API Key"
       }
+    },
+    "account": {
+      "description": "你的头像、姓名与登录密码。",
+      "nameHint": "用户名和姓名由管理员在用户管理中修改。",
+      "changePassword": "修改密码…"
+    },
+    "appearance": {
+      "description": "选择界面的明暗外观与显示语言。",
+      "theme": "外观",
+      "themeHint": "“跟随系统”会随操作系统的深浅色设置自动切换。",
+      "light": "浅色",
+      "dark": "深色",
+      "system": "跟随系统"
+    },
+    "subjects": {
+      "description": "创建学科，并为每个学科分配负责人和成员。"
+    },
+    "users": {
+      "description": "管理账号、角色与启用状态。"
+    },
+    "activityLogs": {
+      "description": "查看所有成员对题库的修改记录。"
+    },
+    "lanShare": {
+      "status": "共享状态",
+      "on": "共享中",
+      "off": "未开启",
+      "toggleHint": "在桌面版的托盘菜单中开启或关闭局域网共享。开启后，同一网络内的设备都能通过下方地址访问本机题库，但仍需各自的账号登录。",
+      "addresses": "访问地址"
+    },
+    "about": {
+      "description": "版本信息、更新与反馈渠道。"
     }
   },
   "setup": {
