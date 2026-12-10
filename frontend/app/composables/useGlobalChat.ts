@@ -68,6 +68,15 @@ const input = ref('')
 const selectedImages = ref<string[]>([]) // DataURL previews
 const selectedFiles = ref<File[]>([]) // actual files to upload
 const loading = ref(false)
+// Brief mascot expression after a reply finishes ('done') or fails ('error').
+export type MascotMood = 'idle' | 'done' | 'error'
+const mascotMood = ref<MascotMood>('idle')
+let moodTimer: ReturnType<typeof setTimeout> | null = null
+const flashMood = (mood: MascotMood, ms: number) => {
+    if (moodTimer) clearTimeout(moodTimer)
+    mascotMood.value = mood
+    moodTimer = setTimeout(() => { mascotMood.value = 'idle' }, ms)
+}
 const isLoadingMore = ref(false)
 const hasMore = ref(false)
 const providers = ref<AIProvider[]>([])
@@ -451,10 +460,12 @@ const sendMessage = async () => {
         }
 
         fetchSessions()
+        flashMood('done', 2400)
         // Surface an unread indicator if the user closed the panel mid-stream.
         if (!isOpen.value) hasUnread.value = true
     } catch (e) {
         console.error('Chat error', e)
+        flashMood('error', 5000)
         const last = messages.value[messages.value.length - 1]
         if (last) {
             if (last.actions) failRunningChatActions(last.actions)
@@ -556,6 +567,7 @@ export const useGlobalChat = () => ({
     selectedImages,
     selectedFiles,
     loading,
+    mascotMood,
     isLoadingMore,
     hasMore,
     providers,

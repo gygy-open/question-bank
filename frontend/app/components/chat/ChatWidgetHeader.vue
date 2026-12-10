@@ -20,7 +20,7 @@ withDefaults(defineProps<{ showExpand?: boolean; showClose?: boolean }>(), { sho
         @click="chat.view.value = 'history'">
         <ArrowLeft class="h-4 w-4" />
       </Button>
-      <AiMascot :thinking="chat.loading.value" class="size-4 shrink-0 text-tint" />
+      <AiMascot :thinking="chat.loading.value" :mood="chat.mascotMood.value" class="size-4 shrink-0 text-tint" />
       <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ chat.currentTitle.value }}</span>
     </template>
 

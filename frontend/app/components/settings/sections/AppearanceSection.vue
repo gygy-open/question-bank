@@ -4,9 +4,11 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import SettingsGroup from '~/components/settings/SettingsGroup.vue'
 import SettingsRow from '~/components/settings/SettingsRow.vue'
+import { Switch } from '@/components/ui/switch'
 
 const { t, locale, locales, setLocale } = useI18n()
 const { store: colorMode } = useColorMode()
+const { preference: reduceEffects } = useReduceEffects()
 
 const language = computed({
   get: () => locale.value,
@@ -25,6 +27,11 @@ const language = computed({
             <TabsTrigger value="auto">{{ t('settings.appearance.system') }}</TabsTrigger>
           </TabsList>
         </Tabs>
+      </SettingsRow>
+    </SettingsGroup>
+    <SettingsGroup :footer="t('settings.appearance.reduceEffectsHint')">
+      <SettingsRow :label="t('settings.appearance.reduceEffects')">
+        <Switch v-model="reduceEffects" :aria-label="t('settings.appearance.reduceEffects')" />
       </SettingsRow>
     </SettingsGroup>
     <SettingsGroup>

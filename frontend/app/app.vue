@@ -8,6 +8,12 @@ useHead({
   htmlAttrs: { lang: locale },
   title: computed(() => `${appName} - ${t('app.slogan')}`),
 })
+
+// Mirror the "reduce prompts and motion" preference onto <html> for CSS.
+const { preference: reduceEffects } = useReduceEffects()
+watchEffect(() => {
+  if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-reduce-motion', reduceEffects.value)
+})
 </script>
 
 <template>
