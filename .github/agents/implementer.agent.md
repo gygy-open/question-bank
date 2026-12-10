@@ -14,7 +14,7 @@ argument-hint: "指向要实现的 PRD/ADR 或直接描述任务"
 ## Approach
 1. 用 todo 拆任务。read 相关文件理解上下文。
 2. 小步实现,复用 CRUDBase / useAPI 等既有模式。
-3. 后端迁移用 `just make_migration` → `just migrate`;前端遵循 SPA 约定。
+3. 后端迁移用 `uv run alembic revision --autogenerate -m "message"` → `uv run alembic upgrade head`;前端遵循 SPA 约定。
 4. 用 get_errors / 运行相关命令自检,再交付。
 
 ## Output Format

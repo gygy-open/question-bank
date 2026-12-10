@@ -40,10 +40,10 @@ docker compose up -d
 
 3. 浏览器打开题库，首次访问会进入初始化向导，直接创建首个超级管理员（数据库已由 `DB_URL` 配置，无需再选）。
 
-   也可以改用命令行（创建 `admin` / `password`，登录后请立即修改密码）：
+   也可以改用命令行创建超管，用户名为 `admin`（`--username` 可改），密码为你指定的内容：
 
    ```bash
-   docker compose exec backend python scripts/create_superuser.py
+   docker compose exec backend python -m scripts.seed --only admin --password "<新密码>"
    ```
 
 ::: warning

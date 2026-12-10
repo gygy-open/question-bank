@@ -15,14 +15,20 @@
 
 ## 本地构建
 
-需要 Xcode Command Line Tools、`uv`、`pnpm`。在 `backend/` 下：
+需要 Xcode Command Line Tools、`uv`、`pnpm`。从仓库根目录依次执行：
 
 ```bash
-just package-macos        # 构建前端 → PyInstaller → ad-hoc 签名 → 冒烟测试 → DMG
-# 或分步：
-just package
-deploy/macos/package.sh all
+cd frontend
+pnpm install
+pnpm generate
+cd ../backend
+uv run --with pyinstaller pyinstaller run.spec --clean --noconfirm
+deploy/macos/package.sh sign
+deploy/macos/package.sh smoke
+deploy/macos/package.sh dmg
 ```
+
+需要公证时，也可在打包完成后执行 `deploy/macos/package.sh all`。
 
 只能在 Mac 上构建，且产物架构与本机一致（Apple 芯片出 arm64，Intel 出 x86_64）。
 

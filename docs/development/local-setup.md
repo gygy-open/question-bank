@@ -17,17 +17,36 @@ cd backend
 # 安装依赖
 uv sync
 
-# 应用数据库迁移
-uv run alembic upgrade head
-
-# 创建超管(按需；也可以首次打开前端时在 /setup 向导中创建)
-uv run python scripts/create_superuser.py
+# 一键准备开发数据库：清空 → 迁移 → 写入示例数据(见下文「开发数据」)
+uv run python -m scripts.reset_dev_db
 
 # 启动开发服务器(热重载)
 uv run fastapi dev app/main.py
 ```
 
-后端默认监听 `http://localhost:8000`，API 文档在 `/docs`。首次登录后会自动进入引导页创建第一个学科。
+后端默认监听 `http://localhost:8000`，API 文档在 `/docs`。用 `admin` / `password` 登录即可。
+
+只想要空库时，可以用 `uv run alembic upgrade head` 迁移，首次打开前端时在 `/setup` 向导中创建管理员，再在引导页创建第一个学科。
+
+### 开发数据
+
+`backend/scripts/seed/` 提供可重复执行的开发数据，已存在的数据会被跳过：
+
+| 命令 | 作用 |
+|------|------|
+| `uv run python -m scripts.seed` | 补齐示例数据，不删除任何东西 |
+| `uv run python -m scripts.seed --only questions` | 只写入某一段及其依赖。可选段：`admin`、`subjects`、`users`、`ai`、`taxonomy`、`questions`、`compositions` |
+| `uv run python -m scripts.reset_dev_db` | **仅限开发**：清空数据库、向量库、媒体与上传文件，迁移后执行 seed。加 `--yes` 跳过确认，`--no-seed` 只建空库，`--keep-files` 保留文件 |
+
+示例数据包括：
+
+- 超管 `admin`，以及 `teacher`、`editor`、`viewer`、`outsider` 四个测试账号（分别是学科负责人、编辑、只读、未加入学科），密码都是 `password`
+- 数学、语文、英语三个学科，每个学科配知识点树、标签和覆盖各题型的示例题（含公式和材料题组）
+- 每个学科一份示例组卷
+
+AI 服务商默认跳过。在 `backend/.env` 中设置 `SEED_OPENAI_API_KEY`（OpenAI 兼容接口，可配 `SEED_OPENAI_BASE_URL`、`SEED_OPENAI_MODELS`）或 `SEED_GEMINI_API_KEY` 后，seed 会创建全局服务商和模型，并在尚未配置时设置默认的文本、识图和向量模型，变量说明见 `.env.example`。
+
+`reset-db` 只接受 SQLite 或本机 / Docker `mysql` 服务上的 MySQL。没有配置数据库时会自动使用数据目录下的 SQLite。执行后请重启正在运行的后端。
 
 ## 前端
 
@@ -59,6 +78,8 @@ pnpm docs:dev
 | 生成迁移 | `uv run alembic revision --autogenerate -m "msg"` |
 | 应用迁移 | `uv run alembic upgrade head` |
 | 运行脚本 | `uv run python scripts/<script>.py` |
+| 写入 / 补齐开发数据 | `uv run python -m scripts.seed` |
+| 重置开发数据库 | `uv run python -m scripts.reset_dev_db` |
 | 构建前端（桌面打包用） | `pnpm generate` |
 
 更多约定见 [后端约定](/development/backend) 与 [前端约定](/development/frontend)。

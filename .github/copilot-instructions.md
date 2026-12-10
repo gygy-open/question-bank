@@ -5,7 +5,7 @@
 - **Frontend**: Nuxt 4 (SPA mode), Vue 3.5+, TypeScript, Tailwind CSS v4, Shadcn UI.
 - **AI**: Multi-provider (Gemini via `google-genai`, OpenAI) through the `AIProvider` interface.
 - **Vector DB**: ChromaDB (embeddings via `app/services/embedding.py`).
-- **Infra**: Docker, `just` (Justfile), MySQL 8.0 (`mysql+aiomysql`).
+- **Infra**: Docker, MySQL 8.0 (`mysql+aiomysql`).
 - **Delivery**: Runs both as a web app (Docker) AND as a packaged single-file **desktop app** (PyInstaller + system tray).
 
 ## Architecture & Patterns
@@ -51,16 +51,17 @@
 ### Development
 - **Frontend**: `pnpm dev` (proxies `/api` to backend).
 - **Backend (web/dev)**: `uv run fastapi dev app/main.py`.
-- **Backend (desktop/dev)**: `just run-desktop` (migrations + worker + API + opens UI) or `uv run python run.py`.
+- **Backend (desktop/dev)**: `uv run python run.py` (migrations + worker + API + opens UI).
 - **Database Migrations** (run from `backend/`):
-  - Create: `just make_migration "message"` (→ `uv run alembic revision --autogenerate -m "message"`)
-  - Apply: `just migrate` (→ `alembic upgrade head`)
+  - Create: `uv run alembic revision --autogenerate -m "message"`
+  - Apply: `uv run alembic upgrade head`
   - Archived MySQL migration history lives in `alembic/versions_archive_mysql/`.
 - **Scripts**: Run utility scripts with `uv run python scripts/<script_name>.py`.
+- **Dev data** (`scripts/seed/`, run from `backend/`): `uv run python -m scripts.seed` (idempotent; `--only <section>`, `--skip-ai`) and `uv run python -m scripts.reset_dev_db` (DEV ONLY: erase local DB + vectors/media → migrate → seed). Seed writes go through capabilities/services, and seeded rows are matched by `source = "seed:<key>"` / names. Add new sample data to `scripts/seed/data.py`. AI providers come from `SEED_*` vars in `backend/.env`. Accounts: `admin`/`teacher`/`editor`/`viewer`/`outsider`, password `password`.
 
 ### Build & Package
-- **Frontend SPA**: `just build-frontend` (`cd ../frontend && pnpm install && pnpm generate`).
-- **Desktop executable**: `just package` (runs `build-frontend`, then `pyinstaller run.spec --clean`). macOS DMG: `just package-macos`. CI: `.github/workflows/desktop-build.yml` (Windows + macOS arm64/x86_64).
+- **Frontend SPA**: run `pnpm install` and `pnpm generate` in `frontend/`.
+- **Desktop executable**: build the frontend SPA, then run `uv run --with pyinstaller pyinstaller run.spec --clean --noconfirm` in `backend/`. For a macOS DMG, follow `backend/deploy/macos/README.md`. CI: `.github/workflows/desktop-build.yml` (Windows + macOS arm64/x86_64).
 
 ## Coding Conventions
 
@@ -110,7 +111,7 @@ Full rationale and component list: `docs/development/ui-guidelines.md` — read 
 - `backend/app/worker.py`: Background job worker.
 - `backend/app/tray.py`: System-tray desktop shell.
 - `backend/run.spec`: PyInstaller desktop packaging spec.
-- `backend/justfile`: Migration, build, and packaging recipes.
+- `backend/deploy/macos/README.md`: Desktop packaging steps for macOS.
 - `backend/app/services/ai_provider.py`: AI Provider interface.
 - `backend/app/services/doc_processor.py`: Document processing logic.
 - `backend/app/crud/base.py`: Generic CRUD repository.

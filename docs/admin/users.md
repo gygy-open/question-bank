@@ -60,10 +60,10 @@
 
 在完成初始化之前，除向导外的所有接口都返回 `503`，登录、注册等页面也不可用。
 
-也可以用命令行脚本创建超管（会创建 `admin` / `password`，登录后请立即修改密码）：
+也可以用命令行创建超管。下面的命令会创建用户名为 `admin`、密码为你所指定内容的超管（`--username` 可改用户名），同名用户已存在时不做任何修改：
 
 ```bash
-docker compose exec backend python scripts/create_superuser.py
+docker compose exec backend python -m scripts.seed --only admin --password "<新密码>"
 ```
 
 ::: warning 至少保留一个超级管理员

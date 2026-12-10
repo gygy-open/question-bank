@@ -60,10 +60,10 @@ Therefore:
 
 Until setup is complete, every API except the wizard returns `503`, and pages such as sign-in and sign-up are unavailable.
 
-You can also create a Super Administrator with a command-line script (it creates `admin` / `password`; change the password immediately after signing in):
+You can also create a Super Administrator from the command line. The command below creates `admin` (change it with `--username`) with the password you specify, and leaves an existing user with that name untouched:
 
 ```bash
-docker compose exec backend python scripts/create_superuser.py
+docker compose exec backend python -m scripts.seed --only admin --password "<new password>"
 ```
 
 ::: warning Keep at Least One Super Administrator

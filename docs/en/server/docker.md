@@ -40,10 +40,10 @@ docker compose up -d
 
 3. Open QuestionBank in a browser. The first visit opens the setup wizard, where you create the first superuser directly (the database is already configured via `DB_URL`, so there is nothing to choose).
 
-   Alternatively, use the command line (creates `admin` / `password`; change the password immediately after logging in):
+   Alternatively, create the superuser from the command line. The username is `admin` (change it with `--username`) and the password is the one you specify:
 
    ```bash
-   docker compose exec backend python scripts/create_superuser.py
+   docker compose exec backend python -m scripts.seed --only admin --password "<new password>"
    ```
 
 ::: warning
