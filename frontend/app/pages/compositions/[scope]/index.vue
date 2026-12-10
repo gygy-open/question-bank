@@ -434,6 +434,8 @@ async function onMovedToShared(result: Composition) {
 function openComposition(comp: Composition) {
   router.push(`/compositions/${scope.value}/${comp.id}`)
 }
+
+useNewShortcut(() => openCreateComposition())
 </script>
 
 <template>

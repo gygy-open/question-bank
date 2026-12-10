@@ -69,6 +69,7 @@ onMounted(async () => {
     }
   }
 })
+useGlobalShortcuts()
 </script>
 
 <template>

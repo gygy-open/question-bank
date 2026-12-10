@@ -223,6 +223,8 @@ const lineClass: Record<ImportGroup, string> = {
   history: 'text-muted-foreground',
 }
 const { aiSettingsPath } = useSettingsSections()
+
+useNewShortcut(() => openNew())
 </script>
 
 <template>

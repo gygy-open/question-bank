@@ -10,3 +10,8 @@ export function isMacPlatform(): boolean {
 export function modKey(key: string): string {
   return isMacPlatform() ? `⌘${key}` : `Ctrl+${key}`
 }
+
+/** ⌥⌘ / Ctrl+Alt shortcut label, e.g. altModKey('I') → "⌥⌘I" or "Ctrl+Alt+I". */
+export function altModKey(key: string): string {
+  return isMacPlatform() ? `⌥⌘${key}` : `Ctrl+Alt+${key}`
+}

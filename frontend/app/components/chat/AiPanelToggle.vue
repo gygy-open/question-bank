@@ -2,12 +2,12 @@
 import { Button } from '@/components/ui/button'
 import AiMascot from '@/components/chat/AiMascot.vue'
 import { useGlobalChat } from '@/composables/useGlobalChat'
+import { modKey } from '@/lib/platform'
 
 const { t } = useI18n()
 const chat = useGlobalChat()
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-const shortcut = isMac ? '⌘I' : 'Ctrl+I'
+const shortcut = modKey('J')
 </script>
 
 <template>

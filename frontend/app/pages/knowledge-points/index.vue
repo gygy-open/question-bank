@@ -271,6 +271,8 @@ const handleReindex = async () => {
 }
 
 onMounted(fetchVectorStatus)
+
+useNewShortcut(() => { if (canManage.value) isCreatingRoot.value = true })
 </script>
 
 <template>

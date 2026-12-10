@@ -41,6 +41,7 @@ const groups = computed(() => {
         <input
           v-model="query"
           type="search"
+          data-page-search
           class="h-8 w-full rounded-full bg-black/5 pr-3 pl-8 text-callout outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring dark:bg-white/8"
           :placeholder="t('settings.search')"
           :aria-label="t('settings.search')"
