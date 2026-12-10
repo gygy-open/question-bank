@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ChevronRight, Search } from '@lucide/vue'
+import { ChevronRight, PanelRight, Search } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
 import AiPanelToggle from '~/components/chat/AiPanelToggle.vue'
 import { Kbd } from '@/components/ui/kbd'
 import { useSidebar } from '@/components/ui/sidebar'
@@ -22,6 +23,7 @@ const { t } = useI18n()
 const { isMobile } = useSidebar()
 const paletteOpen = useState('command-palette-open', () => false)
 const searchShortcut = computed(() => modKey('K'))
+const pane = useRightPane()
 </script>
 
 <template>
@@ -62,6 +64,18 @@ const searchShortcut = computed(() => modKey('K'))
         <Kbd class="hidden lg:inline-flex">{{ searchShortcut }}</Kbd>
       </button>
       <slot name="actions" />
+      <Button
+        v-if="pane.hasInspector.value"
+        variant="ghost"
+        size="icon-sm"
+        :class="pane.mode.value === 'inspector' ? 'bg-accent' : ''"
+        :aria-pressed="pane.mode.value === 'inspector'"
+        :aria-label="t('rightPane.toggleInspector')"
+        :title="t('rightPane.toggleInspector')"
+        @click="pane.toggleInspector()"
+      >
+        <PanelRight />
+      </Button>
       <AiPanelToggle />
     </div>
   </header>

@@ -7,7 +7,7 @@ import { useGlobalChat } from '@/composables/useGlobalChat'
 const { t } = useI18n()
 const chat = useGlobalChat()
 
-withDefaults(defineProps<{ showExpand?: boolean }>(), { showExpand: true })
+withDefaults(defineProps<{ showExpand?: boolean; showClose?: boolean }>(), { showExpand: true, showClose: true })
 </script>
 
 <template>
@@ -45,7 +45,7 @@ withDefaults(defineProps<{ showExpand?: boolean }>(), { showExpand: true })
         <Minimize2 v-if="chat.isExpanded.value" class="h-4 w-4" />
         <Maximize2 v-else class="h-4 w-4" />
       </Button>
-      <Button variant="ghost" size="icon" class="h-7 w-7 cursor-pointer" :title="t('common.close')" @click="chat.close()">
+      <Button v-if="showClose" variant="ghost" size="icon" class="h-7 w-7 cursor-pointer" :title="t('common.close')" @click="chat.close()">
         <X class="h-4 w-4" />
       </Button>
     </div>
