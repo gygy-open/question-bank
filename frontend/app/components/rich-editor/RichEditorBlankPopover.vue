@@ -131,7 +131,7 @@ onBeforeUnmount(() => {
             v-if="open"
             ref="popoverRef"
             data-rich-overlay
-            class="rich-blank-popover w-[260px] rounded-md border border-border bg-popover p-3 shadow-md"
+            class="rich-blank-popover w-[260px] rounded-xl border border-border/60 bg-popover/85 backdrop-blur-xl p-3 shadow-float"
             :style="posStyle"
         >
             <div class="mb-2 flex items-center justify-between">

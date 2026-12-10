@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { computed, onActivated, ref, watch } from 'vue'
-import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Plus, RotateCw } from '@lucide/vue'
+import { AlertCircle, ChevronLeft, ChevronRight, Plus, RotateCw } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import PageHeader from '@/components/PageHeader.vue'
 import StimulusRow from '@/components/stimuli/StimulusRow.vue'
@@ -158,7 +159,7 @@ const restoreItem = async (stimulus: StimulusListItem) => {
     </div>
 
     <div v-if="!currentSubjectId" class="py-16 text-center text-sm text-muted-foreground">{{ t('materials.selectSubjectFirst') }}</div>
-    <div v-else-if="status === 'pending'" class="flex justify-center py-16"><Loader2 class="size-7 animate-spin text-muted-foreground" /></div>
+    <div v-else-if="status === 'pending'" class="flex justify-center py-16"><Spinner class="size-7 text-muted-foreground" /></div>
     <div v-else-if="error" class="flex flex-col items-center gap-3 py-16 text-sm text-muted-foreground">
       <AlertCircle class="size-6" /><span>{{ t('materials.loadFailed') }}</span>
       <Button variant="outline" size="sm" @click="load"><RotateCw class="mr-2 size-4" />{{ t('common.retry') }}</Button>

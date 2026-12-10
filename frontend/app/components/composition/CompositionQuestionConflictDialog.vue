@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 // 本稿修改过的题目在题库也有更新时的对比框：覆盖 / 忽略更新 / 以题库最新版重新编辑。
 import { ref, watch } from 'vue'
-import { Loader2 } from '@lucide/vue'
 import type { Question } from '@/types'
 import type { QuestionContentSnapshot } from '@/types/composition'
 import {
@@ -96,7 +96,7 @@ watch(
             </template>
           </template>
           <div v-else-if="loading" class="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 class="h-4 w-4 animate-spin" /> {{ t('common.loading') }}
+            <Spinner class="h-4 w-4" /> {{ t('common.loading') }}
           </div>
           <p v-else-if="failed" class="text-sm text-destructive">{{ t('compositionQuestionEdit.bankUnavailable') }}</p>
         </section>

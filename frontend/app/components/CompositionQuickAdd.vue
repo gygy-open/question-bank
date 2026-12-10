@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref } from 'vue'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { FilePlus, Clock, Plus, Loader2 } from '@lucide/vue'
+import { FilePlus, Clock, Plus } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { useCompositions, CompositionConflictError } from '@/composables/useCompositions'
 import { useAddQuestionsToComposition } from '@/composables/useAddQuestionsToComposition'
@@ -125,7 +126,7 @@ const onKey = (e: KeyboardEvent) => {
 
     <PopoverContent class="w-80 p-0" align="end" @keydown="onKey">
       <div v-if="loading" class="p-6 flex items-center justify-center">
-        <Loader2 class="h-5 w-5 animate-spin text-muted-foreground" />
+        <Spinner class="h-5 w-5 text-muted-foreground" />
       </div>
 
       <div v-else class="divide-y">

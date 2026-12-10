@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorCodeMessage } from '@/lib/apiErrors'
 import { useAuth } from '~/composables/useAuth'
 import { toast } from 'vue-sonner'
@@ -14,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Loader2, Upload } from '@lucide/vue'
+import { Upload } from '@lucide/vue'
 import { useMedia } from '@/composables/useMedia'
 
 const { t } = useI18n()
@@ -115,7 +116,7 @@ const handleSubmit = async () => {
           </Avatar>
           <div class="flex items-center gap-2">
             <Button variant="outline" size="sm" @click="triggerFileInput" :disabled="isUploading">
-              <Loader2 v-if="isUploading" class="mr-2 h-4 w-4 animate-spin" />
+              <Spinner v-if="isUploading" class="mr-2 h-4 w-4" />
               <Upload v-else class="mr-2 h-4 w-4" />
               {{ t('profile.uploadAvatar') }}
             </Button>
@@ -153,7 +154,7 @@ const handleSubmit = async () => {
       </div>
       <DialogFooter>
         <Button type="submit" @click="handleSubmit" :disabled="isLoading || isUploading">
-          <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="isLoading" class="mr-2 h-4 w-4" />
           {{ t('common.save') }}
         </Button>
       </DialogFooter>

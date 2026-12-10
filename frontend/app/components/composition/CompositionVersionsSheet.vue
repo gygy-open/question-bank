@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { formatDateTime } from '@/lib/locale'
 // 编辑页版本列表侧栏：懒加载（打开时拉取），仅展示摘要（不含 snapshot），点击进入只读预览。
 import { ref, watch } from 'vue'
@@ -11,7 +12,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { Download, Loader2, History, RefreshCw, ChevronRight, AlertTriangle } from '@lucide/vue'
+import { Download, History, RefreshCw, ChevronRight, AlertTriangle } from '@lucide/vue'
 import { useCompositionExport } from '~/composables/useCompositionExport'
 import { useCompositions } from '~/composables/useCompositions'
 import type { CompositionExportFormat, CompositionScope, CompositionVersionSummary } from '~/types'
@@ -88,7 +89,7 @@ function formatTime(iso: string): string {
       <div class="flex-1 overflow-y-auto px-4 pb-4">
         <!-- 加载态 -->
         <div v-if="loading" class="flex justify-center py-16">
-          <Loader2 class="h-5 w-5 animate-spin text-muted-foreground" />
+          <Spinner class="h-5 w-5 text-muted-foreground" />
         </div>
 
         <!-- 错误态 -->
@@ -96,7 +97,7 @@ function formatTime(iso: string): string {
           v-else-if="error"
           class="flex flex-col items-center gap-3 py-12 text-center text-sm text-muted-foreground"
         >
-          <AlertTriangle class="h-5 w-5 text-amber-500" />
+          <AlertTriangle class="h-5 w-5 text-warning" />
           <span>{{ t('compositionVersions.sheet.loadFailed') }}</span>
           <Button size="sm" variant="outline" @click="load">
             <RefreshCw class="mr-2 h-4 w-4" /> {{ t('common.retry') }}
@@ -140,7 +141,7 @@ function formatTime(iso: string): string {
             <DropdownMenu>
               <DropdownMenuTrigger as-child>
                 <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0" :disabled="isRowExporting(v.version_no)">
-                  <Loader2 v-if="isRowExporting(v.version_no)" class="h-4 w-4 animate-spin" />
+                  <Spinner v-if="isRowExporting(v.version_no)" class="h-4 w-4" />
                   <Download v-else class="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>

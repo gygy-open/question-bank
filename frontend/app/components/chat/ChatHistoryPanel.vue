@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Plus, MessageSquare, Pencil, Trash2, Loader2 } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
+import { Plus, MessageSquare, Pencil, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useGlobalChat } from '@/composables/useGlobalChat'
@@ -78,7 +79,7 @@ const selectSession = (id: string) => {
           :disabled="chat.isLoadingMoreSessions.value"
           @click="chat.fetchSessions(true)"
         >
-          <Loader2 v-if="chat.isLoadingMoreSessions.value" class="mr-2 h-3 w-3 animate-spin" />
+          <Spinner v-if="chat.isLoadingMoreSessions.value" class="mr-2 h-3 w-3" />
           {{ chat.isLoadingMoreSessions.value ? t('common.loading') : t('common.loadMore') }}
         </Button>
       </div>

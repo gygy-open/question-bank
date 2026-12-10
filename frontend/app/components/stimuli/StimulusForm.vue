@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import AiPanelToggle from '~/components/chat/AiPanelToggle.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import draggable from 'vuedraggable'
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronUp, Ellipsis, FilePlus2, GripVertical, ListPlus, Loader2, Pencil, Plus, Save, Trash2, Unlink } from '@lucide/vue'
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronUp, Ellipsis, FilePlus2, GripVertical, ListPlus, Pencil, Plus, Save, Trash2, Unlink } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import StimulusQuestionPickerDialog from '@/components/stimuli/StimulusQuestionPickerDialog.vue'
 import QuestionDraftEditor from '@/components/QuestionDraftEditor.vue'
@@ -311,7 +312,7 @@ const submit = async () => {
         >
           <FilePlus2 class="mr-2 size-4" />{{ t('stimuli.form.addToComposition') }}
         </Button>
-        <Button :disabled="saving || loading || !canEdit || subjectMismatch || (isEdit && !dirty)" @click="submit"><Loader2 v-if="saving" class="mr-2 size-4 animate-spin" /><Save v-else class="mr-2 size-4" />{{ t('common.save') }}</Button>
+        <Button :disabled="saving || loading || !canEdit || subjectMismatch || (isEdit && !dirty)" @click="submit"><Spinner v-if="saving" class="mr-2 size-4" /><Save v-else class="mr-2 size-4" />{{ t('common.save') }}</Button>
         <AiPanelToggle />
       </div>
     </header>
@@ -326,7 +327,7 @@ const submit = async () => {
       <Alert v-if="incompatible.length" variant="destructive"><AlertTriangle class="size-4" /><AlertTitle>{{ t('stimuli.form.incompatibleTitle') }}</AlertTitle><AlertDescription>{{ incompatibleMessage }}</AlertDescription></Alert>
       <Alert v-if="errorMessage" variant="destructive"><AlertTriangle class="size-4" /><AlertTitle>{{ t('common.operationFailed') }}</AlertTitle><AlertDescription>{{ errorMessage }}</AlertDescription></Alert>
       <p v-if="impactHint" class="text-sm text-muted-foreground" role="status">{{ impactHint }}</p>
-      <div v-if="loading" class="flex justify-center py-20"><Loader2 class="size-7 animate-spin text-muted-foreground" /></div>
+      <div v-if="loading" class="flex justify-center py-20"><Spinner class="size-7 text-muted-foreground" /></div>
       <template v-else>
         <div class="space-y-2">
           <Label>{{ t('stimuli.form.material') }}</Label>
@@ -365,7 +366,7 @@ const submit = async () => {
                       <Badge variant="secondary">{{ questionTypeDisplayLabel(entry.draft.q_type) }}</Badge>
                       <Badge variant="outline">{{ t(STATUS_KEYS[effectiveMeta(entry, meta).status]) }}</Badge>
                       <Badge v-if="effectiveMeta(entry, meta).visibility === 'private'" variant="outline">{{ t('materials.filters.private') }}</Badge>
-                      <Badge v-if="entry.id != null && isBodyDirty(entry)" variant="outline" class="border-amber-500/50 text-amber-700 dark:text-amber-400">{{ t('stimuli.form.modified') }}</Badge>
+                      <Badge v-if="entry.id != null && isBodyDirty(entry)" variant="outline" class="border-warning/30 text-warning-soft-foreground">{{ t('stimuli.form.modified') }}</Badge>
                       <Badge v-if="incompatible.includes(index + 1)" variant="destructive">{{ t('stimuli.form.incompatibleBadge') }}</Badge>
                     </div>
                     <button v-if="!expanded.has(entry.key)" type="button" class="block w-full text-left" @click="toggleExpanded(entry.key)">

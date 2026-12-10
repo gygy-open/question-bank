@@ -23,7 +23,7 @@ const shortcut = isMac ? '⌘I' : 'Ctrl+I'
       :title="t('chat.panel.toggle', { shortcut })"
       @click="chat.toggle()"
     >
-      <AiMascot :thinking="chat.loading.value" class="size-5 text-primary" />
+      <AiMascot :thinking="chat.loading.value" class="size-5 text-tint" />
       <span class="hidden sm:inline">{{ t('nav.aiAssistant') }}</span>
       <span
         v-if="chat.hasUnread.value && !chat.isOpen.value"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2 } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import ChatMessage from '@/components/ChatMessage.vue'
@@ -25,7 +25,7 @@ const chat = useGlobalChat()
       >
         <div v-if="chat.hasMore.value" class="flex justify-center px-4 pt-4">
           <Button variant="ghost" size="sm" :disabled="chat.isLoadingMore.value" @click="chat.loadMore()">
-            <Loader2 v-if="chat.isLoadingMore.value" class="mr-2 h-4 w-4 animate-spin" />
+            <Spinner v-if="chat.isLoadingMore.value" class="mr-2 h-4 w-4" />
             {{ chat.isLoadingMore.value ? t('common.loading') : t('chat.messages.loadMoreHistory') }}
           </Button>
         </div>
@@ -34,7 +34,7 @@ const chat = useGlobalChat()
           v-if="chat.messages.value.length === 0"
           class="flex h-48 flex-col items-center justify-center text-muted-foreground"
         >
-          <AiMascot class="mb-3 size-12 text-primary/60" />
+          <AiMascot class="mb-3 size-12 text-tint/60" />
           <p class="text-sm">{{ t('chat.messages.empty') }}</p>
         </div>
 

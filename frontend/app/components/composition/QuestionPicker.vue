@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, computed, watch } from 'vue'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -9,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Search, Loader2, SlidersHorizontal, ListTree, ChevronsUpDown, ExternalLink, X } from '@lucide/vue'
+import { Search, SlidersHorizontal, ListTree, ChevronsUpDown, ExternalLink, X } from '@lucide/vue'
 import RichContent from '@/components/rich-editor/RichContent.vue'
 import KnowledgePointTreeSelector from '@/components/KnowledgePointTreeSelector.vue'
 import TagFilter from '@/components/TagFilter.vue'
@@ -196,7 +197,7 @@ function confirmInsert() {
           <NuxtLink
             to="/questions"
             target="_blank"
-            class="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground hover:text-primary"
+            class="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground hover:text-tint"
           >
             {{ t('questionPicker.openInBank') }}
             <ExternalLink class="h-3 w-3" />
@@ -263,7 +264,7 @@ function confirmInsert() {
       </div>
 
       <div v-if="loading" class="flex h-[420px] items-center justify-center">
-        <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+        <Spinner class="h-6 w-6 text-muted-foreground" />
       </div>
 
       <div

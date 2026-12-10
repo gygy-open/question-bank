@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { formatDateTime } from '@/lib/locale'
 // 编辑页时间线侧栏：懒加载（打开时拉取第一页），游标分页「加载更多」，只读展示。
 import { computed, ref, watch } from 'vue'
@@ -6,10 +7,8 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
-import {
-  Loader2, Clock, RefreshCw, AlertTriangle,
-  FilePlus, Pencil, FolderInput, Trash2, RotateCcw, Save, CheckCircle2, Image as ImageIcon, Users, PenLine, EyeOff,
-} from '@lucide/vue'
+import { Clock, RefreshCw, AlertTriangle,
+  FilePlus, Pencil, FolderInput, Trash2, RotateCcw, Save, CheckCircle2, Image as ImageIcon, Users, PenLine, EyeOff,} from '@lucide/vue'
 import { useCompositions } from '~/composables/useCompositions'
 import type { CompositionEvent, CompositionEventType, CompositionScope } from '~/types'
 
@@ -111,7 +110,7 @@ const isEmpty = computed(() => loaded.value && events.value.length === 0)
       <div class="flex-1 overflow-y-auto px-4 pb-4">
         <!-- 加载态 -->
         <div v-if="loading" class="flex justify-center py-16">
-          <Loader2 class="h-5 w-5 animate-spin text-muted-foreground" />
+          <Spinner class="h-5 w-5 text-muted-foreground" />
         </div>
 
         <!-- 错误态 -->
@@ -119,7 +118,7 @@ const isEmpty = computed(() => loaded.value && events.value.length === 0)
           v-else-if="error"
           class="flex flex-col items-center gap-3 py-12 text-center text-sm text-muted-foreground"
         >
-          <AlertTriangle class="h-5 w-5 text-amber-500" />
+          <AlertTriangle class="h-5 w-5 text-warning" />
           <span>{{ t('compositionVersions.timeline.loadFailed') }}</span>
           <Button size="sm" variant="outline" @click="load">
             <RefreshCw class="mr-2 h-4 w-4" /> {{ t('common.retry') }}
@@ -148,7 +147,7 @@ const isEmpty = computed(() => loaded.value && events.value.length === 0)
 
           <div v-if="hasMore" class="flex justify-center pt-2">
             <Button size="sm" variant="outline" :disabled="loadingMore" @click="loadMore">
-              <Loader2 v-if="loadingMore" class="mr-2 h-4 w-4 animate-spin" />
+              <Spinner v-if="loadingMore" class="mr-2 h-4 w-4" />
               {{ t('common.loadMore') }}
             </Button>
           </div>

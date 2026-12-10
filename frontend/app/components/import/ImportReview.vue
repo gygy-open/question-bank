@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorCodeMessage, getApiErrorDetail } from '@/lib/apiErrors'
 import { ref, computed, watch, onMounted } from 'vue'
-import { Loader2, FileText, AlertCircle, Save, ChevronDown, Trash2 } from '@lucide/vue'
+import { FileText, AlertCircle, Save, ChevronDown, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -464,8 +465,8 @@ const duplicateCompositionLink = computed(() => {
     <div v-if="importList.length === 0" class="text-center py-8 text-muted-foreground">
       {{ t('imports.review.empty') }}
     </div>
-    <Alert v-if="duplicateSummary.flagged" class="border-amber-500/50 bg-amber-500/5">
-      <AlertCircle class="h-4 w-4 text-amber-600" />
+    <Alert v-if="duplicateSummary.flagged" class="border-warning/30 bg-warning-soft">
+      <AlertCircle class="h-4 w-4 text-warning" />
       <AlertDescription>
         {{ t('questionDedup.import.summary', { total: importList.length, existing: duplicateSummary.existing, similar: duplicateSummary.similar, batch: duplicateSummary.batch }) }}
       </AlertDescription>
@@ -516,7 +517,7 @@ const duplicateCompositionLink = computed(() => {
       <div v-if="saveAsComposition" class="border-b bg-muted/20 px-4 py-3">
         <div class="mb-3 flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <FileText class="h-4 w-4 text-primary" />
+            <FileText class="h-4 w-4 text-tint" />
             <span class="text-sm font-medium">{{ t('importSmart.composition.settings') }}</span>
             <span class="hidden text-xs text-muted-foreground sm:inline">{{ t('importSmart.composition.hint') }}</span>
           </div>
@@ -601,7 +602,7 @@ const duplicateCompositionLink = computed(() => {
               :title="t('importSmart.review.onlyWarnings')"
               @click="onlyWarnings = !onlyWarnings"
             >
-              <Badge variant="outline" :class="onlyWarnings ? 'border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'text-amber-600 dark:text-amber-400'">
+              <Badge variant="outline" :class="onlyWarnings ? 'border-warning/30 bg-warning-soft text-warning-soft-foreground' : 'text-warning'">
                 <AlertCircle class="mr-1 h-3.5 w-3.5" />{{ t('importSmart.review.warningCount', { count: warningCount }) }}
               </Badge>
             </button>
@@ -615,7 +616,7 @@ const duplicateCompositionLink = computed(() => {
               <Trash2 class="mr-2 h-4 w-4" />{{ t('imports.detail.discard') }}
             </Button>
             <Button class="min-w-[148px]" :disabled="isImporting || selectedCount === 0 || structureErrors.length > 0" @click="handleImport()">
-              <Loader2 v-if="isImporting" class="mr-2 h-4 w-4 animate-spin" />
+              <Spinner v-if="isImporting" class="mr-2 h-4 w-4" />
               <Save v-else class="mr-2 h-4 w-4" />
               {{ t('importSmart.review.confirmImport', { count: selectedCount }) }}
             </Button>
@@ -636,7 +637,7 @@ const duplicateCompositionLink = computed(() => {
       <DialogFooter>
         <Button variant="outline" @click="partialFailureDetail = null">{{ t('importSmart.partial.back') }}</Button>
         <Button :disabled="isImporting" @click="confirmPartialImport">
-          <Loader2 v-if="isImporting" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="isImporting" class="mr-2 h-4 w-4" />
           {{ t('importSmart.partial.confirm') }}
         </Button>
       </DialogFooter>

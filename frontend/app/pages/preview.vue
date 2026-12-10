@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { renderAsync } from 'docx-preview'
 import MarkdownPreview from '@/components/MarkdownPreview.vue'
-import { Loader2, FileWarning } from '@lucide/vue'
+import { FileWarning } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 
 definePageMeta({
@@ -86,7 +87,7 @@ watch(() => route.query.task, () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-50 flex flex-col">
+  <div class="min-h-screen bg-muted flex flex-col">
     <!-- Header -->
     <header class="bg-white border-b px-6 py-3 flex items-center justify-between sticky top-0 z-10 shadow-sm">
       <div class="flex items-center gap-2">
@@ -107,7 +108,7 @@ watch(() => route.query.task, () => {
         
         <!-- Loading -->
         <div v-if="loading" class="flex flex-col items-center justify-center h-64 text-muted-foreground">
-          <Loader2 class="h-8 w-8 animate-spin mb-2" />
+          <Spinner class="h-8 w-8 mb-2" />
           <p>{{ t('preview.loading') }}</p>
         </div>
 

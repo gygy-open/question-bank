@@ -38,15 +38,15 @@ const twinLabel = (b: IntraBatchDuplicate) => {
 </script>
 
 <template>
-  <Collapsible v-if="level" v-model:open="expanded" class="rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm">
+  <Collapsible v-if="level" v-model:open="expanded" class="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm">
     <div class="flex flex-wrap items-center gap-2">
-      <CopyCheck class="size-4 text-amber-600" />
+      <CopyCheck class="size-4 text-warning" />
       <Badge :variant="level === 'duplicate' ? 'destructive' : 'secondary'">
         {{ level === 'duplicate' ? t('questionDedup.level.duplicate') : t('questionDedup.import.similarShort') }}
       </Badge>
       <span v-if="existing.length">{{ t('questionDedup.import.existing', { count: existing.length }) }}</span>
       <span v-for="b in twins" :key="b.ref" class="text-muted-foreground">{{ twinLabel(b) }}</span>
-      <CollapsibleTrigger v-if="existing.length" class="ml-auto inline-flex items-center gap-1 text-primary hover:underline">
+      <CollapsibleTrigger v-if="existing.length" class="ml-auto inline-flex items-center gap-1 text-tint hover:underline">
         {{ expanded ? t('questionDedup.hint.collapse') : t('questionDedup.hint.expand') }}
         <ChevronDown class="size-3 transition-transform" :class="expanded && 'rotate-180'" />
       </CollapsibleTrigger>

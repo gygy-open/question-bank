@@ -448,7 +448,7 @@ const deleteCategory = async (id: number) => {
                                         :variant="item.value === page ? 'outline' : 'ghost'"
                                         :class="[
                                             'w-8 h-8 p-0 text-sm',
-                                            item.value === page ? 'border-primary text-primary font-medium' : 'text-muted-foreground'
+                                            item.value === page ? 'border-tint text-tint font-medium' : 'text-muted-foreground'
                                         ]"
                                     >
                                         {{ item.value }}

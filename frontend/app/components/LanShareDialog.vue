@@ -38,7 +38,7 @@ const { copy, copied, isSupported } = useClipboard({ source: () => info.value?.l
 <template>
   <SidebarMenuItem v-if="info?.lan_share && info.lan_url">
     <SidebarMenuButton :tooltip="t('lanShare.tooltip')" @click="open = true">
-      <Wifi class="text-primary" />
+      <Wifi class="text-tint" />
       <span>{{ t('lanShare.menu') }}</span>
     </SidebarMenuButton>
 
@@ -59,7 +59,7 @@ const { copy, copied, isSupported } = useClipboard({ source: () => info.value?.l
             </code>
             <Button v-if="isSupported" size="icon" variant="outline" :title="copied ? t('common.copied') : t('lanShare.copy')"
               @click="copy()">
-              <Check v-if="copied" class="size-4 text-green-600" />
+              <Check v-if="copied" class="size-4 text-success" />
               <Copy v-else class="size-4" />
             </Button>
           </div>

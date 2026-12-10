@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ArrowLeft, CheckCircle2, KeyRound, Loader2, Settings2, XCircle } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
+import { ArrowLeft, CheckCircle2, KeyRound, Settings2, XCircle } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { AIConfigScope, AIModelInput, AIProvider, InterfaceType } from '~/types/ai-config'
 import { PROVIDER_PRESETS, INTERFACE_LABEL_KEYS, type ProviderPreset } from '~/lib/ai-config'
@@ -204,7 +205,7 @@ const stepIndex = computed(() => ({ preset: 1, credentials: 2, models: 3 }[step.
 
       <!-- Step 3: models -->
       <div v-else class="space-y-3">
-        <div v-if="testResult?.ok" class="flex items-center gap-2 text-sm text-green-600">
+        <div v-if="testResult?.ok" class="flex items-center gap-2 text-sm text-success">
           <CheckCircle2 class="h-4 w-4" />{{ testResult.message }}
         </div>
         <ModelPicker v-model="selectedModels" :candidates="candidates" />
@@ -220,11 +221,11 @@ const stepIndex = computed(() => ({ preset: 1, credentials: 2, models: 3 }[step.
         </Button>
         <span v-else />
         <Button v-if="step === 'credentials'" :disabled="!canTest || testing" @click="testAndDiscover">
-          <Loader2 v-if="testing" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="testing" class="mr-2 h-4 w-4" />
           {{ t('aiProviders.wizard.testAndDiscover') }}
         </Button>
         <Button v-else-if="step === 'models'" :disabled="saving || !selectedModels.length" @click="finish">
-          <Loader2 v-if="saving" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="saving" class="mr-2 h-4 w-4" />
           {{ t('aiProviders.wizard.finish') }}
         </Button>
       </DialogFooter>

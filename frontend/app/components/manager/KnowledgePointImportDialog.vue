@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, computed, watch } from 'vue'
 import {
-  Upload, Download, FileSpreadsheet, FileCheck, X, Info, AlertTriangle,
-  Loader2, CheckCircle2, XCircle, Circle, ArrowRight, ArrowLeft, Copy, Lightbulb, BookOpen,
-} from '@lucide/vue'
+  Upload, Download, FileSpreadsheet, FileCheck, X, Info, AlertTriangle, CheckCircle2, XCircle, Circle, ArrowRight, ArrowLeft, Copy, Lightbulb, BookOpen,} from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -202,7 +201,7 @@ const modeName = computed(() => importMode.value === 'incremental' ? t('kpImport
             <Card class="mt-2 bg-muted/30">
               <CardContent class="pt-4">
                 <div class="flex items-start gap-3">
-                  <FileSpreadsheet class="w-9 h-9 text-green-600 shrink-0" />
+                  <FileSpreadsheet class="w-9 h-9 text-success shrink-0" />
                   <div class="flex-1 text-sm">
                     <p class="font-medium">knowledge_points_template.xlsx</p>
                     <p class="text-muted-foreground mt-1">{{ t('kpImport.templateColumns', { subject: t('kpImport.columns.subject'), level1: t('kpImport.columns.level1'), level2: t('kpImport.columns.level2'), level8: t('kpImport.columns.level8') }) }}</p>
@@ -235,7 +234,7 @@ const modeName = computed(() => importMode.value === 'incremental' ? t('kpImport
             </div>
 
             <div v-if="selectedFile" class="mt-3 flex items-center gap-2 p-3 bg-muted rounded-md">
-              <FileCheck class="w-4 h-4 text-green-600 shrink-0" />
+              <FileCheck class="w-4 h-4 text-success shrink-0" />
               <div class="flex-1 min-w-0">
                 <p class="text-sm font-medium truncate">{{ selectedFile.name }}</p>
                 <p class="text-xs text-muted-foreground">{{ formatFileSize(selectedFile.size) }}</p>
@@ -261,7 +260,7 @@ const modeName = computed(() => importMode.value === 'incremental' ? t('kpImport
         </DialogHeader>
 
         <div class="flex items-center gap-2 text-sm p-2 bg-muted rounded-md">
-          <FileCheck class="w-4 h-4 text-green-600" />
+          <FileCheck class="w-4 h-4 text-success" />
           <span class="truncate">{{ t('kpImport.fileName', { name: selectedFile?.name ?? '' }) }}</span>
         </div>
 
@@ -304,8 +303,8 @@ const modeName = computed(() => importMode.value === 'incremental' ? t('kpImport
               </p>
               <div class="text-xs text-muted-foreground space-y-1 pl-5">
                 <p><i18n-t scope="global" keypath="kpImport.rebuild.deleteAll" tag="span"><template #em><strong>{{ t('kpImport.rebuild.deleteAllEm') }}</strong></template></i18n-t></p>
-                <p class="text-orange-600">{{ t('kpImport.rebuild.loseLinks') }}</p>
-                <p class="text-orange-600">{{ t('kpImport.rebuild.irreversible') }}</p>
+                <p class="text-warning">{{ t('kpImport.rebuild.loseLinks') }}</p>
+                <p class="text-warning">{{ t('kpImport.rebuild.irreversible') }}</p>
                 <p class="text-foreground/70">{{ t('kpImport.rebuild.useCase') }}</p>
               </div>
             </CardContent>
@@ -329,7 +328,7 @@ const modeName = computed(() => importMode.value === 'incremental' ? t('kpImport
           <DialogTitle>{{ t('kpImport.importingTitle') }}</DialogTitle>
         </DialogHeader>
         <div class="py-10 text-center space-y-4">
-          <Loader2 class="w-12 h-12 animate-spin text-primary mx-auto" />
+          <Spinner class="w-12 h-12 text-tint mx-auto" />
           <p class="text-sm text-muted-foreground">{{ t('kpImport.importingHint') }}</p>
         </div>
       </template>
@@ -338,9 +337,9 @@ const modeName = computed(() => importMode.value === 'incremental' ? t('kpImport
       <template v-else-if="step === 'result' && result">
         <DialogHeader>
           <DialogTitle class="flex items-center gap-2">
-            <CheckCircle2 v-if="result.status === 'success'" class="w-5 h-5 text-green-600" />
-            <AlertTriangle v-else-if="result.status === 'partial'" class="w-5 h-5 text-orange-600" />
-            <XCircle v-else class="w-5 h-5 text-red-600" />
+            <CheckCircle2 v-if="result.status === 'success'" class="w-5 h-5 text-success" />
+            <AlertTriangle v-else-if="result.status === 'partial'" class="w-5 h-5 text-warning" />
+            <XCircle v-else class="w-5 h-5 text-destructive" />
             <span v-if="result.status === 'success'">{{ t('kpImport.status.success') }}</span>
             <span v-else-if="result.status === 'partial'">{{ t('kpImport.status.partial') }}</span>
             <span v-else>{{ t('importDialog.importFailed') }}</span>
@@ -350,15 +349,15 @@ const modeName = computed(() => importMode.value === 'incremental' ? t('kpImport
         <Card v-if="result.status !== 'failed'" class="bg-muted/30">
           <CardContent class="pt-4 text-sm space-y-2">
             <div class="flex items-center gap-2">
-              <CheckCircle2 class="w-4 h-4 text-green-600" />
+              <CheckCircle2 class="w-4 h-4 text-success" />
               <i18n-t scope="global" keypath="kpImport.result.created" tag="span"><template #count><strong>{{ result.created }}</strong></template></i18n-t>
             </div>
             <div v-if="result.skipped > 0" class="flex items-center gap-2">
-              <Circle class="w-4 h-4 text-yellow-600" />
+              <Circle class="w-4 h-4 text-warning" />
               <i18n-t scope="global" keypath="kpImport.result.skipped" tag="span"><template #count><strong>{{ result.skipped }}</strong></template></i18n-t>
             </div>
             <div v-if="result.failed > 0" class="flex items-center gap-2">
-              <XCircle class="w-4 h-4 text-red-600" />
+              <XCircle class="w-4 h-4 text-destructive" />
               <i18n-t scope="global" keypath="kpImport.result.failed" tag="span"><template #count><strong>{{ result.failed }}</strong></template></i18n-t>
             </div>
             <p class="text-xs text-muted-foreground pt-1">

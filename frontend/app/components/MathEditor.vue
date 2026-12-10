@@ -77,7 +77,7 @@ watch(() => props.modelValue, (newVal) => {
 
     <math-field 
       ref="mathfieldRef" 
-      class="w-full p-2 rounded-md text-lg shadow-sm min-h-[60px] !border bg-background"
+      class="w-full p-2 rounded-md text-lg min-h-[60px] !border bg-background"
     >
       {{ modelValue }}
     </math-field>

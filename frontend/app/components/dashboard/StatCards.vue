@@ -25,17 +25,17 @@ const primary = computed<StatCard[]>(() => {
     {
       key: 'total', label: t('dashboard.overview.totalQuestions'), value: o.total_questions,
       hint: t('dashboard.overview.newThisWeek', { count: formatNumber(o.new_questions_7d) }),
-      icon: BookOpen, to: '/questions', tone: 'text-primary bg-primary/10',
+      icon: BookOpen, to: '/questions', tone: 'text-tint-soft-foreground bg-tint-soft',
     },
     {
       key: 'published', label: t('questions.statuses.published'), value: o.published,
       hint: t('dashboard.overview.publishedRatio', { percent: ratio }),
-      icon: CircleCheck, tone: 'text-emerald-600 bg-emerald-500/10 dark:text-emerald-400',
+      icon: CircleCheck, tone: 'text-success bg-success-soft',
     },
     {
       key: 'pending', label: t('questions.statuses.pending'), value: o.pending,
       hint: t('dashboard.overview.pendingHint'),
-      icon: Clock, tone: 'text-amber-600 bg-amber-500/10 dark:text-amber-400',
+      icon: Clock, tone: 'text-warning bg-warning-soft',
     },
   ]
 })
@@ -59,7 +59,7 @@ const secondary = computed<StatCard[]>(() => {
         v-for="card in primary"
         :key="card.key"
         :to="card.to"
-        class="bg-card text-card-foreground flex flex-col gap-3 rounded-xl border p-5 shadow-sm transition-colors"
+        class="bg-card text-card-foreground flex flex-col gap-3 rounded-xl border p-5 transition-colors"
         :class="card.to ? 'hover:border-primary/40' : ''"
       >
         <div class="flex items-center justify-between">

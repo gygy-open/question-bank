@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import PageHeader from '~/components/PageHeader.vue'
 import type { KnowledgePoint, Subject, VectorStatus, ReindexResult } from '~/types'
 import { useAPI } from '~/composables/useAPI'
-import { Loader2, Plus, Save, X, Folder, Upload, Download, RefreshCw, Database } from '@lucide/vue'
+import { Plus, Save, X, Folder, Upload, Download, RefreshCw, Database } from '@lucide/vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -335,7 +336,7 @@ onMounted(fetchVectorStatus)
 
           <!-- Loading State -->
           <div v-if="status === 'pending'" class="flex justify-center py-10">
-            <Loader2 class="w-8 h-8 animate-spin text-muted-foreground" />
+            <Spinner class="w-8 h-8 text-muted-foreground" />
           </div>
 
           <!-- Tree View -->

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, reactive, watch, onMounted } from 'vue'
 import { toast } from 'vue-sonner'
 import { Save, MessageSquareText, FileText, BrainCircuit, Wrench, RotateCcw, ClipboardCopy } from '@lucide/vue'
@@ -151,7 +152,7 @@ onMounted(async () => {
     </div>
 
     <div v-if="loading" class="flex justify-center py-8">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      <Spinner class="size-8 text-muted-foreground" />
     </div>
 
     <div v-else-if="subjects.length" class="max-w-4xl">
@@ -164,7 +165,7 @@ onMounted(async () => {
         >
           <AccordionTrigger class="hover:no-underline py-4">
             <div class="flex items-center gap-4 text-left">
-              <div class="p-2.5 bg-primary/10 rounded-lg text-primary shrink-0">
+              <div class="p-2.5 bg-tint-soft rounded-lg text-tint-soft-foreground shrink-0">
                 <component :is="iconMap[p.key] || Wrench" class="w-5 h-5" />
               </div>
               <div>

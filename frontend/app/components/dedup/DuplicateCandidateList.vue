@@ -31,7 +31,7 @@ const statusLabel = (status: string) => {
         <NuxtLink
           :to="{ path: '/questions', query: { id: c.question_id } }"
           target="_blank"
-          class="ml-auto inline-flex items-center gap-1 text-primary hover:underline"
+          class="ml-auto inline-flex items-center gap-1 text-tint hover:underline"
         >
           {{ t('questionDedup.view') }}<ExternalLink class="size-3" />
         </NuxtLink>
@@ -42,7 +42,7 @@ const statusLabel = (status: string) => {
         <p v-for="(d, i) in c.diff" :key="i" class="break-all font-mono text-xs">
           <span class="text-muted-foreground">…{{ d.before }}</span>
           <del v-if="d.existing" class="bg-destructive/15 text-destructive">{{ d.existing }}</del>
-          <ins v-if="d.incoming" class="bg-green-500/15 text-green-700 no-underline dark:text-green-400">{{ d.incoming }}</ins>
+          <ins v-if="d.incoming" class="bg-success-soft text-success-soft-foreground no-underline">{{ d.incoming }}</ins>
           <span class="text-muted-foreground">{{ d.after }}…</span>
         </p>
       </div>

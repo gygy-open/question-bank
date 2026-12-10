@@ -65,8 +65,8 @@ const nameParts = computed(() => {
         <Check class="h-3 w-3" />
       </div>
 
-      <FolderOpen v-if="isExpanded && hasChildren" class="w-4 h-4 mr-2 text-primary shrink-0" />
-      <Folder v-else class="w-4 h-4 mr-2 text-primary shrink-0" />
+      <FolderOpen v-if="isExpanded && hasChildren" class="w-4 h-4 mr-2 text-tint shrink-0" />
+      <Folder v-else class="w-4 h-4 mr-2 text-tint shrink-0" />
 
       <span v-if="nameParts" class="truncate">{{ nameParts.before }}<mark class="bg-primary/20 text-inherit rounded-sm">{{ nameParts.match }}</mark>{{ nameParts.after }}</span>
       <span v-else class="truncate">{{ node.name }}</span>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Loader2, Plus, Server } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
+import { Plus, Server } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { ActiveAIConfig, AIProvider } from '~/types/ai-config'
 import type { ReindexResult } from '~/types'
@@ -130,7 +131,7 @@ onMounted(fetchData)
 
 <template>
   <div v-if="loading" class="flex justify-center py-12">
-    <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+    <Spinner class="h-6 w-6 text-muted-foreground" />
   </div>
 
   <div v-else class="space-y-10">

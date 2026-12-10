@@ -41,7 +41,7 @@ function shouldShow({ editor, from, to }: { editor: CoreEditor; from: number; to
         :options="{ placement: 'top', offset: 8 }"
     >
         <div
-            class="flex items-center gap-0.5 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+            class="flex items-center gap-0.5 rounded-xl border border-border/60 bg-popover/85 backdrop-blur-xl p-1 text-popover-foreground shadow-float"
         >
             <template v-if="editor.isActive('image')">
                 <Button

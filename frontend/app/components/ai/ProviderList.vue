@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Image as ImageIcon, KeyRound, Link2, Loader2, MoreHorizontal, Pencil, Plus, Search, Trash2, User } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
+import { Image as ImageIcon, KeyRound, Link2, MoreHorizontal, Pencil, Plus, Search, Trash2, User } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { AIConfigScope, AIModel, AIModelInput, AIProvider, InterfaceType } from '~/types/ai-config'
 import { INTERFACE_LABEL_KEYS } from '~/lib/ai-config'
@@ -299,10 +300,10 @@ const saveModel = async () => {
         <ul class="divide-y">
           <li v-for="m in p.models" :key="m.id" class="flex items-center gap-2 px-2 py-1.5 text-sm">
             <span class="min-w-0 flex-1 truncate font-mono text-xs" :title="m.name">{{ m.name }}</span>
-            <Badge v-if="m.is_vision_capable" variant="outline" class="h-5 gap-1 border-blue-200 bg-blue-50 px-1.5 text-[11px] font-normal text-blue-700">
+            <Badge v-if="m.is_vision_capable" variant="outline" class="h-5 gap-1 px-1.5 text-[11px] font-normal text-muted-foreground">
               <ImageIcon class="h-3 w-3" />{{ t('aiModels.capabilities.vision') }}
             </Badge>
-            <Badge v-if="m.is_embedding_model" variant="outline" class="h-5 gap-1 border-purple-200 bg-purple-50 px-1.5 text-[11px] font-normal text-purple-700">
+            <Badge v-if="m.is_embedding_model" variant="outline" class="h-5 gap-1 px-1.5 text-[11px] font-normal text-muted-foreground">
               <Search class="h-3 w-3" />{{ t('aiModels.capabilities.embedding') }}
             </Badge>
             <Badge v-for="u in usage.get(m.id) ?? []" :key="u" class="h-5 px-1.5 text-[11px] font-normal">
@@ -367,9 +368,9 @@ const saveModel = async () => {
         </div>
         <div class="flex items-center gap-3 text-sm">
           <Button type="button" variant="outline" size="sm" :disabled="editTesting" @click="testEdit">
-            <Loader2 v-if="editTesting" class="mr-2 h-4 w-4 animate-spin" />{{ t('aiProviders.testConnection') }}
+            <Spinner v-if="editTesting" class="mr-2 h-4 w-4" />{{ t('aiProviders.testConnection') }}
           </Button>
-          <span v-if="editTest" :class="editTest.ok ? 'text-green-600' : 'text-destructive'">{{ editTest.message }}</span>
+          <span v-if="editTest" :class="editTest.ok ? 'text-success' : 'text-destructive'">{{ editTest.message }}</span>
         </div>
         <DialogFooter>
           <Button type="submit" :disabled="editSaving || !editForm.name.trim()">{{ t('common.save') }}</Button>
@@ -386,10 +387,10 @@ const saveModel = async () => {
         <DialogDescription>{{ t('aiProviders.addModelsDialog.description') }}</DialogDescription>
       </DialogHeader>
       <div v-if="addLoading" class="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-        <Loader2 class="h-4 w-4 animate-spin" />{{ t('aiProviders.addModelsDialog.loading') }}
+        <Spinner class="h-4 w-4" />{{ t('aiProviders.addModelsDialog.loading') }}
       </div>
       <template v-else>
-        <p v-if="addMessage" class="text-sm text-amber-600">{{ addMessage }}</p>
+        <p v-if="addMessage" class="text-sm text-warning">{{ addMessage }}</p>
         <ModelPicker
           v-model="addSelected"
           :candidates="addCandidates"
@@ -398,7 +399,7 @@ const saveModel = async () => {
       </template>
       <DialogFooter>
         <Button :disabled="addSaving || !addSelected.length" @click="saveAddModels">
-          <Loader2 v-if="addSaving" class="mr-2 h-4 w-4 animate-spin" />{{ addSelected.length ? t('aiProviders.addModelsCount', { count: addSelected.length }) : t('aiProviders.addModels') }}
+          <Spinner v-if="addSaving" class="mr-2 h-4 w-4" />{{ addSelected.length ? t('aiProviders.addModelsCount', { count: addSelected.length }) : t('aiProviders.addModels') }}
         </Button>
       </DialogFooter>
     </DialogContent>

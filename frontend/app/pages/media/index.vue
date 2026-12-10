@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { computed, onActivated, ref, watch } from 'vue'
-import { AlertCircle, ChevronLeft, ChevronRight, Download, ImageOff, LayoutGrid, List, Loader2, Music, RotateCw, Tag, Trash2, Upload, X } from '@lucide/vue'
+import { AlertCircle, ChevronLeft, ChevronRight, Download, ImageOff, LayoutGrid, List, Music, RotateCw, Tag, Trash2, Upload, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import PageHeader from '@/components/PageHeader.vue'
 import ClearableInput from '@/components/ClearableInput.vue'
@@ -227,7 +228,7 @@ function usageLabel(count: number) {
     <PageHeader :title="t('nav.media')">
         <template #actions>
             <Button v-if="canEdit && currentSubjectId" size="sm" :disabled="uploading" @click="fileInputRef?.click()">
-                <Loader2 v-if="uploading" class="mr-2 size-4 animate-spin" /><Upload v-else class="mr-2 size-4" />{{ t('media.upload') }}
+                <Spinner v-if="uploading" class="mr-2 size-4" /><Upload v-else class="mr-2 size-4" />{{ t('media.upload') }}
             </Button>
         </template>
     </PageHeader>
@@ -271,7 +272,7 @@ function usageLabel(count: number) {
         </div>
 
         <div v-if="!currentSubjectId" class="py-16 text-center text-sm text-muted-foreground">{{ t('media.selectSubjectFirst') }}</div>
-        <div v-else-if="loading && items.length === 0" class="flex justify-center py-16"><Loader2 class="size-7 animate-spin text-muted-foreground" /></div>
+        <div v-else-if="loading && items.length === 0" class="flex justify-center py-16"><Spinner class="size-7 text-muted-foreground" /></div>
         <div v-else-if="failed" class="flex flex-col items-center gap-3 py-16 text-sm text-muted-foreground">
             <AlertCircle class="size-6" /><span>{{ t('media.loadFailed') }}</span>
             <Button variant="outline" size="sm" @click="load"><RotateCw class="mr-2 size-4" />{{ t('common.retry') }}</Button>
@@ -306,7 +307,7 @@ function usageLabel(count: number) {
                     <span class="truncate text-sm">{{ mediaName(item) }}</span>
                     <span class="flex flex-wrap gap-x-2 text-xs">
                         <span :class="item.usage_count ? 'text-muted-foreground' : 'text-muted-foreground/60'">{{ usageLabel(item.usage_count) }}</span>
-                        <span v-if="!item.displayable" class="text-amber-600">{{ t('media.noPreview') }}</span>
+                        <span v-if="!item.displayable" class="text-warning">{{ t('media.noPreview') }}</span>
                         <span v-else-if="item.kind === 'image' && !item.alt" class="text-muted-foreground/60">{{ t('media.missingAlt') }}</span>
                     </span>
                 </button>

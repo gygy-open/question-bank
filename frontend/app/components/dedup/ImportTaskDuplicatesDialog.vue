@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Loader2, Trash2 } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
+import { Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -90,7 +91,7 @@ const removeSelected = async () => {
       </DialogHeader>
       <div class="max-h-[60vh] space-y-4 overflow-y-auto">
         <div v-if="loading" class="flex justify-center py-8">
-          <Loader2 class="size-5 animate-spin text-muted-foreground" />
+          <Spinner class="size-5 text-muted-foreground" />
         </div>
         <p v-else-if="!entries.length" class="py-8 text-center text-sm text-muted-foreground">
           {{ t('questionDedup.task.empty') }}
@@ -102,7 +103,7 @@ const removeSelected = async () => {
               @update:model-value="(checked) => toggle(entry.id, checked)"
             />
             {{ t('questionDedup.task.newQuestion') }}
-            <NuxtLink :to="{ path: '/questions', query: { id: entry.id } }" target="_blank" class="text-primary hover:underline">
+            <NuxtLink :to="{ path: '/questions', query: { id: entry.id } }" target="_blank" class="text-tint hover:underline">
               #{{ entry.id }}
             </NuxtLink>
           </label>
@@ -112,7 +113,7 @@ const removeSelected = async () => {
       <DialogFooter>
         <Button variant="outline" @click="open = false">{{ t('common.close') }}</Button>
         <Button variant="destructive" :disabled="!selected.length || deleting" @click="removeSelected">
-          <Loader2 v-if="deleting" class="mr-2 size-4 animate-spin" />
+          <Spinner v-if="deleting" class="mr-2 size-4" />
           <Trash2 v-else class="mr-2 size-4" />
           {{ t('questionDedup.task.deleteSelected', { count: selected.length }) }}
         </Button>

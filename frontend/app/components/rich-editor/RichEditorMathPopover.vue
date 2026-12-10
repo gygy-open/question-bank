@@ -97,7 +97,7 @@ watch(
         <div
             v-if="open"
             data-rich-overlay
-            class="rich-math-popover w-80 rounded-md border border-border bg-popover p-2 shadow-md"
+            class="rich-math-popover w-80 rounded-xl border border-border/60 bg-popover/85 backdrop-blur-xl p-2 shadow-float"
             :style="posStyle"
         >
             <math-field ref="mathfieldRef" class="block w-full" />

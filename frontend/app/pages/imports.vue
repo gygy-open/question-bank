@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from 'vue'
 import {
   AlertTriangle,
@@ -6,13 +7,11 @@ import {
   FileCode,
   FileText,
   Image as ImageIcon,
-  Loader2,
   MoreHorizontal,
   Plus,
   RotateCcw,
   Trash2,
-  Upload,
-} from '@lucide/vue'
+  Upload,} from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import PageHeader from '@/components/PageHeader.vue'
 import NewImportDialog from '@/components/import/NewImportDialog.vue'
@@ -29,7 +28,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { formatRelativeTime } from '@/lib/utils'
 import { getApiErrorDetail } from '@/lib/apiErrors'
-import { canDeleteTask, groupTasks, statusLine, type ImportGroup } from '@/lib/importTasks'
+import { canDeleteTask, groupTasks, statusGlyph, statusLine, type ImportGroup } from '@/lib/importTasks'
+import StatusGlyph from '@/components/StatusGlyph.vue'
 import type { ImportPauseReason, ImportTaskItem } from '@/composables/useImportQueue'
 
 definePageMeta({ layout: 'default' })
@@ -214,9 +214,9 @@ const fileIcon = (task: ImportTaskItem) => {
 }
 
 const lineClass: Record<ImportGroup, string> = {
-  review: 'text-primary',
+  review: 'text-tint',
   active: 'text-muted-foreground',
-  paused: 'text-amber-600 dark:text-amber-400',
+  paused: 'text-warning',
   failed: 'text-destructive',
   history: 'text-muted-foreground',
 }
@@ -263,9 +263,9 @@ const lineClass: Record<ImportGroup, string> = {
       class="border-r md:sticky md:top-0 md:h-[calc(100svh-4rem)] md:overflow-y-auto"
       :class="selectedId ? 'hidden md:block' : ''"
     >
-      <div v-if="pausedReason" class="m-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+      <div v-if="pausedReason" class="m-3 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm">
         <div class="flex gap-2">
-          <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
           <p>{{ t(`imports.paused.${pausedReason}`, { count: pausedCount }) }}</p>
         </div>
         <div class="mt-2 flex flex-wrap justify-end gap-2">
@@ -273,7 +273,7 @@ const lineClass: Record<ImportGroup, string> = {
             <NuxtLink to="/settings">{{ t('imports.paused.openSettings') }}</NuxtLink>
           </Button>
           <Button size="sm" variant="outline" :disabled="resuming" @click="resumeAll">
-            <Loader2 v-if="resuming" class="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            <Spinner v-if="resuming" class="mr-1.5 h-3.5 w-3.5" />
             {{ pausedReason === 'unavailable' ? t('imports.paused.retryNow') : t('imports.paused.resumeAll') }}
           </Button>
         </div>
@@ -302,7 +302,8 @@ const lineClass: Record<ImportGroup, string> = {
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-medium" :title="task.original_filename">{{ task.original_filename }}</span>
                 <span class="flex items-center gap-1 text-xs" :class="lineClass[section.group]">
-                  <Loader2 v-if="task.status === 'processing'" class="h-3 w-3 shrink-0 animate-spin" />
+                  <Spinner v-if="task.status === 'processing'" class="h-3 w-3 shrink-0" />
+                  <StatusGlyph v-else-if="statusGlyph(task)" :kind="statusGlyph(task)!" :size="12" />
                   <span class="truncate">{{ t(statusLine(task).key, statusLine(task).params ?? {}) }}</span>
                 </span>
                 <span class="block truncate text-xs text-muted-foreground">
@@ -320,7 +321,7 @@ const lineClass: Record<ImportGroup, string> = {
               :aria-label="t('imports.detail.delete')"
               @click="deleteTask(task)"
             >
-              <Loader2 v-if="deletingId === task.id" class="h-3.5 w-3.5 animate-spin" />
+              <Spinner v-if="deletingId === task.id" class="h-3.5 w-3.5" />
               <Trash2 v-else class="h-3.5 w-3.5" />
             </Button>
           </li>
@@ -340,7 +341,7 @@ const lineClass: Record<ImportGroup, string> = {
       v-if="dragDepth > 0"
       class="pointer-events-none absolute inset-0 z-30 m-3 flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-primary bg-background/90"
     >
-      <Upload class="h-8 w-8 text-primary" />
+      <Upload class="h-8 w-8 text-tint" />
       <p class="text-base font-medium">{{ t('imports.dropHint') }}</p>
     </div>
   </div>

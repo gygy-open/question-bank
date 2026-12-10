@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, watch } from 'vue'
 import {
-  Upload, Download, FileSpreadsheet, FileCheck, X, Loader2,
-  CheckCircle2, XCircle, Copy, BookOpen,
-} from '@lucide/vue'
+  Upload, Download, FileSpreadsheet, FileCheck, X,
+  CheckCircle2, XCircle, Copy, BookOpen,} from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -154,7 +154,7 @@ const backToUpload = () => { step.value = 'upload' }
             <Card class="mt-2 bg-muted/30">
               <CardContent class="pt-4">
                 <div class="flex items-start gap-3">
-                  <FileSpreadsheet class="w-9 h-9 text-green-600 shrink-0" />
+                  <FileSpreadsheet class="w-9 h-9 text-success shrink-0" />
                   <div class="flex-1 text-sm">
                     <p class="font-medium">users_template.xlsx</p>
                     <p class="text-muted-foreground mt-1">{{ t('userImport.templateColumns', { username: t('userImport.columns.username'), fullName: t('userImport.columns.fullName'), password: t('userImport.columns.password'), admin: t('userImport.columns.admin'), yes: t('userImport.columns.yes') }) }}</p>
@@ -187,7 +187,7 @@ const backToUpload = () => { step.value = 'upload' }
             </div>
 
             <div v-if="selectedFile" class="mt-3 flex items-center gap-2 p-3 bg-muted rounded-md">
-              <FileCheck class="w-4 h-4 text-green-600 shrink-0" />
+              <FileCheck class="w-4 h-4 text-success shrink-0" />
               <div class="flex-1 min-w-0">
                 <p class="text-sm font-medium truncate">{{ selectedFile.name }}</p>
                 <p class="text-xs text-muted-foreground">{{ formatFileSize(selectedFile.size) }}</p>
@@ -210,7 +210,7 @@ const backToUpload = () => { step.value = 'upload' }
           <DialogDescription>{{ t('importDialog.processing') }}</DialogDescription>
         </DialogHeader>
         <div class="flex flex-col items-center justify-center py-12 gap-3">
-          <Loader2 class="w-8 h-8 animate-spin text-primary" />
+          <Spinner class="w-8 h-8 text-tint" />
           <p class="text-sm text-muted-foreground">{{ t('userImport.importing') }}</p>
         </div>
       </template>
@@ -226,9 +226,9 @@ const backToUpload = () => { step.value = 'upload' }
 
         <div class="space-y-4">
           <div class="flex items-center gap-3">
-            <CheckCircle2 v-if="result?.status === 'success'" class="w-8 h-8 text-green-600" />
+            <CheckCircle2 v-if="result?.status === 'success'" class="w-8 h-8 text-success" />
             <XCircle v-else-if="result?.status === 'failed'" class="w-8 h-8 text-destructive" />
-            <CheckCircle2 v-else class="w-8 h-8 text-amber-500" />
+            <CheckCircle2 v-else class="w-8 h-8 text-warning" />
             <div class="text-sm">
               <p class="font-medium">
                 {{ result?.status === 'success' ? t('userImport.status.success') : result?.status === 'failed' ? t('importDialog.importFailed') : t('userImport.status.partial') }}

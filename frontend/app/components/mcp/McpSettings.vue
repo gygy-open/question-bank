@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Check, Copy, KeyRound, Loader2, Plus, ShieldAlert, Trash2 } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
+import { Check, Copy, KeyRound, Plus, ShieldAlert, Trash2 } from '@lucide/vue'
 import { useClipboard } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import type { ApiKey, ApiKeyAdmin, McpInfo } from '~/types/api-key'
@@ -136,7 +137,7 @@ const copyUrl = async (url: string) => {
 
 <template>
   <div v-if="loading" class="flex justify-center py-12">
-    <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+    <Spinner class="h-6 w-6 text-muted-foreground" />
   </div>
 
   <div v-else class="space-y-10">
@@ -169,7 +170,7 @@ const copyUrl = async (url: string) => {
           <span class="w-28 shrink-0 text-sm text-muted-foreground">{{ ep.label }}</span>
           <code class="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 font-mono text-sm">{{ ep.url }}</code>
           <Button v-if="isSupported" size="icon" variant="outline" :title="t('common.copy')" @click="copyUrl(ep.url)">
-            <Check v-if="copied && copiedUrl === ep.url" class="size-4 text-green-600" />
+            <Check v-if="copied && copiedUrl === ep.url" class="size-4 text-success" />
             <Copy v-else class="size-4" />
           </Button>
         </div>

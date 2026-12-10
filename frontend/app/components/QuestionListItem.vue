@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import StatusGlyph from '@/components/StatusGlyph.vue'
+import type { StatusKind } from '@/lib/status'
+import DifficultyBars from '@/components/DifficultyBars.vue'
 import { computed, ref } from 'vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Pencil, Trash2, Copy, ChevronDown, Star, ShoppingBasket, CheckCircle, History, Workflow, CornerDownRight, GitFork, FileText, AlertTriangle, MoreVertical, Lock } from '@lucide/vue'
+import { Pencil, Trash2, Copy, ChevronDown, ShoppingBasket, CheckCircle, History, Workflow, CornerDownRight, GitFork, FileText, AlertTriangle, MoreVertical, Lock } from '@lucide/vue'
 import RichContent from './rich-editor/RichContent.vue'
 import AnswerDisplay from './AnswerDisplay.vue'
 import { isEmptyRichDoc, richDocToPlainText } from './rich-editor/richDoc'
@@ -93,18 +96,6 @@ const typeLabel = computed(() => {
   return key ? t(key) : props.item.q_type
 })
 
-// Kept intentionally low-saturation so type colors don't compete with the primary theme color.
-const typeColor = computed(() => {
-  const colors: Record<string, string> = {
-    'single_choice': 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400',
-    'multiple_choice': 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400',
-    'true_false': 'bg-teal-50 text-teal-700 dark:bg-teal-500/10 dark:text-teal-400',
-    'fill_in_the_blank': 'bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-400',
-    'free_response': 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400',
-    'option_matching': 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400'
-  }
-  return colors[props.item.q_type] || 'bg-muted text-muted-foreground'
-})
 
 const warnings = computed<string[]>(() => {
   if (props.mode !== 'import') return []
@@ -156,19 +147,12 @@ const statusLabel = computed(() => {
   return item.status
 })
 
-const statusBadgeProps = computed(() => {
-  const item = props.item as DbQuestion
-  switch (item.status) {
-    case 'published':
-      return { variant: 'default' as const, class: 'bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600' }
+const statusGlyph = computed<StatusKind | null>(() => {
+  switch ((props.item as DbQuestion).status) {
+    case 'published': return 'done'
     case 'pending':
-      return { variant: 'secondary' as const, class: 'bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-500/15 dark:text-amber-400 dark:hover:bg-amber-500/25' }
-    case 'draft':
-      return { variant: 'secondary' as const, class: '' }
-    case 'archived':
-      return { variant: 'outline' as const, class: 'text-muted-foreground' }
-    default:
-      return { variant: 'secondary' as const, class: '' }
+    case 'draft': return 'todo'
+    default: return null
   }
 })
 
@@ -200,22 +184,6 @@ const isChecked = computed({
   set: (val) => emit('select', val as boolean)
 })
 
-// Left accent border so status is scannable without reading the badge text
-const statusAccentClass = computed(() => {
-  const item = props.item as DbQuestion
-  switch (item.status) {
-    case 'published':
-      return 'border-l-green-600 dark:border-l-green-600'
-    case 'pending':
-      return 'border-l-amber-400 dark:border-l-amber-500'
-    case 'archived':
-      return 'border-l-muted-foreground/25'
-    case 'draft':
-    default:
-      return 'border-l-muted-foreground/40'
-  }
-})
-
 const sourcePreviewQuery = computed(() => {
   const task = (props.item as DbQuestion).import_task
   return task?.has_source ? { task: String(task.id), name: task.original_filename } : null
@@ -225,7 +193,7 @@ const sourcePreviewQuery = computed(() => {
 <template>
   <Card
     class="py-0 transition-colors hover:border-foreground/20"
-    :class="[{ 'opacity-60': !isSelected }, mode === 'library' ? ['border-l-4', statusAccentClass] : '']"
+    :class="{ 'opacity-60': !isSelected }"
   >
     <div class="p-4">
       <div class="flex flex-col gap-3">
@@ -237,7 +205,7 @@ const sourcePreviewQuery = computed(() => {
             <!-- Index & Type Badge (import mode only) -->
             <div v-if="mode === 'import'" class="flex gap-2 items-center">
               <Badge variant="outline">{{ index + 1 }}</Badge>
-              <Badge :class="typeColor" class="text-xs">{{ typeLabel }}</Badge>
+              <Badge variant="secondary" class="text-xs">{{ typeLabel }}</Badge>
             </div>
 
             <!-- Type & Status (library mode) -->
@@ -251,13 +219,14 @@ const sourcePreviewQuery = computed(() => {
                 @click="copyId"
                 @keydown.enter="copyId"
               >#{{ item.id }}</Badge>
-              <Badge v-if="(item as DbQuestion).status" :variant="statusBadgeProps.variant" :class="['text-xs', statusBadgeProps.class]">
+              <Badge v-if="(item as DbQuestion).status" variant="outline" class="gap-1 text-xs" :class="{ 'text-muted-foreground': !statusGlyph }">
+                <StatusGlyph v-if="statusGlyph" :kind="statusGlyph" :size="12" />
                 {{ statusLabel }}
               </Badge>
               <Badge variant="outline">{{ typeLabel }}</Badge>
 
               <!-- 私有题标记 -->
-              <Badge v-if="(item as DbQuestion).visibility === 'private'" variant="secondary" class="flex items-center gap-1 px-1.5 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-400">
+              <Badge v-if="(item as DbQuestion).visibility === 'private'" variant="warning" class="flex items-center gap-1 px-1.5">
                 <Lock class="w-3 h-3" /> {{ t('questionItem.private') }}
               </Badge>
 
@@ -267,12 +236,9 @@ const sourcePreviewQuery = computed(() => {
                 </NuxtLink>
               </Badge>
 
-              <!-- Fixed 5-star scale so difficulty is comparable at a glance across items -->
-              <div class="flex items-center gap-1" :title="difficultyLabel">
+              <div class="flex items-center gap-1.5">
                 <span class="text-xs text-muted-foreground">{{ t('questionItem.difficulty') }}</span>
-                <Star v-for="i in 5" :key="i"
-                  class="h-3 w-3"
-                  :class="i <= item.difficulty ? 'fill-primary text-primary' : 'fill-none text-muted-foreground/30'" />
+                <DifficultyBars :level="item.difficulty" />
               </div>
             </div>
           </div>
@@ -294,7 +260,7 @@ const sourcePreviewQuery = computed(() => {
               v-if="mode === 'library' && (item as DbQuestion).status === 'pending'"
               variant="ghost"
               size="icon"
-              class="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-50 dark:hover:bg-green-500/10"
+              class="h-8 w-8 text-success hover:text-success-soft-foreground hover:bg-success-soft"
               :title="t('questionItem.approve')"
               @click.stop="handleReview"
               :disabled="isReviewing"
@@ -307,7 +273,7 @@ const sourcePreviewQuery = computed(() => {
               variant="ghost"
               size="icon"
               class="h-8 w-8"
-              :class="inBasket ? 'text-primary' : 'text-muted-foreground'"
+              :class="inBasket ? 'text-tint' : 'text-muted-foreground'"
               :title="inBasket ? t('basket.remove') : t('basket.add')"
               @click="toggleBasket"
             >
@@ -382,7 +348,7 @@ const sourcePreviewQuery = computed(() => {
               v-if="!hideDelete && mode !== 'library'"
               variant="ghost"
               size="icon"
-              class="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-500/10"
+              class="h-8 w-8 text-destructive hover:text-destructive-soft-foreground hover:bg-destructive-soft"
               :title="t('common.delete')"
               @click="emit('delete')"
             >
@@ -395,7 +361,7 @@ const sourcePreviewQuery = computed(() => {
 
         <!-- Content -->
         <div class="w-full">
-          <div v-if="warnings.length > 0" class="mb-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
+          <div v-if="warnings.length > 0" class="mb-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground">
             <div v-for="(w, wi) in warnings" :key="wi" class="flex items-center gap-1.5">
               <AlertTriangle class="h-3.5 w-3.5 shrink-0" />
               <span>{{ w }}</span>
@@ -455,7 +421,7 @@ const sourcePreviewQuery = computed(() => {
                   {{ t('questionItem.knowledgePointCount', { count: knowledgePointIds.length }) }}
                </Badge>
             </template>
-            <Badge v-else variant="outline" class="text-xs text-orange-600">{{ t('questionItem.noKnowledgePoint') }}</Badge>
+            <Badge v-else variant="outline" class="text-xs text-warning">{{ t('questionItem.noKnowledgePoint') }}</Badge>
           </div>
         </div>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { useAPI } from '~/composables/useAPI'
 import { toast } from 'vue-sonner'
 import {
@@ -35,7 +36,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import ClearableInput from '~/components/ClearableInput.vue'
-import { Loader2, Pencil, Trash2, Plus, TriangleAlert, KeyRound, Upload, Eye, EyeOff } from '@lucide/vue'
+import { Pencil, Trash2, Plus, TriangleAlert, KeyRound, Upload, Eye, EyeOff } from '@lucide/vue'
 import UserImportDialog from '~/components/manager/UserImportDialog.vue'
 import type { User } from '~/types'
 
@@ -280,7 +281,7 @@ const confirmResetPassword = async () => {
         <TableBody>
           <TableRow v-if="status === 'pending'">
             <TableCell colspan="7" class="h-24 text-center">
-              <Loader2 class="h-6 w-6 animate-spin mx-auto" />
+              <Spinner class="h-6 w-6 mx-auto" />
             </TableCell>
           </TableRow>
           <TableRow v-else-if="users?.length === 0">
@@ -304,7 +305,7 @@ const confirmResetPassword = async () => {
             <TableCell>{{ user.username }}</TableCell>
             <TableCell>{{ user.full_name }}</TableCell>
             <TableCell>
-              <Badge v-if="user.is_active" variant="outline" class="border-primary/30 bg-primary/5 text-primary">{{ t('users.active') }}</Badge>
+              <Badge v-if="user.is_active" variant="outline" class="border-primary/30 bg-tint-soft text-tint-soft-foreground">{{ t('users.active') }}</Badge>
               <Badge v-else variant="outline" class="text-muted-foreground">{{ t('users.disabled') }}</Badge>
             </TableCell>
             <TableCell>
@@ -340,7 +341,7 @@ const confirmResetPassword = async () => {
         <div class="grid gap-4 py-4">
           <div class="grid grid-cols-4 items-center gap-4">
             <Label for="username" class="text-right">
-              {{ t('users.columns.username') }} <span class="text-red-500">*</span>
+              {{ t('users.columns.username') }} <span class="text-destructive">*</span>
             </Label>
             <Input
               id="username"
@@ -352,7 +353,7 @@ const confirmResetPassword = async () => {
           </div>
           <div class="grid grid-cols-4 items-center gap-4">
             <Label for="full_name" class="text-right">
-              {{ t('users.columns.fullName') }} <span class="text-red-500">*</span>
+              {{ t('users.columns.fullName') }} <span class="text-destructive">*</span>
             </Label>
             <Input
               id="full_name"
@@ -374,7 +375,7 @@ const confirmResetPassword = async () => {
           </div>
           <div v-if="!isEditing" class="grid grid-cols-4 items-center gap-4">
             <Label for="password" class="text-right">
-              {{ t('users.password') }} <span class="text-red-500">*</span>
+              {{ t('users.password') }} <span class="text-destructive">*</span>
             </Label>
             <div class="col-span-3 relative">
               <Input
@@ -403,7 +404,7 @@ const confirmResetPassword = async () => {
                 type="checkbox"
                 id="is_active"
                 v-model="formData.is_active"
-                class="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                class="h-4 w-4 rounded border-input text-primary focus:ring-ring"
               />
               <Label for="is_active">{{ t('users.active') }}</Label>
             </div>
@@ -415,7 +416,7 @@ const confirmResetPassword = async () => {
                 type="checkbox"
                 id="is_superuser"
                 v-model="formData.is_superuser"
-                class="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                class="h-4 w-4 rounded border-input text-primary focus:ring-ring"
               />
               <Label for="is_superuser">{{ t('users.roleAdmin') }}</Label>
             </div>
@@ -423,7 +424,7 @@ const confirmResetPassword = async () => {
         </div>
         <DialogFooter>
           <Button type="submit" @click="handleSubmit" :disabled="isLoading">
-            <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+            <Spinner v-if="isLoading" class="mr-2 h-4 w-4" />
             {{ t('common.save') }}
           </Button>
         </DialogFooter>
@@ -458,7 +459,7 @@ const confirmResetPassword = async () => {
             :disabled="isLoading || deleteConfirmationUsername !== userToDelete?.username" 
             @click="confirmDelete"
           >
-            <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+            <Spinner v-if="isLoading" class="mr-2 h-4 w-4" />
             {{ t('common.confirmDelete') }}
           </Button>
         </DialogFooter>
@@ -477,7 +478,7 @@ const confirmResetPassword = async () => {
         <div class="grid gap-4 py-2">
           <div class="grid grid-cols-4 items-center gap-4">
             <Label for="new_password" class="text-right">
-              {{ t('users.reset.newPassword') }} <span class="text-red-500">*</span>
+              {{ t('users.reset.newPassword') }} <span class="text-destructive">*</span>
             </Label>
             <div class="col-span-3 relative">
               <Input
@@ -501,7 +502,7 @@ const confirmResetPassword = async () => {
           </div>
           <div class="grid grid-cols-4 items-center gap-4">
             <Label for="confirm_password" class="text-right">
-              {{ t('users.reset.confirmPassword') }} <span class="text-red-500">*</span>
+              {{ t('users.reset.confirmPassword') }} <span class="text-destructive">*</span>
             </Label>
             <div class="col-span-3 relative">
               <Input
@@ -527,7 +528,7 @@ const confirmResetPassword = async () => {
         <DialogFooter>
           <Button variant="outline" @click="isResetPasswordOpen = false">{{ t('common.cancel') }}</Button>
           <Button :disabled="isLoading" @click="confirmResetPassword">
-            <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+            <Spinner v-if="isLoading" class="mr-2 h-4 w-4" />
             {{ t('users.reset.confirm') }}
           </Button>
         </DialogFooter>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
-import { Loader2, Sparkles, ArrowRight } from '@lucide/vue'
+import { Sparkles, ArrowRight } from '@lucide/vue'
 import {
   Card,
   CardHeader,
@@ -80,7 +81,7 @@ const submit = async () => {
     <Card class="w-full sm:w-[520px]">
       <CardHeader class="space-y-1">
         <div class="flex justify-center mb-2">
-          <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-tint-soft text-tint-soft-foreground">
             <Sparkles class="h-7 w-7" />
           </div>
         </div>
@@ -117,7 +118,7 @@ const submit = async () => {
 
       <CardFooter>
         <Button shape="rect" class="w-full" :disabled="submitting" @click="submit">
-          <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="submitting" class="mr-2 h-4 w-4" />
           <template v-else>
             {{ t('onboarding.start') }}
             <ArrowRight class="ml-2 h-4 w-4" />

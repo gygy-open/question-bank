@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canDeleteTask, createdCount, failureMessage, groupTasks, statusLine } from '../importTasks'
+import { canDeleteTask, createdCount, failureMessage, groupTasks, statusGlyph, statusLine } from '../importTasks'
 import type { ImportTaskItem } from '@/composables/useImportQueue'
 
 const task = (overrides: Partial<ImportTaskItem>): ImportTaskItem => ({
@@ -76,5 +76,17 @@ describe('canDeleteTask', () => {
     const deletable = (['pending', 'processing', 'paused', 'review_ready', 'completed', 'failed', 'cancelled'] as const)
       .filter((status) => canDeleteTask(task({ status })))
     expect(deletable).toEqual(['completed', 'failed', 'cancelled'])
+  })
+})
+
+describe('statusGlyph', () => {
+  it('maps task status to a shape-coded glyph, deferring to the spinner while processing', () => {
+    expect(statusGlyph({ status: 'pending' })).toBe('todo')
+    expect(statusGlyph({ status: 'review_ready' })).toBe('todo')
+    expect(statusGlyph({ status: 'processing' })).toBeNull()
+    expect(statusGlyph({ status: 'paused' })).toBe('attention')
+    expect(statusGlyph({ status: 'failed' })).toBe('failed')
+    expect(statusGlyph({ status: 'completed' })).toBe('done')
+    expect(statusGlyph({ status: 'cancelled' })).toBe('todo')
   })
 })

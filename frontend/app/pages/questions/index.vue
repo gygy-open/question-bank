@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, reactive, computed, watch, onActivated } from 'vue'
 import type { Question, KnowledgePoint, TagCategory, Subject, QuestionPage, TagPage, User } from '~/types'
 import { useAPI } from '~/composables/useAPI'
@@ -13,7 +14,7 @@ import QuestionBasketPanel from '~/components/QuestionBasketPanel.vue'
 import TagFilter from '~/components/TagFilter.vue'
 import { useQuestionBasket } from '~/composables/useQuestionBasket'
 import { richDocToPlainText } from '~/components/rich-editor/richDoc'
-import { Loader2, Plus, X, Trash2, ShoppingBasket, FileText, ListTree, Edit, SlidersHorizontal, ChevronsUpDown, ChevronLeft, ChevronRight, ChevronDown, Layers3 } from '@lucide/vue'
+import { Plus, X, Trash2, ShoppingBasket, FileText, ListTree, Edit, SlidersHorizontal, ChevronsUpDown, ChevronLeft, ChevronRight, ChevronDown, Layers3 } from '@lucide/vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
@@ -576,7 +577,7 @@ const viewStructure = (question: Question) => {
     <div class="@container/main flex flex-1 flex-col px-4 space-y-6 py-6">
       <p class="text-sm text-muted-foreground">{{ t('questions.list.description') }}</p>
       
-      <div v-if="filters.import_task_id" class="bg-primary/10 text-primary px-4 py-3 rounded-md flex items-center justify-between">
+      <div v-if="filters.import_task_id" class="bg-tint-soft text-tint-soft-foreground px-4 py-3 rounded-md flex items-center justify-between">
           <span class="text-sm font-medium">{{ t('questions.list.importTaskBanner') }}</span>
           <Button variant="ghost" size="sm" @click="resetFilters" class="h-8 hover:bg-primary/20">
               <X class="mr-2 h-4 w-4" />
@@ -801,7 +802,7 @@ const viewStructure = (question: Question) => {
                   </div>
                 </div>
                 <div v-if="questionsStatus === 'pending'" class="flex justify-center py-8">
-                  <Loader2 class="h-8 w-8 animate-spin text-muted-foreground" />
+                  <Spinner class="h-8 w-8 text-muted-foreground" />
                 </div>
                 <div v-else-if="questions.length === 0" class="text-center py-8 text-muted-foreground">
                   {{ t('common.noData') }}
@@ -837,7 +838,7 @@ const viewStructure = (question: Question) => {
                             :variant="item.value === page ? 'outline' : 'ghost'"
                             :class="[
                               'w-8 h-8 p-0 text-sm',
-                              item.value === page ? 'border-primary text-primary font-medium' : 'text-muted-foreground'
+                              item.value === page ? 'border-tint text-tint font-medium' : 'text-muted-foreground'
                             ]"
                           >
                             {{ item.value }}

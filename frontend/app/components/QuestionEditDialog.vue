@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, computed, watch } from 'vue'
 import type {
   Question,
@@ -16,7 +17,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { Save, Loader2, Check, ChevronsUpDown, X, Layers3 } from '@lucide/vue'
+import { Save, Check, ChevronsUpDown, X, Layers3 } from '@lucide/vue'
 import {
   Select,
   SelectContent,
@@ -323,7 +324,7 @@ const toggleTag = (tagId: number) => {
               {{ t('stimuli.targetPicker.title') }}
             </Button>
             <Button v-if="!isImportMode" size="sm" @click="handlePublish()" :disabled="isSubmitting">
-              <Loader2 v-if="isSubmitting" class="mr-2 h-4 w-4 animate-spin" />
+              <Spinner v-if="isSubmitting" class="mr-2 h-4 w-4" />
               <Save v-else class="mr-2 h-4 w-4" />
               {{ mode === 'create' ? t('common.save') : t('questionEditor.update') }}
             </Button>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
-import { Loader2, CheckCircle2, XCircle, FileText } from '@lucide/vue'
+import { CheckCircle2, XCircle, FileText } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import QuestionListItem from '@/components/QuestionListItem.vue'
 
@@ -94,10 +95,10 @@ const handleReject = async () => {
 
 <template>
   <div class="my-4">
-    <Card v-if="!processed" class="w-full max-w-md border-blue-200 bg-blue-50 dark:bg-blue-950/20 dark:border-blue-800">
+    <Card v-if="!processed" class="w-full max-w-md border-info/30 bg-info-soft">
       <CardHeader class="pb-2">
         <CardTitle class="text-base flex items-center gap-2">
-          <FileText class="w-4 h-4 text-blue-600" />
+          <FileText class="w-4 h-4 text-info" />
           {{ t('batchImport.title') }}
         </CardTitle>
         <CardDescription>
@@ -112,7 +113,7 @@ const handleReject = async () => {
     </Card>
 
     <div v-else class="flex items-center gap-2 text-sm p-4 rounded-lg border"
-      :class="processedAction === 'approved' ? 'bg-green-50 border-green-200 text-green-700' : 'bg-gray-50 border-gray-200 text-gray-500'">
+      :class="processedAction === 'approved' ? 'bg-success-soft border-success/30 text-success-soft-foreground' : 'bg-muted text-muted-foreground'">
       <CheckCircle2 v-if="processedAction === 'approved'" class="w-4 h-4" />
       <XCircle v-else class="w-4 h-4" />
       <span>
@@ -131,7 +132,7 @@ const handleReject = async () => {
         
         <div class="flex-1 overflow-y-auto pr-4 -mr-4 min-h-0">
           <div v-if="loading" class="flex justify-center py-8">
-            <Loader2 class="w-8 h-8 animate-spin text-muted-foreground" />
+            <Spinner class="w-8 h-8 text-muted-foreground" />
           </div>
           <div v-else class="space-y-6 py-4">
             <div v-for="(q, index) in questions" :key="q.id">
@@ -150,7 +151,7 @@ const handleReject = async () => {
             {{ t('batchImport.reject') }}
           </Button>
           <Button @click="handleConfirm" :disabled="processing">
-            <Loader2 v-if="processing" class="w-4 h-4 mr-2 animate-spin" />
+            <Spinner v-if="processing" class="w-4 h-4 mr-2" />
             {{ t('batchImport.confirm') }}
           </Button>
         </DialogFooter>

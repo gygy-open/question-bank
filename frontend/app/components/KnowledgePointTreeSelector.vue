@@ -39,7 +39,7 @@ const filteredTree = computed(() => filterKnowledgePointTree(tree.value, searchQ
         )"
         @click="emit('clear')"
       >
-        <Folder class="w-4 h-4 mr-2 text-primary" />
+        <Folder class="w-4 h-4 mr-2 text-tint" />
         <span>{{ t('knowledgePoint.all') }}</span>
       </div>
       
