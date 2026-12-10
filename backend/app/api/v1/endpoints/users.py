@@ -138,6 +138,7 @@ async def read_my_permissions(
         accessible_subject_ids=(None if acc is None else sorted(acc)),
         memberships=memberships,
         capabilities=capabilities,
+        can_view_activity_logs=perm.can_view_activity_logs(current_user),
     )
 
 @router.put("/me", response_model=User)

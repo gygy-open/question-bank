@@ -30,10 +30,10 @@ import { format } from 'date-fns'
 import PageHeader from '~/components/PageHeader.vue'
 
 const { t, te } = useI18n()
-const { user } = useAuth()
+const { canViewActivityLogs } = usePermissions()
 const router = useRouter()
 
-if (user.value?.id !== 1) {
+if (!canViewActivityLogs.value) {
   router.push('/')
 }
 

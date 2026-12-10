@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Spinner } from '@/components/ui/spinner'
-import AiPanelToggle from '~/components/chat/AiPanelToggle.vue'
+import PageHeader from '~/components/PageHeader.vue'
 // 组稿版本只读预览：加载 GET version detail，仅消费不可变 snapshot 渲染，绝不提供编辑入口。
 import { ref, computed, onMounted, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
-import { ArrowLeft, Download, Users, Lock, AlertTriangle } from '@lucide/vue'
+import { Download, AlertTriangle } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import SnapshotRenderer from '~/components/composition/SnapshotRenderer.vue'
 import { useCompositionExport } from '~/composables/useCompositionExport'
@@ -80,40 +80,34 @@ function doExport(format: CompositionExportFormat) {
 </script>
 
 <template>
-  <header class="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-    <Button variant="ghost" size="icon" class="h-8 w-8" @click="backToEditor">
-      <ArrowLeft class="h-4 w-4" />
-    </Button>
-    <div class="min-w-0 flex-1">
-      <p class="truncate text-sm font-medium">
-        {{ version?.title || t('compositionVersions.previewTitle') }}
-      </p>
-    </div>
-    <Badge v-if="version" variant="outline" class="shrink-0 font-mono">v{{ version.version_no }}</Badge>
-    <Badge variant="outline" class="gap-1">
-      <component :is="scope === 'shared' ? Users : Lock" class="h-3 w-3" />
-      {{ scope === 'shared' ? t('compositions.scope.shared') : t('compositions.scope.personal') }}
-    </Badge>
-    <Button
-      v-if="version" size="sm" variant="outline"
-      :disabled="exportApi.isExporting(compositionId, versionNo, 'docx') || exportApi.isExporting(compositionId, versionNo, 'latex')"
-      @click="doExport('docx')"
-    >
-      <Spinner v-if="exportApi.isExporting(compositionId, versionNo, 'docx')" class="mr-2 h-4 w-4" />
-      <Download v-else class="mr-2 h-4 w-4" />
-      {{ t('compositionVersions.export.word') }}
-    </Button>
-    <Button
-      v-if="version" size="sm" variant="outline"
-      :disabled="exportApi.isExporting(compositionId, versionNo, 'docx') || exportApi.isExporting(compositionId, versionNo, 'latex')"
-      @click="doExport('latex')"
-    >
-      <Spinner v-if="exportApi.isExporting(compositionId, versionNo, 'latex')" class="mr-2 h-4 w-4" />
-      <Download v-else class="mr-2 h-4 w-4" />
-      {{ t('compositionVersions.export.latex') }}
-    </Button>
-    <AiPanelToggle />
-  </header>
+  <PageHeader
+    :title="version ? `v${version.version_no}` : t('compositionVersions.previewTitle')"
+    :breadcrumbs="[
+      { label: scope === 'shared' ? t('nav.sharedSpace') : t('nav.personalSpace'), to: `/compositions/${scope}` },
+      { label: version?.title || t('compositionVersions.backToEditor'), to: editorPath },
+    ]"
+  >
+    <template #actions>
+      <Button
+        v-if="version" size="sm" variant="outline"
+        :disabled="exportApi.isExporting(compositionId, versionNo, 'docx') || exportApi.isExporting(compositionId, versionNo, 'latex')"
+        @click="doExport('docx')"
+      >
+        <Spinner v-if="exportApi.isExporting(compositionId, versionNo, 'docx')" class="mr-2 h-4 w-4" />
+        <Download v-else class="mr-2 h-4 w-4" />
+        {{ t('compositionVersions.export.word') }}
+      </Button>
+      <Button
+        v-if="version" size="sm" variant="outline"
+        :disabled="exportApi.isExporting(compositionId, versionNo, 'docx') || exportApi.isExporting(compositionId, versionNo, 'latex')"
+        @click="doExport('latex')"
+      >
+        <Spinner v-if="exportApi.isExporting(compositionId, versionNo, 'latex')" class="mr-2 h-4 w-4" />
+        <Download v-else class="mr-2 h-4 w-4" />
+        {{ t('compositionVersions.export.latex') }}
+      </Button>
+    </template>
+  </PageHeader>
 
   <div class="flex flex-1 flex-col px-4 py-6">
     <div v-if="loading" class="flex justify-center py-16">

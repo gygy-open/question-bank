@@ -45,3 +45,4 @@ class MyPermissions(BaseModel):
     memberships: list[SubjectMembershipMini] = []
     # subject_id(字符串键) -> 生效能力值列表。
     capabilities: dict[str, list[str]] = {}
+    can_view_activity_logs: bool = False

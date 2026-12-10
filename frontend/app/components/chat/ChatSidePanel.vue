@@ -14,8 +14,7 @@ import { CHAT_PANEL_DEFAULT_WIDTH, useGlobalChat } from '@/composables/useGlobal
 const { t } = useI18n()
 const chat = useGlobalChat()
 const sidebar = useSidebar()
-const isMobile = useMediaQuery('(max-width: 767px)')
-const isMidScreen = useMediaQuery('(min-width: 768px) and (max-width: 1279px)')
+const isMobile = useMediaQuery('(max-width: 1023px)')
 const { width: windowWidth } = useWindowSize()
 
 const MIN_W = 320
@@ -60,30 +59,6 @@ const panelStyle = computed(() => {
     }
   }
   return { width: `${effectiveWidth.value}px` }
-})
-
-// --- Mid-size screens: collapse the left sidebar while the panel is open ---
-// Mutates `open` directly (not setOpen) so the user's persisted preference
-// in the sidebar cookie is left untouched.
-let collapsedByPanel = false
-watch(
-  [chat.isOpen, isMidScreen],
-  ([isOpen, mid]) => {
-    if (isOpen && mid) {
-      if (sidebar.open.value) {
-        sidebar.open.value = false
-        collapsedByPanel = true
-      }
-    } else if (collapsedByPanel) {
-      collapsedByPanel = false
-      if (!sidebar.open.value) sidebar.open.value = true
-    }
-  },
-  { immediate: true },
-)
-// If the user re-opens the sidebar manually, don't fight them later.
-watch(sidebar.open, (open) => {
-  if (open) collapsedByPanel = false
 })
 
 const focusComposer = () => {
