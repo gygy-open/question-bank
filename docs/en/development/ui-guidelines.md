@@ -28,7 +28,7 @@ Every page belongs to one of four templates. Do not invent new layouts.
 |----------|-----------|-------|
 | **A Collection** | Toolbar → common filters (search field + pills) → filter chips → list or grid → floating selection bar when items are selected → optional Inspector on the right | Questions, materials, media |
 | **B Split view** | Narrow list or tree + wide detail; pushes level by level on narrow screens | Import queue, knowledge points, tags, composition folders; settings use "category / content" columns |
-| **C Document** | Full-width canvas, sidebar collapses on entry; toolbar with back / breadcrumb, save status and at most one primary action; configuration in the Inspector, history in a Sheet | Composition editor, material editor, full question editor (`/questions/[id]`) |
+| **C Document** | Full-width canvas, sidebar collapses on entry; toolbar with back / breadcrumb, save status and at most one primary action; configuration in the Inspector, history in a Sheet | Composition editor, material editor, question editor (`/questions/new`, `/questions/[id]`) |
 | **D Focus** | `empty` layout, one centered task, no global navigation | Sign-in, sign-up, setup, onboarding |
 
 - Template C pages use `definePageMeta({ documentLayout: true })` so the sidebar collapses.
@@ -46,7 +46,7 @@ Every page belongs to one of four templates. Do not invent new layouts.
 
 - **Filtering**: frequent conditions stay visible (`SearchField` + `FilterPill`), rare ones go into the Filter popover; active conditions show as removable chips in `FilterBar`. Filter state is synced to the URL.
 - **Batch actions**: selecting items brings up `SelectionBar` at the bottom; do not insert a button row above the list.
-- **Properties vs. content**: properties such as difficulty, status, knowledge points and tags are edited in place in the Inspector and saved immediately; rich text such as the stem is edited on a full page. Do not host editors in large dialogs, and never open a dialog from a dialog (confirmations excepted).
+- **Properties vs. content**: properties such as difficulty, status, knowledge points and tags are edited in place in the Inspector and saved immediately; rich text such as the stem is edited on a full page. Do not host editors in large dialogs, and never open a dialog from a dialog (confirmations excepted). Question editing always uses `QuestionEditor`: new / derived / edit are full pages, and import review embeds it in the review pane.
 - **Deleting**: delete immediately and offer undo with `undoToast()`; only irreversible actions ask first, using `confirmAction()` (never `window.confirm`) with a button that names the consequence.
 - **Modality**: destructive confirmation → compact confirm dialog; short creation tasks → centered `Dialog`; auxiliary properties and history → Inspector or `Sheet`.
 - **Shortcuts**: global shortcuts live in `lib/shortcuts.ts`; a page's "New" is registered with `useNewShortcut()`. Hints follow the platform (`modKey()` / `altModKey()`). Editable areas take precedence; never claim editor shortcuts such as ⌘B or ⌘I.

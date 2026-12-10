@@ -30,7 +30,8 @@ The question list follows the subject selected at the top of the sidebar.
 ## Editing and Properties
 
 - Click a question to show its difficulty, status, knowledge points, tags and source in the Inspector on the right; changes save immediately, without a dialog.
-- Use **Edit** on a question to open the full editor for the stem, options, answer and explanation.
+- Use **Edit** on a question to open the full editor for the stem, options, answer and explanation. Creating a single question and **Create Derived Question** use the same editor page.
+- When reviewing an import, **Edit** opens the editor inside the review pane; saving or going back returns you to where you were.
 - Select several questions to bring up the floating selection bar: add to the basket, add to a composition, edit the source, or delete. A delete can be undone right from the notification.
 
 ## Question Fields

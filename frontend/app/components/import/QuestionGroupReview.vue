@@ -47,6 +47,7 @@ const { t } = useI18n()
           :number-of="numberOf"
         />
         <QuestionListItem
+          :data-review-uid="member.question.uid"
           :item="member.question"
           :index="memberIndex"
           :all-knowledge-points="allKnowledgePoints"
