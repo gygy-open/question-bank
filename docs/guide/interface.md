@@ -30,6 +30,21 @@
 | 显示 / 隐藏 AI 助手 | <kbd>⌘J</kbd> | <kbd>Ctrl+J</kbd> |
 | 显示 / 隐藏侧边栏 | <kbd>⌃⌘S</kbd> | 点击左上角按钮 |
 
+### 题库列表
+
+先点一下题目（或按 <kbd>↓</kbd>），再用下面的按键操作。光标在搜索框、筛选或编辑器里时这些按键不生效。
+
+| 功能 | macOS | Windows / Linux |
+|------|-------|-----------------|
+| 上一题 / 下一题 | <kbd>↑</kbd> <kbd>↓</kbd> | <kbd>↑</kbd> <kbd>↓</kbd> |
+| 扩展选择 | <kbd>⇧↑</kbd> <kbd>⇧↓</kbd>，或按住 <kbd>⇧</kbd> 点击 | <kbd>Shift+↑</kbd> <kbd>Shift+↓</kbd>，或按住 <kbd>Shift</kbd> 点击 |
+| 选中 / 取消选中一道题 | 按住 <kbd>⌘</kbd> 点击 | 按住 <kbd>Ctrl</kbd> 点击 |
+| 全选本页 / 取消选择 | <kbd>⌘A</kbd> / <kbd>Esc</kbd> | <kbd>Ctrl+A</kbd> / <kbd>Esc</kbd> |
+| 快速预览（再按一次关闭，预览中可用 <kbd>↑</kbd> <kbd>↓</kbd> 换题） | <kbd>Space</kbd> | <kbd>Space</kbd> |
+| 打开编辑页（也可双击题目） | <kbd>↩</kbd> | <kbd>Enter</kbd> |
+| 加入 / 移出试题篮（有选中时加入全部选中题） | <kbd>B</kbd> | <kbd>B</kbd> |
+| 删除（有选中时删除全部选中题，可撤销） | <kbd>⌫</kbd> 或 <kbd>⌘⌫</kbd> | <kbd>Delete</kbd> |
+
 在题干、公式等编辑区域内输入时，除「打开设置」外的快捷键都让给编辑器（例如 <kbd>⌘B</kbd> 加粗、<kbd>⌘I</kbd> 斜体）。本页没有搜索框时，<kbd>⌘F</kbd> 仍是浏览器自带的页面查找。
 
 ## 删除与撤销

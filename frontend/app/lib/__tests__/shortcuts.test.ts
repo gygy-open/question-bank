@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isListKeyTarget, matchShortcut } from '../shortcuts'
+import { isListKeyTarget, matchListKey, matchShortcut } from '../shortcuts'
 
 const key = (code: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) => ({
   code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods,
@@ -36,5 +36,22 @@ describe('list key target', () => {
     expect(isListKeyTarget(row)).toBe(true)
     expect(isListKeyTarget(row!.querySelector('button'))).toBe(false)
     expect(isListKeyTarget(row!.querySelector('input'))).toBe(false)
+  })
+})
+
+describe('list keys', () => {
+  it('maps navigation, selection and actions without stealing modified browser shortcuts', () => {
+    expect(matchListKey(key('ArrowDown'), true)).toBe('next')
+    expect(matchListKey(key('ArrowUp', { shiftKey: true }), true)).toBe('extendPrev')
+    expect(matchListKey(key('Enter'), false)).toBe('open')
+    expect(matchListKey(key('Space'), false)).toBe('preview')
+    expect(matchListKey(key('KeyB'), false)).toBe('basket')
+    expect(matchListKey(key('Escape'), false)).toBe('clearSelection')
+    expect(matchListKey(key('KeyA', { metaKey: true }), true)).toBe('selectAll')
+    expect(matchListKey(key('KeyA', { ctrlKey: true }), false)).toBe('selectAll')
+    expect(matchListKey(key('KeyA', { ctrlKey: true }), true)).toBeNull()
+    expect(matchListKey(key('Backspace', { metaKey: true }), true)).toBe('delete')
+    expect(matchListKey(key('KeyB', { shiftKey: true }), false)).toBeNull()
+    expect(matchListKey(key('KeyC', { metaKey: true }), true)).toBeNull()
   })
 })

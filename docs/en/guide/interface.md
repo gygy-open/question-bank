@@ -30,6 +30,21 @@ The back button in the top-left corner returns to the page you came from.
 | Show / hide the AI assistant | <kbd>⌘J</kbd> | <kbd>Ctrl+J</kbd> |
 | Show / hide the sidebar | <kbd>⌃⌘S</kbd> | Click the top-left button |
 
+### Question list
+
+Click a question first (or press <kbd>↓</kbd>), then use these keys. They do nothing while the cursor is in the search field, a filter or an editor.
+
+| Action | macOS | Windows / Linux |
+|--------|-------|-----------------|
+| Previous / next question | <kbd>↑</kbd> <kbd>↓</kbd> | <kbd>↑</kbd> <kbd>↓</kbd> |
+| Extend the selection | <kbd>⇧↑</kbd> <kbd>⇧↓</kbd>, or <kbd>⇧</kbd>-click | <kbd>Shift+↑</kbd> <kbd>Shift+↓</kbd>, or <kbd>Shift</kbd>-click |
+| Select / deselect one question | <kbd>⌘</kbd>-click | <kbd>Ctrl</kbd>-click |
+| Select the page / clear the selection | <kbd>⌘A</kbd> / <kbd>Esc</kbd> | <kbd>Ctrl+A</kbd> / <kbd>Esc</kbd> |
+| Quick Look (press again to close; <kbd>↑</kbd> <kbd>↓</kbd> switch questions) | <kbd>Space</kbd> | <kbd>Space</kbd> |
+| Open the editor (or double-click the question) | <kbd>↩</kbd> | <kbd>Enter</kbd> |
+| Add to / remove from the basket (adds all selected questions if any) | <kbd>B</kbd> | <kbd>B</kbd> |
+| Delete (all selected questions if any; can be undone) | <kbd>⌫</kbd> or <kbd>⌘⌫</kbd> | <kbd>Delete</kbd> |
+
 While typing in a question or formula editor, every shortcut except **Open settings** is left to the editor (for example <kbd>⌘B</kbd> bold, <kbd>⌘I</kbd> italic). On pages without a search field, <kbd>⌘F</kbd> keeps the browser's own find.
 
 ## Deleting and Undo

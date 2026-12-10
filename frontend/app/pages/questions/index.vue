@@ -3,7 +3,8 @@ import { undoToast } from '@/lib/undoToast'
 import { Spinner } from '@/components/ui/spinner'
 import { ref, reactive, computed, watch, nextTick, onActivated, onBeforeUnmount, onDeactivated } from 'vue'
 import { useEventListener, watchDebounced } from '@vueuse/core'
-import { isListKeyTarget } from '@/lib/shortcuts'
+import { isListKeyTarget, matchListKey } from '@/lib/shortcuts'
+import { isMacPlatform } from '@/lib/platform'
 import type { Question, KnowledgePoint, TagCategory, Subject, QuestionPage, TagPage, User } from '~/types'
 import { useAPI } from '~/composables/useAPI'
 import KnowledgePointTreeSelector from '~/components/KnowledgePointTreeSelector.vue'
@@ -15,8 +16,7 @@ import CompositionTargetPicker from '~/components/CompositionTargetPicker.vue'
 import QuestionBasketButton from '~/components/QuestionBasketButton.vue'
 import QuestionBasketPanel from '~/components/QuestionBasketPanel.vue'
 import TagFilter from '~/components/TagFilter.vue'
-import { useQuestionBasket } from '~/composables/useQuestionBasket'
-import { richDocToPlainText } from '~/components/rich-editor/richDoc'
+import { basketItemFromQuestion, useQuestionBasket } from '~/composables/useQuestionBasket'
 import { Plus, Trash2, ShoppingBasket, FileText, Edit, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronDown, Layers3, SearchX, SquareCheckBig, Upload } from '@lucide/vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
@@ -203,25 +203,29 @@ const invertSelection = () => {
   })
 }
 
-const handleSelect = (id: number, selected: boolean) => {
-  if (selected) {
-    selectedIds.value.add(id)
-  } else {
-    selectedIds.value.delete(id)
+// Shift extends from the last plainly toggled question (the anchor), like Finder.
+let selectionAnchor: number | null = null
+const handleSelect = (id: number, selected: boolean, range = false) => {
+  const list = questions.value
+  const from = range && selectionAnchor != null ? list.findIndex(q => q.id === selectionAnchor) : -1
+  const to = list.findIndex(q => q.id === id)
+  if (from >= 0 && to >= 0) {
+    for (const q of list.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+      if (selected) selectedIds.value.add(q.id)
+      else selectedIds.value.delete(q.id)
+    }
+    return
   }
+  if (selected) selectedIds.value.add(id)
+  else selectedIds.value.delete(id)
+  selectionAnchor = id
 }
 
 const batchAddToBasket = () => {
   const ids = Array.from(selectedIds.value)
   if (ids.length === 0) return
   const selectedQuestions = questions.value.filter(q => selectedIds.value.has(q.id))
-  questionBasket.addMany(selectedQuestions.map(q => ({
-    id: q.id,
-    subject_id: q.subject_id ?? 0,
-    content_preview: richDocToPlainText(q.content).slice(0, 40),
-    q_type: q.q_type,
-    difficulty: q.difficulty,
-  })))
+  questionBasket.addMany(selectedQuestions.map(basketItemFromQuestion))
   toast.success(t('basket.addedMany', { count: ids.length }))
   selectedIds.value.clear()
 }
@@ -381,9 +385,14 @@ const pane = useRightPane()
 const focusedId = ref<number | null>(null)
 const focusedQuestion = computed(() => questions.value.find(q => q.id === focusedId.value) ?? null)
 const rowElement = (id: number) => document.querySelector<HTMLElement>(`[data-list-row][data-question-id="${id}"]`)
+const isRowControl = (event: MouseEvent) =>
+  !!(event.target as HTMLElement).closest('button, a, input, textarea, select, label, [role="checkbox"], [role="menuitem"]')
 const focusQuestion = (event: MouseEvent, id: number) => {
-  if ((event.target as HTMLElement).closest('button, a, input, textarea, select, label, [role="checkbox"], [role="menuitem"]')) return
+  if (isRowControl(event)) return
   if (window.getSelection()?.toString()) return
+  // ⇧-click selects a range, ⌘/Ctrl-click toggles one question; a plain click only focuses.
+  if (event.shiftKey) handleSelect(id, true, true)
+  else if (isMac ? event.metaKey : event.ctrlKey) handleSelect(id, !selectedIds.value.has(id))
   focusedId.value = id
   rowElement(id)?.focus({ preventScroll: true })
   pane.openInspector()
@@ -413,13 +422,65 @@ watch(quickLookOpen, (open) => {
   // Return keyboard focus to the row so Space / arrows keep working.
   if (!open && focusedId.value != null) nextTick(() => rowElement(focusedId.value!)?.focus({ preventScroll: true }))
 })
+const editFocused = (event: MouseEvent, question: Question) => {
+  if (isRowControl(event) || !can(Capability.EDIT_QUESTION, question.subject_id)) return
+  editQuestion(question)
+}
+
+// List keyboard: only while this page is active and focus is on the page or a row (never in fields/editors).
+const isMac = isMacPlatform()
 useEventListener('keydown', (e: KeyboardEvent) => {
-  if (!isPageActive.value || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
-  if (!isListKeyTarget(e.target)) return
-  if (e.code === 'Space' && focusedQuestion.value) {
-    e.preventDefault()
-    openQuickLook()
+  if (!isPageActive.value || e.defaultPrevented || !isListKeyTarget(e.target)) return
+  const action = matchListKey(e, isMac)
+  if (!action) return
+  if (e.repeat && !['next', 'prev', 'extendNext', 'extendPrev'].includes(action)) return
+  const q = focusedQuestion.value
+  const editable = (question: Question) => can(Capability.EDIT_QUESTION, question.subject_id)
+  switch (action) {
+    case 'next':
+    case 'prev':
+      stepFocus(action === 'next' ? 1 : -1)
+      break
+    case 'extendNext':
+    case 'extendPrev':
+      if (q) handleSelect(q.id, true, selectionAnchor != null)
+      stepFocus(action === 'extendNext' ? 1 : -1)
+      nextTick(() => { if (focusedId.value != null) handleSelect(focusedId.value, true, true) })
+      break
+    case 'open':
+      if (!q || !editable(q)) return
+      editQuestion(q)
+      break
+    case 'preview':
+      if (!q) return
+      openQuickLook()
+      break
+    case 'delete': {
+      const ids = selectedIds.value.size
+        ? questions.value.filter(item => selectedIds.value.has(item.id) && editable(item)).map(item => item.id)
+        : q && editable(q) ? [q.id] : []
+      if (!ids.length) return
+      deleteQuestions(ids)
+      break
+    }
+    case 'basket':
+      if (selectedIds.value.size) batchAddToBasket()
+      else if (q) {
+        const wasIn = questionBasket.has(q.id)
+        questionBasket.toggle(basketItemFromQuestion(q))
+        toast.success(wasIn ? t('basket.removed') : t('basket.added'))
+      } else return
+      break
+    case 'selectAll':
+      if (!questions.value.length) return
+      toggleAllPage(true)
+      break
+    case 'clearSelection':
+      if (!selectedIds.value.size) return
+      selectedIds.value.clear()
+      break
   }
+  e.preventDefault()
 })
 
 // Filter helpers
@@ -667,7 +728,7 @@ useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
                     :focused="focusedId === question.id"
                     :aria-current="focusedId === question.id || undefined"
                     :can-edit="can(Capability.EDIT_QUESTION, question.subject_id)"
-                    @select="(v) => handleSelect(question.id, v)"
+                    @select="(v, range) => handleSelect(question.id, v, range)"
                     @edit="editQuestion(question)"
                     @delete="deleteQuestion(question.id)"
                     @update="handleQuestionUpdate"
@@ -675,6 +736,7 @@ useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
                     @decompose="decomposeQuestion"
                     @quick-look="openQuickLook(question.id)"
                     @click="focusQuestion($event, question.id)"
+                    @dblclick="editFocused($event, question)"
                   />
                 </div>
 

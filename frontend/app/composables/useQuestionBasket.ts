@@ -1,4 +1,5 @@
-import type { QuestionType } from '~/types'
+import type { Question, QuestionType } from '~/types'
+import { richDocToPlainText } from '@/components/rich-editor/richDoc'
 
 /** 试题篮条目：仅存展示用轻量字段，加入稿件时必须重新拉取最新题目数据，不能直接复用这里的内容。 */
 export interface QuestionBasketItem {
@@ -8,6 +9,15 @@ export interface QuestionBasketItem {
   q_type: QuestionType
   difficulty: number
 }
+
+/** Basket entry for a saved question. */
+export const basketItemFromQuestion = (q: Question): QuestionBasketItem => ({
+  id: q.id,
+  subject_id: q.subject_id ?? 0,
+  content_preview: richDocToPlainText(q.content).slice(0, 40),
+  q_type: q.q_type,
+  difficulty: q.difficulty,
+})
 
 const STORAGE_KEY = 'question-basket'
 
