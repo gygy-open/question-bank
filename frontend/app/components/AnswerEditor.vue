@@ -246,11 +246,11 @@ function clearAnswer() {
             >
                 <div class="mb-2 flex items-center justify-between">
                     <Label class="text-sm">{{ t('answerEditor.blank.title', { index: bIdx + 1 }) }}</Label>
-                    <Button
+                    <Button :aria-label="t('common.delete')"
                         v-if="!stemDriven"
                         variant="ghost"
                         size="icon"
-                        class="h-6 w-6"
+                        class="size-7"
                         :disabled="blanks.length <= 1"
                         @click="removeBlank(bIdx)"
                     >
@@ -266,7 +266,7 @@ function clearAnswer() {
                                 @update:model-value="(v) => setAccept(bIdx, aIdx, v)"
                             />
                         </div>
-                        <Button
+                        <Button :aria-label="t('common.delete')"
                             variant="ghost"
                             size="icon"
                             class="mt-1 h-8 w-8 shrink-0"
@@ -325,7 +325,7 @@ function clearAnswer() {
                         </SelectItem>
                     </SelectContent>
                 </Select>
-                <Button
+                <Button :aria-label="t('common.delete')"
                     v-if="!stemDriven"
                     variant="ghost"
                     size="icon"

@@ -169,7 +169,7 @@ const copyUrl = async (url: string) => {
         <div v-for="ep in endpoints" :key="ep.id" class="flex items-center gap-2">
           <span class="w-28 shrink-0 text-sm text-muted-foreground">{{ ep.label }}</span>
           <code class="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 font-mono text-sm">{{ ep.url }}</code>
-          <Button v-if="isSupported" size="icon" variant="outline" :title="t('common.copy')" @click="copyUrl(ep.url)">
+          <Button v-if="isSupported" size="icon" variant="outline" :title="t('common.copy')" :aria-label="t('common.copy')" @click="copyUrl(ep.url)">
             <Check v-if="copied && copiedUrl === ep.url" class="size-4 text-success" />
             <Copy v-else class="size-4" />
           </Button>
@@ -221,7 +221,7 @@ const copyUrl = async (url: string) => {
               <TableCell class="text-sm text-muted-foreground">{{ createdAt(k) }}</TableCell>
               <TableCell class="text-sm text-muted-foreground">{{ lastUsed(k) }}</TableCell>
               <TableCell>
-                <Button variant="ghost" size="icon" class="text-destructive" :title="t('settings.mcp.keys.revoke')" @click="revoke(k, false)">
+                <Button variant="ghost" size="icon" class="text-destructive" :title="t('settings.mcp.keys.revoke')" :aria-label="t('settings.mcp.keys.revoke')" @click="revoke(k, false)">
                   <Trash2 class="h-4 w-4" />
                 </Button>
               </TableCell>
@@ -269,7 +269,7 @@ const copyUrl = async (url: string) => {
               <TableCell class="text-sm text-muted-foreground">{{ createdAt(k) }}</TableCell>
               <TableCell class="text-sm text-muted-foreground">{{ lastUsed(k) }}</TableCell>
               <TableCell>
-                <Button variant="ghost" size="icon" class="text-destructive" :title="t('settings.mcp.keys.revoke')" @click="revoke(k, true)">
+                <Button variant="ghost" size="icon" class="text-destructive" :title="t('settings.mcp.keys.revoke')" :aria-label="t('settings.mcp.keys.revoke')" @click="revoke(k, true)">
                   <Trash2 class="h-4 w-4" />
                 </Button>
               </TableCell>

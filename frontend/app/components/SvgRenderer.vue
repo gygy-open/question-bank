@@ -38,15 +38,15 @@ const copyCode = () => {
     <div class="flex items-center justify-between px-3 py-2 bg-muted/50 border-b">
       <span class="text-xs font-medium text-muted-foreground">{{ t('svgRenderer.title') }}</span>
       <div class="flex gap-1">
-        <Button variant="ghost" size="icon" class="h-6 w-6" @click="showCode = !showCode" :title="showCode ? t('svgRenderer.preview') : t('svgRenderer.viewCode')">
+        <Button variant="ghost" size="icon" class="size-7" @click="showCode = !showCode" :title="showCode ? t('svgRenderer.preview') : t('svgRenderer.viewCode')" :aria-label="showCode ? t('svgRenderer.preview') : t('svgRenderer.viewCode')">
           <Eye v-if="showCode" class="w-3 h-3" />
           <Code v-else class="w-3 h-3" />
         </Button>
-        <Button variant="ghost" size="icon" class="h-6 w-6" @click="copyCode" :title="t('svgRenderer.copyCode')">
+        <Button variant="ghost" size="icon" class="size-7" @click="copyCode" :title="t('svgRenderer.copyCode')" :aria-label="t('svgRenderer.copyCode')">
             <Check v-if="copied" class="w-3 h-3 text-success" />
             <Copy v-else class="w-3 h-3" />
         </Button>
-        <Button variant="ghost" size="icon" class="h-6 w-6" @click="downloadSvg" :title="t('svgRenderer.download')">
+        <Button variant="ghost" size="icon" class="size-7" @click="downloadSvg" :title="t('svgRenderer.download')" :aria-label="t('svgRenderer.download')">
           <Download class="w-3 h-3" />
         </Button>
       </div>

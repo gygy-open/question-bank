@@ -106,7 +106,7 @@ const onEnter = (e: KeyboardEvent) => {
           variant="ghost"
           size="icon"
           class="h-7 w-7 shrink-0 text-muted-foreground"
-          :title="t('chat.composer.uploadImage')"
+          :title="t('chat.composer.uploadImage')" :aria-label="t('chat.composer.uploadImage')"
           @click="triggerFileInput"
         >
           <Plus class="h-4 w-4" />
@@ -151,7 +151,7 @@ const onEnter = (e: KeyboardEvent) => {
           type="submit"
           size="icon"
           class="ml-auto h-7 w-7 shrink-0"
-          :title="t('chat.composer.send')"
+          :title="t('chat.composer.send')" :aria-label="t('chat.composer.send')"
           :disabled="!canSend"
         >
           <Spinner v-if="chat.loading.value" class="h-4 w-4" />

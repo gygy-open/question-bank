@@ -86,7 +86,7 @@ const historyGroup: ToolbarItem[] = [
             <!-- 文本 -->
             <Tooltip v-for="item in inlineItems" :key="item.labelKey">
                 <TooltipTrigger as-child>
-                    <Button
+                    <Button :aria-label="t(item.labelKey)"
                         type="button"
                         size="icon"
                         class="size-8"
@@ -105,7 +105,7 @@ const historyGroup: ToolbarItem[] = [
             <RichEditorAlignMenu :editor="editor" />
             <Tooltip v-for="item in paragraphItems" :key="item.labelKey">
                 <TooltipTrigger as-child>
-                    <Button
+                    <Button :aria-label="t(item.labelKey)"
                         type="button"
                         size="icon"
                         class="size-8"
@@ -122,7 +122,7 @@ const historyGroup: ToolbarItem[] = [
             <!-- 插入 -->
             <Tooltip v-for="item in insertItems" :key="item.labelKey">
                 <TooltipTrigger as-child>
-                    <Button
+                    <Button :aria-label="t(item.labelKey)"
                         type="button"
                         size="icon"
                         class="size-8"
@@ -145,7 +145,7 @@ const historyGroup: ToolbarItem[] = [
             <div class="ml-auto flex items-center gap-0.5">
                 <Tooltip v-for="item in historyGroup" :key="item.labelKey">
                     <TooltipTrigger as-child>
-                        <Button
+                        <Button :aria-label="t(item.labelKey)"
                             type="button"
                             size="icon"
                             class="size-8"

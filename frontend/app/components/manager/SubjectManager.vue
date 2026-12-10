@@ -116,10 +116,10 @@ const deleteSubject = async (id: number) => {
             <TableCell>{{ subject.slug }}</TableCell>
             <TableCell>{{ subject.description }}</TableCell>
             <TableCell class="text-right">
-              <Button variant="ghost" size="icon" @click="openEditDialog(subject)">
+              <Button :aria-label="t('common.edit')" variant="ghost" size="icon" @click="openEditDialog(subject)">
                 <Edit class="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" class="text-destructive" @click="deleteSubject(subject.id)">
+              <Button :aria-label="t('common.delete')" variant="ghost" size="icon" class="text-destructive" @click="deleteSubject(subject.id)">
                 <Trash2 class="h-4 w-4" />
               </Button>
             </TableCell>>

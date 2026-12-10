@@ -188,10 +188,10 @@ watch(newName, (val) => {
       <div v-if="isEditing" class="flex-1 flex items-center gap-2 mr-2">
         <Input ref="editInputRef" v-model="editName" class="h-7 text-sm" :placeholder="t('common.name')" @keyup.enter="saveEdit" @keyup.esc="cancelEdit" />
         <Input v-model="editSlug" class="h-7 text-sm w-24" placeholder="Slug" @keyup.enter="saveEdit" @keyup.esc="cancelEdit" />
-        <Button size="icon" variant="ghost" class="h-7 w-7 text-success" @click.stop="saveEdit">
+        <Button :aria-label="t('common.save')" size="icon" variant="ghost" class="h-7 w-7 text-success" @click.stop="saveEdit">
           <Save class="w-4 h-4" />
         </Button>
-        <Button size="icon" variant="ghost" class="h-7 w-7 text-muted-foreground" @click.stop="cancelEdit">
+        <Button :aria-label="t('common.cancel')" size="icon" variant="ghost" class="h-7 w-7 text-muted-foreground" @click.stop="cancelEdit">
           <X class="w-4 h-4" />
         </Button>
       </div>
@@ -268,10 +268,10 @@ watch(newName, (val) => {
         <div class="flex-1 flex items-center gap-2">
           <Input ref="createInputRef" v-model="newName" class="h-7 text-sm" :placeholder="t('kpManager.newChildName')" @keyup.enter="saveCreate" @keyup.esc="cancelCreate" />
           <Input v-model="newSlug" class="h-7 text-sm w-24" placeholder="Slug" @keyup.enter="saveCreate" @keyup.esc="cancelCreate" />
-          <Button size="icon" variant="ghost" class="h-7 w-7 text-success" @click="saveCreate">
+          <Button :aria-label="t('common.save')" size="icon" variant="ghost" class="h-7 w-7 text-success" @click="saveCreate">
             <Save class="w-4 h-4" />
           </Button>
-          <Button size="icon" variant="ghost" class="h-7 w-7 text-muted-foreground" @click="cancelCreate">
+          <Button :aria-label="t('common.cancel')" size="icon" variant="ghost" class="h-7 w-7 text-muted-foreground" @click="cancelCreate">
             <X class="w-4 h-4" />
           </Button>
         </div>

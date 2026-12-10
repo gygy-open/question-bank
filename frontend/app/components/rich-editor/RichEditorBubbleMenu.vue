@@ -51,7 +51,7 @@ function shouldShow({ editor, from, to }: { editor: CoreEditor; from: number; to
                     size="icon"
                     class="size-8"
                     :variant="item.isActive?.() ? 'secondary' : 'ghost'"
-                    :title="t(item.labelKey)"
+                    :title="t(item.labelKey)" :aria-label="t(item.labelKey)"
                     @click="item.action"
                 >
                     <component :is="item.icon" class="size-4" />
@@ -68,7 +68,7 @@ function shouldShow({ editor, from, to }: { editor: CoreEditor; from: number; to
                         class="size-8"
                         variant="ghost"
                         :disabled="item.disabled?.()"
-                        :title="t(item.labelKey)"
+                        :title="t(item.labelKey)" :aria-label="t(item.labelKey)"
                         @click="item.action"
                     >
                         <component :is="item.icon" class="size-4" />
@@ -83,7 +83,7 @@ function shouldShow({ editor, from, to }: { editor: CoreEditor; from: number; to
                     size="icon"
                     class="size-8"
                     :variant="item.isActive?.() ? 'secondary' : 'ghost'"
-                    :title="t(item.labelKey)"
+                    :title="t(item.labelKey)" :aria-label="t(item.labelKey)"
                     @click="item.action"
                 >
                     <component :is="item.icon" class="size-4" />

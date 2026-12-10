@@ -472,7 +472,7 @@ useNewShortcut(() => openCreateComposition())
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger as-child>
-                  <Button variant="ghost" size="icon" class="h-6 w-6" @click="openCreateFolder(null)">
+                  <Button :aria-label="t('compositions.newRootFolder')" variant="ghost" size="icon" class="size-7" @click="openCreateFolder(null)">
                     <FolderPlus class="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
@@ -598,7 +598,7 @@ useNewShortcut(() => openCreateComposition())
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger as-child @click.stop>
-                    <Button variant="ghost" size="icon" class="h-8 w-8">
+                    <Button :aria-label="t('common.moreActions')" variant="ghost" size="icon" class="h-8 w-8">
                       <MoreVertical class="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
