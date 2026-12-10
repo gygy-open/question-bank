@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Copy, Check, ExternalLink, Image as ImageIcon, FileDown, Loader2, Pencil, Trash2, X, Save } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
+import { Copy, Check, ExternalLink, Image as ImageIcon, FileDown, Pencil, Trash2, X, Save } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import MarkdownPreview from '@/components/MarkdownPreview.vue'
@@ -208,8 +209,8 @@ const copyContent = () => {
         <div v-if="actions && actions.length" class="mb-2 space-y-1 max-w-full">
             <div v-for="(action, i) in actions" :key="i" class="text-xs bg-background/50 p-2 rounded border w-full overflow-hidden">
                 <div class="flex items-center gap-2">
-                    <Loader2 v-if="action.status === 'running'" class="w-3 h-3 animate-spin" />
-                    <Check v-else-if="action.status === 'completed'" class="w-3 h-3 text-green-500" />
+                    <Spinner v-if="action.status === 'running'" class="w-3 h-3" />
+                    <Check v-else-if="action.status === 'completed'" class="w-3 h-3 text-success" />
                     <X v-else class="w-3 h-3 text-destructive" />
                     <span class="font-mono font-bold truncate">{{ action.tool }}</span>
                 </div>
@@ -278,12 +279,12 @@ const copyContent = () => {
         <div v-if="!loading && !isEditing" class="absolute -bottom-6 right-0 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
             <template v-if="role === 'assistant'">
                 <Button variant="ghost" size="icon" class="h-6 w-6" @click="exportDocx" :title="t('chat.message.exportDocx')" :disabled="exporting">
-                    <Loader2 v-if="exporting" class="w-3 h-3 animate-spin" />
+                    <Spinner v-if="exporting" class="w-3 h-3" />
                     <FileDown v-else class="w-3 h-3 text-muted-foreground" />
                 </Button>
             </template>
             <Button variant="ghost" size="icon" class="h-6 w-6" @click="copyContent" :title="t('chat.copyMarkdown')">
-                    <Check v-if="copied" class="w-3 h-3 text-green-500" />
+                    <Check v-if="copied" class="w-3 h-3 text-success" />
                     <Copy v-else class="w-3 h-3 text-muted-foreground" />
                 </Button>
             

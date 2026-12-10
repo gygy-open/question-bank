@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { computed, ref, watch } from 'vue'
-import { ImageOff, Loader2, Music, Search, Upload } from '@lucide/vue'
+import { ImageOff, Music, Search, Upload } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -164,7 +165,7 @@ function usageLabel(count: number) {
                         @dragleave="dragOver = false"
                         @drop.prevent="onDrop"
                     >
-                        <Loader2 v-if="uploading" class="size-6 animate-spin" />
+                        <Spinner v-if="uploading" class="size-6" />
                         <Upload v-else class="size-6" />
                         <span>{{ uploading ? t('mediaPicker.uploading') : t('mediaPicker.dropHint', { noun }) }}</span>
                         <span class="text-xs">{{ kind === 'audio' ? t('mediaPicker.audioFormats') : t('mediaPicker.imageFormats') }}</span>
@@ -203,7 +204,7 @@ function usageLabel(count: number) {
                                 <span class="text-[11px]" :class="item.usage_count ? 'text-muted-foreground' : 'text-muted-foreground/60'">{{ usageLabel(item.usage_count) }}</span>
                             </button>
                         </div>
-                        <div v-if="loading" class="flex justify-center py-4"><Loader2 class="size-5 animate-spin text-muted-foreground" /></div>
+                        <div v-if="loading" class="flex justify-center py-4"><Spinner class="size-5 text-muted-foreground" /></div>
                         <div v-else-if="hasMore" class="flex justify-center pt-3">
                             <Button variant="outline" size="sm" @click="fetchLibrary(false)">{{ t('common.loadMore') }}</Button>
                         </div>

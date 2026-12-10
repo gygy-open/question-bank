@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from 'vue'
 import {
   AlertTriangle,
@@ -6,13 +7,11 @@ import {
   Ban,
   Check,
   CheckCircle2,
-  Loader2,
   Play,
   RefreshCw,
   Settings,
   Trash2,
-  XCircle,
-} from '@lucide/vue'
+  XCircle,} from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import ImportReview from '@/components/import/ImportReview.vue'
@@ -156,7 +155,7 @@ const failure = computed(() => (task.value ? failureMessage(task.value) : null))
     </div>
 
     <div v-else-if="!task" class="flex justify-center py-16">
-      <Loader2 class="h-5 w-5 animate-spin text-muted-foreground" />
+      <Spinner class="h-5 w-5 text-muted-foreground" />
     </div>
 
     <template v-else>
@@ -174,7 +173,7 @@ const failure = computed(() => (task.value ? failureMessage(task.value) : null))
       <!-- 排队 / 识别中 -->
       <section v-if="task.status === 'pending' || task.status === 'processing'" class="rounded-xl border p-6">
         <div class="flex items-center gap-3">
-          <Loader2 class="h-5 w-5 animate-spin text-primary" />
+          <Spinner class="h-5 w-5 text-tint" />
           <div>
             <p class="font-medium">{{ task.status === 'pending' ? t('imports.detail.queuedTitle') : t('imports.detail.processingTitle') }}</p>
             <p class="text-sm text-muted-foreground">
@@ -188,10 +187,10 @@ const failure = computed(() => (task.value ? failureMessage(task.value) : null))
           <li v-for="(stage, index) in visibleStages" :key="stage" class="flex items-center gap-3 text-sm">
             <span
               class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs"
-              :class="index < stageIndex ? 'border-primary bg-primary text-primary-foreground' : index === stageIndex ? 'border-primary text-primary' : 'text-muted-foreground'"
+              :class="index < stageIndex ? 'border-primary bg-primary text-primary-foreground' : index === stageIndex ? 'border-tint text-tint' : 'text-muted-foreground'"
             >
               <Check v-if="index < stageIndex" class="h-3.5 w-3.5" />
-              <Loader2 v-else-if="index === stageIndex" class="h-3.5 w-3.5 animate-spin" />
+              <Spinner v-else-if="index === stageIndex" class="h-3.5 w-3.5" />
               <template v-else>{{ index + 1 }}</template>
             </span>
             <span :class="index <= stageIndex ? 'text-foreground' : 'text-muted-foreground'">{{ t(`imports.stages.${stage}`) }}</span>
@@ -205,9 +204,9 @@ const failure = computed(() => (task.value ? failureMessage(task.value) : null))
       </section>
 
       <!-- 已暂停 -->
-      <section v-else-if="task.status === 'paused'" class="rounded-xl border border-amber-500/40 bg-amber-500/5 p-6">
+      <section v-else-if="task.status === 'paused'" class="rounded-xl border border-warning/30 bg-warning-soft p-6">
         <div class="flex gap-3">
-          <AlertTriangle class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <AlertTriangle class="mt-0.5 h-5 w-5 shrink-0 text-warning" />
           <div class="min-w-0 space-y-1">
             <p class="font-medium">{{ t('imports.detail.pausedTitle') }}</p>
             <p class="text-sm text-muted-foreground">{{ t(`imports.detail.pausedReasons.${task.paused_reason ?? 'unavailable'}`) }}</p>
@@ -263,8 +262,8 @@ const failure = computed(() => (task.value ? failureMessage(task.value) : null))
 
       <!-- 已完成 -->
       <section v-else-if="task.status === 'completed'" class="flex flex-col items-center space-y-4 rounded-xl border py-10 text-center">
-        <div class="rounded-full bg-green-100 p-3 dark:bg-green-900/20">
-          <CheckCircle2 class="h-10 w-10 text-green-600 dark:text-green-400" />
+        <div class="rounded-full bg-success-soft p-3">
+          <CheckCircle2 class="h-10 w-10 text-success" />
         </div>
         <div class="space-y-1">
           <h2 class="text-xl font-semibold">{{ t('importSmart.success.title') }}</h2>
@@ -273,7 +272,7 @@ const failure = computed(() => (task.value ? failureMessage(task.value) : null))
         <p v-if="summary.composition_title" class="rounded-lg border bg-muted/40 px-4 py-2 text-sm">
           {{ t('importSmart.success.composition', { title: summary.composition_title }) }}
         </p>
-        <div v-if="summary.skipped?.length" class="w-full max-w-xl rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-left text-sm">
+        <div v-if="summary.skipped?.length" class="w-full max-w-xl rounded-lg border border-warning/30 bg-warning-soft p-4 text-left text-sm">
           <p class="mb-2 font-medium">{{ t('importSmart.success.skipped', { count: summary.skipped.length }) }}</p>
           <ul class="list-disc space-y-1 pl-5 text-muted-foreground">
             <li v-for="(s, i) in summary.skipped" :key="i">{{ s.message }}</li>

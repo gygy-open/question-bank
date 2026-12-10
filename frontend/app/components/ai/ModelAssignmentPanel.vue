@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { AlertTriangle, CheckCircle2, CircleDashed, FileText, Image as ImageIcon, Loader2, Search } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
+import { AlertTriangle, CheckCircle2, CircleDashed, FileText, Image as ImageIcon, Search } from '@lucide/vue'
 import type { FlatModel, Scene } from '~/lib/ai-config'
 import { SCENES, sceneState } from '~/lib/ai-config'
 import { Button } from '@/components/ui/button'
@@ -90,8 +91,8 @@ const grouped = (options: FlatModel[]) => {
           <p
             class="mt-1 flex items-center gap-1 text-xs"
             :class="{
-              'text-green-600': statusOf(row).tone === 'ok',
-              'text-amber-600': statusOf(row).tone === 'warn',
+              'text-success': statusOf(row).tone === 'ok',
+              'text-warning': statusOf(row).tone === 'warn',
               'text-destructive': statusOf(row).tone === 'error',
             }"
           >
@@ -127,11 +128,11 @@ const grouped = (options: FlatModel[]) => {
       </Select>
     </div>
 
-    <div v-if="dirty" class="flex items-center justify-end gap-2 rounded-b-xl border-t bg-amber-50/60 px-4 py-2.5 dark:bg-amber-950/20">
-      <span class="mr-auto text-sm text-amber-700 dark:text-amber-400">{{ t('aiModels.unsaved') }}</span>
+    <div v-if="dirty" class="flex items-center justify-end gap-2 rounded-b-xl border-t bg-warning-soft px-4 py-2.5">
+      <span class="mr-auto text-sm text-warning-soft-foreground">{{ t('aiModels.unsaved') }}</span>
       <Button variant="ghost" size="sm" :disabled="saving" @click="emit('reset')">{{ t('aiModels.revert') }}</Button>
       <Button size="sm" :disabled="saving" @click="emit('save')">
-        <Loader2 v-if="saving" class="mr-2 h-4 w-4 animate-spin" />{{ t('common.save') }}
+        <Spinner v-if="saving" class="mr-2 h-4 w-4" />{{ t('common.save') }}
       </Button>
     </div>
   </div>

@@ -134,7 +134,7 @@ onMounted(() => {
                                 <div class="text-xs text-muted-foreground line-clamp-2">{{ prompt.content }}</div>
                                 
                                 <div class="absolute right-2 top-2 opacity-0 group-hover:opacity-100 flex gap-1 bg-background/80 rounded shadow-sm border">
-                                    <button @click.stop="startEdit(prompt)" class="p-1.5 hover:text-primary transition-colors" :title="t('common.edit')">
+                                    <button @click.stop="startEdit(prompt)" class="p-1.5 hover:text-tint transition-colors" :title="t('common.edit')">
                                         <Pencil class="w-3 h-3" />
                                     </button>
                                     <button @click.stop="deletePrompt(prompt.id)" class="p-1.5 hover:text-destructive transition-colors" :title="t('common.delete')">

@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { computed, inject, ref } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
-import { Files, ListPlus, Loader2, Plus, Trash2 } from '@lucide/vue'
+import { Files, ListPlus, Plus, Trash2 } from '@lucide/vue'
 import RichContent from '@/components/rich-editor/RichContent.vue'
 import RichEditor from '@/components/rich-editor/RichEditor.vue'
 import { Button } from '@/components/ui/button'
@@ -195,7 +196,7 @@ function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-80">
           <DropdownMenuLabel class="text-xs text-muted-foreground">{{ t('compositionNodes.group.addQuestionHint') }}</DropdownMenuLabel>
-          <div v-if="candidatesLoading" class="flex justify-center py-4"><Loader2 class="size-4 animate-spin" /></div>
+          <div v-if="candidatesLoading" class="flex justify-center py-4"><Spinner class="size-4" /></div>
           <p v-else-if="candidates.length === 0" class="px-2 py-3 text-xs text-muted-foreground">{{ t('compositionNodes.group.noCandidates') }}</p>
           <DropdownMenuItem v-for="question in candidates" :key="question.id" @click="addQuestion(question)">
             <span class="truncate text-xs">#{{ question.id }} {{ preview(question) }}</span>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, watch } from 'vue'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -6,7 +7,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Search, Loader2 } from '@lucide/vue'
+import { Search } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { formatRelativeTime } from '@/lib/utils'
 import { useCompositions } from '@/composables/useCompositions'
@@ -108,7 +109,7 @@ async function pick(c: Composition) {
       </div>
 
       <div v-if="loading" class="flex h-[360px] items-center justify-center">
-        <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+        <Spinner class="h-6 w-6 text-muted-foreground" />
       </div>
 
       <div

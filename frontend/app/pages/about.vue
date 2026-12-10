@@ -96,7 +96,7 @@ onMounted(async () => {
         {{ t('about.currentVersion', { version: localVersion }) }}
       </p>
       <div class="flex flex-wrap items-center justify-center gap-3 pt-4">
-        <Button v-if="isSuperuser" variant="default" class="px-6 shadow-md" @click="handleCheckUpdate">
+        <Button v-if="isSuperuser" variant="default" class="px-6" @click="handleCheckUpdate">
           <Download v-if="updateState.hasUpdate" class="mr-2 h-4 w-4" />
           <RefreshCw v-else class="mr-2 h-4 w-4" :class="updateState.checking ? 'animate-spin' : ''" />
           {{ updateState.hasUpdate ? t('about.downloadNew', { version: updateState.latest }) : t('about.checkUpdate') }}
@@ -108,7 +108,7 @@ onMounted(async () => {
         </Button>
         <Button variant="outline" class="px-5" as-child>
           <a :href="ISSUE_URL" target="_blank" rel="noopener noreferrer">
-            <Bug class="mr-2 h-4 w-4 text-orange-500" /> {{ t('about.feedback') }}
+            <Bug class="mr-2 h-4 w-4" /> {{ t('about.feedback') }}
           </a>
         </Button>
         <Button variant="ghost" class="px-5" as-child>
@@ -123,7 +123,7 @@ onMounted(async () => {
     <section class="mt-8">
       <!-- 鸣谢标题改为居中对齐，维持和顶部 Hero 的中轴对称 -->
       <div class="flex flex-col items-center justify-center gap-1 mb-8 text-center">
-        <Heart class="h-6 w-6 text-primary/80 mb-1 fill-primary/10 dark:fill-primary/20" />
+        <Heart class="h-6 w-6 text-tint/80 mb-1 fill-tint/10 dark:fill-tint/20" />
         <h2 class="text-xl font-bold tracking-tight">{{ t('about.thanksTitle') }}</h2>
         <p class="text-sm text-muted-foreground">{{ t('about.thanksDescription') }}</p>
       </div>
@@ -136,7 +136,7 @@ onMounted(async () => {
         >
           <!-- 卡片内部悬浮光晕（极光效果，采用系统主题色与辅助淡蓝交织） -->
           <div class="absolute -bottom-8 -right-8 h-32 w-32 rounded-full bg-primary/10 blur-2xl transition-transform duration-700 group-hover:scale-150 group-hover:bg-primary/15 dark:bg-primary/20"></div>
-          <div class="absolute -top-8 -left-8 h-24 w-24 rounded-full bg-sky-400/5 blur-2xl transition-transform duration-700 group-hover:scale-150"></div>
+          <div class="absolute -top-8 -left-8 h-24 w-24 rounded-full bg-primary/5 blur-2xl transition-transform duration-700 group-hover:scale-150"></div>
 
           <div class="relative z-10 flex flex-col items-center">
             <a 
@@ -144,12 +144,12 @@ onMounted(async () => {
               :href="c.url" 
               target="_blank" 
               rel="noopener noreferrer" 
-              class="font-semibold text-base mb-3 hover:text-primary dark:hover:text-primary transition-colors"
+              class="font-semibold text-base mb-3 hover:text-tint transition-colors"
             >
-              <span class="text-primary/70 mr-[2px] font-normal">@</span>{{ c.name }}
+              <span class="text-tint/70 mr-[2px] font-normal">@</span>{{ c.name }}
             </a>
             <span v-else class="font-semibold text-base mb-3">
-              <span class="text-primary/70 mr-[2px] font-normal">@</span>{{ c.name }}
+              <span class="text-tint/70 mr-[2px] font-normal">@</span>{{ c.name }}
             </span>
             
             <p class="text-sm text-muted-foreground/80 leading-relaxed font-medium">

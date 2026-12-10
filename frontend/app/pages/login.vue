@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import * as z from 'zod'
-import { Eye, EyeOff, Loader2, X } from '@lucide/vue'
+import { Eye, EyeOff, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { SetupStatus } from '@/types'
 
@@ -167,13 +168,13 @@ const onSubmit = form.handleSubmit(async (values) => {
             </FormField>
 
             <Button shape="rect" type="submit" :disabled="isLoading" class="w-full">
-              <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+              <Spinner v-if="isLoading" class="mr-2 h-4 w-4" />
               {{ t('auth.login.submit') }}
             </Button>
 
             <div v-if="registrationEnabled" class="text-center text-sm text-muted-foreground">
               {{ t('auth.login.noAccount') }}
-              <NuxtLink to="/register" class="text-primary hover:underline">{{ t('auth.login.register') }}</NuxtLink>
+              <NuxtLink to="/register" class="text-tint hover:underline">{{ t('auth.login.register') }}</NuxtLink>
             </div>
           </div>
         </form>

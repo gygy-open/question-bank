@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, computed, onMounted, watchEffect } from 'vue'
 import { toast } from 'vue-sonner'
 import { Settings, Cpu, MessageSquareText, UserPlus, Sparkles, Plug } from '@lucide/vue'
@@ -206,7 +207,7 @@ onMounted(() => {
         </div>
 
         <div v-if="loading" class="flex justify-center py-8">
-          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+          <Spinner class="size-8 text-muted-foreground" />
         </div>
 
         <div v-else class="grid gap-6">

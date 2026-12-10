@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ArchiveRestore, ChevronDown, ChevronRight, FilePenLine, FilePlus2, Layers3, Loader2, Lock, Trash2 } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
+import { ArchiveRestore, ChevronDown, ChevronRight, FilePenLine, FilePlus2, Layers3, Lock, Trash2 } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import RichContent from '@/components/rich-editor/RichContent.vue'
@@ -65,7 +66,7 @@ const statusLabel = (value: string) => (statusKeys[value] ? t(statusKeys[value])
           <span v-if="stimulus.source" class="truncate text-xs text-muted-foreground">{{ stimulus.source }}</span>
         </div>
         <RichContent :content="stimulus.content" :empty-text="t('stimuli.emptyMaterial')" class="line-clamp-4 text-sm" />
-        <Badge v-if="stimulus.question_count === 0" variant="outline" class="border-amber-500/50 text-amber-700 dark:text-amber-400">{{ t('materials.filters.usageEmpty') }}</Badge>
+        <Badge v-if="stimulus.question_count === 0" variant="outline" class="border-warning/30 text-warning-soft-foreground">{{ t('materials.filters.usageEmpty') }}</Badge>
         <template v-else>
           <button
             type="button"
@@ -78,7 +79,7 @@ const statusLabel = (value: string) => (statusKeys[value] ? t(statusKeys[value])
             {{ t('stimuli.questionCount', { count: stimulus.question_count }) }}<template v-if="stimulus.composition_count"> · {{ t('stimuli.row.usedByCompositions', { count: stimulus.composition_count }) }}</template>
           </button>
           <div v-if="expanded" class="ml-5 border-l pl-3">
-            <div v-if="loadingQuestions" class="py-2"><Loader2 class="size-4 animate-spin text-muted-foreground" /></div>
+            <div v-if="loadingQuestions" class="py-2"><Spinner class="size-4 text-muted-foreground" /></div>
             <p v-else-if="loadError" class="py-2 text-xs text-destructive">{{ loadError }}</p>
             <ol v-else class="space-y-2">
               <li v-for="(question, index) in questions" :key="question.id" class="flex items-start gap-2 text-sm">

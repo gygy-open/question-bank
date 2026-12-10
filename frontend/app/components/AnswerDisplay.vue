@@ -71,8 +71,8 @@ const matchingEntries = computed(() => matchingAnswerEntries(props.answer, props
 
         <!-- 旧格式未解析：只读展示原文 -->
         <template v-else-if="answer.kind === 'legacy_unresolved'">
-            <div class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 dark:border-amber-700 dark:bg-amber-900/20">
-                <div class="mb-1 text-xs font-medium text-amber-700 dark:text-amber-400">{{ t('answerDisplay.legacyTitle') }}</div>
+            <div class="rounded-md border border-warning/30 bg-warning-soft px-3 py-2">
+                <div class="mb-1 text-xs font-medium text-warning-soft-foreground">{{ t('answerDisplay.legacyTitle') }}</div>
                 <RichContent :content="answer.raw" :empty-text="t('answerDisplay.legacyEmpty')" class="[&_.prose]:my-0" />
             </div>
         </template>

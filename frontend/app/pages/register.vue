@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorCodeMessage } from '@/lib/apiErrors'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import * as z from 'zod'
-import { Loader2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 
 definePageMeta({
@@ -89,7 +89,7 @@ const onSubmit = form.handleSubmit(async (values) => {
       </CardHeader>
       <CardContent>
         <div v-if="checking" class="flex justify-center py-8">
-          <Loader2 class="h-6 w-6 animate-spin" />
+          <Spinner class="h-6 w-6" />
         </div>
         <form v-else @submit="onSubmit">
           <div class="grid gap-4">
@@ -138,13 +138,13 @@ const onSubmit = form.handleSubmit(async (values) => {
             </p>
 
             <Button shape="rect" type="submit" :disabled="isLoading" class="w-full">
-              <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+              <Spinner v-if="isLoading" class="mr-2 h-4 w-4" />
               {{ t('auth.register.submit') }}
             </Button>
 
             <div class="text-center text-sm text-muted-foreground">
               {{ t('auth.register.hasAccount') }}
-              <NuxtLink to="/login" class="text-primary hover:underline">{{ t('auth.register.backToLogin') }}</NuxtLink>
+              <NuxtLink to="/login" class="text-tint hover:underline">{{ t('auth.register.backToLogin') }}</NuxtLink>
             </div>
           </div>
         </form>

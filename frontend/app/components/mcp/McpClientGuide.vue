@@ -58,7 +58,7 @@ const copyText = async (id: string, text: string) => {
             :title="t('common.copy')"
             @click="copyText(c.id, snippets[c.id])"
           >
-            <Check v-if="copied && copiedId === c.id" class="size-4 text-green-600" />
+            <Check v-if="copied && copiedId === c.id" class="size-4 text-success" />
             <Copy v-else class="size-4" />
           </Button>
         </div>
@@ -77,7 +77,7 @@ const copyText = async (id: string, text: string) => {
               :title="t('common.copy')"
               @click="copyText(row.id, row.value)"
             >
-              <Check v-if="copied && copiedId === row.id" class="size-3.5 text-green-600" />
+              <Check v-if="copied && copiedId === row.id" class="size-3.5 text-success" />
               <Copy v-else class="size-3.5" />
             </Button>
           </div>

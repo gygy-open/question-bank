@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import AiPanelToggle from '~/components/chat/AiPanelToggle.vue'
 // 组稿版本只读预览：加载 GET version detail，仅消费不可变 snapshot 渲染，绝不提供编辑入口。
 import { ref, computed, onMounted, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
-import { ArrowLeft, Download, Loader2, Users, Lock, AlertTriangle } from '@lucide/vue'
+import { ArrowLeft, Download, Users, Lock, AlertTriangle } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import SnapshotRenderer from '~/components/composition/SnapshotRenderer.vue'
 import { useCompositionExport } from '~/composables/useCompositionExport'
@@ -98,7 +99,7 @@ function doExport(format: CompositionExportFormat) {
       :disabled="exportApi.isExporting(compositionId, versionNo, 'docx') || exportApi.isExporting(compositionId, versionNo, 'latex')"
       @click="doExport('docx')"
     >
-      <Loader2 v-if="exportApi.isExporting(compositionId, versionNo, 'docx')" class="mr-2 h-4 w-4 animate-spin" />
+      <Spinner v-if="exportApi.isExporting(compositionId, versionNo, 'docx')" class="mr-2 h-4 w-4" />
       <Download v-else class="mr-2 h-4 w-4" />
       {{ t('compositionVersions.export.word') }}
     </Button>
@@ -107,7 +108,7 @@ function doExport(format: CompositionExportFormat) {
       :disabled="exportApi.isExporting(compositionId, versionNo, 'docx') || exportApi.isExporting(compositionId, versionNo, 'latex')"
       @click="doExport('latex')"
     >
-      <Loader2 v-if="exportApi.isExporting(compositionId, versionNo, 'latex')" class="mr-2 h-4 w-4 animate-spin" />
+      <Spinner v-if="exportApi.isExporting(compositionId, versionNo, 'latex')" class="mr-2 h-4 w-4" />
       <Download v-else class="mr-2 h-4 w-4" />
       {{ t('compositionVersions.export.latex') }}
     </Button>
@@ -116,7 +117,7 @@ function doExport(format: CompositionExportFormat) {
 
   <div class="flex flex-1 flex-col px-4 py-6">
     <div v-if="loading" class="flex justify-center py-16">
-      <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+      <Spinner class="h-6 w-6 text-muted-foreground" />
     </div>
 
     <div v-else-if="version" class="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -144,7 +145,7 @@ function doExport(format: CompositionExportFormat) {
     </div>
 
     <div v-else class="flex flex-col items-center gap-3 py-16 text-center text-sm text-muted-foreground">
-      <AlertTriangle class="h-5 w-5 text-amber-500" />
+      <AlertTriangle class="h-5 w-5 text-warning" />
       <span>{{ t('compositionVersions.loadFailed') }}</span>
       <Button size="sm" variant="outline" @click="backToEditor">{{ t('compositionVersions.backToEditor') }}</Button>
     </div>

@@ -199,13 +199,13 @@ const scoreDisplay = computed(() => `（${questionScore.value != null ? `${quest
       <!-- 状态段（只读） -->
       <span class="text-[11px] text-muted-foreground">r{{ node.attrs.questionRevision }}</span>
       <Badge variant="secondary" class="text-[11px]">{{ typeLabel }}</Badge>
-      <Badge v-if="isStale" variant="outline" class="gap-1 border-amber-400 text-[11px] text-amber-600 dark:text-amber-400">
+      <Badge v-if="isStale" variant="outline" class="gap-1 border-warning/30 text-[11px] text-warning">
         <AlertTriangle class="h-3 w-3" /> {{ t('compositionNodes.question.stale') }}
       </Badge>
       <Badge v-else-if="isDeleted" variant="outline" class="gap-1 border-destructive text-[11px] text-destructive">
         <AlertTriangle class="h-3 w-3" /> {{ t('compositionNodes.question.deleted') }}
       </Badge>
-      <Badge v-if="locallyModified" variant="outline" class="gap-1 border-sky-400 text-[11px] text-sky-600 dark:text-sky-400" :title="t('compositionNodes.question.locallyModifiedHint')">
+      <Badge v-if="locallyModified" variant="outline" class="gap-1 border-info/30 text-[11px] text-info" :title="t('compositionNodes.question.locallyModifiedHint')">
         <PenLine class="h-3 w-3" /> {{ t('compositionNodes.question.locallyModified') }}
       </Badge>
 
@@ -263,7 +263,7 @@ const scoreDisplay = computed(() => `（${questionScore.value != null ? `${quest
       </Popover>
       <Button
         variant="ghost" size="icon" class="h-6 w-6"
-        :class="previewAll ? 'text-primary' : ''"
+        :class="previewAll ? 'text-tint' : ''"
         :aria-label="previewAll ? t('compositionNodes.question.exitPreviewAll') : t('compositionNodes.question.previewAll')"
         :title="previewAll ? t('compositionNodes.question.exitPreviewAll') : t('compositionNodes.question.previewAll')"
         @click="previewAll = !previewAll"

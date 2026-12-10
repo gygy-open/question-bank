@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { computed, ref, watch } from 'vue'
-import { ArrowRight, Loader2, Music } from '@lucide/vue'
+import { ArrowRight, Music } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -112,7 +113,7 @@ async function submit() {
             <DialogFooter>
                 <Button variant="outline" @click="open = false">{{ t('common.cancel') }}</Button>
                 <Button :disabled="!canSubmit" @click="submit">
-                    <Loader2 v-if="submitting" class="mr-2 size-4 animate-spin" />{{ t('media.replace.confirm') }}
+                    <Spinner v-if="submitting" class="mr-2 size-4" />{{ t('media.replace.confirm') }}
                 </Button>
             </DialogFooter>
         </DialogContent>

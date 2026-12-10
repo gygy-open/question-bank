@@ -27,7 +27,7 @@ const { t } = useI18n()
   <section class="overflow-hidden rounded-lg border bg-background">
     <div class="border-b bg-muted/30 px-4 py-4">
       <div class="mb-3 flex items-center gap-2">
-        <FileText class="size-4 text-primary" />
+        <FileText class="size-4 text-tint" />
         <h3 class="text-sm font-medium">{{ t('importReview.group.stimulus') }}</h3>
         <Badge variant="secondary">{{ t('importReview.group.memberCount', { count: entry.members.length }) }}</Badge>
       </div>

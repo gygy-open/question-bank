@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { KeyRound, Loader2, Plus } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
+import { KeyRound, Plus } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { ActiveAIConfig, AIProvider, UserAIPreference } from '~/types/ai-config'
 import { flattenModels, modelsForScene, usageMap, type Scene } from '~/lib/ai-config'
@@ -110,7 +111,7 @@ onMounted(fetchData)
 
 <template>
   <div v-if="loading" class="flex justify-center py-12">
-    <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+    <Spinner class="h-6 w-6 text-muted-foreground" />
   </div>
 
   <div v-else class="space-y-10">

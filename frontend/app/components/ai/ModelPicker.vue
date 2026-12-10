@@ -85,8 +85,8 @@ const addManual = () => {
         <div class="flex gap-1">
           <button
             type="button"
-            class="rounded border px-1.5 py-0.5 text-[11px] transition-colors disabled:opacity-40"
-            :class="row.is_vision_capable ? 'border-blue-300 bg-blue-50 text-blue-700' : 'text-muted-foreground'"
+            class="rounded-full border px-2 py-0.5 text-[11px] transition-colors disabled:opacity-40"
+            :class="row.is_vision_capable ? 'border-tint/40 bg-tint-soft text-tint-soft-foreground' : 'text-muted-foreground'"
             :disabled="row.is_embedding_model"
             :aria-pressed="row.is_vision_capable"
             :title="t('aiModels.picker.visionTitle')"
@@ -94,8 +94,8 @@ const addManual = () => {
           >{{ t('aiModels.capabilities.vision') }}</button>
           <button
             type="button"
-            class="rounded border px-1.5 py-0.5 text-[11px] transition-colors"
-            :class="row.is_embedding_model ? 'border-purple-300 bg-purple-50 text-purple-700' : 'text-muted-foreground'"
+            class="rounded-full border px-2 py-0.5 text-[11px] transition-colors"
+            :class="row.is_embedding_model ? 'border-tint/40 bg-tint-soft text-tint-soft-foreground' : 'text-muted-foreground'"
             :aria-pressed="row.is_embedding_model"
             :title="t('aiModels.picker.embeddingTitle')"
             @click="toggleEmbedding(row)"

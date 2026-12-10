@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, computed, watch } from 'vue'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -7,7 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Search, Check, Plus, Loader2 } from '@lucide/vue'
+import { Search, Check, Plus } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { useCompositions, CompositionConflictError } from '@/composables/useCompositions'
 import { useAddQuestionsToComposition } from '@/composables/useAddQuestionsToComposition'
@@ -144,7 +145,7 @@ const createAndAdd = async () => {
       </div>
 
       <div v-if="loading" class="h-[360px] flex items-center justify-center">
-        <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+        <Spinner class="h-6 w-6 text-muted-foreground" />
       </div>
 
       <ScrollArea v-else class="h-[360px] pr-3">
@@ -196,7 +197,7 @@ const createAndAdd = async () => {
           {{ t('compositions.quickAdd.createAndAdd') }}
         </Button>
         <Button :disabled="!selected || submitting" @click="confirmAdd">
-          <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="submitting" class="mr-2 h-4 w-4" />
           {{ t('compositions.targetPicker.confirm') }}
         </Button>
       </div>

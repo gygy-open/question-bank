@@ -93,7 +93,7 @@ const isOpen = computed({
 
         <!-- Current Question -->
         <div class="relative">
-          <div class="border rounded-lg p-4 bg-card shadow-sm relative z-10 ring-2 ring-primary/10">
+          <div class="border rounded-lg p-4 bg-card relative z-10 ring-2 ring-primary/10">
             <div class="flex items-center gap-2 mb-2">
               <Badge variant="default">{{ t('questionEditor.structure.current') }}</Badge>
               <span class="text-sm text-muted-foreground">ID: {{ question.id }}</span>

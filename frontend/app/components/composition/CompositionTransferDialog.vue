@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 // 稿件跨空间：复制到任一空间（可改名、选目录），或把个人稿移动到共享空间。
 // 被私有题目/材料阻止时就地列出，全部可公开时提供"改为共享可见并继续"。
 import { computed, ref, watch } from 'vue'
@@ -12,7 +13,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog'
-import { AlertTriangle, Loader2 } from '@lucide/vue'
+import { AlertTriangle } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import {
   useCompositions, extractPrivateItems, CompositionConflictError,
@@ -213,11 +214,11 @@ async function submit(publishPrivate = false) {
       <DialogFooter>
         <Button variant="outline" @click="open = false">{{ t('common.cancel') }}</Button>
         <Button v-if="blocked && allPublishable" :disabled="submitting" @click="submit(true)">
-          <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="submitting" class="mr-2 h-4 w-4" />
           {{ t('compositions.transfer.publishAndContinue') }}
         </Button>
         <Button v-else :disabled="submitting || !!blocked" @click="submit()">
-          <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="submitting" class="mr-2 h-4 w-4" />
           {{ mode === 'copy' ? t('compositions.actions.duplicate') : t('compositions.actions.moveToShared') }}
         </Button>
       </DialogFooter>

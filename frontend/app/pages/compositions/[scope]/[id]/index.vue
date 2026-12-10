@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import AiPanelToggle from '~/components/chat/AiPanelToggle.vue'
 import { ref, computed, onMounted, onActivated, onBeforeUnmount, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -18,8 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
-  Download, Loader2, Users, Lock, AlertTriangle, RefreshCw, History, CheckCircle2, Clock,
-} from '@lucide/vue'
+  Download, Users, Lock, AlertTriangle, RefreshCw, History, CheckCircle2, Clock,} from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import CompositionTiptapCanvas from '~/components/composition-next/CompositionTiptapCanvas.vue'
 import CompositionSettingsPanel from '~/components/composition/CompositionSettingsPanel.vue'
@@ -880,9 +880,9 @@ onBeforeRouteLeave(() => {
       <p class="truncate font-medium">{{ composition?.title || t('compositionEditor.fallbackTitle') }}</p>
     </nav>
     <Badge v-if="saving" variant="outline" class="gap-1 text-muted-foreground">
-      <Loader2 class="h-3 w-3 animate-spin" /> {{ t('compositionEditor.saving') }}
+      <Spinner class="h-3 w-3" /> {{ t('compositionEditor.saving') }}
     </Badge>
-    <Badge v-else-if="dirty" variant="outline" class="gap-1 text-amber-600 dark:text-amber-400">
+    <Badge v-else-if="dirty" variant="outline" class="gap-1 text-warning">
       {{ t('compositionEditor.unsavedChanges') }}
     </Badge>
     <TooltipProvider :delay-duration="300">
@@ -917,7 +917,7 @@ onBeforeRouteLeave(() => {
           <DropdownMenuLabel class="text-xs text-muted-foreground">{{ t('compositionEditor.download.latestVersion', { version: latestVersion.version_no }) }}</DropdownMenuLabel>
           <div
             v-if="draftAheadOfLatestVersion"
-            class="flex items-start gap-1.5 px-2 py-1.5 text-xs text-amber-600 dark:text-amber-400"
+            class="flex items-start gap-1.5 px-2 py-1.5 text-xs text-warning"
           >
             <AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{{ t('compositionEditor.download.draftAhead') }}</span>
@@ -926,9 +926,9 @@ onBeforeRouteLeave(() => {
             :disabled="exportApi.isExporting(latestVersion.composition_id, latestVersion.version_no, 'docx')"
             @click="quickDownload('docx')"
           >
-            <Loader2
+            <Spinner
               v-if="exportApi.isExporting(latestVersion.composition_id, latestVersion.version_no, 'docx')"
-              class="mr-2 h-4 w-4 animate-spin"
+              class="mr-2 h-4 w-4"
             />
             {{ t('compositionEditor.download.word') }}
           </DropdownMenuItem>
@@ -936,9 +936,9 @@ onBeforeRouteLeave(() => {
             :disabled="exportApi.isExporting(latestVersion.composition_id, latestVersion.version_no, 'latex')"
             @click="quickDownload('latex')"
           >
-            <Loader2
+            <Spinner
               v-if="exportApi.isExporting(latestVersion.composition_id, latestVersion.version_no, 'latex')"
-              class="mr-2 h-4 w-4 animate-spin"
+              class="mr-2 h-4 w-4"
             />
             {{ t('compositionEditor.download.latex') }}
           </DropdownMenuItem>
@@ -970,7 +970,7 @@ onBeforeRouteLeave(() => {
 
   <div class="flex flex-1 flex-col px-4 py-6">
     <div v-if="loading" class="flex justify-center py-16">
-      <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+      <Spinner class="h-6 w-6 text-muted-foreground" />
     </div>
 
     <div v-else-if="composition" class="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -994,9 +994,9 @@ onBeforeRouteLeave(() => {
       <!-- 冲突条 -->
       <div
         v-if="editConflict"
-        class="flex items-center gap-3 rounded-md border border-amber-400 bg-amber-50 px-4 py-3 text-sm dark:border-amber-700 dark:bg-amber-900/20"
+        class="flex items-center gap-3 rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm"
       >
-        <AlertTriangle class="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <AlertTriangle class="h-4 w-4 shrink-0 text-warning" />
         <span class="flex-1">{{ t('compositionEditor.conflictBanner') }}</span>
         <Button size="sm" variant="outline" @click="reloadFromServer">
           <RefreshCw class="mr-2 h-4 w-4" /> {{ t('compositionEditor.reloadDiscardLocal') }}
@@ -1005,9 +1005,9 @@ onBeforeRouteLeave(() => {
 
       <div
         v-if="staleQuestionGroups.length || newStimulusQuestionCount"
-        class="flex flex-wrap items-center gap-3 rounded-md border border-amber-400 bg-amber-50 px-4 py-3 text-sm dark:border-amber-700 dark:bg-amber-900/20"
+        class="flex flex-wrap items-center gap-3 rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm"
       >
-        <AlertTriangle class="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <AlertTriangle class="h-4 w-4 shrink-0 text-warning" />
         <span class="min-w-0 flex-1">
           <template v-if="staleQuestionGroups.length">
             {{ staleQuestionGroupsMessage }}
@@ -1017,7 +1017,7 @@ onBeforeRouteLeave(() => {
           </template>
         </span>
         <Button v-if="staleQuestionGroups.length" size="sm" variant="outline" :disabled="dirty || syncingQuestionGroups" @click="syncQuestionGroups()">
-          <Loader2 v-if="syncingQuestionGroups" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="syncingQuestionGroups" class="mr-2 h-4 w-4" />
           <RefreshCw v-else class="mr-2 h-4 w-4" />{{ t('compositionEditor.staleGroups.sync') }}
         </Button>
       </div>
@@ -1144,15 +1144,15 @@ onBeforeRouteLeave(() => {
       </div>
       <div
         v-if="hasStaleSources"
-        class="flex items-start gap-2 rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-xs dark:border-amber-700 dark:bg-amber-900/20"
+        class="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-xs"
       >
-        <AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+        <AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
         <span>{{ t('compositionEditor.finalize.staleWarning') }}</span>
       </div>
       <DialogFooter>
         <Button variant="outline" :disabled="finalizing" @click="finalizeOpen = false">{{ t('common.cancel') }}</Button>
         <Button :disabled="finalizing" @click="doFinalize">
-          <Loader2 v-if="finalizing" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="finalizing" class="mr-2 h-4 w-4" />
           <CheckCircle2 v-else class="mr-2 h-4 w-4" />
           {{ t('compositionEditor.finalize.confirm') }}
         </Button>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorCodeMessage } from '@/lib/apiErrors'
 import { toast } from 'vue-sonner'
 import {
@@ -12,7 +13,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Loader2 } from '@lucide/vue'
 
 const { t } = useI18n()
 
@@ -122,7 +122,7 @@ const handleSubmit = async () => {
       </div>
       <DialogFooter>
         <Button type="submit" @click="handleSubmit" :disabled="isLoading">
-          <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="isLoading" class="mr-2 h-4 w-4" />
           {{ t('common.save') }}
         </Button>
       </DialogFooter>

@@ -25,7 +25,7 @@ const uncoveredCount = computed(() => props.coverage.total - props.coverage.cove
       <div v-if="coverage.total === 0" class="text-muted-foreground flex flex-col items-center gap-2 py-6 text-sm">
         <ListTree class="size-6" />
         <span>{{ t('dashboard.coverage.noKnowledgePoints') }}</span>
-        <NuxtLink to="/knowledge-points" class="text-primary hover:underline">{{ t('dashboard.coverage.manage') }}</NuxtLink>
+        <NuxtLink to="/knowledge-points" class="text-tint hover:underline">{{ t('dashboard.coverage.manage') }}</NuxtLink>
       </div>
       <template v-else>
         <div class="grid gap-2">

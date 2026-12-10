@@ -43,7 +43,7 @@ const copyCode = () => {
           <Code v-else class="w-3 h-3" />
         </Button>
         <Button variant="ghost" size="icon" class="h-6 w-6" @click="copyCode" :title="t('svgRenderer.copyCode')">
-            <Check v-if="copied" class="w-3 h-3 text-green-500" />
+            <Check v-if="copied" class="w-3 h-3 text-success" />
             <Copy v-else class="w-3 h-3" />
         </Button>
         <Button variant="ghost" size="icon" class="h-6 w-6" @click="downloadSvg" :title="t('svgRenderer.download')">

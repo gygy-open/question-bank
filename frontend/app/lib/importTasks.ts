@@ -1,4 +1,5 @@
 import type { ImportTaskItem } from '@/composables/useImportQueue'
+import type { StatusKind } from '@/lib/status'
 
 export type ImportGroup = 'review' | 'active' | 'paused' | 'failed' | 'history'
 
@@ -80,5 +81,16 @@ export function statusLine(task: ImportTaskItem): I18nMessage {
       return { key: 'imports.line.saved', params: { count: createdCount(task) } }
     default:
       return { key: 'imports.statuses.cancelled' }
+  }
+}
+
+/** Shape-coded status for the task list; null while processing (the list shows a spinner instead). */
+export function statusGlyph(task: Pick<ImportTaskItem, 'status'>): StatusKind | null {
+  switch (task.status) {
+    case 'processing': return null
+    case 'paused': return 'attention'
+    case 'failed': return 'failed'
+    case 'completed': return 'done'
+    default: return 'todo'
   }
 }

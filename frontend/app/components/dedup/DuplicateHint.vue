@@ -15,14 +15,14 @@ const similar = computed(() => props.candidates.length - duplicates.value)
 </script>
 
 <template>
-  <Alert v-if="candidates.length" class="border-amber-500/50 bg-amber-500/5">
-    <CopyCheck class="size-4 text-amber-600" />
+  <Alert v-if="candidates.length" class="border-warning/30 bg-warning-soft">
+    <CopyCheck class="size-4 text-warning" />
     <AlertTitle>{{ t('questionDedup.hint.title') }}</AlertTitle>
     <AlertDescription>
       <Collapsible v-model:open="expanded" class="w-full">
         <div class="flex flex-wrap items-center gap-x-3">
           <span>{{ t('questionDedup.hint.summary', { duplicates, similar }) }}</span>
-          <CollapsibleTrigger class="inline-flex items-center gap-1 text-primary hover:underline">
+          <CollapsibleTrigger class="inline-flex items-center gap-1 text-tint hover:underline">
             {{ expanded ? t('questionDedup.hint.collapse') : t('questionDedup.hint.expand') }}
             <ChevronDown class="size-3 transition-transform" :class="expanded && 'rotate-180'" />
           </CollapsibleTrigger>

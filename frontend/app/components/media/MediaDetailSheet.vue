@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { computed, ref, watch } from 'vue'
-import { Copy, Download, ExternalLink, ImageOff, Loader2, Replace, Trash2 } from '@lucide/vue'
+import { Copy, Download, ExternalLink, ImageOff, Replace, Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import MediaPickerDialog from '@/components/media/MediaPickerDialog.vue'
 import MediaReplaceDialog from '@/components/media/MediaReplaceDialog.vue'
@@ -159,13 +160,13 @@ async function remove() {
                         <Input id="media-source" v-model="form.source" :disabled="!canEdit" maxlength="255" />
                     </div>
                     <Button v-if="canEdit" type="submit" size="sm" :disabled="!dirty || saving">
-                        <Loader2 v-if="saving" class="mr-2 size-4 animate-spin" />{{ t('common.save') }}
+                        <Spinner v-if="saving" class="mr-2 size-4" />{{ t('common.save') }}
                     </Button>
                 </form>
 
                 <section class="space-y-2">
                     <h3 class="text-sm font-medium">{{ t('media.detail.referencedIn') }}</h3>
-                    <div v-if="loadingRefs" class="flex justify-center py-4"><Loader2 class="size-5 animate-spin text-muted-foreground" /></div>
+                    <div v-if="loadingRefs" class="flex justify-center py-4"><Spinner class="size-5 text-muted-foreground" /></div>
                     <p v-else-if="referenceCount === 0" class="text-sm text-muted-foreground">{{ t('media.detail.notReferenced') }}</p>
                     <template v-else>
                         <div v-for="group in groups" :key="group.type" class="space-y-1">

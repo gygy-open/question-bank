@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 // 稿件内编辑题目：三种保存方式——只改本稿 / 同步到题库 / 另存为新题。
 // 本组件只负责编辑与题库侧写入（B/C）；稿件侧的落库由页面根据 emit 结果完成。
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
-import { Loader2, Save } from '@lucide/vue'
+import { Save } from '@lucide/vue'
 import type { Question } from '@/types'
 import type { CompositionScope, QuestionContentSnapshot } from '@/types/composition'
 import { Dialog, DialogScrollContent, DialogTitle } from '@/components/ui/dialog'
@@ -213,7 +214,7 @@ const onInteractOutside = (event: Event) => {
           <DialogTitle class="text-lg">{{ t('compositionQuestionEdit.title') }}</DialogTitle>
           <div class="flex items-center gap-2">
             <Button size="sm" :disabled="submitting || !draft" @click="save()">
-              <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
+              <Spinner v-if="submitting" class="mr-2 h-4 w-4" />
               <Save v-else class="mr-2 h-4 w-4" />
               {{ t('compositionQuestionEdit.save') }}
             </Button>

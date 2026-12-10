@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorCodeMessage } from '@/lib/apiErrors'
-import { Loader2, Database, HardDrive, Server, Check } from '@lucide/vue'
+import { Database, HardDrive, Server, Check } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { SetupStatus } from '@/types'
 
@@ -168,7 +169,7 @@ async function createAdmin() {
 
       <CardContent>
         <div v-if="!ready" class="flex justify-center py-8">
-          <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+          <Spinner class="h-6 w-6 text-muted-foreground" />
         </div>
 
         <!-- 步骤 1：数据库 -->
@@ -223,15 +224,15 @@ async function createAdmin() {
               </div>
             </div>
             <Button type="button" variant="outline" :disabled="testing" @click="testConnection">
-              <Loader2 v-if="testing" class="mr-2 h-4 w-4 animate-spin" />
-              <Check v-else-if="testPassed" class="mr-2 h-4 w-4 text-green-600" />
+              <Spinner v-if="testing" class="mr-2 h-4 w-4" />
+              <Check v-else-if="testPassed" class="mr-2 h-4 w-4 text-success" />
               <Database v-else class="mr-2 h-4 w-4" />
               {{ t('setup.mysql.test') }}
             </Button>
           </div>
 
           <Button shape="rect" type="button" class="w-full" :disabled="submitting" @click="configureDatabase">
-            <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
+            <Spinner v-if="submitting" class="mr-2 h-4 w-4" />
             {{ dbType === 'sqlite' ? t('setup.startNow') : t('setup.next') }}
           </Button>
         </div>
@@ -251,7 +252,7 @@ async function createAdmin() {
             <Input v-model="admin.confirm" type="password" :placeholder="t('setup.admin.confirmPlaceholder')" />
           </div>
           <Button shape="rect" type="button" class="w-full" :disabled="submitting" @click="createAdmin">
-            <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
+            <Spinner v-if="submitting" class="mr-2 h-4 w-4" />
             {{ t('setup.finish') }}
           </Button>
         </div>

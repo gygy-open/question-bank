@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import * as z from 'zod'
 import type { Subject } from '~/types'
 import { useAPI } from '~/composables/useAPI'
-import { Loader2, Edit, Trash2 } from '@lucide/vue'
+import { Edit, Trash2 } from '@lucide/vue'
 
 const { t } = useI18n()
 const { $api } = useNuxtApp()
@@ -101,7 +102,7 @@ const deleteSubject = async (id: number) => {
         <TableBody>
           <TableRow v-if="status === 'pending'">
             <TableCell colspan="4" class="h-24 text-center">
-              <Loader2 class="h-6 w-6 animate-spin mx-auto" />
+              <Spinner class="h-6 w-6 mx-auto" />
             </TableCell>
           </TableRow>
           <TableRow v-else-if="subjects?.length === 0">

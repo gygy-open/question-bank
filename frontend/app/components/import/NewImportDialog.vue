@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { computed, ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
-import { AlertCircle, BookOpen, FileCode, FileText, FolderOpen, Image as ImageIcon, Loader2, Upload, X } from '@lucide/vue'
+import { AlertCircle, BookOpen, FileCode, FileText, FolderOpen, Image as ImageIcon, Upload, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -261,7 +262,7 @@ const submit = async () => {
             <p class="text-sm text-muted-foreground">
               <i18n-t scope="global" keypath="imports.newDialog.dropOrPick">
                 <template #pick>
-                  <button type="button" class="font-medium text-primary underline-offset-4 hover:underline" @click="fileInput?.click()">
+                  <button type="button" class="font-medium text-tint underline-offset-4 hover:underline" @click="fileInput?.click()">
                     {{ t('imports.newDialog.pick') }}
                   </button>
                 </template>
@@ -270,7 +271,7 @@ const submit = async () => {
             <p class="text-xs text-muted-foreground">
               <i18n-t scope="global" keypath="imports.newDialog.folderHint">
                 <template #folder>
-                  <button type="button" class="underline hover:text-primary" @click="folderInput?.click()">
+                  <button type="button" class="underline hover:text-tint" @click="folderInput?.click()">
                     <FolderOpen class="mr-0.5 inline h-3 w-3" />{{ t('imports.newDialog.pickFolder') }}
                   </button>
                 </template>
@@ -371,7 +372,7 @@ const submit = async () => {
       <DialogFooter>
         <Button variant="outline" :disabled="submitting" @click="emit('update:open', false)">{{ t('common.cancel') }}</Button>
         <Button :disabled="submitting || !canSubmit || !subjectId" @click="submit">
-          <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
+          <Spinner v-if="submitting" class="mr-2 h-4 w-4" />
           {{ submitting ? t('imports.newDialog.submitting') : t('imports.newDialog.submit') }}
         </Button>
       </DialogFooter>

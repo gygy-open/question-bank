@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, computed, watch, onActivated } from 'vue'
 import PageHeader from '~/components/PageHeader.vue'
 import CompositionFolderTree from '~/components/manager/CompositionFolderTree.vue'
@@ -21,8 +22,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   Plus, FolderPlus, MoreVertical, Pencil, FolderInput, Trash2, ArchiveRestore,
-  Archive, FileText, Clock, Loader2, Trash, RotateCcw, Users, Lock, Home, Copy,
-} from '@lucide/vue'
+  Archive, FileText, Clock, Trash, RotateCcw, Users, Lock, Home, Copy,} from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { useCompositions, CompositionConflictError } from '~/composables/useCompositions'
 import {
@@ -503,7 +503,7 @@ function openComposition(comp: Composition) {
           </button>
 
           <div v-if="loadingFolders" class="flex justify-center py-4">
-            <Loader2 class="h-4 w-4 animate-spin text-muted-foreground" />
+            <Spinner class="h-4 w-4 text-muted-foreground" />
           </div>
           <CompositionFolderTree
             v-else-if="folderTree.length"
@@ -548,7 +548,7 @@ function openComposition(comp: Composition) {
           </div>
 
           <div v-if="loadingList" class="flex justify-center py-16">
-            <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+            <Spinner class="h-6 w-6 text-muted-foreground" />
           </div>
 
           <!-- 回收站列表 -->
@@ -665,7 +665,7 @@ function openComposition(comp: Composition) {
       <DialogFooter>
         <Button variant="outline" @click="folderDialog = false">{{ t('common.cancel') }}</Button>
         <Button :disabled="folderSubmitting" @click="submitFolderDialog">
-          <Loader2 v-if="folderSubmitting" class="mr-2 h-4 w-4 animate-spin" /> {{ t('common.save') }}
+          <Spinner v-if="folderSubmitting" class="mr-2 h-4 w-4" /> {{ t('common.save') }}
         </Button>
       </DialogFooter>
     </DialogContent>
@@ -699,7 +699,7 @@ function openComposition(comp: Composition) {
       <DialogFooter>
         <Button variant="outline" @click="moveDialog = false">{{ t('common.cancel') }}</Button>
         <Button :disabled="moveSubmitting" @click="submitMove">
-          <Loader2 v-if="moveSubmitting" class="mr-2 h-4 w-4 animate-spin" /> {{ t('compositions.actions.move') }}
+          <Spinner v-if="moveSubmitting" class="mr-2 h-4 w-4" /> {{ t('compositions.actions.move') }}
         </Button>
       </DialogFooter>
     </DialogContent>
@@ -725,7 +725,7 @@ function openComposition(comp: Composition) {
       <DialogFooter>
         <Button variant="outline" @click="createDialog = false">{{ t('common.cancel') }}</Button>
         <Button :disabled="createSubmitting" @click="submitCreateComposition">
-          <Loader2 v-if="createSubmitting" class="mr-2 h-4 w-4 animate-spin" /> {{ t('compositions.form.createAndOpen') }}
+          <Spinner v-if="createSubmitting" class="mr-2 h-4 w-4" /> {{ t('compositions.form.createAndOpen') }}
         </Button>
       </DialogFooter>
     </DialogContent>
@@ -750,7 +750,7 @@ function openComposition(comp: Composition) {
       <DialogFooter>
         <Button variant="outline" @click="editDialog = false">{{ t('common.cancel') }}</Button>
         <Button :disabled="editSubmitting" @click="submitEditComposition">
-          <Loader2 v-if="editSubmitting" class="mr-2 h-4 w-4 animate-spin" /> {{ t('common.save') }}
+          <Spinner v-if="editSubmitting" class="mr-2 h-4 w-4" /> {{ t('common.save') }}
         </Button>
       </DialogFooter>
     </DialogContent>

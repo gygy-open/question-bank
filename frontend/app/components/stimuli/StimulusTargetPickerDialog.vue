@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, Layers3, Loader2, Lock, Plus, Search } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, Layers3, Lock, Plus, Search } from '@lucide/vue'
 import RichContent from '@/components/rich-editor/RichContent.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -72,7 +73,7 @@ const choose = (stimulusId: number | null) => {
         <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input v-model="keyword" class="pl-9" :placeholder="t('stimuli.targetPicker.searchPlaceholder')" />
       </div>
-      <div v-if="loading" class="flex h-72 items-center justify-center"><Loader2 class="size-6 animate-spin" /></div>
+      <div v-if="loading" class="flex h-72 items-center justify-center"><Spinner class="size-6" /></div>
       <div v-else class="h-72 space-y-2 overflow-y-auto">
         <button
           v-for="stimulus in results"

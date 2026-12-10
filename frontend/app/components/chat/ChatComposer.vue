@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ArrowUp, Loader2, Image as ImageIcon, X, Book, Plus } from '@lucide/vue'
+import { Spinner } from '@/components/ui/spinner'
+import { ArrowUp, Image as ImageIcon, X, Book, Plus } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -153,7 +154,7 @@ const onEnter = (e: KeyboardEvent) => {
           :title="t('chat.composer.send')"
           :disabled="!canSend"
         >
-          <Loader2 v-if="chat.loading.value" class="h-4 w-4 animate-spin" />
+          <Spinner v-if="chat.loading.value" class="h-4 w-4" />
           <ArrowUp v-else class="h-4 w-4" />
         </Button>
       </div>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import * as z from 'zod'
 import { toast } from 'vue-sonner'
-import { AlertTriangle, Check, Copy, Loader2 } from '@lucide/vue'
+import { AlertTriangle, Check, Copy } from '@lucide/vue'
 import { useClipboard } from '@vueuse/core'
 import type { ApiKeyCreated } from '~/types/api-key'
 import { apiErrorMessage } from '~/composables/useAIConfigApi'
@@ -95,7 +96,7 @@ const { copy, copied, isSupported } = useClipboard({ copiedDuring: 1500 })
           <DialogFooter>
             <Button type="button" variant="outline" @click="open = false">{{ t('common.cancel') }}</Button>
             <Button type="submit" :disabled="submitting">
-              <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
+              <Spinner v-if="submitting" class="mr-2 h-4 w-4" />
               {{ t('settings.mcp.create.submit') }}
             </Button>
           </DialogFooter>
@@ -117,7 +118,7 @@ const { copy, copied, isSupported } = useClipboard({ copiedDuring: 1500 })
               {{ created.key }}
             </code>
             <Button v-if="isSupported" size="icon" variant="outline" :title="t('common.copy')" @click="copy(created.key)">
-              <Check v-if="copied" class="size-4 text-green-600" />
+              <Check v-if="copied" class="size-4 text-success" />
               <Copy v-else class="size-4" />
             </Button>
           </div>

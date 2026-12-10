@@ -58,7 +58,7 @@ defineExpose({ onKeyDown })
 <template>
     <div
         data-rich-overlay
-        class="z-50 max-h-80 w-56 overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+        class="z-50 max-h-80 w-56 overflow-y-auto rounded-xl border border-border/60 bg-popover/85 backdrop-blur-xl p-1 text-popover-foreground shadow-float"
     >
         <template v-if="items.length">
             <template v-for="(item, index) in items" :key="item.title">

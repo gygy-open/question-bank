@@ -76,8 +76,8 @@ const visibleFieldKeys = computed(() => ANSWER_FIELD_KEYS.filter((k) => detail.v
       class="absolute -top-3 right-2 z-10 flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 shadow-sm transition-opacity"
       :class="selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'"
     >
-      <ListChecks class="h-3.5 w-3.5 text-primary" />
-      <span class="text-[11px] font-semibold text-primary">{{ t('compositionNodes.module.title') }}</span>
+      <ListChecks class="h-3.5 w-3.5 text-tint" />
+      <span class="text-[11px] font-semibold text-tint">{{ t('compositionNodes.module.title') }}</span>
       <span class="ml-2 text-[11px] text-muted-foreground">{{ t('compositionNodes.module.scope') }}</span>
       <Select v-model="scopeModel">
         <SelectTrigger class="h-6 w-32 text-[11px]"><SelectValue /></SelectTrigger>

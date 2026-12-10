@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Spinner } from '@/components/ui/spinner'
 // 组稿「单一 tiptap 文档」画布：连续编辑 + DragHandle 拖块 + NodeRange 跨块选区，
 // 并镜像 RichEditor 的外围（Math/Blank 就地编辑、斜杠命令、工具栏、气泡菜单、图片）。
 import { ref, computed, watch, provide, nextTick } from 'vue'
@@ -8,7 +9,7 @@ import { useEditor, EditorContent } from '@tiptap/vue-3'
 import Placeholder from '@tiptap/extension-placeholder'
 import { NodeRange } from '@tiptap/extension-node-range'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
-import { GripVertical, FileQuestion, Files, ListChecks, RefreshCw, Loader2, Copy, Trash2, Plus, ArrowUpToLine, ArrowDownToLine } from '@lucide/vue'
+import { GripVertical, FileQuestion, Files, ListChecks, RefreshCw, Copy, Trash2, Plus, ArrowUpToLine, ArrowDownToLine } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -434,9 +435,9 @@ watch(
   <div class="composition-tiptap-canvas rounded-md border border-border bg-background">
     <div
       v-if="staleNodeIds.length"
-      class="flex items-center gap-3 rounded-t-md border-b border-amber-400 bg-amber-50 px-4 py-2.5 text-sm dark:border-amber-700 dark:bg-amber-900/20"
+      class="flex items-center gap-3 rounded-t-md border-b border-warning/30 bg-warning-soft px-4 py-2.5 text-sm"
     >
-      <RefreshCw class="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+      <RefreshCw class="h-4 w-4 shrink-0 text-warning" />
       <span class="flex-1">{{ t('compositionEditor.canvas.staleQuestions', { count: staleNodeIds.length }) }}</span>
       <Button
         size="sm" variant="outline"
@@ -444,7 +445,7 @@ watch(
         :title="props.syncDisabled ? t('compositionEditor.canvas.saveFirst') : t('compositionEditor.canvas.syncAllHint')"
         @click="emit('sync', staleNodeIds)"
       >
-        <Loader2 v-if="props.syncing" class="mr-2 h-4 w-4 animate-spin" />
+        <Spinner v-if="props.syncing" class="mr-2 h-4 w-4" />
         <RefreshCw v-else class="mr-2 h-4 w-4" />
         {{ t('compositionEditor.canvas.syncAll') }}
       </Button>
