@@ -37,7 +37,7 @@ Every page belongs to one of four templates. Do not invent new layouts.
 ## Shell and Navigation
 
 - **Sidebar**: destinations are defined in `lib/appNav.ts`, each appearing exactly once; do not add in-page tabs pointing to sibling pages. The command palette (⌘K) reads the same definition.
-- **Toolbar**: every page starts with `PageHeader` (`title`, `description`, `breadcrumbs`; `#actions` for page actions, `#leading` for status next to the title). At most one primary action uses the default button; the rest use `outline` / `ghost` or go into a "More" menu.
+- **Toolbar**: every page starts with `PageHeader` (`title`, `description`, `breadcrumbs`; `#actions` for page actions, `#leading` for status next to the title). At most one primary action uses the default button; the rest use `outline` / `ghost` or go into a "More" menu. When "New" has several kinds, use a split button (`ButtonGroup`): the main part runs the most common kind directly and the ▾ opens the others, so users never have to open a menu first every time.
 - **Subject**: the current subject is expressed only by the global selector at the top of the sidebar. Pages do not show the subject name or add subject tabs; switching subject clears subject-specific filters with a notice.
 - **Right pane**: the Inspector and the AI panel share one pane, only one at a time (`useRightPane`). Pages provide Inspector content with `<Inspector>`.
 - **Settings**: sections are registered in `lib/settingsSections.ts`, grouped as Personal / Subject / System, with visibility decided by `usePermissions()`; section content uses `SettingsGroup` + `SettingsRow`.

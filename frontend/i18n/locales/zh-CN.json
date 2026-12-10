@@ -604,6 +604,7 @@
     },
     "list": {
       "create": "创建题目",
+      "createMore": "选择新建类型",
       "createSingle": "单题",
       "createSingleDesc": "一道可独立作答的题",
       "createMaterial": "材料题",

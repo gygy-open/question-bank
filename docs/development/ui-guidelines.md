@@ -37,7 +37,7 @@
 ## 外壳与导航
 
 - **侧边栏**：目的地定义在 `lib/appNav.ts`，每个目的地只出现一次；不要在页面内再放指向兄弟页面的 Tabs。命令面板（⌘K）也读取同一份定义。
-- **工具栏**：每个页面顶部使用 `PageHeader`（`title`、`description`、`breadcrumbs`，`#actions` 放本页操作，`#leading` 放标题旁的状态）。主操作至多一个，用默认按钮；其余用 `outline` / `ghost` 或收进“更多”菜单。
+- **工具栏**：每个页面顶部使用 `PageHeader`（`title`、`description`、`breadcrumbs`，`#actions` 放本页操作，`#leading` 放标题旁的状态）。主操作至多一个，用默认按钮；其余用 `outline` / `ghost` 或收进“更多”菜单。新建有多种类型时用拆分按钮（`ButtonGroup`）：按钮主体直接执行最常用的一种，右侧 ▾ 展开其余类型，不要让用户每次都先打开菜单再选。
 - **学科**：当前学科只由侧边栏顶部的全局选择器表达。页面里不显示学科名，不加学科 Tabs；切换学科后清除与学科相关的筛选并给出提示。
 - **右侧栏**：检查器与 AI 面板共用一栏，同一时间只显示一个（`useRightPane`）。页面通过 `<Inspector>` 提供检查器内容。
 - **设置中心**：分区在 `lib/settingsSections.ts` 注册，按“个人 / 学科 / 系统”分组，可见性由 `usePermissions()` 判定；分区内容用 `SettingsGroup` + `SettingsRow` 组织。

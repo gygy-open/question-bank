@@ -27,6 +27,7 @@ import {
   questionFilterChips, queryToQuestionState, questionStateToQuery, removeQuestionFilter, type QuestionFilters,
 } from '@/lib/questionFilters'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { ButtonGroup, ButtonGroupSeparator } from '@/components/ui/button-group'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -457,31 +458,37 @@ useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
   <PageHeader :title="t('nav.questions')" :description="t('questions.list.description')">
     <template #actions>
       <QuestionBasketButton @click="basketPanelOpen = true" />
-      <DropdownMenu v-if="canEditCurrentSubject">
-        <DropdownMenuTrigger as-child>
-          <Button size="sm">
-            <Plus class="mr-2 h-4 w-4" />
-            {{ t('questions.list.create') }}
-            <ChevronDown class="ml-1 h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="w-64">
-          <DropdownMenuItem class="items-start" @click="createQuestion">
-            <FileText class="mt-0.5 mr-2 h-4 w-4" />
-            <div>
-              <div class="font-medium">{{ t('questions.list.createSingle') }}</div>
-              <div class="text-xs text-muted-foreground">{{ t('questions.list.createSingleDesc') }}</div>
-            </div>
-          </DropdownMenuItem>
-          <DropdownMenuItem class="items-start" @click="router.push('/materials/new')">
-            <Layers3 class="mt-0.5 mr-2 h-4 w-4" />
-            <div>
-              <div class="font-medium">{{ t('questions.list.createMaterial') }}</div>
-              <div class="text-xs text-muted-foreground">{{ t('questions.list.createMaterialDesc') }}</div>
-            </div>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <!-- Split button: the main part creates a single question directly; the chevron offers other kinds. -->
+      <ButtonGroup v-if="canEditCurrentSubject">
+        <Button size="sm" class="pr-2.5" @click="createQuestion">
+          <Plus class="mr-1.5 h-4 w-4" />
+          {{ t('questions.list.create') }}
+        </Button>
+        <ButtonGroupSeparator class="bg-primary-foreground/30" />
+        <DropdownMenu>
+          <DropdownMenuTrigger as-child>
+            <Button size="sm" class="w-8 px-0 pr-0.5" :aria-label="t('questions.list.createMore')" :title="t('questions.list.createMore')">
+              <ChevronDown class="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" class="w-64">
+            <DropdownMenuItem class="items-start" @click="createQuestion">
+              <FileText class="mt-0.5 mr-2 h-4 w-4" />
+              <div>
+                <div class="font-medium">{{ t('questions.list.createSingle') }}</div>
+                <div class="text-xs text-muted-foreground">{{ t('questions.list.createSingleDesc') }}</div>
+              </div>
+            </DropdownMenuItem>
+            <DropdownMenuItem class="items-start" @click="router.push('/materials/new')">
+              <Layers3 class="mt-0.5 mr-2 h-4 w-4" />
+              <div>
+                <div class="font-medium">{{ t('questions.list.createMaterial') }}</div>
+                <div class="text-xs text-muted-foreground">{{ t('questions.list.createMaterialDesc') }}</div>
+              </div>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </ButtonGroup>
     </template>
   </PageHeader>
   <div class="flex flex-1 flex-col">
