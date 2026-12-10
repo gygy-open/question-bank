@@ -485,6 +485,8 @@ const viewStructure = (question: Question) => {
   structureQuestionId.value = question.id
   structureSheetOpen.value = true
 }
+
+useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
 </script>
 
 <template>

@@ -294,6 +294,8 @@ const deleteCategory = async (id: number) => {
         toast.error(t('tagCategories.toast.deleteFailed'))
     }
 }
+
+useNewShortcut(() => { if (canEditTags.value && hasSubjects.value) openCreateDialog() })
 </script>
 
 <template>

@@ -10,6 +10,7 @@ import ChatSidePanel from '~/components/chat/ChatSidePanel.vue'
 const { width } = useWindowSize()
 const rightPane = useRightPane()
 const autoCollapseSidebar = computed(() => width.value < 1280 || (width.value < 1440 && rightPane.isOpen.value))
+useGlobalShortcuts()
 </script>
 
 <template>

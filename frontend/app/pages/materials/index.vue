@@ -124,6 +124,8 @@ const restoreItem = async (stimulus: StimulusListItem) => {
     toast.error(getApiErrorDetail(error, t('materials.restoreFailed')))
   }
 }
+
+useNewShortcut(() => { if (canEdit.value) navigateTo('/materials/new') })
 </script>
 
 <template>

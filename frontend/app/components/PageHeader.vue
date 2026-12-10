@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import AiPanelToggle from '~/components/chat/AiPanelToggle.vue'
 import { Kbd } from '@/components/ui/kbd'
 import { useSidebar } from '@/components/ui/sidebar'
-import { modKey } from '@/lib/platform'
+import { altModKey, modKey } from '@/lib/platform'
 
 export interface ToolbarCrumb {
   label: string
@@ -23,6 +23,7 @@ const { t } = useI18n()
 const { isMobile } = useSidebar()
 const paletteOpen = useState('command-palette-open', () => false)
 const searchShortcut = computed(() => modKey('K'))
+const inspectorShortcut = computed(() => altModKey('I'))
 const pane = useRightPane()
 </script>
 
@@ -71,7 +72,7 @@ const pane = useRightPane()
         :class="pane.mode.value === 'inspector' ? 'bg-accent' : ''"
         :aria-pressed="pane.mode.value === 'inspector'"
         :aria-label="t('rightPane.toggleInspector')"
-        :title="t('rightPane.toggleInspector')"
+        :title="`${t('rightPane.toggleInspector')} (${inspectorShortcut})`"
         @click="pane.toggleInspector()"
       >
         <PanelRight />
