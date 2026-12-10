@@ -26,10 +26,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import UserProfileDialog from '~/components/UserProfileDialog.vue'
-import ChangePasswordDialog from '~/components/ChangePasswordDialog.vue'
 import { useColorMode, useIntervalFn } from '@vueuse/core'
-import { ChevronsUpDown, LogOut, Settings, User, Users, Library, KeyRound, Activity, Info, Moon, Sun, Languages, Check } from '@lucide/vue'
+import { ChevronsUpDown, LogOut, Settings, UserRound, Moon, Sun, Languages, Check } from '@lucide/vue'
 import { APP_NAV, isNavItemActive } from '@/lib/appNav'
 
 const props = withDefaults(defineProps<SidebarProps>(), {
@@ -39,10 +37,7 @@ const props = withDefaults(defineProps<SidebarProps>(), {
 const route = useRoute()
 const { t, locale, locales, setLocale } = useI18n()
 const { user, logout } = useAuth()
-const { isAdmin, isManagerSomewhere, canViewActivityLogs } = usePermissions()
 const router = useRouter()
-const isProfileOpen = ref(false)
-const isChangePasswordOpen = ref(false)
 const colorMode = useColorMode()
 const toggleColorMode = () => {
   colorMode.value = colorMode.value === 'dark' ? 'light' : 'dark'
@@ -52,9 +47,6 @@ const toggleColorMode = () => {
 const { reviewCount: importReviewCount, refreshSummary: refreshImportSummary } = useImportQueue()
 useIntervalFn(() => { if (user.value) refreshImportSummary() }, 30_000)
 watch(user, (current) => { if (current) refreshImportSummary() }, { immediate: true })
-
-// 管理入口在设置中心落地前暂放用户菜单。
-const showManage = computed(() => isAdmin.value || isManagerSomewhere.value)
 
 const handleLogout = () => {
   logout()
@@ -118,13 +110,13 @@ const handleLogout = () => {
                 <div class="truncate text-footnote text-muted-foreground">{{ user?.username }}</div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem @click="isProfileOpen = true">
-                <User class="mr-2 size-4" />
-                {{ t('userMenu.profile') }}
+              <DropdownMenuItem @click="router.push('/settings/account')">
+                <UserRound class="mr-2 size-4" />
+                {{ t('settings.nav.account') }}
               </DropdownMenuItem>
-              <DropdownMenuItem @click="isChangePasswordOpen = true">
-                <KeyRound class="mr-2 size-4" />
-                {{ t('userMenu.changePassword') }}
+              <DropdownMenuItem @click="router.push('/settings')">
+                <Settings class="mr-2 size-4" />
+                {{ t('toolbar.settings') }}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem @click="toggleColorMode">
@@ -143,27 +135,7 @@ const handleLogout = () => {
                   </DropdownMenuItem>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
-              <template v-if="showManage">
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel class="text-footnote font-semibold text-muted-foreground">{{ t('nav.manage') }}</DropdownMenuLabel>
-                <DropdownMenuItem v-if="isAdmin" @click="router.push('/users')">
-                  <Users class="mr-2 size-4" />
-                  {{ t('nav.users') }}
-                </DropdownMenuItem>
-                <DropdownMenuItem @click="router.push('/subjects')">
-                  <Library class="mr-2 size-4" />
-                  {{ t('nav.subjects') }}
-                </DropdownMenuItem>
-                <DropdownMenuItem v-if="canViewActivityLogs" @click="router.push('/activity-logs')">
-                  <Activity class="mr-2 size-4" />
-                  {{ t('nav.activityLogs') }}
-                </DropdownMenuItem>
-              </template>
               <DropdownMenuSeparator />
-              <DropdownMenuItem @click="router.push('/about')">
-                <Info class="mr-2 size-4" />
-                {{ t('userMenu.about') }}
-              </DropdownMenuItem>
               <DropdownMenuItem @click="handleLogout">
                 <LogOut class="mr-2 size-4" />
                 {{ t('userMenu.logout') }}
@@ -184,7 +156,5 @@ const handleLogout = () => {
       </SidebarMenu>
     </SidebarFooter>
     <SidebarRail />
-    <UserProfileDialog v-model:open="isProfileOpen" />
-    <ChangePasswordDialog v-model:open="isChangePasswordOpen" />
   </Sidebar>
 </template>

@@ -24,7 +24,7 @@ const selectSubject = async (id: number) => {
   }
 }
 
-const goCreateSubject = () => router.push('/subjects?create=true')
+const goCreateSubject = () => router.push('/settings/subjects?create=true')
 </script>
 
 <template>

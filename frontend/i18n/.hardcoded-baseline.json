@@ -74,6 +74,9 @@
   "app/components/rich-editor/richDoc.ts": [
     "parts.push(' [音频] ')"
   ],
+  "app/components/settings/sections/AboutSection.vue": [
+    "{ name: '寻梦', noteKey: 'about.contributors.xunmeng' },"
+  ],
   "app/composables/useAiClientTools.ts": [
     "if (!handler) return { ok: false, content: `前端没有实现工具 ${name}。` }",
     "return { ok: false, content: 'composition_id 不是有效的稿件 id。' }",
@@ -164,9 +167,6 @@
     "[/英语|外语|日语|法语|德语|俄语|韩语|english|language|french|german|japanese|spanish/i, Languages],",
     "[/语文|文学|国学|literature|chinese|reading|writing/i, BookOpenText],",
     "[/音乐|music/i, Music],"
-  ],
-  "app/pages/about.vue": [
-    "{ name: '寻梦', noteKey: 'about.contributors.xunmeng' },"
   ],
   "app/pages/test.vue": [
     "content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '拖动左侧手柄可整块移动；按住 Ctrl/Cmd 拖拽可跨块框选。' }] }] },",
