@@ -44,7 +44,8 @@
     "collapseSidebar": "收起侧边栏",
     "expandSidebar": "展开侧边栏",
     "scrollToEnd": "滚动到底部",
-    "scrollToStart": "滚动到顶部"
+    "scrollToStart": "滚动到顶部",
+    "saving": "正在保存"
   },
   "language": {
     "label": "语言",
@@ -640,6 +641,11 @@
       "label": "来源",
       "placeholder": "例如：2024年期末考试",
       "submit": "保存更改"
+    },
+    "inspector": {
+      "title": "题目属性",
+      "fullEdit": "完整编辑",
+      "readOnly": "你没有编辑此题的权限，属性仅供查看。"
     }
   },
   "materials": {
@@ -2637,7 +2643,8 @@
       "derived": "派生题",
       "view": "查看此题",
       "noDerived": "暂无派生题"
-    }
+    },
+    "notFound": "题目不存在或无权查看"
   },
   "questionDedup": {
     "level": {

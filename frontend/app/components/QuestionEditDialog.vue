@@ -47,7 +47,8 @@ import QuestionDraftEditor from './QuestionDraftEditor.vue'
 import StimulusTargetPickerDialog from './stimuli/StimulusTargetPickerDialog.vue'
 import DuplicateHint from './dedup/DuplicateHint.vue'
 import DuplicateConfirmDialog from './dedup/DuplicateConfirmDialog.vue'
-import { useDebounceFn } from '@vueuse/core'
+import { createReusableTemplate, useDebounceFn } from '@vueuse/core'
+import { ArrowLeft } from '@lucide/vue'
 import { type DuplicateCandidate, duplicateCandidatesFromError } from '@/lib/questionDedup'
 import AnswerDisplay from './AnswerDisplay.vue'
 import RichContent from './rich-editor/RichContent.vue'
@@ -70,13 +71,19 @@ interface Props {
   mode?: 'import' | 'create' | 'edit'
   autoFillSubjectId?: number | null
   derivedFromQuestionId?: number | null
+  /** Render as a page (no dialog chrome); the parent keeps `open` true and handles close. */
+  inline?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   mode: 'create',
   autoFillSubjectId: null,
   derivedFromQuestionId: null,
+  inline: false,
 })
+
+// The editor body is shared between dialog mode and the full-page editor.
+const [DefineEditorBody, EditorBody] = createReusableTemplate()
 
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
@@ -303,16 +310,14 @@ const toggleTag = (tagId: number) => {
 </script>
 
 <template>
-  <Dialog :open="open" @update:open="handleClose">
-    <DialogScrollContent
-      :show-close-button="false"
-      class="bg-background !my-0 !max-w-none !min-w-full !p-0 !rounded-none !border-none !shadow-none !min-h-screen lg:!h-screen lg:overflow-hidden"
-      @interact-outside="onInteractOutside"
-    >
+  <DefineEditorBody>
       <div class="flex w-full flex-col bg-background min-h-screen lg:h-full">
         <!-- Header -->
         <div class="sticky top-0 z-50 flex items-center justify-between border-b border-border/50 px-6 py-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:static lg:bg-background">
-          <DialogTitle class="text-lg">{{ isImportMode ? t('questionEditor.importTitle') : title }}</DialogTitle>
+          <div class="flex min-w-0 items-center gap-2">
+            <Button v-if="inline" variant="ghost" size="icon-sm" :aria-label="t('common.back')" :title="t('common.back')" @click="handleClose"><ArrowLeft /></Button>
+            <component :is="inline ? 'h1' : DialogTitle" class="truncate text-headline">{{ isImportMode ? t('questionEditor.importTitle') : title }}</component>
+          </div>
           <div class="flex items-center gap-2">
             <Button
               v-if="canConvertToStimulus"
@@ -333,7 +338,7 @@ const toggleTag = (tagId: number) => {
               <Save class="mr-2 h-4 w-4" />
               {{ t('common.save') }}
             </Button>
-            <Button variant="outline" size="sm" @click="handleClose">{{ t('common.close') }}</Button>
+            <Button v-if="!inline" variant="outline" size="sm" @click="handleClose">{{ t('common.close') }}</Button>
           </div>
         </div>
 
@@ -511,6 +516,15 @@ const toggleTag = (tagId: number) => {
           </div>
         </div>
       </div>
+  </DefineEditorBody>
+  <EditorBody v-if="inline" />
+  <Dialog v-else :open="open" @update:open="handleClose">
+    <DialogScrollContent
+      :show-close-button="false"
+      class="bg-background !my-0 !max-w-none !min-w-full !p-0 !rounded-none !border-none !shadow-none !min-h-screen lg:!h-screen lg:overflow-hidden"
+      @interact-outside="onInteractOutside"
+    >
+      <EditorBody />
     </DialogScrollContent>
   </Dialog>
   <StimulusTargetPickerDialog
