@@ -1,0 +1,80 @@
+# UI Guidelines
+
+This page describes the design principles and conventions of the frontend. Check it before adding or changing a page. Technical conventions (SPA, API calls, i18n) are in [Frontend Conventions](./frontend).
+
+## Principles
+
+The interface follows the spirit of Apple's Human Interface Guidelines and serves the teacher's core workflow:
+
+1. **Capture**: import documents / images / text, or create questions by hand.
+2. **Review**: review, de-duplicate and correct in the import queue, then add to the bank.
+3. **Manage and find**: locate questions by knowledge point, tag or question type.
+4. **Compose**: lay out, score and number a paper.
+5. **Export**: produce a paper ready to use.
+
+This leads to a few rules of thumb:
+
+- **One step to the next step**: review done → see the imported questions; questions selected → add to a composition; finalized → download. Never send users back to the sidebar to find the next entry point.
+- **Content first, controls recede**: keep decoration, shadows and colored blocks to a minimum; color only signals "interactive" and "status".
+- **One expression per thing**: one kind of control per navigation level; never show the same information twice (the current subject is expressed only by the global selector).
+- **Reassurance**: actions can be undone, work autosaves, AI results are reviewable; errors say what happened, whether data is safe, and what to do next.
+- **Delight never costs efficiency**: no blocking, no extra clicks; celebrations and greetings can be turned off and are rate-limited.
+
+## Page Templates
+
+Every page belongs to one of four templates. Do not invent new layouts.
+
+| Template | Structure | Pages |
+|----------|-----------|-------|
+| **A Collection** | Toolbar → common filters (search field + pills) → filter chips → list or grid → floating selection bar when items are selected → optional Inspector on the right | Questions, materials, media |
+| **B Split view** | Narrow list or tree + wide detail; pushes level by level on narrow screens | Import queue, knowledge points, tags, composition folders; settings use "category / content" columns |
+| **C Document** | Full-width canvas, sidebar collapses on entry; toolbar with back / breadcrumb, save status and at most one primary action; configuration in the Inspector, history in a Sheet | Composition editor, material editor, full question editor (`/questions/[id]`) |
+| **D Focus** | `empty` layout, one centered task, no global navigation | Sign-in, sign-up, setup, onboarding |
+
+- Template C pages use `definePageMeta({ documentLayout: true })` so the sidebar collapses.
+- Questions cannot be reduced to "title + summary", so the question bank uses a wide list (template A) with properties in the Inspector, not three columns.
+
+## Shell and Navigation
+
+- **Sidebar**: destinations are defined in `lib/appNav.ts`, each appearing exactly once; do not add in-page tabs pointing to sibling pages. The command palette (⌘K) reads the same definition.
+- **Toolbar**: every page starts with `PageHeader` (`title`, `description`, `breadcrumbs`; `#actions` for page actions, `#leading` for status next to the title). At most one primary action uses the default button; the rest use `outline` / `ghost` or go into a "More" menu.
+- **Subject**: the current subject is expressed only by the global selector at the top of the sidebar. Pages do not show the subject name or add subject tabs; switching subject clears subject-specific filters with a notice.
+- **Right pane**: the Inspector and the AI panel share one pane, only one at a time (`useRightPane`). Pages provide Inspector content with `<Inspector>`.
+- **Settings**: sections are registered in `lib/settingsSections.ts`, grouped as Personal / Subject / System, with visibility decided by `usePermissions()`; section content uses `SettingsGroup` + `SettingsRow`.
+
+## Interaction Patterns
+
+- **Filtering**: frequent conditions stay visible (`SearchField` + `FilterPill`), rare ones go into the Filter popover; active conditions show as removable chips in `FilterBar`. Filter state is synced to the URL.
+- **Batch actions**: selecting items brings up `SelectionBar` at the bottom; do not insert a button row above the list.
+- **Properties vs. content**: properties such as difficulty, status, knowledge points and tags are edited in place in the Inspector and saved immediately; rich text such as the stem is edited on a full page. Do not host editors in large dialogs, and never open a dialog from a dialog (confirmations excepted).
+- **Deleting**: delete immediately and offer undo with `undoToast()`; only irreversible actions ask first, using `confirmAction()` (never `window.confirm`) with a button that names the consequence.
+- **Modality**: destructive confirmation → compact confirm dialog; short creation tasks → centered `Dialog`; auxiliary properties and history → Inspector or `Sheet`.
+- **Shortcuts**: global shortcuts live in `lib/shortcuts.ts`; a page's "New" is registered with `useNewShortcut()`. Hints follow the platform (`modKey()` / `altModKey()`). Editable areas take precedence; never claim editor shortcuts such as ⌘B or ⌘I.
+
+## Visual Style
+
+- **Color**: use semantic tokens only, never palette colors (`text-blue-500`) or RGB values.
+  - Accent and selection: `text-tint`, `bg-tint-soft text-tint-soft-foreground`; primary buttons use `primary`.
+  - Status: `success` / `warning` / `info` / `destructive`, with `*-soft` + `*-soft-foreground` for tinted backgrounds.
+  - Secondary text: `text-muted-foreground`; dividers: `border-border` / `border-border-muted`.
+- **Status needs a shape**: use `StatusGlyph` (todo / progress / done / attention / failed) and `DifficultyBars` for difficulty; never rely on color alone.
+- **Type**: use the text styles `text-large-title`, `text-title`, `text-headline`, `text-body`, `text-callout`, `text-footnote`, `text-caption`; `text-reading` for long reading text and `font-id` for IDs.
+- **Shape**: buttons are capsules by default; full-width buttons use `shape="rect"`. Cards and groups use `rounded-xl`, dialogs `rounded-2xl`; lists do not use shadowed cards; floating surfaces use `shadow-float`.
+- **Badges**: use the `tint` / `success` / `warning` / `info` / `danger` variants of `Badge`.
+- **Loading**: use `Spinner`; `Skeleton` for first loads.
+
+## Accessibility
+
+- Icon-only buttons need an `aria-label` (it may match the `title` or Tooltip text).
+- Hit targets are at least 28px: use `icon-sm` (32px) or `size-7` for icon buttons; do not use `icon-xs` as a standalone button.
+- Focus rings must stay visible (`focus-visible:ring-ring`); do not remove outlines.
+- New semantic colors must reach 4.5:1 contrast in light and dark mode; `lib/__tests__/colorContrast.test.ts` checks the main token pairs.
+- Below 1024px, the sidebar, Inspector and AI panel open as drawers.
+
+## Copy and Delight
+
+- **Empty states** explain what can be done and offer a button, rather than a bare "No data".
+- **Errors** never blame the user: say what happened, whether data is safe, and what to do next.
+- **Key moments** (first import, recognition finished, finalizing, milestones, successful undo) use `useMoments()` for feedback with a next step; repeated actions only celebrate the first time or at milestones.
+- **Reduce prompts and motion**: animations, greetings and celebrations respect `useReduceEffects()` and the system's `prefers-reduced-motion`.
+- All copy goes through i18n; see [Frontend Conventions · Internationalization](./frontend#internationalization).

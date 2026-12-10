@@ -26,7 +26,7 @@ This project is licensed under **AGPL-3.0-or-later**. By submitting a pull reque
 
 - `<script setup lang="ts">`; prefer `ref`.
 - Use `zod` + `vee-validate` for form validation.
-- Tailwind v4 utility classes, no scoped CSS; use `lucide-vue-next` for icons.
+- Tailwind v4 utility classes, no scoped CSS; use `@lucide/vue` for icons; follow the [UI Guidelines](./ui-guidelines).
 - Make API calls through `useAPI`.
 
 See [Backend Conventions](/en/development/backend) and [Frontend Conventions](/en/development/frontend) for details.

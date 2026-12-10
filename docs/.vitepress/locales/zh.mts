@@ -119,6 +119,7 @@ export const zh: LocaleEntry = {
             { text: '本地开发', link: '/development/local-setup' },
             { text: '后端约定', link: '/development/backend' },
             { text: '前端约定', link: '/development/frontend' },
+            { text: '界面设计规范', link: '/development/ui-guidelines' },
             { text: '贡献指南', link: '/development/contributing' }
           ]
         }

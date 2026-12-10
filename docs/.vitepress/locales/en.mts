@@ -120,6 +120,7 @@ export const en: LocaleEntry = {
             { text: 'Local Development', link: '/en/development/local-setup' },
             { text: 'Backend Conventions', link: '/en/development/backend' },
             { text: 'Frontend Conventions', link: '/en/development/frontend' },
+            { text: 'UI Guidelines', link: '/en/development/ui-guidelines' },
             { text: 'Contributing', link: '/en/development/contributing' }
           ]
         }
