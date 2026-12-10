@@ -16,9 +16,10 @@ import QuestionBasketPanel from '~/components/QuestionBasketPanel.vue'
 import TagFilter from '~/components/TagFilter.vue'
 import { useQuestionBasket } from '~/composables/useQuestionBasket'
 import { richDocToPlainText } from '~/components/rich-editor/richDoc'
-import { Plus, Trash2, ShoppingBasket, FileText, Edit, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronDown, Layers3, Search } from '@lucide/vue'
+import { Plus, Trash2, ShoppingBasket, FileText, Edit, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronDown, Layers3 } from '@lucide/vue'
 import FilterBar from '~/components/FilterBar.vue'
 import FilterPill from '~/components/FilterPill.vue'
+import SearchField from '~/components/SearchField.vue'
 import SelectionBar from '~/components/SelectionBar.vue'
 import Inspector from '~/components/Inspector.vue'
 import QuestionInspector from '~/components/QuestionInspector.vue'
@@ -524,16 +525,7 @@ const viewStructure = (question: Question) => {
           <div class="space-y-4">
               <!-- High-frequency filters stay visible; the rest live in the Filter popover. -->
               <div class="flex flex-wrap items-center gap-2">
-                <div class="relative w-full sm:w-64">
-                  <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    v-model="keywordInput"
-                    type="search"
-                    class="h-8 rounded-full border-transparent bg-muted pl-9 text-callout shadow-none"
-                    :placeholder="t('questions.filters.keywordPlaceholder')"
-                    :aria-label="t('questions.filters.keyword')"
-                  />
-                </div>
+                <SearchField v-model="keywordInput" :placeholder="t('questions.filters.keywordPlaceholder')" :label="t('questions.filters.keyword')" />
                 <FilterPill v-model="filters.q_type" :label="t('questions.filters.type')" :options="qTypeOptions" />
                 <FilterPill v-model="filters.difficulty" :label="t('questions.filters.difficulty')" :options="difficultyOptions" />
                 <FilterPill v-model="filters.status" :label="t('questions.filters.status')" :options="statusOptions" />

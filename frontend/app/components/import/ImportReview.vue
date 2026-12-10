@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { IMPORT_TOOLBAR_ACTIONS_ID } from '@/lib/importTasks'
 import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorCodeMessage, getApiErrorDetail } from '@/lib/apiErrors'
@@ -514,7 +515,15 @@ const duplicateCompositionLink = computed(() => {
       @save="handleEditSuccess"
     />
 
-    <div class="sticky bottom-3 z-20 -mx-1 overflow-hidden rounded-lg border bg-background/95 shadow-[0_-8px_28px_rgba(0,0,0,0.10)] backdrop-blur supports-[backdrop-filter]:bg-background/90">
+    <Teleport defer :to="`#${IMPORT_TOOLBAR_ACTIONS_ID}`">
+      <Button size="sm" :disabled="isImporting || selectedCount === 0 || structureErrors.length > 0" @click="handleImport()">
+        <Spinner v-if="isImporting" class="size-4" />
+        <Save v-else class="size-4" />
+        {{ t('importSmart.review.confirmImport', { count: selectedCount }) }}
+      </Button>
+    </Teleport>
+
+    <div class="material sticky bottom-3 z-20 -mx-1 overflow-hidden rounded-xl border shadow-float">
       <div v-if="saveAsComposition" class="border-b bg-muted/20 px-4 py-3">
         <div class="mb-3 flex items-center justify-between">
           <div class="flex items-center gap-2">
@@ -615,11 +624,6 @@ const duplicateCompositionLink = computed(() => {
           <div class="flex items-center gap-2">
             <Button variant="ghost" :disabled="isImporting || isDiscarding" @click="discard">
               <Trash2 class="mr-2 h-4 w-4" />{{ t('imports.detail.discard') }}
-            </Button>
-            <Button class="min-w-[148px]" :disabled="isImporting || selectedCount === 0 || structureErrors.length > 0" @click="handleImport()">
-              <Spinner v-if="isImporting" class="mr-2 h-4 w-4" />
-              <Save v-else class="mr-2 h-4 w-4" />
-              {{ t('importSmart.review.confirmImport', { count: selectedCount }) }}
             </Button>
           </div>
         </div>

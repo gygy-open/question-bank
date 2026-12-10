@@ -6,10 +6,9 @@ import { AlertCircle, ChevronLeft, ChevronRight, Plus, RotateCw } from '@lucide/
 import { toast } from 'vue-sonner'
 import PageHeader from '@/components/PageHeader.vue'
 import StimulusRow from '@/components/stimuli/StimulusRow.vue'
-import ClearableInput from '@/components/ClearableInput.vue'
-import ClearableSelect from '@/components/ClearableSelect.vue'
+import SearchField from '@/components/SearchField.vue'
+import FilterPill from '@/components/FilterPill.vue'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { buildLibraryQuery } from '@/lib/libraryQueries'
 import { getApiErrorDetail, isRevisionConflict } from '@/lib/apiErrors'
@@ -38,16 +37,16 @@ const addToComposition = async (stimulus: StimulusListItem) => {
 const page = ref(1)
 const size = ref(10)
 const keyword = ref('')
-const statusFilter = ref('0')
-const visibility = ref('0')
-const usage = ref('0')
+const statusFilter = ref<string | undefined>()
+const visibility = ref<string | undefined>()
+const usage = ref<string | undefined>()
 const view = ref<'active' | 'deleted'>('active')
 const query = computed(() => buildLibraryQuery({
   page: page.value,
   size: size.value,
   keyword: keyword.value.trim(),
-  status: statusFilter.value,
-  visibility: visibility.value,
+  status: statusFilter.value ?? '0',
+  visibility: visibility.value ?? '0',
   has_questions: usage.value === 'empty' ? false : usage.value === 'filled' ? true : undefined,
   only_deleted: view.value === 'deleted' ? true : undefined,
 }))
@@ -73,7 +72,7 @@ watch(currentSubjectId, () => {
   load()
 }, { immediate: true })
 watch([page, size, keyword, statusFilter, visibility, usage, view], () => {
-  if (page.value > 1 && (keyword.value || statusFilter.value !== '0' || visibility.value !== '0' || usage.value !== '0')) return
+  if (page.value > 1 && (keyword.value || statusFilter.value || visibility.value || usage.value)) return
   load()
 })
 watch([keyword, statusFilter, visibility, usage, size, view], () => {
@@ -136,27 +135,18 @@ const restoreItem = async (stimulus: StimulusListItem) => {
     </template>
   </PageHeader>
 
-  <main class="flex flex-1 flex-col gap-5 px-4 py-6">
-    <Tabs v-model="view">
-      <TabsList><TabsTrigger value="active">{{ t('materials.tabs.active') }}</TabsTrigger><TabsTrigger value="deleted">{{ t('materials.tabs.deleted') }}</TabsTrigger></TabsList>
-    </Tabs>
-    <div class="grid gap-3 bg-muted/40 p-4 sm:grid-cols-4">
-      <div class="space-y-2">
-        <Label class="text-xs">{{ t('materials.filters.keyword') }}</Label>
-        <ClearableInput v-model="keyword" :placeholder="t('materials.filters.keywordPlaceholder')" />
-      </div>
-      <div class="space-y-2">
-        <Label class="text-xs">{{ t('materials.filters.status') }}</Label>
-        <ClearableSelect v-model="statusFilter" :options="statusOptions" />
-      </div>
-      <div class="space-y-2">
-        <Label class="text-xs">{{ t('materials.filters.visibility') }}</Label>
-        <ClearableSelect v-model="visibility" :options="visibilityOptions" />
-      </div>
-      <div class="space-y-2">
-        <Label class="text-xs">{{ t('materials.filters.usage') }}</Label>
-        <ClearableSelect v-model="usage" :options="usageOptions" />
-      </div>
+  <main class="flex flex-1 flex-col gap-4 px-4 py-4">
+    <div class="flex flex-wrap items-center gap-2">
+      <SearchField v-model="keyword" :placeholder="t('materials.filters.keywordPlaceholder')" :label="t('materials.filters.keyword')" />
+      <FilterPill v-model="statusFilter" :label="t('materials.filters.status')" :options="statusOptions" />
+      <FilterPill v-model="visibility" :label="t('materials.filters.visibility')" :options="visibilityOptions" />
+      <FilterPill v-model="usage" :label="t('materials.filters.usage')" :options="usageOptions" />
+      <Tabs v-model="view" class="ml-auto">
+        <TabsList>
+          <TabsTrigger value="active">{{ t('materials.tabs.active') }}</TabsTrigger>
+          <TabsTrigger value="deleted">{{ t('materials.tabs.deleted') }}</TabsTrigger>
+        </TabsList>
+      </Tabs>
     </div>
 
     <div v-if="!currentSubjectId" class="py-16 text-center text-sm text-muted-foreground">{{ t('materials.selectSubjectFirst') }}</div>

@@ -17,6 +17,7 @@ const props = defineProps<{
   knowledgePoint: KnowledgePointNode
   level?: number
   editable?: boolean
+  selectedId?: number | null
 }>()
 
 const emit = defineEmits<{
@@ -24,10 +25,24 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
   (e: 'create', parentId: number, data: { name: string, slug: string }): void
   (e: 'move', draggedId: number, targetId: number): void
+  (e: 'select', id: number): void
 }>()
 
 const isOpen = ref(false)
 const hasChildren = computed(() => props.knowledgePoint.children && props.knowledgePoint.children.length > 0)
+const isSelected = computed(() => props.selectedId === props.knowledgePoint.id)
+
+// Reveal a selection made elsewhere (e.g. from the detail pane) by expanding its ancestors.
+const containsId = (node: KnowledgePointNode, id: number): boolean =>
+  (node.children ?? []).some(child => child.id === id || containsId(child, id))
+watch(() => props.selectedId, (id) => {
+  if (id != null && containsId(props.knowledgePoint, id)) isOpen.value = true
+}, { immediate: true })
+
+const select = () => {
+  emit('select', props.knowledgePoint.id)
+  if (hasChildren.value && !isOpen.value) isOpen.value = true
+}
 
 // --- Inline Edit State ---
 const isEditing = ref(false)
@@ -135,10 +150,12 @@ watch(newName, (val) => {
     <!-- Node Row -->
     <div 
       class="flex items-center py-2 px-2 rounded-md group transition-colors border border-transparent"
-      :class="{ 
-        'bg-muted/50': !isDragOver, 
-        'bg-primary/10 border-primary/50': isDragOver 
+      :class="{
+        'bg-tint-soft text-tint-soft-foreground': isSelected && !isDragOver,
+        'hover:bg-muted/60': !isSelected && !isDragOver,
+        'bg-tint/10 border-tint/50': isDragOver
       }"
+      :aria-current="isSelected || undefined"
       :style="{ paddingLeft: `${(level || 0) * 24 + 8}px` }"
       draggable="true"
       @dragstart.stop="onDragStart"
@@ -152,6 +169,8 @@ watch(newName, (val) => {
       <!-- Expand/Collapse Icon -->
       <button 
         @click.stop="toggleOpen"
+        :aria-label="isOpen ? t('common.collapse') : t('common.expand')"
+        :aria-expanded="isOpen"
         class="mr-1 p-0.5 rounded-sm hover:bg-muted text-muted-foreground"
         :class="{ 'invisible': !hasChildren && !isCreating }"
       >
@@ -177,21 +196,22 @@ watch(newName, (val) => {
         </Button>
       </div>
 
-      <span v-else class="text-sm font-medium flex-1 truncate cursor-default flex items-center" @click="toggleOpen">
+      <button v-else type="button" class="text-sm font-medium flex-1 truncate flex items-center text-left" @click="select">
         {{ knowledgePoint.name }}
         <span class="ml-2 text-xs text-muted-foreground font-normal">
           /{{ knowledgePoint.slug }}
         </span>
-      </span>
+      </button>
 
       <!-- Actions (Visible on Hover) -->
-      <div v-if="!isEditing && editable !== false" class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div v-if="!isEditing && editable !== false" class="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
         <Button 
           variant="ghost" 
           size="icon" 
           class="h-7 w-7" 
           @click.stop="startCreate"
           :title="t('kpManager.addChild')"
+          :aria-label="t('kpManager.addChild')"
         >
           <Plus class="w-3.5 h-3.5" />
         </Button>
@@ -201,6 +221,7 @@ watch(newName, (val) => {
           class="h-7 w-7" 
           @click.stop="startEdit"
           :title="t('common.edit')"
+          :aria-label="t('common.edit')"
         >
           <Pencil class="w-3.5 h-3.5" />
         </Button>
@@ -210,6 +231,7 @@ watch(newName, (val) => {
           class="h-7 w-7 text-destructive hover:text-destructive" 
           @click.stop="$emit('delete', knowledgePoint.id)"
           :title="t('common.delete')"
+          :aria-label="t('common.delete')"
         >
           <Trash2 class="w-3.5 h-3.5" />
         </Button>
@@ -225,6 +247,8 @@ watch(newName, (val) => {
         :knowledge-point="child"
         :level="(level || 0) + 1"
         :editable="editable"
+        :selected-id="selectedId"
+        @select="(id) => $emit('select', id)"
         @update="(id, data) => $emit('update', id, data)"
         @delete="(id) => $emit('delete', id)"
         @create="(pid, data) => $emit('create', pid, data)"

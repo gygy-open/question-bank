@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SelectionBar from '~/components/SelectionBar.vue'
 import { confirmAction } from '@/composables/useConfirm'
 import { ref, computed } from 'vue'
 import { useAPI } from '~/composables/useAPI'
@@ -40,7 +41,7 @@ import {
 } from '@/components/ui/sheet'
 import TagCategorySidebar from '@/components/manager/TagCategorySidebar.vue'
 import TagImportDialog from '@/components/manager/TagImportDialog.vue'
-import { Plus, Pencil, Trash2, ChevronDown, ChevronLeft, ChevronRight, Upload } from '@lucide/vue'
+import { Plus, Pencil, Trash2, ChevronDown, ChevronLeft, ChevronRight, Upload, ListChecks } from '@lucide/vue'
 import {
     Pagination,
     PaginationEllipsis,
@@ -309,9 +310,9 @@ const deleteCategory = async (id: number) => {
         </template>
     </PageHeader>
     <div class="flex flex-1 flex-col">
-        <div class="@container/main flex flex-1 flex-col gap-4 px-4 py-6 md:flex-row">
+        <div class="@container/main flex flex-1 flex-col gap-4 px-4 py-4 md:flex-row">
             <!-- Desktop: category rail, stretches to match the table column's height -->
-            <aside class="hidden shrink-0 rounded-md border p-2 md:block md:w-56 lg:w-64">
+            <aside class="hidden shrink-0 rounded-xl border bg-card p-2 md:block md:w-56 lg:w-64">
                 <TagCategorySidebar
                     v-model:selected="selectedCategory"
                     v-model:editing-id="editingCategoryId"
@@ -367,19 +368,16 @@ const deleteCategory = async (id: number) => {
                         {{ currentCategoryLabel }}
                     </h2>
                     <span class="hidden text-sm text-muted-foreground md:block">{{ t('tags.total', { count: total }) }}</span>
-                    <Button v-if="canEditTags && selectedTags.length > 0" variant="destructive" size="sm" @click="batchDelete">
-                        <Trash2 class="w-4 h-4 mr-2" />
-                        {{ t('tags.batchDelete', { count: selectedTags.length }) }}
-                    </Button>
                 </div>
 
-                <div class="border rounded-md">
+                <div class="overflow-hidden rounded-xl border bg-card">
                     <Table>
                         <TableHeader>
                             <TableRow>
                                 <TableHead class="w-[50px]">
-                                    <Checkbox 
-                                        :checked="isAllPageSelected"
+                                    <Checkbox
+                                        :model-value="isAllPageSelected"
+                                        :aria-label="t('questions.list.selectAllPage')"
                                         @update:model-value="(v) => toggleAllPage(v as boolean)"
                                     />
                                 </TableHead>
@@ -393,12 +391,13 @@ const deleteCategory = async (id: number) => {
                         <TableBody>
                             <TableRow v-for="tag in tags" :key="tag.id">
                                 <TableCell>
-                                    <Checkbox 
-                                        :checked="selectedTags.includes(tag.id)"
+                                    <Checkbox
+                                        :model-value="selectedTags.includes(tag.id)"
+                                        :aria-label="tag.name"
                                         @update:model-value="(v) => toggleSelect(tag.id, v as boolean)"
                                     />
                                 </TableCell>
-                                <TableCell>{{ tag.id }}</TableCell>
+                                <TableCell class="font-id text-muted-foreground">{{ tag.id }}</TableCell>
                                 <TableCell>
                                     <Badge variant="outline" :style="{ borderColor: tag.color, color: tag.color }">
                                         {{ tag.name }}
@@ -416,11 +415,14 @@ const deleteCategory = async (id: number) => {
                                     </div>
                                 </TableCell>
                                 <TableCell class="text-right">
-                                    <div class="flex justify-end gap-2">
-                                        <Button v-if="canEditTags" variant="ghost" size="icon" @click="openEditDialog(tag)">
+                                    <div class="flex justify-end gap-1">
+                                        <Button variant="ghost" size="icon-sm" as-child :title="t('tags.viewQuestions')" :aria-label="t('tags.viewQuestions')">
+                                            <NuxtLink :to="{ path: '/questions', query: { tag: String(tag.id) } }"><ListChecks /></NuxtLink>
+                                        </Button>
+                                        <Button v-if="canEditTags" variant="ghost" size="icon-sm" :title="t('common.edit')" :aria-label="t('common.edit')" @click="openEditDialog(tag)">
                                             <Pencil class="w-4 h-4" />
                                         </Button>
-                                        <Button v-if="canEditTags" variant="ghost" size="icon" class="text-destructive"
+                                        <Button v-if="canEditTags" variant="ghost" size="icon-sm" class="text-destructive" :title="t('common.delete')" :aria-label="t('common.delete')"
                                             @click="deleteTag(tag.id)">
                                             <Trash2 class="w-4 h-4" />
                                         </Button>
@@ -428,7 +430,7 @@ const deleteCategory = async (id: number) => {
                                 </TableCell>
                             </TableRow>
                             <TableRow v-if="tags.length === 0">
-                                <TableCell colspan="5" class="text-center py-8 text-muted-foreground">
+                                <TableCell colspan="6" class="text-center py-8 text-muted-foreground">
                                     {{ t('tags.empty') }}
                                 </TableCell>
                             </TableRow>
@@ -463,6 +465,10 @@ const deleteCategory = async (id: number) => {
                         </PaginationContent>
                     </Pagination>
                 </div>
+
+                <SelectionBar v-if="canEditTags" :count="selectedTags.length" @clear="selectedTags = []">
+                    <Button variant="ghost" size="sm" class="text-destructive hover:text-destructive" @click="batchDelete"><Trash2 class="size-4" />{{ t('common.delete') }}</Button>
+                </SelectionBar>
             </div>
 
             <Dialog v-model:open="isDialogOpen">
