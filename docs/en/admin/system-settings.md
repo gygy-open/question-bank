@@ -14,7 +14,7 @@ Each setting has a key, a value, and a description. Model settings are usually s
 
 ## Sign-Up Settings
 
-The **Sign-Up** tab on the settings page manages self sign-up with toggles, which map to the following settings:
+**Settings → System → Sign-Up** manages self sign-up with toggles, which map to the following settings:
 
 | Key | Description |
 |----|------|

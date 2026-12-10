@@ -1,6 +1,6 @@
 # Users
 
-This page covers creating, importing, and maintaining **accounts**. For the role and permission model (Super Administrator, subject roles, question visibility, etc.), see [Permissions & Roles](/en/admin/permissions).
+This page covers creating, importing, and maintaining **accounts**, found under **Settings → System → Users**. For the role and permission model (Super Administrator, subject roles, question visibility, etc.), see [Permissions & Roles](/en/admin/permissions).
 
 ## User Fields
 
@@ -8,7 +8,7 @@ This page covers creating, importing, and maintaining **accounts**. For the role
 - `is_superuser` (Super Administrator flag), `is_active` (enabled status)
 - `last_login`, `login_count` (sign-in statistics)
 
-> Subject membership and roles are not set on the user account itself. They are granted per subject under **Subjects → Manage Members**; see [Permissions & Roles](/en/admin/permissions).
+> Subject membership and roles are not set on the user account itself. They are granted per subject under **Settings → Subjects → Manage Members**; see [Permissions & Roles](/en/admin/permissions).
 
 ## Common Tasks
 

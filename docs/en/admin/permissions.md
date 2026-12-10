@@ -47,7 +47,7 @@ Super Administrators can assign members to any subject; **Managers** can assign 
 
 ## Question Visibility: Public and Private
 
-Each question has a visibility switch (set in the question edit dialog):
+Each question has a visibility switch (set on the question edit page):
 
 - **Public**: visible to all members of the subject (default). Use it for everyday practice questions.
 - **Private**: visible only to its creator. Suitable for questions **being written / adapted**, not yet finalized, or intended for an exam that others shouldn't see in advance.

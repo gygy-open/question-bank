@@ -20,14 +20,18 @@ Stems and explanations support rich text and **LaTeX formulas**.
 
 ## Filtering
 
-The question list supports combining multiple filters:
+The question list follows the subject selected at the top of the sidebar.
 
-- Subject, knowledge point, tags (multi-select)
-- Question type, difficulty, status
-- Import Task (by batch / batch name)
-- Keyword (full-text search on the stem)
-- Creator, reviewer, review count
-- Source, top-level questions only (parent questions)
+- **Common filters** stay above the list: keyword (full-text search on the stem), question type, difficulty and status.
+- **More filters** live behind the **Filter** button: knowledge points, tags (multi-select), standalone vs. material sub-questions, question ID, source, Import Task, review count, creator and reviewer.
+- Active conditions appear as removable chips, with a one-click "clear all".
+- Filters and the page number are kept in the address bar, so refreshing, sharing a link or returning from the editor keeps the list as it was. Switching subject clears only knowledge point and tag filters.
+
+## Editing and Properties
+
+- Click a question to show its difficulty, status, knowledge points, tags and source in the Inspector on the right; changes save immediately, without a dialog.
+- Use **Edit** on a question to open the full editor for the stem, options, answer and explanation.
+- Select several questions to bring up the floating selection bar: add to the basket, add to a composition, edit the source, or delete. A delete can be undone right from the notification.
 
 ## Question Fields
 
