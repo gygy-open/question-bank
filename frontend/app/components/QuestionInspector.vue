@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
-import { FilePenLine } from '@lucide/vue'
+import { Archive, FilePenLine } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -10,7 +10,7 @@ import KnowledgePointSelector from '~/components/KnowledgePointSelector.vue'
 import TagFilter from '~/components/TagFilter.vue'
 import StatusGlyph from '~/components/StatusGlyph.vue'
 import { getApiErrorDetail } from '@/lib/apiErrors'
-import type { StatusKind } from '@/lib/status'
+import { questionStatusKind } from '@/lib/status'
 import type { KnowledgePoint, Question, Tag, TagCategory } from '~/types'
 
 // Quick property edits for the focused question; every change is saved right away.
@@ -64,9 +64,16 @@ const commitSource = () => {
   if (next !== (props.question.source ?? '')) save({ source: next || null })
 }
 
-const statusGlyph = computed<StatusKind | null>(() => (
-  { draft: 'todo', pending: 'progress', published: 'done' } as Record<string, StatusKind>
-)[props.question.status] ?? null)
+const statusGlyph = computed(() => questionStatusKind(props.question.status))
+
+const copyId = async () => {
+  try {
+    await navigator.clipboard.writeText(String(props.question.id))
+    toast.success(t('questionItem.idCopied', { id: props.question.id }))
+  } catch {
+    toast.error(t('questionItem.copyFailed'))
+  }
+}
 </script>
 
 <template>
@@ -74,12 +81,13 @@ const statusGlyph = computed<StatusKind | null>(() => (
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0 space-y-1">
         <div class="flex items-center gap-1.5 text-footnote text-muted-foreground">
-          <span class="font-id">#{{ question.id }}</span>
+          <button type="button" class="font-id rounded hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" :title="t('questionItem.copyIdTitle', { id: question.id })" @click="copyId">#{{ question.id }}</button>
           <span>·</span>
           <span>{{ typeLabel }}</span>
         </div>
         <div class="flex items-center gap-1.5 text-callout">
           <StatusGlyph v-if="statusGlyph" :kind="statusGlyph" :size="14" />
+          <Archive v-else class="size-3.5" aria-hidden="true" />
           {{ t(`questions.statuses.${question.status}`) }}
         </div>
       </div>

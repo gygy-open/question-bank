@@ -612,6 +612,7 @@
       "description": "All questions in the question bank, including single questions and sub-questions of material questions. Adding a sub-question to a composition also adds its material.",
       "selectAllPage": "Select Page",
       "invertSelection": "Invert Selection",
+      "selectQuestion": "Select question #{id}",
       "addToComposition": "Add to Composition",
       "editSource": "Edit Source",
       "total": "Total questions: {total}",
@@ -622,6 +623,16 @@
       "sourceUpdateFailed": "Failed to update sources.",
       "perPageOption": "{count} per page",
       "subjectFiltersCleared": "Subject changed. Knowledge point and tag filters have been cleared."
+    },
+    "empty": {
+      "title": "No questions in this subject yet",
+      "description": "Import papers, documents, or screenshots, or create the first question manually.",
+      "readOnlyDescription": "Questions added by teachers with edit permission will appear here.",
+      "import": "Import Questions",
+      "create": "New Question",
+      "noMatchTitle": "No matching questions",
+      "noMatchDescription": "Try broadening or clearing your filters.",
+      "clearFilters": "Clear Filters"
     },
     "filters": {
       "keyword": "Keyword",
@@ -1064,7 +1075,8 @@
       "questionInMultipleGroups": "Sub-question {id} belongs to both group {first} and group {second}; a question can depend on only one material",
       "outlineMissingQuestion": "Paper structure references nonexistent question: {id}",
       "outlineMissingGroup": "Paper structure references nonexistent question group: {id}"
-    }
+    },
+    "includeQuestion": "Include question {number} in import"
   },
   "compositions": {
     "title": "Compositions",

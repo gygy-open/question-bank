@@ -22,7 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import QuestionListItem from '@/components/QuestionListItem.vue'
+import ImportQuestionItem from '@/components/import/ImportQuestionItem.vue'
 import QuestionGroupReview from '@/components/import/QuestionGroupReview.vue'
 import ImportDuplicateNotice from '@/components/dedup/ImportDuplicateNotice.vue'
 import QuestionEditor from '@/components/QuestionEditor.vue'
@@ -512,12 +512,12 @@ const duplicateCompositionLink = computed(() => {
         :batch="batchDuplicates[entry.question.temp_id]"
         :number-of="questionNumberOf"
       />
-      <QuestionListItem
+      <ImportQuestionItem
         v-if="entry.kind === 'question'"
         :data-review-uid="entry.question.uid"
         :item="entry.question"
         :index="entry.index"
-        :all-knowledge-points="knowledgePoints"
+        :all-knowledge-points="knowledgePoints ?? []"
         :selected="entry.question.selected"
         selectable
         @select="entry.question.selected = $event"
@@ -531,7 +531,7 @@ const duplicateCompositionLink = computed(() => {
         :duplicates="duplicates"
         :batch-duplicates="batchDuplicates"
         :number-of="questionNumberOf"
-        :all-knowledge-points="knowledgePoints"
+        :all-knowledge-points="knowledgePoints ?? []"
         @edit="editItem"
       />
     </template>

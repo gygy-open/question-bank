@@ -612,6 +612,7 @@
       "description": "题库中的全部题目，包括单题和材料题的小题。小题加入稿件时会带上所属材料。",
       "selectAllPage": "全选本页",
       "invertSelection": "反选",
+      "selectQuestion": "选择题目 #{id}",
       "addToComposition": "直接加入稿件",
       "editSource": "修改来源",
       "total": "共 {total} 道题目",
@@ -622,6 +623,16 @@
       "sourceUpdateFailed": "批量更新来源失败",
       "perPageOption": "每页 {count} 题",
       "subjectFiltersCleared": "已切换学科，知识点和标签筛选已清除"
+    },
+    "empty": {
+      "title": "这个学科还没有题目",
+      "description": "导入试卷、文档或截图，或者手动新建第一道题。",
+      "readOnlyDescription": "有编辑权限的老师录入题目后，会显示在这里。",
+      "import": "导入题目",
+      "create": "新建题目",
+      "noMatchTitle": "没有符合条件的题目",
+      "noMatchDescription": "试试放宽或清除筛选条件。",
+      "clearFilters": "清除筛选"
     },
     "filters": {
       "keyword": "关键词",
@@ -1064,7 +1075,8 @@
       "questionInMultipleGroups": "小题 {id} 同时属于题组 {first} 和 {second}，一道题只能依赖一份题目材料",
       "outlineMissingQuestion": "试卷结构引用了不存在的题目：{id}",
       "outlineMissingGroup": "试卷结构引用了不存在的题组：{id}"
-    }
+    },
+    "includeQuestion": "导入第 {number} 题"
   },
   "compositions": {
     "title": "组稿工作台",

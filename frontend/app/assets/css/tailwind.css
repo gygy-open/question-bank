@@ -362,3 +362,8 @@ html[data-reduce-motion] *, html[data-reduce-motion] *::before, html[data-reduce
   .material { background: var(--background); backdrop-filter: none; }
   .material-sidebar { background: var(--sidebar); backdrop-filter: none; }
 }
+
+/* Clamped text that overflows fades out instead of being cut mid-line. */
+.qb-fade-bottom {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+}
