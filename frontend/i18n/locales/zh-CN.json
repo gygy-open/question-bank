@@ -389,6 +389,18 @@
     "providers": "导入的文件、题目内容和 AI 对话会发送给这里配置的服务商处理，数据如何保存以各服务商的隐私政策为准。API Key 加密保存，不会在界面上显示。",
     "change": "更换"
   },
+  "undo": {
+    "undo": "撤销",
+    "restored": "已恢复，什么都没丢",
+    "failed": "撤销失败，可在回收站中手动恢复"
+  },
+  "confirm": {
+    "discard": "放弃",
+    "leave": "离开",
+    "remove": "移除",
+    "revert": "还原",
+    "stopImport": "停止导入"
+  },
   "dashboard": {
     "refresh": "刷新",
     "retry": "重试",
@@ -568,8 +580,6 @@
       "editSource": "修改来源",
       "total": "共 {total} 道题目",
       "perPage": "每页",
-      "deleteConfirm": "确定要删除这道题目吗？",
-      "batchDeleteConfirm": "确定要删除选中的 {count} 道题目吗？此操作不可恢复。",
       "batchDeleted": "已删除 {count} 道题目",
       "batchDeleteFailed": "批量删除失败",
       "sourceUpdated": "已更新 {count} 道题目的来源",
@@ -658,7 +668,6 @@
     "total": "共 {total} 道材料题",
     "pageInfo": "第 {page} / {pages} 页",
     "detailLoadFailed": "加载材料题失败",
-    "deleteConfirm": "确定删除材料题 #{id} 吗？",
     "movedToTrash": "材料题已移入回收站",
     "deleteFailed": "删除材料题失败",
     "restored": "材料题已恢复",
@@ -1052,8 +1061,7 @@
       "duplicateFailed": "创建副本失败"
     },
     "confirm": {
-      "deleteFolder": "删除文件夹「{name}」？仅当其为空时可删除。",
-      "moveToTrash": "将「{title}」移入回收站？"
+      "deleteFolder": "删除文件夹「{name}」？仅当其为空时可删除。"
     },
     "empty": {
       "selectSubject": "请先在左侧选择一个学科",

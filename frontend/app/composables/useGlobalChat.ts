@@ -1,3 +1,4 @@
+import { confirmAction } from '@/composables/useConfirm'
 // Global AI assistant chat state.
 // Module-scoped singletons (not useState) so File objects and in-flight
 // streaming requests survive component unmount — closing the side panel
@@ -229,7 +230,7 @@ const cancelEditing = () => {
 const deleteSession = async (sessionId: string, event: Event) => {
     const { $api } = useNuxtApp()
     event.stopPropagation()
-    if (!confirm(translate('chat.history.deleteConfirm'))) return
+    if (!await confirmAction({ title: translate('chat.history.deleteConfirm'), confirmLabel: translate('common.delete'), destructive: true })) return
     try {
         await $api(`/chat/sessions/${sessionId}`, { method: 'DELETE' })
         sessions.value = sessions.value.filter(s => s.id !== sessionId)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { undoToast } from '@/lib/undoToast'
 import { Spinner } from '@/components/ui/spinner'
 import { computed, onActivated, ref, watch } from 'vue'
 import { AlertCircle, ChevronLeft, ChevronRight, Plus, RotateCw } from '@lucide/vue'
@@ -98,12 +99,14 @@ const usageOptions = computed(() => [
 ])
 
 const deleteItem = async (stimulus: StimulusListItem) => {
-  if (!currentSubjectId.value || !confirm(t('materials.deleteConfirm', { id: stimulus.id }))) return
+  const subjectId = currentSubjectId.value
+  if (!subjectId) return
   try {
-    await deleteStimulus(currentSubjectId.value, stimulus.id, stimulus.revision)
-    toast.success(t('materials.movedToTrash'))
+    await deleteStimulus(subjectId, stimulus.id, stimulus.revision)
     if (stimuli.value.length === 1 && page.value > 1) page.value--
     else await refresh()
+    // Delete bumps the revision; restoring expects the new one.
+    undoToast(t('materials.movedToTrash'), () => restoreStimulus(subjectId, stimulus.id, stimulus.revision + 1), refresh)
   } catch (error) {
     if (isRevisionConflict(error)) await refresh()
     toast.error(getApiErrorDetail(error, t('materials.deleteFailed')))

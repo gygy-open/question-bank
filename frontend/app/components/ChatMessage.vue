@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import { Copy, Check, ExternalLink, Image as ImageIcon, FileDown, Pencil, Trash2, X, Save } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -52,8 +53,8 @@ const saveEdit = () => {
     isEditing.value = false
 }
 
-const deleteMessage = () => {
-    if (confirm(t('chat.message.deleteConfirm'))) {
+const deleteMessage = async () => {
+    if (await confirmAction({ title: t('chat.message.deleteConfirm'), confirmLabel: t('common.delete'), destructive: true })) {
         emit('delete', props.id)
     }
 }

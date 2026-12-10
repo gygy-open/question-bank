@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import AiPanelToggle from '~/components/chat/AiPanelToggle.vue'
 import { ref, computed, onMounted, onActivated, onBeforeUnmount, watch } from 'vue'
@@ -410,7 +411,7 @@ async function syncQuestionGroups(localEdits?: 'keep' | 'overwrite') {
       groupSyncChoiceOpen.value = true
       return
     }
-    if (!window.confirm(t('compositionEditor.confirm.syncGroups'))) return
+    if (!await confirmAction({ title: t('compositionEditor.confirm.syncGroups') })) return
   }
   groupSyncChoiceOpen.value = false
   syncingQuestionGroups.value = true
@@ -525,7 +526,7 @@ const syncQuestionNode = (nodeId: string, successKey: string) =>
 async function handleQuestionAction(action: QuestionNodeAction, nodeId: string) {
   const target = findQuestionNode(nodeId)
   if (!target || questionActionBusy.value) return
-  if (action === 'revert' && !window.confirm(t('compositionQuestionEdit.revertConfirm'))) return
+  if (action === 'revert' && !await confirmAction({ title: t('compositionQuestionEdit.revertConfirm'), confirmLabel: t('confirm.revert'), destructive: true })) return
   if (!(await ensureSaved())) return
   if (action === 'edit') {
     editTarget.value = target
@@ -710,11 +711,11 @@ async function toggleDisplayField(key: AnswerFieldKey, value: boolean) {
 }
 
 // 自动填充题号（一次性，覆盖已有）：仅改本地文档，经“保存内容”落库。
-function autofillNumbers(mode: NumberingMode) {
+async function autofillNumbers(mode: NumberingMode) {
   if (!composition.value) return
   if (
     hasAnyQuestionNumber(document.value) &&
-    !window.confirm(t('compositionEditor.confirm.autofillNumbers'))
+    !await confirmAction({ title: t('compositionEditor.confirm.autofillNumbers') })
   ) {
     return
   }
@@ -845,8 +846,8 @@ function beforeUnloadHandler(e: BeforeUnloadEvent) {
 onMounted(() => window.addEventListener('beforeunload', beforeUnloadHandler))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnloadHandler))
 
-onBeforeRouteLeave(() => {
-  if (dirty.value && !window.confirm(t('compositionEditor.confirm.leaveUnsaved'))) {
+onBeforeRouteLeave(async () => {
+  if (dirty.value && !await confirmAction({ title: t('compositionEditor.confirm.leaveUnsaved'), confirmLabel: t('confirm.leave'), destructive: true })) {
     return false
   }
   return true

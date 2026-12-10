@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { ref, computed } from 'vue'
 import { useAPI } from '~/composables/useAPI'
 import type { Tag, TagCategory, TagPage } from '~/types'
@@ -190,7 +191,7 @@ const saveTag = async () => {
 }
 
 const deleteTag = async (id: number) => {
-    if (!confirm(t('tags.deleteConfirm'))) return
+    if (!await confirmAction({ title: t('tags.deleteConfirm'), confirmLabel: t('common.delete'), destructive: true })) return
     try {
         await $api(`/tags/${id}`, { method: 'DELETE' })
         await refresh()
@@ -221,7 +222,7 @@ const toggleSelect = (id: number, checked: boolean) => {
 
 const batchDelete = async () => {
     if (selectedTags.value.length === 0) return
-    if (!confirm(t('tags.batchDeleteConfirm', { count: selectedTags.value.length }))) return
+    if (!await confirmAction({ title: t('tags.batchDeleteConfirm', { count: selectedTags.value.length }), confirmLabel: t('common.delete'), destructive: true })) return
 
     try {
         await Promise.all(selectedTags.value.map(id => $api(`/tags/${id}`, { method: 'DELETE' })))
@@ -279,7 +280,7 @@ const createCategory = async () => {
 }
 
 const deleteCategory = async (id: number) => {
-    if (!confirm(t('tagCategories.deleteConfirm'))) return
+    if (!await confirmAction({ title: t('tagCategories.deleteConfirm'), confirmLabel: t('common.delete'), destructive: true })) return
     try {
         await $api(`/tag-categories/${id}`, { method: 'DELETE' })
         await refreshCategories()

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { undoToast } from '@/lib/undoToast'
 import { Spinner } from '@/components/ui/spinner'
 import { ref, reactive, computed, watch, nextTick, onActivated, onBeforeUnmount, onDeactivated } from 'vue'
 import { watchDebounced } from '@vueuse/core'
@@ -224,26 +225,24 @@ const onCompositionPickerAdded = () => {
   selectedIds.value.clear()
 }
 
-const batchDelete = async () => {
-  const ids = Array.from(selectedIds.value)
+// Deleting is soft and reversible, so act immediately and offer Undo instead of confirming first.
+const deleteQuestions = async (ids: number[]) => {
   if (ids.length === 0) return
-  
-  if (!confirm(t('questions.list.batchDeleteConfirm', { count: ids.length }))) return
-  
   try {
-    const res = await $api<{ deleted_count: number }>('/questions/batch-delete', {
-      method: 'POST',
-      body: { ids }
-    })
-    
-    toast.success(t('questions.list.batchDeleted', { count: res.deleted_count }))
-    selectedIds.value.clear()
-    refreshQuestions()
+    const res = await $api<{ deleted_count: number }>('/questions/batch-delete', { method: 'POST', body: { ids } })
+    ids.forEach(id => selectedIds.value.delete(id))
+    await refreshQuestions()
+    undoToast(
+      t('questions.list.batchDeleted', { count: res.deleted_count }),
+      () => $api<unknown>('/questions/batch-restore', { method: 'POST', body: { ids } }),
+      refreshQuestions,
+    )
   } catch (error) {
     console.error(error)
     toast.error(t('questions.list.batchDeleteFailed'))
   }
 }
+const batchDelete = () => deleteQuestions(Array.from(selectedIds.value))
 
 // --- Batch Update Source ---
 const isSourceDialogOpen = ref(false)
@@ -358,17 +357,7 @@ const userOptions = computed(() => {
 })
 
 // --- Actions ---
-const deleteQuestion = async (id: number) => {
-  if (!confirm(t('questions.list.deleteConfirm'))) return
-  try {
-    await $api(`/questions/${id}`, {
-      method: 'DELETE',
-    })
-    refreshQuestions()
-  } catch (error) {
-    console.error(error)
-  }
-}
+const deleteQuestion = (id: number) => deleteQuestions([id])
 
 const createQuestion = () => {
   editingQuestion.value = null

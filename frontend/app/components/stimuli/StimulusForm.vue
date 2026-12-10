@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import PageHeader from '~/components/PageHeader.vue'
 import { Spinner } from '@/components/ui/spinner'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -227,7 +228,7 @@ const beforeUnloadHandler = (event: BeforeUnloadEvent) => {
 }
 onMounted(() => window.addEventListener('beforeunload', beforeUnloadHandler))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnloadHandler))
-onBeforeRouteLeave(() => !dirty.value || window.confirm(t('stimuli.form.leaveConfirm')))
+onBeforeRouteLeave(async () => !dirty.value || await confirmAction({ title: t('stimuli.form.leaveConfirm'), confirmLabel: t('confirm.leave'), destructive: true }))
 
 const toggleExpanded = (key: string) => {
   const next = new Set(expanded.value)
@@ -244,10 +245,10 @@ const addNewQuestion = async () => {
 const addQuestions = (questions: QuestionSummary[]) => {
   entries.value = addExisting(entries.value, questions)
 }
-const removeEntry = (entry: MemberEntry) => {
+const removeEntry = async (entry: MemberEntry) => {
   const edited = entry.id == null ? !isEmptyRichDoc(entry.draft.content) : isBodyDirty(entry)
   const message = entry.id == null ? t('stimuli.form.deleteNewConfirm') : t('stimuli.form.removeDirtyConfirm')
-  if (edited && !window.confirm(message)) return
+  if (edited && !await confirmAction({ title: message, confirmLabel: t('confirm.remove'), destructive: true })) return
   entries.value = entries.value.filter(item => item.key !== entry.key)
 }
 const moveQuestion = (from: number, to: number) => { entries.value = moveMember(entries.value, from, to) }

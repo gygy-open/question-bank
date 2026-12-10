@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { ref, onMounted } from 'vue'
 import { Plus, Pencil, Trash2, Check, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -84,7 +85,7 @@ const savePrompt = async () => {
 }
 
 const deletePrompt = async (id: number) => {
-    if (!confirm(t('prompts.manager.deleteConfirm'))) return
+    if (!await confirmAction({ title: t('prompts.manager.deleteConfirm'), confirmLabel: t('common.delete'), destructive: true })) return
     try {
         await $api(`/chat/prompts/${id}`, { method: 'DELETE' })
         prompts.value = prompts.value.filter(p => p.id !== id)

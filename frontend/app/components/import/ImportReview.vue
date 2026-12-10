@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorCodeMessage, getApiErrorDetail } from '@/lib/apiErrors'
 import { ref, computed, watch, onMounted } from 'vue'
@@ -357,7 +358,7 @@ const confirmPartialImport = async () => {
 
 const isDiscarding = ref(false)
 const discard = async () => {
-  if (!confirm(t('imports.detail.discardConfirm'))) return
+  if (!await confirmAction({ title: t('imports.detail.discardConfirm'), confirmLabel: t('confirm.discard'), destructive: true })) return
   isDiscarding.value = true
   try {
     await $api<unknown>(`/imports/${props.task.id}/cancel`, { method: 'POST' })

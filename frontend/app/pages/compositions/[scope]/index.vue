@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
+import { undoToast } from '@/lib/undoToast'
 import { Spinner } from '@/components/ui/spinner'
 import { ref, computed, watch, onActivated } from 'vue'
 import PageHeader from '~/components/PageHeader.vue'
@@ -214,7 +216,7 @@ async function submitFolderDialog() {
 
 async function deleteFolder(folder: CompositionFolder) {
   if (!currentSubjectId.value) return
-  if (!window.confirm(t('compositions.confirm.deleteFolder', { name: folder.name }))) return
+  if (!await confirmAction({ title: t('compositions.confirm.deleteFolder', { name: folder.name }), confirmLabel: t('common.delete'), destructive: true })) return
   try {
     await api.deleteFolder(currentSubjectId.value, scope.value, folder.id)
     toast.success(t('compositions.toast.folderDeleted'))
@@ -367,12 +369,18 @@ async function toggleArchive(comp: Composition) {
 }
 
 async function softDelete(comp: Composition) {
-  if (!currentSubjectId.value) return
-  if (!window.confirm(t('compositions.confirm.moveToTrash', { title: comp.title }))) return
+  const subjectId = currentSubjectId.value
+  if (!subjectId) return
+  const compScope = scope.value
   try {
-    await api.deleteComposition(currentSubjectId.value, scope.value, comp.id, comp.revision)
-    toast.success(t('compositions.toast.movedToTrash'))
+    await api.deleteComposition(subjectId, compScope, comp.id, comp.revision)
     await loadCompositions()
+    // Delete bumps the revision; restoring expects the new one.
+    undoToast(
+      t('compositions.toast.movedToTrash'),
+      () => api.restoreComposition(subjectId, compScope, comp.id, comp.revision + 1),
+      loadCompositions,
+    )
   } catch (err) {
     handleConflict(err, t('common.deleteFailed'))
   }

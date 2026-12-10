@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import { computed, ref, watch } from 'vue'
 import { Copy, Download, ExternalLink, ImageOff, Replace, Trash2 } from '@lucide/vue'
@@ -104,7 +105,7 @@ async function save() {
 
 async function remove() {
     const a = props.asset
-    if (!a || deleting.value || !confirm(t('media.detail.deleteConfirm', { name: mediaName(a) }))) return
+    if (!a || deleting.value || !await confirmAction({ title: t('media.detail.deleteConfirm', { name: mediaName(a) }), confirmLabel: t('common.delete'), destructive: true })) return
     deleting.value = true
     try {
         await deleteMedia(a.id)

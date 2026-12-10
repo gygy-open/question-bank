@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import SelectionBar from '~/components/SelectionBar.vue'
 import { Spinner } from '@/components/ui/spinner'
 import { computed, onActivated, ref, watch } from 'vue'
@@ -77,9 +78,9 @@ async function runBatch(action: () => Promise<{ affected: number; skipped: numbe
     }
 }
 
-function deleteChecked() {
+async function deleteChecked() {
     const sid = currentSubjectId.value
-    if (!sid || !confirm(t('media.batch.deleteConfirm', { count: checked.value.size }))) return
+    if (!sid || !await confirmAction({ title: t('media.batch.deleteConfirm', { count: checked.value.size }), confirmLabel: t('common.delete'), destructive: true })) return
     runBatch(() => batchDelete(sid, [...checked.value]), 'delete')
 }
 

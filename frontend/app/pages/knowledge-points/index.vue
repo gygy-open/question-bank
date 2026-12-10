@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import PageHeader from '~/components/PageHeader.vue'
 import type { KnowledgePoint, Subject, VectorStatus, ReindexResult } from '~/types'
@@ -153,7 +154,7 @@ const handleUpdate = async (id: number, data: { name: string, slug: string }) =>
 }
 
 const handleDelete = async (id: number) => {
-  if (!confirm(t('kpManager.deleteConfirm'))) return
+  if (!await confirmAction({ title: t('kpManager.deleteConfirm'), confirmLabel: t('common.delete'), destructive: true })) return
 
   try {
     await $api(`/knowledge-points/${id}`, {
