@@ -20,6 +20,7 @@ export interface MyPermissions {
   accessible_subject_ids: number[] | null
   memberships: SubjectMembershipMini[]
   capabilities: Record<string, string[]>
+  can_view_activity_logs?: boolean
 }
 
 export const usePermissions = () => {
@@ -42,6 +43,8 @@ export const usePermissions = () => {
     (perms.value?.memberships ?? []).some((m) => m.role === 'manager'),
   )
 
+  const canViewActivityLogs = computed(() => !!perms.value?.can_view_activity_logs)
+
   const can = (capability: CapabilityValue, subjectId?: number | null): boolean => {
     if (perms.value?.is_superuser) return true
     if (subjectId == null) return false
@@ -57,5 +60,5 @@ export const usePermissions = () => {
     () => perms.value?.accessible_subject_ids ?? null,
   )
 
-  return { permissions: perms, fetchPermissions, isAdmin, isManagerSomewhere, can, roleInSubject, accessibleSubjectIds }
+  return { permissions: perms, fetchPermissions, isAdmin, isManagerSomewhere, canViewActivityLogs, can, roleInSubject, accessibleSubjectIds }
 }

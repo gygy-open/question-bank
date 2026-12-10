@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import PageHeader from '~/components/PageHeader.vue'
 import { Spinner } from '@/components/ui/spinner'
-import AiPanelToggle from '~/components/chat/AiPanelToggle.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import draggable from 'vuedraggable'
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronUp, Ellipsis, FilePlus2, GripVertical, ListPlus, Pencil, Plus, Save, Trash2, Unlink } from '@lucide/vue'
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Ellipsis, FilePlus2, GripVertical, ListPlus, Pencil, Plus, Save, Trash2, Unlink } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import StimulusQuestionPickerDialog from '@/components/stimuli/StimulusQuestionPickerDialog.vue'
 import QuestionDraftEditor from '@/components/QuestionDraftEditor.vue'
@@ -297,12 +297,11 @@ const submit = async () => {
 
 <template>
   <div class="flex flex-1 flex-col">
-    <header class="flex min-h-14 items-center justify-between gap-3 border-b px-4">
-      <div class="flex items-center gap-2">
-        <Button variant="ghost" size="icon" :title="t('stimuli.form.backToList')" :aria-label="t('stimuli.form.backToList')" @click="router.push('/materials')"><ArrowLeft class="size-4" /></Button>
-        <h1 class="text-base font-semibold">{{ isEdit ? t('stimuli.form.editTitle') : t('materials.create') }}</h1>
-      </div>
-      <div class="flex items-center gap-2">
+    <PageHeader
+      :title="isEdit ? t('stimuli.form.editTitle') : t('materials.create')"
+      :breadcrumbs="[{ label: t('nav.materials'), to: '/materials' }]"
+    >
+      <template #actions>
         <Button
           v-if="isEdit"
           variant="outline"
@@ -313,9 +312,8 @@ const submit = async () => {
           <FilePlus2 class="mr-2 size-4" />{{ t('stimuli.form.addToComposition') }}
         </Button>
         <Button :disabled="saving || loading || !canEdit || subjectMismatch || (isEdit && !dirty)" @click="submit"><Spinner v-if="saving" class="mr-2 size-4" /><Save v-else class="mr-2 size-4" />{{ t('common.save') }}</Button>
-        <AiPanelToggle />
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
     <main class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-4 py-6">
       <Alert v-if="!currentSubjectId || !canEdit" variant="destructive"><AlertTriangle class="size-4" /><AlertTitle>{{ t('stimuli.form.cannotEdit') }}</AlertTitle><AlertDescription>{{ !currentSubjectId ? t('stimuli.form.selectSubjectFirstSentence') : t('stimuli.form.noPermissionSentence') }}</AlertDescription></Alert>

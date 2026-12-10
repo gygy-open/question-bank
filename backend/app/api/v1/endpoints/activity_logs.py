@@ -7,6 +7,7 @@ from app import crud, schemas
 from app.api import deps
 from app.schemas.user import User
 from app.core.api_errors import ApiError, ErrorCode
+from app.core import permissions as perm
 
 router = APIRouter()
 
@@ -21,7 +22,7 @@ async def read_activity_logs(
     """
     Retrieve activity logs.
     """
-    if current_user.id != 1:
+    if not perm.can_view_activity_logs(current_user):
         raise ApiError(403, ErrorCode.ACTIVITY_LOG_SUPERUSER_ONLY, "Only the super administrator can access this resource")
 
     skip = (page - 1) * size

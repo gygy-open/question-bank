@@ -92,6 +92,11 @@ def can(
     return permission in permissions_for(user, subject_id=subject_id)
 
 
+def can_view_activity_logs(user) -> bool:
+    """操作日志仅限初始超级管理员(id=1)查看。"""
+    return bool(getattr(user, "is_superuser", False)) and getattr(user, "id", None) == 1
+
+
 def accessible_subject_ids(user) -> set[int] | None:
     """用户可访问的学科集合;返回 None 表示不受限(admin)。"""
     if getattr(user, "is_superuser", False):

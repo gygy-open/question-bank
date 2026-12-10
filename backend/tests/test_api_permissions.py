@@ -245,3 +245,13 @@ async def test_me_permissions_source_of_truth(client, ctx):
 
     r = await client.get(f"{API}/users/me/permissions", headers=_auth(ctx["admin"]))
     assert r.json()["accessible_subject_ids"] is None
+
+
+async def test_activity_log_flag_matches_endpoint_access(client, db_session, ctx):
+    second_admin = await _seed_user(db_session, username="admin2", is_superuser=True)
+    for user in (ctx["admin"], second_admin, ctx["editor"]):
+        flag = (await client.get(f"{API}/users/me/permissions", headers=_auth(user))).json()["can_view_activity_logs"]
+        status = (await client.get(f"{API}/activity-logs", headers=_auth(user))).status_code
+        assert flag == (status == 200), (user.username, flag, status)
+    assert (await client.get(f"{API}/users/me/permissions", headers=_auth(ctx["editor"]))).json()["can_view_activity_logs"] is False
+    assert (await client.get(f"{API}/users/me/permissions", headers=_auth(second_admin))).json()["can_view_activity_logs"] is False
