@@ -1254,7 +1254,7 @@
       "sync": "同步材料题"
     },
     "footer": {
-      "meta": "学科：{subject} · 修订版本 r{revision}",
+      "revision": "修订版本 r{revision}",
       "totalScore": "总分 {score} 分"
     },
     "aiChanges": {

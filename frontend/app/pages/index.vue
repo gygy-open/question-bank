@@ -96,7 +96,6 @@ watch(stats, (value) => {
 <template>
   <PageHeader :title="t('nav.dashboard')" :description="greeting">
     <template #actions>
-      <span v-if="currentSubject" class="text-muted-foreground hidden text-sm sm:inline">{{ currentSubject.name }}</span>
       <Button variant="ghost" size="icon" :disabled="loading" :title="t('dashboard.refresh')" :aria-label="t('dashboard.refresh')" @click="refresh">
         <RefreshCw class="size-4" :class="loading ? 'animate-spin' : ''" />
       </Button>
