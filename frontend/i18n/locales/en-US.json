@@ -694,7 +694,8 @@
       "fullEdit": "Full Edit",
       "readOnly": "You don't have permission to edit this question. Properties are read-only.",
       "properties": "Properties",
-      "content": "Content"
+      "content": "Content",
+      "empty": "Select a question to view and edit its properties here"
     },
     "quickLook": {
       "open": "Quick Look",

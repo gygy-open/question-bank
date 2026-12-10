@@ -694,7 +694,8 @@
       "fullEdit": "完整编辑",
       "readOnly": "你没有编辑此题的权限，属性仅供查看。",
       "properties": "属性",
-      "content": "内容"
+      "content": "内容",
+      "empty": "选择一道题，在这里查看和修改它的属性"
     },
     "quickLook": {
       "open": "快速预览",
