@@ -252,6 +252,31 @@ async def _preference_payload(db: AsyncSession, user_id: int) -> UserAIPreferenc
     )
 
 
+@router.get("/me/effective")
+async def read_my_effective_models(
+    db: AsyncSession = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_active_user),
+) -> Any:
+    """当前用户默认会把内容发往哪个服务商/模型(用于数据流向说明;不含密钥)。"""
+    from urllib.parse import urlparse
+
+    result: dict[str, Any] = {}
+    for purpose in ("text", "vision"):
+        resolved = await resolve_model(db, user_id=current_user.id, purpose=purpose)
+        if resolved is None:
+            result[purpose] = None
+            continue
+        base_url = resolved.provider.base_url or ""
+        result[purpose] = {
+            "provider_name": resolved.provider.name,
+            "model_name": resolved.model.name,
+            "interface_type": resolved.provider.interface_type,
+            "host": urlparse(base_url).hostname if base_url else None,
+            "source": resolved.source,
+        }
+    return result
+
+
 @router.get("/me/preferences", response_model=UserAIPreferenceSchema)
 async def read_my_preferences(
     db: AsyncSession = Depends(deps.get_db),

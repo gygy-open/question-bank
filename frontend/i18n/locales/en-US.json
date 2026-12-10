@@ -383,6 +383,12 @@
     "selected": "Selected: {count}",
     "clear": "Clear Selection"
   },
+  "aiData": {
+    "import": "For AI recognition, file content is sent to {destinations}.",
+    "chat": "Messages and attached files are sent to {destination}.",
+    "providers": "Imported files, question content, and AI chats are sent to the providers configured here for processing. How data is stored is governed by each provider's privacy policy. API keys are stored encrypted and never shown in the interface.",
+    "change": "Change"
+  },
   "dashboard": {
     "refresh": "Refresh",
     "retry": "Retry",

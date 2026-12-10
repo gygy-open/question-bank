@@ -383,6 +383,12 @@
     "selected": "已选 {count} 项",
     "clear": "取消选择"
   },
+  "aiData": {
+    "import": "AI 识别时，文件内容会发送给 {destinations}。",
+    "chat": "对话内容和附加的文件会发送给 {destination}。",
+    "providers": "导入的文件、题目内容和 AI 对话会发送给这里配置的服务商处理，数据如何保存以各服务商的隐私政策为准。API Key 加密保存，不会在界面上显示。",
+    "change": "更换"
+  },
   "dashboard": {
     "refresh": "刷新",
     "retry": "重试",
