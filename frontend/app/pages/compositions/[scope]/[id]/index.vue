@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
-import AiPanelToggle from '~/components/chat/AiPanelToggle.vue'
+import PageHeader, { type ToolbarCrumb } from '~/components/PageHeader.vue'
 import { ref, computed, onMounted, onActivated, onBeforeUnmount, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
-  Download, Users, Lock, AlertTriangle, RefreshCw, History, CheckCircle2, Clock,} from '@lucide/vue'
+  Download, AlertTriangle, RefreshCw, History, CheckCircle2, Clock,} from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import CompositionTiptapCanvas from '~/components/composition-next/CompositionTiptapCanvas.vue'
 import CompositionSettingsPanel from '~/components/composition/CompositionSettingsPanel.vue'
@@ -53,6 +53,9 @@ import type {
   QuestionRevisionStatus, QuestionGroupRevisionStatus,
 } from '~/types'
 
+
+// Document page: full-width canvas, sidebar collapses on entry.
+definePageMeta({ documentLayout: true })
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
@@ -141,6 +144,12 @@ async function loadFolders() {
     folders.value = []
   }
 }
+
+// Toolbar location: Compositions / space / folders… / title (the title is the last crumb).
+const editorCrumbs = computed<ToolbarCrumb[]>(() => [
+  { label: scope.value === 'shared' ? t('compositionEditor.sharedSpace') : t('compositionEditor.personalSpace'), to: `/compositions/${scope.value}` },
+  ...folderBreadcrumbChain.value.map(folder => ({ label: folder.name, to: `/compositions/${scope.value}?folder=${folder.id}` })),
+])
 
 const saving = computed(() => savingMeta.value || savingNodes.value)
 
@@ -855,57 +864,21 @@ onBeforeRouteLeave(async () => {
 </script>
 
 <template>
-  <header class="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-    <nav class="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-sm">
-      <span class="shrink-0 text-muted-foreground">{{ t('compositions.title') }}</span>
-      <span class="shrink-0 text-muted-foreground">/</span>
-      <button
-        type="button"
-        class="inline-flex shrink-0 items-center gap-1 text-muted-foreground hover:text-foreground"
-        @click="router.push(`/compositions/${scope}`)"
-      >
-        <component :is="scope === 'shared' ? Users : Lock" class="h-3.5 w-3.5" />
-        {{ scope === 'shared' ? t('compositionEditor.sharedSpace') : t('compositionEditor.personalSpace') }}
-      </button>
-      <template v-for="folder in folderBreadcrumbChain" :key="folder.id">
-        <span class="shrink-0 text-muted-foreground">/</span>
-        <button
-          type="button"
-          class="shrink-0 text-muted-foreground hover:text-foreground"
-          @click="router.push(`/compositions/${scope}?folder=${folder.id}`)"
-        >
-          {{ folder.name }}
-        </button>
-      </template>
-      <span class="shrink-0 text-muted-foreground">/</span>
-      <p class="truncate font-medium">{{ composition?.title || t('compositionEditor.fallbackTitle') }}</p>
-    </nav>
-    <Badge v-if="saving" variant="outline" class="gap-1 text-muted-foreground">
-      <Spinner class="h-3 w-3" /> {{ t('compositionEditor.saving') }}
-    </Badge>
-    <Badge v-else-if="dirty" variant="outline" class="gap-1 text-warning">
-      {{ t('compositionEditor.unsavedChanges') }}
-    </Badge>
-    <TooltipProvider :delay-duration="300">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button variant="ghost" size="icon" class="h-8 w-8" :disabled="!composition" @click="versionsOpen = true">
-            <History class="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{{ t('compositionEditor.versionHistory') }}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-    <TooltipProvider :delay-duration="300">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button variant="ghost" size="icon" class="h-8 w-8" :disabled="!composition" @click="timelineOpen = true">
-            <Clock class="h-4 w-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{{ t('compositionEditor.timeline') }}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+  <PageHeader :title="composition?.title || t('compositionEditor.fallbackTitle')" :breadcrumbs="editorCrumbs">
+    <template #leading>
+      <span class="hidden shrink-0 items-center gap-1.5 text-footnote sm:flex" :class="dirty && !saving ? 'text-warning' : 'text-muted-foreground'" role="status">
+        <template v-if="saving"><Spinner class="size-3" />{{ t('compositionEditor.saving') }}</template>
+        <template v-else-if="dirty">{{ t('compositionEditor.unsavedChanges') }}</template>
+        <template v-else-if="composition">{{ t('common.saved') }}</template>
+      </span>
+    </template>
+    <template #actions>
+    <Button variant="ghost" size="icon-sm" :disabled="!composition" :title="t('compositionEditor.versionHistory')" :aria-label="t('compositionEditor.versionHistory')" @click="versionsOpen = true">
+      <History />
+    </Button>
+    <Button variant="ghost" size="icon-sm" :disabled="!composition" :title="t('compositionEditor.timeline')" :aria-label="t('compositionEditor.timeline')" @click="timelineOpen = true">
+      <Clock />
+    </Button>
     <DropdownMenu v-model:open="downloadMenuOpen">
       <DropdownMenuTrigger as-child>
         <Button size="sm" variant="outline" :disabled="!composition">
@@ -958,7 +931,7 @@ onBeforeRouteLeave(async () => {
         <TooltipTrigger as-child>
           <!-- span 包裹：disabled 按钮不触发 tooltip 时仍可悬停提示 -->
           <span>
-            <Button size="sm" variant="outline" :disabled="!composition || saving || dirty" @click="openFinalize">
+            <Button size="sm" :disabled="!composition || saving || dirty" @click="openFinalize">
               <CheckCircle2 class="mr-2 h-4 w-4" /> {{ t('compositionEditor.finalize.button') }}
             </Button>
           </span>
@@ -966,8 +939,8 @@ onBeforeRouteLeave(async () => {
         <TooltipContent>{{ dirty ? t('compositionEditor.finalize.savingHint') : t('compositionEditor.finalize.tooltip') }}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
-    <AiPanelToggle />
-  </header>
+    </template>
+  </PageHeader>
 
   <div class="flex flex-1 flex-col px-4 py-6">
     <div v-if="loading" class="flex justify-center py-16">
