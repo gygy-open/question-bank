@@ -197,7 +197,7 @@ const isAllPageSelected = computed(() => {
   return questions.value.every(q => selectedIds.value.has(q.id))
 })
 
-const toggleAllPage = (checked: boolean) => {
+const toggleAllPage = (checked: boolean | 'indeterminate') => {
   if (checked) {
     questions.value.forEach(q => selectedIds.value.add(q.id))
   } else {
@@ -312,7 +312,7 @@ watch([page, pageSize], () => {
 watch(questions, (newQuestions) => {
   if ((filters.import_task_id || filters.import_task_name) && newQuestions.length > 0 && !selectedSubjectId.value) {
     const firstQ = newQuestions[0]
-    if (firstQ.subject_id) {
+    if (firstQ?.subject_id) {
       selectedSubjectId.value = String(firstQ.subject_id)
     }
   }
@@ -467,8 +467,9 @@ const resetFilters = () => {
   filters.id = undefined
   
   // If no subject is selected (e.g. coming from ID/Task view), select the first one
-  if ((!selectedSubjectId.value || selectedSubjectId.value === '0') && subjects.value && subjects.value.length > 0) {
-    selectedSubjectId.value = String(subjects.value[0].id)
+  const firstSubject = subjects.value?.[0]
+  if ((!selectedSubjectId.value || selectedSubjectId.value === '0') && firstSubject) {
+    selectedSubjectId.value = String(firstSubject.id)
   }
 
   filters.subject_id = selectedSubjectId.value
@@ -512,10 +513,12 @@ watch(isDialogOpen, (newVal) => {
 const handleQuestionUpdate = (newQuestion: Question) => {
   if (questionPage.value && questionPage.value.items) {
     const index = questionPage.value.items.findIndex(q => q.id === newQuestion.id)
-    if (index !== -1) {
+    const existing = questionPage.value.items[index]
+    if (existing) {
       // Create a new array reference to ensure reactivity
       const newItems = [...questionPage.value.items]
-      newItems[index] = newQuestion
+      // Keep list-only fields (relation counts) when the updated question omits them.
+      newItems[index] = { ...existing, ...newQuestion }
       
       // Update the page object with the new items array to trigger reactivity
       questionPage.value = {

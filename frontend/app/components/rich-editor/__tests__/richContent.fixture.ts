@@ -1,10 +1,10 @@
-import type { RichDoc } from '@/types'
+import type { RichDocNode } from '@/types'
 
 /**
  * schema 契约 fixture：覆盖 table / blank / math / image 四类关键节点。
  * 与后端 RichDoc 契约保持结构一致，供 schema 转换与只读渲染测试共用。
  */
-export const richContentFixture: RichDoc = {
+export const richContentFixture: RichDocNode = {
     type: 'doc',
     content: [
         {
@@ -73,7 +73,7 @@ export const richContentFixture: RichDoc = {
 }
 
 /** 仅含单个空段落的 doc：编辑器视为“空”，应输出 null。 */
-export const emptyParagraphDoc: RichDoc = {
+export const emptyParagraphDoc: RichDocNode = {
     type: 'doc',
     content: [{ type: 'paragraph' }],
 }

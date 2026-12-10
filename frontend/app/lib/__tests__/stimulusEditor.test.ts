@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { QuestionSummary } from '@/types'
+import type { QuestionSummary, RichDocNode } from '@/types'
 import { getApiErrorDetail, isRevisionConflict } from '@/lib/apiErrors'
 import {
   type BundleMeta,
@@ -24,7 +24,7 @@ afterAll(() => {
   setTranslator((key) => key)
 })
 
-const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+const doc = (text: string): RichDocNode => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
 const question = (id: number, overrides: Partial<QuestionSummary> = {}): QuestionSummary => ({
   id,
   content: doc(`第 ${id} 题`),

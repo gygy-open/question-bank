@@ -37,7 +37,7 @@ const renderedContent = computed(() => {
   // 1. Fix Pandoc's multiline attributes and convert width/height to style
   // Pandoc outputs {width="1in" height="1in"}, but browsers ignore width="1in" on img tags.
   // We convert it to style="width:1in;height:1in"
-  content = content.replace(/\{([^{}]*?)\}/g, (match, inner) => {
+  content = content.replace(/\{([^{}]*?)\}/g, (match, inner: string) => {
     if (inner.match(/(?:width|height)\s*=/)) {
       // Flatten newlines
       let attrs = inner.replace(/[\r\n]+/g, ' ')
@@ -70,14 +70,14 @@ const renderedContent = computed(() => {
 
   // 3. Convert image with attributes to HTML img tag to avoid using markdown-it-attrs
   // Matches: ![alt](src){attrs}
-  content = content.replace(/!\[(.*?)\]\((.*?)\)\{([^{}]*?)\}/g, (match, alt, src, attrs) => {
+  content = content.replace(/!\[(.*?)\]\((.*?)\)\{([^{}]*?)\}/g, (match, alt: string, src: string, attrs: string) => {
     // src might contain title: url "title"
     let url = src
     let title = ''
     const titleMatch = src.match(/^(\S+)\s+"(.*)"$/)
     if (titleMatch) {
-      url = titleMatch[1]
-      title = titleMatch[2]
+      url = titleMatch[1] ?? src
+      title = titleMatch[2] ?? ''
     }
     
     let imgTag = `<img src="${url}" alt="${alt}"`

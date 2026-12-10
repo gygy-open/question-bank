@@ -7,7 +7,7 @@ import {
 } from '@/lib/compositionDocument'
 import { translate } from '@/lib/locale'
 import type { CompositionScope } from '@/types/composition'
-import type { Question, QuestionPage } from '@/types'
+import type { QuestionPage } from '@/types'
 
 /**
  * “把题目写入某份稿件”这条链路被试题篮 / 单题快捷 / 批量直加 / 材料页整组加入共用。
@@ -40,7 +40,7 @@ export function useAddQuestionsToComposition() {
     const byId = new Map(page.items.map((q) => [q.id, q]))
     const freshQuestions = questionIds
       .map((id) => byId.get(id))
-      .filter((q): q is Question => q != null)
+      .filter((q) => q != null)
 
     if (freshQuestions.length === 0) {
       throw new Error(translate('compositions.quickAdd.questionsMissing'))

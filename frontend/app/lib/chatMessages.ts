@@ -32,13 +32,15 @@ export function applyChatMessageMeta<T extends HasBackendId>(
     messages: T[],
     meta: ChatMessageMeta,
 ): boolean {
-    if (messages.length === 0) return false
-    if (meta.role === 'user' && messages.length >= 2) {
-        messages[messages.length - 2].id = meta.id
+    const last = messages[messages.length - 1]
+    if (!last) return false
+    const previous = messages[messages.length - 2]
+    if (meta.role === 'user' && previous) {
+        previous.id = meta.id
         return true
     }
     if (meta.role === 'assistant') {
-        messages[messages.length - 1].id = meta.id
+        last.id = meta.id
         return true
     }
     return false

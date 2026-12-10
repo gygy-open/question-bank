@@ -327,7 +327,7 @@ export interface StimulusPage {
   pages: number
 }
 
-export type Stimulus = Omit<StimulusListItem, 'question_count'>
+export type Stimulus = Omit<StimulusListItem, 'question_count' | 'composition_count'>
 
 /** GET 材料详情:附带按 stimulus_position 排列、当前用户可见的小题。 */
 export interface StimulusDetail extends Stimulus {

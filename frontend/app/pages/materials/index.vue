@@ -51,7 +51,7 @@ const query = computed(() => buildLibraryQuery({
 }))
 
 const endpoint = computed(() => `/subjects/${currentSubjectId.value ?? 0}/stimuli`)
-const { data, refresh, status, error } = await useAPI<StimulusPage>(endpoint, {
+const { data, refresh, status, error } = await useAPI<StimulusPage>(() => endpoint.value, {
   query,
   immediate: false,
   watch: false,

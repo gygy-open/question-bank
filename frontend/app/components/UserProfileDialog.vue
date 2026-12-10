@@ -49,9 +49,9 @@ watch(() => props.open, (newVal) => {
 
 const handleFileSelect = async (event: Event) => {
   const input = event.target as HTMLInputElement
-  if (!input.files?.length) return
+  const file = input.files?.[0]
+  if (!file) return
 
-  const file = input.files[0]
   if (!file.type.startsWith('image/')) {
     toast.error(t('profile.selectImage'))
     return

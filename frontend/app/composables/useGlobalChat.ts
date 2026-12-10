@@ -304,7 +304,7 @@ const copySelectedMessages = () => {
     const indices = Array.from(selectedMessageIndices.value).sort((a, b) => a - b)
     const text = indices
         .map(i => messages.value[i])
-        .filter(Boolean)
+        .filter(m => m !== undefined)
         .map(m => {
             const role = m.role === 'user' ? 'User' : 'Assistant'
             return `**${role}:**\n${m.content}`
@@ -411,11 +411,11 @@ const sendMessage = async () => {
                 const dataMatch = line.match(/^data: (.*)$/m)
                 if (!eventMatch || !dataMatch) continue
 
-                const event = eventMatch[1].trim()
-                const dataStr = dataMatch[1].trim()
+                const event = (eventMatch[1] ?? '').trim()
+                const dataStr = (dataMatch[1] ?? '').trim()
                 const data = JSON.parse(dataStr)
-                if (messages.value.length === 0) continue
                 const last = messages.value[messages.value.length - 1]
+                if (!last) continue
 
                 if (event === 'message') {
                     assistantMessage += data
@@ -454,8 +454,8 @@ const sendMessage = async () => {
         if (!isOpen.value) hasUnread.value = true
     } catch (e) {
         console.error('Chat error', e)
-        if (messages.value.length > 0) {
-            const last = messages.value[messages.value.length - 1]
+        const last = messages.value[messages.value.length - 1]
+        if (last) {
             if (last.actions) failRunningChatActions(last.actions)
             const interruption = `[Error: ${translate('chat.errors.interrupted')}]`
             if (!last.content.includes(interruption)) last.content += `\n${interruption}`

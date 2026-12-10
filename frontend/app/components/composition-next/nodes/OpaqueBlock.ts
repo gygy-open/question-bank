@@ -4,6 +4,7 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
 import OpaqueBlockView from './OpaqueBlockView.vue'
+import { asNodeView } from './nodeView'
 
 export const OpaqueBlock = Node.create({
   name: 'opaqueBlock',
@@ -28,6 +29,6 @@ export const OpaqueBlock = Node.create({
   },
 
   addNodeView() {
-    return VueNodeViewRenderer(OpaqueBlockView)
+    return VueNodeViewRenderer(asNodeView(OpaqueBlockView))
   },
 })

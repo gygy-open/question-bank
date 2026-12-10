@@ -31,6 +31,7 @@ import {
   noStimulusQuestions,
 } from '../editorContext'
 import type { Question, RichDoc, RichDocNode } from '@/types'
+import type { AnswerSpaceProps } from '@/types/composition'
 
 const props = defineProps<{
   node: { attrs: Record<string, unknown> }
@@ -167,9 +168,10 @@ function patchCustomContent(index: number, content: RichDoc) {
 function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank' | 'lined' }) {
   const child = children.value[index]!
   const lines = patch.lines == null ? undefined : Math.min(50, Math.max(1, patch.lines))
+  const current = child.props as AnswerSpaceProps
   replaceChild(index, {
     ...child,
-    props: { ...(child.props as object), ...patch, ...(lines == null ? {} : { lines }) },
+    props: { ...current, ...(patch.style ? { style: patch.style } : {}), ...(lines == null ? {} : { lines }) },
   })
 }
 </script>

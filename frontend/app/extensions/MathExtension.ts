@@ -1,5 +1,7 @@
 import { Node, mergeAttributes, InputRule, PasteRule } from '@tiptap/core'
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import type MarkdownIt from 'markdown-it'
 import texmath from 'markdown-it-texmath'
 import MathNode from '@/components/MathNode.vue'
 
@@ -111,7 +113,7 @@ export const MathExtension = Node.create<MathExtensionOptions>({
   addStorage() {
     return {
       markdown: {
-        serialize(state, node) {
+        serialize(state: { write: (text: string) => void }, node: ProseMirrorNode) {
           if (node.attrs.display) {
             state.write(`$$${node.attrs.latex}$$`)
           } else {
@@ -119,7 +121,7 @@ export const MathExtension = Node.create<MathExtensionOptions>({
           }
         },
         parse: {
-          setup(md) {
+          setup(md: MarkdownIt) {
             md.use(texmath, { delimiters: 'dollars' })
             // Normalise every texmath renderer to our custom node span
             const renderMath = (display: boolean) => (tokens: any[], idx: number) => {

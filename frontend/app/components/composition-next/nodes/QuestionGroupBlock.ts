@@ -1,6 +1,7 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
 import QuestionGroupBlockView from './QuestionGroupBlockView.vue'
+import { asNodeView } from './nodeView'
 
 /** 材料题 atom：材料冻结，所选小题及版面子节点通过 attrs JSON 往返。 */
 export const QuestionGroupBlock = Node.create({
@@ -28,6 +29,6 @@ export const QuestionGroupBlock = Node.create({
   },
 
   addNodeView() {
-    return VueNodeViewRenderer(QuestionGroupBlockView)
+    return VueNodeViewRenderer(asNodeView(QuestionGroupBlockView))
   },
 })

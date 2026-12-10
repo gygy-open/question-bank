@@ -3,6 +3,7 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
 import AnswerSpaceView from './AnswerSpaceView.vue'
+import { asNodeView } from './nodeView'
 import { translate } from '@/lib/locale'
 
 export const ANSWER_SPACE_MIN_LINES = 1
@@ -55,7 +56,7 @@ export const AnswerSpace = Node.create({
   },
 
   addNodeView() {
-    return VueNodeViewRenderer(AnswerSpaceView)
+    return VueNodeViewRenderer(asNodeView(AnswerSpaceView))
   },
 
   addCommands() {

@@ -439,8 +439,8 @@ function validateFillBlanks(answer: FillBlankAnswer, stem: RichDoc, requireCompl
         return translate('questionModel.validation.blankRequired')
     }
     if (requireComplete) {
-        for (let i = 0; i < answer.blanks.length; i++) {
-            const accept = answer.blanks[i].accept.filter((a) => !isRichEmpty(a))
+        for (const [i, blank] of answer.blanks.entries()) {
+            const accept = blank.accept.filter((a) => !isRichEmpty(a))
             if (accept.length === 0) {
                 return translate('questionModel.validation.blankAcceptRequired', { index: i + 1 })
             }

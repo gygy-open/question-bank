@@ -60,9 +60,9 @@ const deleteMessage = () => {
 const generateFilename = (content: string) => {
     // Try to find first heading or first line
     let title = 'export'
-    const headingMatch = content.match(/^#+\s+(.+)$/m)
-    if (headingMatch) {
-        title = headingMatch[1].trim()
+    const heading = content.match(/^#+\s+(.+)$/m)?.[1]
+    if (heading) {
+        title = heading.trim()
     } else {
         const firstLine = content.split('\n').find(line => line.trim().length > 0)
         if (firstLine) title = firstLine.trim()
@@ -124,14 +124,14 @@ const parseMessage = (content: string) => {
     const linkMatches = [...content.matchAll(linkRegex)]
     if (linkMatches.length > 0) {
         text = text.replace(linkRegex, '')
-        linkMatches.forEach(m => questionIds.push(m[1]))
+        linkMatches.forEach(m => { if (m[1]) questionIds.push(m[1]) })
     }
 
     // Parse CONFIRM_IMPORT
     const confirmMatches = [...content.matchAll(confirmRegex)]
     if (confirmMatches.length > 0) {
         text = text.replace(confirmRegex, '')
-        confirmMatches.forEach(m => confirmIds.push(parseInt(m[1])))
+        confirmMatches.forEach(m => { if (m[1]) confirmIds.push(parseInt(m[1])) })
     }
 
     // Parse CONFIRM_IMPORT_BATCH
@@ -139,7 +139,7 @@ const parseMessage = (content: string) => {
     if (batchMatches.length > 0) {
         text = text.replace(batchConfirmRegex, '')
         batchMatches.forEach(m => {
-            const ids = m[1].split(',').map(id => parseInt(id.trim()))
+            const ids = (m[1] ?? '').split(',').map(id => parseInt(id.trim()))
             batchConfirmIds.push(...ids)
         })
     }
@@ -159,7 +159,7 @@ const parts = computed(() => {
     // Regex to match SVG code blocks: ```xml <svg ... </svg> ``` or ```svg <svg ... </svg> ```
     // Also handles cases where language might be omitted but it's a code block with svg
     const regex = /```(?:xml|svg)?\s*(<svg[\s\S]*?<\/svg>)\s*```/gi
-    const result = []
+    const result: { type: 'text' | 'svg'; content: string }[] = []
     let lastIndex = 0
     let match
     
@@ -170,7 +170,7 @@ const parts = computed(() => {
         }
         
         // Add the SVG
-        result.push({ type: 'svg', content: match[1] })
+        result.push({ type: 'svg', content: match[1] ?? '' })
         
         lastIndex = regex.lastIndex
     }
