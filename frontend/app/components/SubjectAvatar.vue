@@ -23,7 +23,7 @@ const icon = computed(() => getSubjectIcon(props.name))
     )"
     aria-hidden="true"
   >
-    <component :is="icon" v-if="icon" :class="size === 'md' ? 'size-4.5' : 'size-3'" />
+    <component :is="icon" v-if="icon" :class="['text-white', size === 'md' ? 'size-4.5' : 'size-3']" />
     <span v-else>{{ getSubjectInitial(name) }}</span>
   </div>
 </template>
