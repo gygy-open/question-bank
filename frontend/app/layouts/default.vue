@@ -4,7 +4,7 @@ import AppSidebar from '~/components/AppSidebar.vue'
 import ChatSidePanel from '~/components/chat/ChatSidePanel.vue'
 import SidebarToggle from '~/components/SidebarToggle.vue'
 import CommandPalette from '~/components/CommandPalette.vue'
-import { INSPECTOR_TARGET_ID } from '@/composables/useRightPane'
+import { INSPECTOR_TARGET_ID, PAGE_TOOLBAR_KEY, TOOLBAR_TARGET_ID } from '@/composables/useRightPane'
 import { toast } from 'vue-sonner'
 import { useLocalStorage, useSessionStorage, useWindowSize } from '@vueuse/core'
 
@@ -71,6 +71,7 @@ onMounted(async () => {
   }
 })
 useGlobalShortcuts()
+provide(PAGE_TOOLBAR_KEY, true)
 </script>
 
 <template>
@@ -79,6 +80,8 @@ useGlobalShortcuts()
     <CommandPalette />
     <AppSidebar />
     <SidebarInset class="min-w-0">
+      <!-- Page area: the page toolbar spans the content and its inspector; global surfaces (sidebar, AI) run full height. -->
+      <div :id="TOOLBAR_TARGET_ID" class="sticky top-0 z-20" />
       <div
         v-if="showNoSubjectHint"
         class="m-4 rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning-soft-foreground"
@@ -87,12 +90,12 @@ useGlobalShortcuts()
       </div>
       <div class="flex min-h-0 flex-1">
         <div class="flex min-w-0 flex-1 flex-col"><slot /></div>
-        <!-- The active page's inspector (part of the page, left of the global AI panel). -->
+        <!-- The active page's inspector: part of the page, below its toolbar. -->
         <aside
           v-show="rightPane.inspectorShown.value"
           :id="INSPECTOR_TARGET_ID"
           :aria-label="t('rightPane.inspector')"
-          class="sticky top-0 h-svh w-80 shrink-0 overflow-y-auto border-l border-border/60 bg-background"
+          class="sticky top-13 h-[calc(100svh-3.25rem)] w-80 shrink-0 overflow-y-auto border-l border-border/60 bg-background"
         />
       </div>
     </SidebarInset>
