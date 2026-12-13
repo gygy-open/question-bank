@@ -2,7 +2,8 @@
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { INSPECTOR_TARGET_ID } from '@/composables/useRightPane'
 
-// Page-owned inspector: a column beside the page content (rendered into the layout), a sheet on compact widths.
+// Page-owned inspector: a column beside the page content, below the page toolbar (rendered into the layout);
+// a sheet on compact widths. `title` names the sheet and the column's accessible label.
 defineProps<{ title?: string }>()
 
 const { t } = useI18n()
@@ -39,9 +40,7 @@ onBeforeUnmount(deactivate)
       </SheetContent>
     </Sheet>
     <Teleport v-else defer :to="`#${INSPECTOR_TARGET_ID}`">
-      <h2 class="material sticky top-0 z-10 flex h-13 shrink-0 items-center border-b border-border/60 px-4 text-headline">
-        {{ title || t('rightPane.inspector') }}
-      </h2>
+      <!-- No heading row: the column sits under the page toolbar; its segments say what it shows. -->
       <slot />
     </Teleport>
   </template>

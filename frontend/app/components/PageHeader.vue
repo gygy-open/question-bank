@@ -4,6 +4,7 @@ import AiPanelToggle from '~/components/chat/AiPanelToggle.vue'
 import { Kbd } from '@/components/ui/kbd'
 import { useSidebar } from '@/components/ui/sidebar'
 import { modKey } from '@/lib/platform'
+import { PAGE_TOOLBAR_KEY, TOOLBAR_TARGET_ID } from '@/composables/useRightPane'
 
 export interface ToolbarCrumb {
   label: string
@@ -22,10 +23,25 @@ const { t } = useI18n()
 const { isMobile } = useSidebar()
 const paletteOpen = useState('command-palette-open', () => false)
 const searchShortcut = computed(() => modKey('K'))
+
+// In the default layout the toolbar is rendered into the layout's toolbar row so it also spans the inspector.
+// Pages are kept alive: only the active page may own that row.
+const inLayoutRow = inject(PAGE_TOOLBAR_KEY, false)
+const owner = useState<number | null>('page-toolbar-owner', () => null)
+const uid = getCurrentInstance()!.uid
+const activate = () => { owner.value = uid }
+const deactivate = () => { if (owner.value === uid) owner.value = null }
+onMounted(activate)
+onActivated(activate)
+onDeactivated(deactivate)
+onBeforeUnmount(deactivate)
+const shown = computed(() => !inLayoutRow || owner.value === uid)
 </script>
 
 <template>
+  <Teleport defer :to="`#${TOOLBAR_TARGET_ID}`" :disabled="!inLayoutRow">
   <header
+    v-if="shown"
     data-slot="toolbar"
     class="material sticky top-0 z-20 flex h-13 shrink-0 items-center gap-3 border-b border-border/60 pr-3"
     :class="isMobile ? 'pl-12' : 'pl-4'"
@@ -65,4 +81,5 @@ const searchShortcut = computed(() => modKey('K'))
       <AiPanelToggle />
     </div>
   </header>
+  </Teleport>
 </template>

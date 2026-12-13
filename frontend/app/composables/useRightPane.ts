@@ -1,7 +1,12 @@
+import type { InjectionKey } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useGlobalChat } from '@/composables/useGlobalChat'
 
 export const INSPECTOR_TARGET_ID = 'qb-inspector-target'
+/** Page toolbar row of the default layout: spans the page content and its inspector. */
+export const TOOLBAR_TARGET_ID = 'qb-toolbar-target'
+/** Provided by layouts that host the page toolbar row; PageHeader renders inline elsewhere. */
+export const PAGE_TOOLBAR_KEY: InjectionKey<boolean> = Symbol('page-toolbar-slot')
 
 /** Below this width the inspector is a sheet and the AI assistant a full-screen sheet. */
 export const COMPACT_QUERY = '(max-width: 1023px)'
