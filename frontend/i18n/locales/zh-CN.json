@@ -1334,9 +1334,8 @@
       "placeholder": "输入内容，或输入 “/” 唤起命令菜单…",
       "insertModule": "插入参考答案",
       "blockActions": "块操作",
-      "insertAbove": "在上方插入行",
-      "insertBelow": "在下方插入行",
-      "insertHere": "在此处插入行"
+      "insertAbove": "在上方插入段落",
+      "insertBelow": "在下方插入段落"
     },
     "issues": {
       "emptyText": "第 {index} 个块（文本）内容为空",

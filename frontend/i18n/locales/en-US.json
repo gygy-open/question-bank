@@ -1334,9 +1334,8 @@
       "placeholder": "Type something, or type “/” for commands…",
       "insertModule": "Insert Answer Key",
       "blockActions": "Block Actions",
-      "insertAbove": "Insert Row Above",
-      "insertBelow": "Insert Row Below",
-      "insertHere": "Insert Row Here"
+      "insertAbove": "Insert Paragraph Above",
+      "insertBelow": "Insert Paragraph Below"
     },
     "issues": {
       "emptyText": "Block {index} (text) is empty",

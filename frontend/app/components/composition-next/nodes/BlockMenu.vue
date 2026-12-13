@@ -9,17 +9,19 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub,
-  DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+  DropdownMenuShortcut, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
   ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub,
-  ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger,
+  ContextMenuShortcut, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 
 export interface BlockAction {
   key: string
   label: string
   icon?: Component
+  /** 快捷键提示（只展示，按键由编辑器处理）。 */
+  kbd?: string
   destructive?: boolean
   disabled?: boolean
   separatorBefore?: boolean
@@ -93,6 +95,7 @@ function onSubOpen(action: BlockAction, open: boolean) {
                 </DropdownMenuSub>
                 <DropdownMenuItem v-else :variant="action.destructive ? 'destructive' : 'default'" :disabled="action.disabled" @click="action.run?.()">
                   <component :is="action.icon" v-if="action.icon" />{{ action.label }}
+                  <DropdownMenuShortcut v-if="action.kbd">{{ action.kbd }}</DropdownMenuShortcut>
                 </DropdownMenuItem>
               </template>
             </DropdownMenuContent>
@@ -117,6 +120,7 @@ function onSubOpen(action: BlockAction, open: boolean) {
         </ContextMenuSub>
         <ContextMenuItem v-else :variant="action.destructive ? 'destructive' : 'default'" :disabled="action.disabled" @select="action.run?.()">
           <component :is="action.icon" v-if="action.icon" />{{ action.label }}
+          <ContextMenuShortcut v-if="action.kbd">{{ action.kbd }}</ContextMenuShortcut>
         </ContextMenuItem>
       </template>
     </ContextMenuContent>

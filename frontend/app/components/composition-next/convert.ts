@@ -204,7 +204,12 @@ function pmQuestionToRow(block: RichNode): EditorNode {
 /** 把单一 PM doc 反序列化为编辑态文档（供保存/派生）。 */
 export function pmDocToEditorDocument(pmDoc: RichDocNode): EditorDocument {
   const nodes: EditorNode[] = []
-  for (const block of pmDoc.content ?? []) {
+  const blocks = pmDoc.content ?? []
+  // 文末的空段落只是落笔处（StarterKit 的 TrailingNode 会在题目等整块之后自动补一个），不算稿件内容：
+  // 否则一打开稿件就会被判为“已编辑”并把空行存进去、导出出去。
+  const last = blocks.at(-1)
+  const end = last?.type === 'paragraph' && !last.content?.length ? blocks.length - 1 : blocks.length
+  for (const block of blocks.slice(0, end)) {
     const uid = block.attrs?.[UID_ATTR]
     switch (block.type) {
       case 'heading':

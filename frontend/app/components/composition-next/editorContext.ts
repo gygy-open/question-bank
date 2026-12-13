@@ -33,6 +33,9 @@ export interface BlockSelection {
   select: (id: string | null) => void
   showProperties: (id: string) => void
 }
+// 在顶层块的上方 / 下方插入空段落并落笔（块菜单项，对应选中块时的 ⇧↩ / ↩）。
+export const INSERT_PARAGRAPH_KEY: InjectionKey<(blockId: string, before: boolean) => void> =
+  Symbol('composition-insert-paragraph')
 export const BLOCK_SELECTION_KEY: InjectionKey<BlockSelection> = Symbol('composition-block-selection')
 
 // 有序根节点（含题目快照），供模块按 scope + 自身位置实时派生答案列表。

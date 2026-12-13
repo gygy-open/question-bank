@@ -19,11 +19,12 @@ import type { EditorNode } from '@/lib/compositionDocument'
 import { ANSWER_FIELD_KEYS } from '@/types/composition'
 import type { AnswerFieldKey, QuestionContentSnapshot, QuestionProps } from '@/types/composition'
 import {
-  BLOCK_SELECTION_KEY, DISPLAY_FIELDS_KEY, FALLBACK_BLOCK_SELECTION, FALLBACK_DISPLAY, FALLBACK_NUMBERING,
+  BLOCK_SELECTION_KEY, DISPLAY_FIELDS_KEY, INSERT_PARAGRAPH_KEY, FALLBACK_BLOCK_SELECTION, FALLBACK_DISPLAY, FALLBACK_NUMBERING,
   FALLBACK_SCORING, FALLBACK_STATUS, FALLBACK_SYNC_DISABLED, NUMBERING_ENABLED_KEY, QUESTION_ACTION_KEY,
   QUESTION_STATUS_KEY, SCORING_ENABLED_KEY, SYNC_DISABLED_KEY, SYNC_QUESTIONS_KEY, claimBlockEvent, noopSync,
 } from '../editorContext'
 import BlockMenu, { type BlockAction } from './BlockMenu.vue'
+import { insertParagraphActions } from './insertActions'
 
 // 可选布尔 prop 缺省会被 Vue 转成 false；根块不传，需显式默认为 true。
 const props = withDefaults(defineProps<{
@@ -33,7 +34,9 @@ const props = withDefaults(defineProps<{
   selected?: boolean
   deletable?: boolean
   syncable?: boolean
-}>(), { deletable: true, syncable: true })
+  /** 材料题内的小题：不是编辑器顶层块，不能在其上下插入段落。 */
+  nested?: boolean
+}>(), { deletable: true, syncable: true, nested: false })
 
 const numberingEnabled = inject(NUMBERING_ENABLED_KEY, FALLBACK_NUMBERING)
 const scoringEnabled = inject(SCORING_ENABLED_KEY, FALLBACK_SCORING)
@@ -42,6 +45,7 @@ const questionStatusMap = inject(QUESTION_STATUS_KEY, FALLBACK_STATUS)
 const syncQuestions = inject(SYNC_QUESTIONS_KEY, noopSync)
 const syncDisabled = inject(SYNC_DISABLED_KEY, FALLBACK_SYNC_DISABLED)
 const selection = inject(BLOCK_SELECTION_KEY, FALLBACK_BLOCK_SELECTION)
+const insertParagraph = inject(INSERT_PARAGRAPH_KEY, null)
 
 const uid = computed(() => props.node.attrs.uid as string)
 const active = computed(() => Boolean(props.selected) || selection.id.value === uid.value)
@@ -158,6 +162,7 @@ const actions = computed<BlockAction[]>(() => {
     list.push({ key: 'bank', label: t('compositionNodes.question.openInBank'), icon: ExternalLink, run: () => window.open(href, '_blank') })
   }
   list.push({ key: 'properties', label: t('compositionNodes.showProperties'), icon: SlidersHorizontal, run: () => selection.showProperties(uid.value) })
+  list.push(...insertParagraphActions(t, insertParagraph && !props.nested ? (before) => insertParagraph(uid.value, before) : null))
   if (props.deletable) {
     list.push({ key: 'delete', label: t('common.delete'), icon: Trash2, destructive: true, separatorBefore: true, run: () => props.deleteNode() })
   }
