@@ -1,6 +1,6 @@
 // 组稿单文档专用斜杠命令：在 rich-editor 的斜杠基础上补齐顶层块（标题/引用/代码/分隔线/
 // 表格/分页），并复用 SlashCommandList 渲染器与 SlashCommandItem 形状。
-// 不输入时只列试卷常用项（最近用过的置顶），输入后在全部命令里按匹配度搜索（lib/slashMenu）。
+// 不输入时分组列出全部命令（双列网格，一屏放下，位置固定好记）；输入后在全部命令里按匹配度搜索（lib/slashMenu）。
 import type { Component } from 'vue'
 import type { Editor, Range } from '@tiptap/core'
 import { Extension } from '@tiptap/core'
@@ -16,7 +16,7 @@ import {
 import SlashCommandList from '@/components/rich-editor/SlashCommandList.vue'
 import { resolveAnswerSpacePropsOrFallback } from '@/lib/answerSpaceRules'
 import { translate } from '@/lib/locale'
-import { pushRecent, rankSlashItems } from '@/lib/slashMenu'
+import { rankSlashItems } from '@/lib/slashMenu'
 
 export interface CompositionSlashOptions {
   onImageSelect?: () => void
@@ -34,80 +34,39 @@ interface CompositionSlashItem {
   title: string
   icon: Component
   aliases?: string[]
+  group?: string
   /** Markdown 快捷输入，菜单里淡色提示，教会更快的路径。 */
   hint?: string
   command: (opts: { editor: Editor; range: Range; options: CompositionSlashOptions }) => void
 }
 
 // 定义里只存 i18n key，查询时再翻译，保证切换语言后菜单文案随之更新。
-interface CompositionSlashItemDef extends Omit<CompositionSlashItem, 'title' | 'key'> {
+interface CompositionSlashItemDef extends Omit<CompositionSlashItem, 'title' | 'key' | 'group'> {
   titleKey: string
+  groupKey: string
 }
 
-// 不输入时显示的常用项：这是试卷编辑器，最常做的是放题目、留作答区、分页。
-const FEATURED = ['question', 'answerSpace', 'pageBreak', 'answerModule', 'composition', 'image', 'inlineMath']
-const RECENT_STORAGE_KEY = 'qb-composition-slash-recent'
-
-function readRecent(): string[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(RECENT_STORAGE_KEY) ?? '[]')
-    return Array.isArray(value) ? value.filter((key): key is string => typeof key === 'string') : []
-  } catch {
-    return []
-  }
-}
-function recordRecent(key: string) {
-  try {
-    localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(pushRecent(readRecent(), key)))
-  } catch {
-    // 本地存储不可用时只是没有“最近使用”，不影响命令本身。
-  }
-}
-
+// aliases：英文、全拼与拼音首字母（如 fy = 分页），方便直接打字检索。
 const ITEMS: CompositionSlashItemDef[] = [
   {
-    titleKey: 'compositionEditor.slash.items.paragraph', icon: Type, aliases: ['paragraph', 'text', 'zhengwen', 'p'],
-    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setParagraph().run(),
+    titleKey: 'compositionEditor.slash.items.question', groupKey: 'compositionEditor.slash.groups.paper', icon: SquareCheckBig, aliases: ['question', 'timu', 'q', 'tm'],
+    command: ({ editor, range, options }) => {
+      editor.chain().focus().deleteRange(range).run()
+      options.onInsertQuestion?.()
+    },
   },
   {
-    titleKey: 'compositionEditor.slash.items.heading1', hint: '#', icon: Heading1, aliases: ['h1', 'heading', 'biaoti'],
-    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setHeading({ level: 1 }).run(),
+    titleKey: 'compositionEditor.slash.items.answerSpace', groupKey: 'compositionEditor.slash.groups.paper', icon: PencilLine,
+    aliases: ['answer', 'space', 'zuoda', 'kongbai', 'liubai', 'zuodakongjian', 'zdkj', 'zd'],
+    command: ({ editor, range }) => {
+      // 根层插入无题目上下文，取与后端一致的兜底规则。
+      const { lines, style } = resolveAnswerSpacePropsOrFallback(null, null)
+      return editor.chain().focus().deleteRange(range)
+        .insertContent({ type: 'answerSpace', attrs: { lines, style } }).run()
+    },
   },
   {
-    titleKey: 'compositionEditor.slash.items.heading2', hint: '##', icon: Heading2, aliases: ['h2', 'heading', 'biaoti'],
-    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setHeading({ level: 2 }).run(),
-  },
-  {
-    titleKey: 'compositionEditor.slash.items.heading3', hint: '###', icon: Heading3, aliases: ['h3', 'heading', 'biaoti'],
-    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setHeading({ level: 3 }).run(),
-  },
-  {
-    titleKey: 'compositionEditor.slash.items.bulletList', hint: '-', icon: List, aliases: ['bullet', 'ul', 'list', 'liebiao'],
-    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleBulletList().run(),
-  },
-  {
-    titleKey: 'compositionEditor.slash.items.orderedList', hint: '1.', icon: ListOrdered, aliases: ['ordered', 'ol', 'number', 'liebiao'],
-    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleOrderedList().run(),
-  },
-  {
-    titleKey: 'compositionEditor.slash.items.quote', hint: '>', icon: Quote, aliases: ['quote', 'blockquote', 'yinyong'],
-    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleBlockquote().run(),
-  },
-  {
-    titleKey: 'compositionEditor.slash.items.codeBlock', hint: '```', icon: Code, aliases: ['code', 'codeblock', 'daima'],
-    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
-  },
-  {
-    titleKey: 'compositionEditor.slash.items.divider', hint: '---', icon: Minus, aliases: ['hr', 'divider', 'rule', 'fengexian'],
-    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setHorizontalRule().run(),
-  },
-  {
-    titleKey: 'compositionEditor.slash.items.table', icon: TableIcon, aliases: ['table', 'biaoge'],
-    command: ({ editor, range }) =>
-      editor.chain().focus().deleteRange(range).insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run(),
-  },
-  {
-    titleKey: 'compositionEditor.slash.items.pageBreak', icon: SeparatorHorizontal, aliases: ['pagebreak', 'page', 'fenye'],
+    titleKey: 'compositionEditor.slash.items.pageBreak', groupKey: 'compositionEditor.slash.groups.paper', icon: SeparatorHorizontal, aliases: ['pagebreak', 'page', 'fenye', 'fy', 'fyf'],
     command: ({ editor, range }) =>
       // 插入后把光标放到下一行：否则分页符保持整块选中，接着打字就会把它替换掉。
       editor.chain().focus().deleteRange(range).insertContent({ type: 'pageBreak' }).command(({ tr, state }) => {
@@ -118,77 +77,102 @@ const ITEMS: CompositionSlashItemDef[] = [
       }).run(),
   },
   {
-    titleKey: 'compositionEditor.slash.items.answerSpace', icon: PencilLine,
-    aliases: ['answer', 'space', 'zuoda', 'kongbai', 'liubai', 'zuodakongjian'],
-    command: ({ editor, range }) => {
-      // 根层插入无题目上下文，取与后端一致的兜底规则。
-      const { lines, style } = resolveAnswerSpacePropsOrFallback(null, null)
-      return editor.chain().focus().deleteRange(range)
-        .insertContent({ type: 'answerSpace', attrs: { lines, style } }).run()
-    },
-  },
-  {
-    titleKey: 'compositionEditor.slash.items.question', icon: SquareCheckBig, aliases: ['question', 'timu', 'q'],
-    command: ({ editor, range, options }) => {
-      editor.chain().focus().deleteRange(range).run()
-      options.onInsertQuestion?.()
-    },
-  },
-  {
-    titleKey: 'compositionEditor.slash.items.composition', icon: Files, aliases: ['composition', 'gaojian', 'insert'],
-    command: ({ editor, range, options }) => {
-      editor.chain().focus().deleteRange(range).run()
-      options.onInsertComposition?.()
-    },
-  },
-  {
-    titleKey: 'compositionEditor.slash.items.answerModule', icon: ListChecks, aliases: ['module', 'answer', 'canhkao', 'daan', 'mokuai'],
+    titleKey: 'compositionEditor.slash.items.answerModule', groupKey: 'compositionEditor.slash.groups.paper', icon: ListChecks, aliases: ['module', 'answer', 'canhkao', 'daan', 'mokuai', 'ckda', 'da'],
     command: ({ editor, range, options }) => {
       editor.chain().focus().deleteRange(range).run()
       options.onInsertModule?.()
     },
   },
   {
-    titleKey: 'compositionEditor.slash.items.image', icon: ImageIcon, aliases: ['image', 'img', 'picture', 'tupian'],
+    titleKey: 'compositionEditor.slash.items.composition', groupKey: 'compositionEditor.slash.groups.paper', icon: Files, aliases: ['composition', 'gaojian', 'insert', 'crgj', 'gj'],
+    command: ({ editor, range, options }) => {
+      editor.chain().focus().deleteRange(range).run()
+      options.onInsertComposition?.()
+    },
+  },
+  {
+    titleKey: 'compositionEditor.slash.items.paragraph', groupKey: 'compositionEditor.slash.groups.text', icon: Type, aliases: ['paragraph', 'text', 'zhengwen', 'p', 'zw'],
+    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setParagraph().run(),
+  },
+  {
+    titleKey: 'compositionEditor.slash.items.heading1', groupKey: 'compositionEditor.slash.groups.text', hint: '#', icon: Heading1, aliases: ['h1', 'heading', 'biaoti', 'bt', 'bt1'],
+    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setHeading({ level: 1 }).run(),
+  },
+  {
+    titleKey: 'compositionEditor.slash.items.heading2', groupKey: 'compositionEditor.slash.groups.text', hint: '##', icon: Heading2, aliases: ['h2', 'heading', 'biaoti', 'bt', 'bt2'],
+    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setHeading({ level: 2 }).run(),
+  },
+  {
+    titleKey: 'compositionEditor.slash.items.heading3', groupKey: 'compositionEditor.slash.groups.text', hint: '###', icon: Heading3, aliases: ['h3', 'heading', 'biaoti', 'bt', 'bt3'],
+    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setHeading({ level: 3 }).run(),
+  },
+  {
+    titleKey: 'compositionEditor.slash.items.bulletList', groupKey: 'compositionEditor.slash.groups.text', hint: '-', icon: List, aliases: ['bullet', 'ul', 'list', 'liebiao', 'wxlb', 'lb'],
+    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleBulletList().run(),
+  },
+  {
+    titleKey: 'compositionEditor.slash.items.orderedList', groupKey: 'compositionEditor.slash.groups.text', hint: '1.', icon: ListOrdered, aliases: ['ordered', 'ol', 'number', 'liebiao', 'yxlb', 'lb'],
+    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleOrderedList().run(),
+  },
+  {
+    titleKey: 'compositionEditor.slash.items.quote', groupKey: 'compositionEditor.slash.groups.text', hint: '>', icon: Quote, aliases: ['quote', 'blockquote', 'yinyong', 'yy'],
+    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleBlockquote().run(),
+  },
+  {
+    titleKey: 'compositionEditor.slash.items.codeBlock', groupKey: 'compositionEditor.slash.groups.text', hint: '```', icon: Code, aliases: ['code', 'codeblock', 'daima', 'dmk', 'dm'],
+    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
+  },
+  {
+    titleKey: 'compositionEditor.slash.items.image', groupKey: 'compositionEditor.slash.groups.insert', icon: ImageIcon, aliases: ['image', 'img', 'picture', 'tupian', 'tp'],
     command: ({ editor, range, options }) => {
       editor.chain().focus().deleteRange(range).run()
       options.onImageSelect?.()
     },
   },
   {
-    titleKey: 'compositionEditor.slash.items.inlineMath', icon: Sigma, aliases: ['inline math', 'formula', 'gongshi', 'latex'],
+    titleKey: 'compositionEditor.slash.items.table', groupKey: 'compositionEditor.slash.groups.insert', icon: TableIcon, aliases: ['table', 'biaoge', 'bg'],
+    command: ({ editor, range }) =>
+      editor.chain().focus().deleteRange(range).insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run(),
+  },
+  {
+    titleKey: 'compositionEditor.slash.items.inlineMath', groupKey: 'compositionEditor.slash.groups.insert', icon: Sigma, aliases: ['inline math', 'formula', 'gongshi', 'latex', 'hngs', 'gs'],
     command: ({ editor, range, options }) => {
       editor.chain().focus().deleteRange(range).run()
       options.onInsertMath?.(false)
     },
   },
   {
-    titleKey: 'compositionEditor.slash.items.blockMath', icon: SquareSigma, aliases: ['block math', 'formula', 'gongshi', 'latex'],
+    titleKey: 'compositionEditor.slash.items.blockMath', groupKey: 'compositionEditor.slash.groups.insert', icon: SquareSigma, aliases: ['block math', 'formula', 'gongshi', 'latex', 'kgs', 'gs'],
     command: ({ editor, range, options }) => {
       editor.chain().focus().deleteRange(range).run()
       options.onInsertMath?.(true)
     },
   },
+  {
+    titleKey: 'compositionEditor.slash.items.divider', groupKey: 'compositionEditor.slash.groups.insert', hint: '---', icon: Minus, aliases: ['hr', 'divider', 'rule', 'fengexian', 'fgx'],
+    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setHorizontalRule().run(),
+  },
 ]
 
 function getSuggestionItems(query: string): CompositionSlashItem[] {
-  const items = ITEMS.map(({ titleKey, ...rest }) => ({
+  const items = ITEMS.map(({ titleKey, groupKey, ...rest }) => ({
     ...rest,
     key: titleKey.split('.').at(-1)!,
     title: translate(titleKey),
+    group: translate(groupKey),
   }))
-  return rankSlashItems(items, query, { featured: FEATURED, recent: readRecent() }).items
+  return rankSlashItems(items, query)
 }
 
 function createRenderer(options: CompositionSlashOptions) {
   let component: VueRenderer | null = null
   let unmount: (() => void) | null = null
-  // 不输入时提示还能搜什么；搜不到时给一个不白输的去处：拿这段文字去题库找题。
+  // 不输入时用网格列出全部；搜不到时给一个不白输的去处：拿这段文字去题库找题。
   const listProps = (props: SuggestionProps<CompositionSlashItem>) => {
     const query = props.query.trim()
     return {
       ...props,
-      footer: query ? undefined : translate('compositionEditor.slash.moreHint'),
+      layout: query ? 'list' as const : 'grid' as const,
       emptyAction: query && options.onSearchQuestions
         ? {
             label: translate('compositionEditor.slash.searchBank', { query }),
@@ -237,7 +221,6 @@ export const CompositionSlashCommand = Extension.create<CompositionSlashOptions>
         startOfLine: false,
         items: ({ query }: { query: string }) => getSuggestionItems(query),
         command: ({ editor, range, props }: { editor: Editor; range: Range; props: CompositionSlashItem }) => {
-          recordRecent(props.key)
           props.command({ editor, range, options })
         },
         render: () => createRenderer(options),

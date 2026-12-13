@@ -1324,7 +1324,11 @@
         "inlineMath": "行内公式",
         "blockMath": "块公式"
       },
-      "moreHint": "输入以搜索更多：标题、列表、表格、引用…",
+      "groups": {
+        "paper": "试卷",
+        "text": "文本",
+        "insert": "插入"
+      },
       "searchBank": "在题库中搜索“{query}”"
     },
     "canvas": {
