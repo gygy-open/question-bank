@@ -362,7 +362,8 @@
     "hideSidebar": "Hide Sidebar",
     "search": "Search or Jump To",
     "settings": "Settings",
-    "breadcrumb": "Breadcrumb"
+    "breadcrumb": "Breadcrumb",
+    "rename": "Rename"
   },
   "commandPalette": {
     "title": "Command Palette",
@@ -1472,6 +1473,13 @@
     "selection": {
       "inherit": "Document default ({state})",
       "groupSummary": "Sub-questions: {count}. Add more from the block's ⋯ menu."
+    },
+    "info": {
+      "title": "Info",
+      "name": "Name",
+      "description": "Description",
+      "descriptionPlaceholder": "Notes on purpose, scope, etc. Shown only in the composition list.",
+      "hint": "The name and description are used in the composition list and the export file name. They are not printed on the paper. To add a paper header, use a heading on the page."
     },
     "outline": {
       "title": "Outline",

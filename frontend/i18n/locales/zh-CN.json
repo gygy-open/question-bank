@@ -362,7 +362,8 @@
     "hideSidebar": "隐藏侧栏",
     "search": "搜索或跳转",
     "settings": "设置",
-    "breadcrumb": "路径"
+    "breadcrumb": "路径",
+    "rename": "重命名"
   },
   "commandPalette": {
     "title": "命令面板",
@@ -1472,6 +1473,13 @@
     "selection": {
       "inherit": "跟随文稿（{state}）",
       "groupSummary": "包含 {count} 道小题。在块的 ⋯ 菜单中可添加小题。"
+    },
+    "info": {
+      "title": "信息",
+      "name": "名称",
+      "description": "描述",
+      "descriptionPlaceholder": "用途、范围等备注，只在稿件列表里显示",
+      "hint": "名称和描述用于稿件列表和导出文件名，不会印在试卷上。卷头请在纸面上用标题写。"
     },
     "outline": {
       "title": "大纲",

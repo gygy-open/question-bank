@@ -941,7 +941,13 @@ onBeforeRouteLeave(async () => {
 </script>
 
 <template>
-  <PageHeader :title="composition?.title || t('compositionEditor.fallbackTitle')" :breadcrumbs="editorCrumbs">
+  <!-- 稿件名只用于文件名、列表与面包屑，不在纸面上：在工具栏就地改名（检查器“信息”里也可改） -->
+  <PageHeader
+    :title="title.trim() || composition?.title || t('compositionEditor.fallbackTitle')"
+    :breadcrumbs="editorCrumbs"
+    :title-editable="!!composition"
+    @rename="title = $event"
+  >
     <template #leading>
       <!-- 平时安静（灰色）；只有真的没存上时才用警告色 -->
       <span class="hidden shrink-0 items-center gap-1.5 text-footnote sm:flex" :class="saveState === 'failed' ? 'text-warning' : 'text-muted-foreground'" role="status">
@@ -1021,23 +1027,6 @@ onBeforeRouteLeave(async () => {
     </div>
 
     <div v-else-if="composition" class="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <!-- 元数据：标题即文档大标题，无独立保存入口，自动保存 -->
-      <div class="space-y-1">
-        <Input
-          v-model="title"
-          :placeholder="t('compositions.form.titlePlaceholder')"
-          class="h-auto border-0 bg-transparent px-0 py-1 text-2xl font-semibold shadow-none focus-visible:ring-1 focus-visible:ring-ring/30"
-        />
-        <Textarea
-          v-model="description"
-          :placeholder="t('compositions.form.descriptionPlaceholder')"
-          rows="1"
-          class="min-h-0 resize-none border-0 bg-transparent px-0 py-0 text-sm text-muted-foreground shadow-none focus-visible:ring-1 focus-visible:ring-ring/30"
-        />
-      </div>
-
-      <Separator />
-
       <!-- 编辑器提示：固定在画布上方，顺序 冲突 → AI 改动 → 来源更新，样式一致 -->
       <div
         v-if="editConflict"
@@ -1116,6 +1105,30 @@ onBeforeRouteLeave(async () => {
         @update:props="updateSelectedBlockProps"
       />
       <template v-else>
+        <section class="space-y-3" :aria-label="t('compositionPanels.info.title')">
+          <div class="space-y-1.5">
+            <Label for="composition-name" class="text-callout font-medium">{{ t('compositionPanels.info.name') }}</Label>
+            <Input
+              id="composition-name"
+              v-model="title"
+              :placeholder="t('compositions.form.titlePlaceholder')"
+              maxlength="200"
+              @blur="title = title.trim() || composition.title"
+            />
+          </div>
+          <div class="space-y-1.5">
+            <Label for="composition-description" class="text-callout font-medium">{{ t('compositionPanels.info.description') }}</Label>
+            <Textarea
+              id="composition-description"
+              v-model="description"
+              :placeholder="t('compositionPanels.info.descriptionPlaceholder')"
+              rows="3"
+              class="resize-none"
+            />
+          </div>
+          <p class="text-footnote text-muted-foreground">{{ t('compositionPanels.info.hint') }}</p>
+        </section>
+        <Separator />
         <CompositionOutline :document="document" />
         <Separator />
         <CompositionNumberingPanel

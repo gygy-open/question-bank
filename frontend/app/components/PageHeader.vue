@@ -17,7 +17,10 @@ const props = defineProps<{
   description?: string
   /** Ancestors of the current page, outermost first; the title is always the last crumb. */
   breadcrumbs?: ToolbarCrumb[]
+  /** Rename in place (like a document title in the macOS title bar): click → field, ↩ / blur saves, Esc cancels. */
+  titleEditable?: boolean
 }>()
+const emit = defineEmits<{ rename: [title: string] }>()
 
 const { t } = useI18n()
 const { isMobile } = useSidebar()
@@ -36,6 +39,22 @@ onActivated(activate)
 onDeactivated(deactivate)
 onBeforeUnmount(deactivate)
 const shown = computed(() => !inLayoutRow || owner.value === uid)
+
+const renaming = ref(false)
+const draft = ref('')
+const renameInput = ref<HTMLInputElement | null>(null)
+function startRename() {
+  draft.value = props.title
+  renaming.value = true
+  nextTick(() => renameInput.value?.select())
+}
+function commitRename() {
+  if (!renaming.value) return
+  renaming.value = false
+  const next = draft.value.trim()
+  // An empty name keeps the old one.
+  if (next && next !== props.title) emit('rename', next)
+}
 </script>
 
 <template>
@@ -58,9 +77,41 @@ const shown = computed(() => !inLayoutRow || owner.value === uid)
             <span v-else class="shrink-0 truncate font-normal text-muted-foreground">{{ crumb.label }}</span>
             <ChevronRight class="size-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
           </template>
-          <h1 class="truncate text-headline" aria-current="page">{{ props.title }}</h1>
+          <h1 class="min-w-0 truncate text-headline" aria-current="page"><input
+                v-if="titleEditable && renaming"
+                ref="renameInput"
+                v-model="draft"
+                class="w-64 max-w-full rounded-md bg-muted px-1.5 py-0.5 text-headline outline-none ring-2 ring-ring/40"
+                :aria-label="t('toolbar.rename')"
+                maxlength="200"
+                @keydown.enter.prevent="commitRename"
+                @keydown.escape.prevent="renaming = false"
+                @blur="commitRename"
+              ><button
+                v-else-if="titleEditable"
+                type="button"
+                class="max-w-full truncate rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-muted"
+                :title="t('toolbar.rename')"
+                @click="startRename"
+              >{{ props.title }}</button><template v-else>{{ props.title }}</template></h1>
         </nav>
-        <h1 v-else class="truncate text-headline">{{ props.title }}</h1>
+        <h1 v-else class="truncate text-headline"><input
+                v-if="titleEditable && renaming"
+                ref="renameInput"
+                v-model="draft"
+                class="w-64 max-w-full rounded-md bg-muted px-1.5 py-0.5 text-headline outline-none ring-2 ring-ring/40"
+                :aria-label="t('toolbar.rename')"
+                maxlength="200"
+                @keydown.enter.prevent="commitRename"
+                @keydown.escape.prevent="renaming = false"
+                @blur="commitRename"
+              ><button
+                v-else-if="titleEditable"
+                type="button"
+                class="max-w-full truncate rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-muted"
+                :title="t('toolbar.rename')"
+                @click="startRename"
+              >{{ props.title }}</button><template v-else>{{ props.title }}</template></h1>
         <p v-if="props.description" class="truncate text-footnote text-muted-foreground">{{ props.description }}</p>
       </div>
       <slot name="leading" />
