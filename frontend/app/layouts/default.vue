@@ -105,13 +105,13 @@ onBeforeUnmount(() => { removeBefore(); removeAfter() })
         {{ t('layout.noSubjectHint') }}
       </div>
       <div class="flex min-h-0 flex-1">
-        <div ref="contentScroller" data-page-scroller class="flex min-w-0 flex-1 flex-col overflow-y-auto"><slot /></div>
+        <div ref="contentScroller" data-page-scroller class="qb-scroll flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]"><slot /></div>
         <!-- The active page's inspector: part of the page, below its toolbar. -->
         <aside
           v-show="rightPane.inspectorShown.value"
           :id="INSPECTOR_TARGET_ID"
           :aria-label="t('rightPane.inspector')"
-          class="w-80 shrink-0 overflow-y-auto border-l border-border/60 bg-background"
+          class="qb-scroll w-80 shrink-0 overflow-y-auto border-l border-border/60 bg-background"
         />
       </div>
     </SidebarInset>

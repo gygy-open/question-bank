@@ -48,7 +48,7 @@ const groups = computed(() => {
         >
       </div>
     </SidebarHeader>
-    <SidebarContent class="gap-5 pb-3">
+    <SidebarContent class="qb-scroll gap-5 pb-3">
       <SidebarGroup v-for="group in groups" :key="group.key" class="py-0">
         <SidebarGroupLabel>{{ t(group.labelKey) }}</SidebarGroupLabel>
         <SidebarGroupContent>

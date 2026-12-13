@@ -267,7 +267,7 @@ useNewShortcut(() => openNew())
     @drop.prevent="onDrop"
   >
     <aside
-      class="border-r md:sticky md:top-0 md:h-[calc(100svh-3.25rem)] md:overflow-y-auto"
+      class="qb-scroll border-r md:sticky md:top-0 md:h-[calc(100svh-3.25rem)] md:overflow-y-auto"
       :class="selectedId ? 'hidden md:block' : ''"
     >
       <div v-if="pausedReason" class="m-3 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm">
