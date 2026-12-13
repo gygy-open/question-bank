@@ -1219,8 +1219,7 @@
     "saving": "Saving…",
     "edited": "Edited",
     "saveFailed": "Not Saved",
-    "versionHistory": "Version History",
-    "timeline": "Timeline",
+    "history": "History",
     "conflictBanner": "This composition was updated by someone else. Your local changes are kept; reload the latest version before editing, or back up your current content elsewhere first.",
     "reloadDiscardLocal": "Reload (Discard Local)",
     "toast": {
@@ -1260,7 +1259,7 @@
       "button": "Finalize",
       "tooltip": "Freeze current content as an immutable version",
       "dialogTitle": "Finalize as New Version",
-      "dialogDescription": "Revision {revision} will be frozen as an immutable version. Finalizing doesn't change the composition itself; you can keep editing.",
+      "dialogDescription": "Freeze the current content as an immutable version you can download anytime. Finalizing won't stop you from continuing to edit this composition.",
       "labelLabel": "Version Note (optional)",
       "labelPlaceholder": "e.g. Midterm final draft",
       "staleWarning": "Some question or question group sources have been updated. The older content currently shown will be frozen. To use the latest content, cancel and sync manually first.",
@@ -1281,10 +1280,6 @@
       "detail": "{items}. {note}",
       "frozen": "The composition keeps the content as it was when inserted until you sync.",
       "syncAll": "Sync All"
-    },
-    "footer": {
-      "revision": "Revision r{revision}",
-      "totalScore": "Total: {score} pts"
     },
     "aiChanges": {
       "title": "Assistant made {count} unsaved changes",
@@ -1428,6 +1423,10 @@
       "description": "Who did what to this composition and when, newest first.",
       "loadFailed": "Failed to load timeline",
       "empty": "No events yet."
+    },
+    "history": {
+      "versions": "Versions",
+      "activity": "Activity"
     },
     "sheet": {
       "description": "Immutable versions frozen at finalization. Each is a snapshot from that moment and may not include later draft changes.",

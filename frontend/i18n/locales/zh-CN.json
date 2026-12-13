@@ -1219,8 +1219,7 @@
     "saving": "保存中…",
     "edited": "已编辑",
     "saveFailed": "未能保存",
-    "versionHistory": "版本历史",
-    "timeline": "时间线",
+    "history": "历史",
     "conflictBanner": "组稿已被他人更新。你的本地修改仍保留；请重新加载最新版本后再编辑，或先在别处备份当前内容。",
     "reloadDiscardLocal": "重新加载（放弃本地）",
     "toast": {
@@ -1260,7 +1259,7 @@
       "button": "定稿",
       "tooltip": "冻结当前内容为不可变版本",
       "dialogTitle": "定稿为新版本",
-      "dialogDescription": "将冻结当前修订版本 {revision} 为不可变版本。定稿不会修改组稿本身，可继续编辑。",
+      "dialogDescription": "把当前内容冻结为一个不可变的版本，之后可随时下载。定稿不影响继续编辑这份稿件。",
       "labelLabel": "版本备注（可选）",
       "labelPlaceholder": "例如：期中卷终稿",
       "staleWarning": "部分题目或题组来源已更新，本次将冻结当前显示的旧版本内容。如需最新内容，请先取消并手动同步。",
@@ -1281,10 +1280,6 @@
       "detail": "{items}。{note}",
       "frozen": "稿件中仍是插入时的内容，同步后才会更新。",
       "syncAll": "全部同步"
-    },
-    "footer": {
-      "revision": "修订版本 r{revision}",
-      "totalScore": "总分 {score} 分"
     },
     "aiChanges": {
       "title": "助手改动了 {count} 处，尚未保存",
@@ -1428,6 +1423,10 @@
       "description": "谁在什么时候对这份组稿做了什么，按时间倒序排列。",
       "loadFailed": "加载时间线失败",
       "empty": "暂无事件记录。"
+    },
+    "history": {
+      "versions": "版本",
+      "activity": "活动"
     },
     "sheet": {
       "description": "定稿后冻结的不可变版本，内容为定稿时刻的快照，可能不含之后的草稿改动。",

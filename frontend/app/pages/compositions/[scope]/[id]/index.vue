@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
-  Download, AlertTriangle, RefreshCw, History, CheckCircle2, Clock,} from '@lucide/vue'
+  Download, AlertTriangle, RefreshCw, History, CheckCircle2,} from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import CompositionTiptapCanvas from '~/components/composition-next/CompositionTiptapCanvas.vue'
 import Inspector from '~/components/Inspector.vue'
@@ -30,8 +30,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import CompositionNumberingPanel from '~/components/composition/CompositionNumberingPanel.vue'
 import CompositionScoringPanel from '~/components/composition/CompositionScoringPanel.vue'
 import CompositionQuestionDisplayPanel from '~/components/composition/CompositionQuestionDisplayPanel.vue'
-import CompositionVersionsSheet from '~/components/composition/CompositionVersionsSheet.vue'
-import CompositionTimelineSheet from '~/components/composition/CompositionTimelineSheet.vue'
+import CompositionHistorySheet from '~/components/composition/CompositionHistorySheet.vue'
 import CompositionAiChangesBar from '~/components/composition/CompositionAiChangesBar.vue'
 import CompositionQuestionEditDialog from '~/components/composition/CompositionQuestionEditDialog.vue'
 import CompositionQuestionConflictDialog from '~/components/composition/CompositionQuestionConflictDialog.vue'
@@ -801,9 +800,9 @@ async function autofillNumbers(mode: NumberingMode) {
 const finalizeOpen = ref(false)
 const finalizeLabel = ref('')
 const finalizing = ref(false)
-const versionsOpen = ref(false)
-const versionsSheet = ref<InstanceType<typeof CompositionVersionsSheet> | null>(null)
-const timelineOpen = ref(false)
+const historyOpen = ref(false)
+const historyTab = ref<'versions' | 'activity'>('versions')
+const historySheet = ref<InstanceType<typeof CompositionHistorySheet> | null>(null)
 
 // --- 头部快捷下载：懒加载最新定稿版本摘要（不含 snapshot），避免为下载多拉一份完整快照 ---
 const downloadMenuOpen = ref(false)
@@ -906,8 +905,9 @@ async function doFinalize() {
     }
     if (firstFinalize) moments.celebrate(finalizedTitle, finalizedOptions)
     else toast.success(finalizedTitle, finalizedOptions)
-    versionsOpen.value = true
-    versionsSheet.value?.refresh()
+    historyTab.value = 'versions'
+    if (historyOpen.value) historySheet.value?.refresh()
+    else historyOpen.value = true
   } catch (err) {
     if (err instanceof CompositionConflictError && err.kind === 'revision') {
       // 定稿 revision 冲突：保留本地内容并复用现有冲突条。
@@ -952,11 +952,8 @@ onBeforeRouteLeave(async () => {
       </span>
     </template>
     <template #actions>
-    <Button variant="ghost" size="icon-sm" :disabled="!composition" :title="t('compositionEditor.versionHistory')" :aria-label="t('compositionEditor.versionHistory')" @click="versionsOpen = true">
+    <Button variant="ghost" size="icon-sm" :disabled="!composition" :title="t('compositionEditor.history')" :aria-label="t('compositionEditor.history')" @click="historyOpen = true">
       <History />
-    </Button>
-    <Button variant="ghost" size="icon-sm" :disabled="!composition" :title="t('compositionEditor.timeline')" :aria-label="t('compositionEditor.timeline')" @click="timelineOpen = true">
-      <Clock />
     </Button>
     <DropdownMenu v-model:open="downloadMenuOpen">
       <DropdownMenuTrigger as-child>
@@ -1096,11 +1093,6 @@ onBeforeRouteLeave(async () => {
             @question-action="handleQuestionAction"
             @show-properties="onShowProperties"
           />
-
-          <p class="text-xs text-muted-foreground">
-            {{ t('compositionEditor.footer.revision', { revision: composition.revision }) }}
-            <template v-if="scoringEnabled"> · {{ t('compositionEditor.footer.totalScore', { score: totalScoreValue }) }}</template>
-          </p>
         </div>
 
       </div>
@@ -1199,11 +1191,7 @@ onBeforeRouteLeave(async () => {
       <DialogHeader>
         <DialogTitle>{{ t('compositionEditor.finalize.dialogTitle') }}</DialogTitle>
         <DialogDescription>
-          <i18n-t scope="global" keypath="compositionEditor.finalize.dialogDescription" tag="span">
-            <template #revision>
-              <span class="font-mono font-medium">r{{ composition?.revision }}</span>
-            </template>
-          </i18n-t>
+          {{ t('compositionEditor.finalize.dialogDescription') }}
         </DialogDescription>
       </DialogHeader>
       <div class="space-y-2">
@@ -1228,20 +1216,12 @@ onBeforeRouteLeave(async () => {
     </DialogContent>
   </Dialog>
 
-  <!-- 版本列表侧栏 -->
-  <CompositionVersionsSheet
+  <!-- 历史：版本 | 活动 -->
+  <CompositionHistorySheet
     v-if="composition && currentSubjectId"
-    ref="versionsSheet"
-    v-model:open="versionsOpen"
-    :subject-id="currentSubjectId"
-    :scope="scope"
-    :composition-id="composition.id"
-  />
-
-  <!-- 时间线侧栏 -->
-  <CompositionTimelineSheet
-    v-if="composition && currentSubjectId"
-    v-model:open="timelineOpen"
+    ref="historySheet"
+    v-model:open="historyOpen"
+    v-model:tab="historyTab"
     :subject-id="currentSubjectId"
     :scope="scope"
     :composition-id="composition.id"
