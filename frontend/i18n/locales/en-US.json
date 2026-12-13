@@ -1319,17 +1319,13 @@
         "answerSpace": "Answer Space",
         "question": "Question",
         "composition": "Insert Composition",
-        "answerModule": "Answer Key Module",
+        "answerModule": "Answer Key",
         "image": "Image",
         "inlineMath": "Inline Math",
         "blockMath": "Block Math"
       },
-      "groups": {
-        "basic": "Basic",
-        "block": "Blocks",
-        "composition": "Composition",
-        "insert": "Insert"
-      }
+      "moreHint": "Type to search more: headings, lists, tables, quotes…",
+      "searchBank": "Search Question Bank for “{query}”"
     },
     "canvas": {
       "placeholder": "Type something, or type “/” for commands…",

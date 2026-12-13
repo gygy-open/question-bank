@@ -1319,17 +1319,13 @@
         "answerSpace": "作答空间",
         "question": "题目",
         "composition": "插入稿件",
-        "answerModule": "参考答案模块",
+        "answerModule": "参考答案",
         "image": "图片",
         "inlineMath": "行内公式",
         "blockMath": "块公式"
       },
-      "groups": {
-        "basic": "基础",
-        "block": "块",
-        "composition": "组稿",
-        "insert": "插入"
-      }
+      "moreHint": "输入以搜索更多：标题、列表、表格、引用…",
+      "searchBank": "在题库中搜索“{query}”"
     },
     "canvas": {
       "placeholder": "输入内容，或输入 “/” 唤起命令菜单…",

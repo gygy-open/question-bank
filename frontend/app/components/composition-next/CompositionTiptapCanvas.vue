@@ -238,8 +238,10 @@ const compositionPickerOpen = ref(false)
 // 打开 picker 瞬间捕获插入位置：picker 是模态框，编辑器会失焦，focus() 无法可靠回到斜杠处。
 const pendingInsertPos = ref<number | null>(null)
 
-function openQuestionPicker() {
+const questionPickerKeyword = ref('')
+function openQuestionPicker(keyword?: unknown) {
   pendingInsertPos.value = editor.value?.state.selection.from ?? null
+  questionPickerKeyword.value = typeof keyword === 'string' ? keyword : ''
   questionPickerOpen.value = true
 }
 
@@ -319,7 +321,8 @@ const editor = useEditor({
     CompositionSlashCommand.configure({
       onImageSelect: triggerImagePicker,
       onInsertMath: openInsertMath,
-      onInsertQuestion: openQuestionPicker,
+      onInsertQuestion: () => openQuestionPicker(),
+      onSearchQuestions: (query: string) => openQuestionPicker(query),
       onInsertComposition: openCompositionPicker,
       onInsertModule: insertModule,
     }),
@@ -587,6 +590,7 @@ watch(
 
     <QuestionPicker
       v-model:open="questionPickerOpen"
+      :initial-keyword="questionPickerKeyword"
       :subject-id="props.subjectId ?? null"
       @select="onQuestionsSelected"
     />
