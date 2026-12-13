@@ -521,7 +521,7 @@ watch(
       <div v-if="$slots.notices" class="mx-auto mb-6 w-full max-w-[52rem] space-y-3 empty:hidden">
         <slot name="notices" />
       </div>
-      <div ref="paperRef" class="composition-paper relative mx-auto w-full max-w-[52rem] rounded-sm border border-border/60 bg-background" @pointerdown="onCanvasPointerDown">
+      <div ref="paperRef" class="composition-paper relative mx-auto w-full max-w-[52rem] border border-border/60 bg-background" @pointerdown="onCanvasPointerDown">
       <DragHandle
         v-if="editor"
         :editor="editor"
