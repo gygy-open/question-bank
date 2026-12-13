@@ -1,22 +1,12 @@
-// 斜杠菜单的排序：不输入时只给常用项（最近用过的置顶），输入后在全部命令里按匹配度搜索。
-// 两种情况都不超过一屏，不需要滚动查找。
+// 斜杠菜单：不输入时原样返回全部命令（由菜单分组排成网格，位置固定好记）；
+// 输入后在全部命令里按匹配度搜索，结果不超过一屏。
 
 export interface RankableSlashItem {
-  key: string
   title: string
   aliases?: string[]
 }
 
-export interface SlashMenuOptions {
-  /** 不输入时显示的常用项（按此顺序）。 */
-  featured: string[]
-  /** 最近使用（最新在前），在常用区置顶，至多 RECENT_LIMIT 个。 */
-  recent?: string[]
-  limit?: number
-}
-
 export const SLASH_MENU_LIMIT = 8
-export const RECENT_LIMIT = 2
 
 /** 匹配度：标题开头 > 标题包含 > 别名开头 > 别名包含；0 表示不匹配。 */
 export function slashMatchScore(item: RankableSlashItem, query: string): number {
@@ -31,25 +21,35 @@ export function slashMatchScore(item: RankableSlashItem, query: string): number 
   return 0
 }
 
-export function rankSlashItems<T extends RankableSlashItem>(
-  items: T[],
-  query: string,
-  { featured, recent = [], limit = SLASH_MENU_LIMIT }: SlashMenuOptions,
-): { items: T[]; searching: boolean } {
-  const byKey = new Map(items.map((item) => [item.key, item]))
-  if (!query.trim()) {
-    const recentKeys = recent.filter((key) => byKey.has(key)).slice(0, RECENT_LIMIT)
-    const keys = [...recentKeys, ...featured.filter((key) => !recentKeys.includes(key))]
-    return { items: keys.map((key) => byKey.get(key)).filter((item): item is T => !!item).slice(0, limit), searching: false }
-  }
-  const ranked = items
+export function rankSlashItems<T extends RankableSlashItem>(items: T[], query: string, limit = SLASH_MENU_LIMIT): T[] {
+  if (!query.trim()) return items
+  return items
     .map((item, index) => ({ item, index, score: slashMatchScore(item, query) }))
     .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score || a.index - b.index)
-  return { items: ranked.slice(0, limit).map((entry) => entry.item), searching: true }
+    .slice(0, limit)
+    .map((entry) => entry.item)
 }
 
-/** 记录一次使用：移到最前，去重，保留最近 5 个。 */
-export function pushRecent(recent: string[], key: string): string[] {
-  return [key, ...recent.filter((k) => k !== key)].slice(0, 5)
+/**
+ * 网格里的方向键移动：每组另起一行、每行 columns 个。↑↓ 到相邻行的同一列（该行较短时落在行尾），
+ * ←→ 按顺序前后移动；都在两端循环。
+ */
+export function moveInGrid(groups: (string | undefined)[], index: number, key: string, columns = 2): number {
+  const count = groups.length
+  if (!count) return 0
+  if (key === 'ArrowLeft') return (index + count - 1) % count
+  if (key === 'ArrowRight') return (index + 1) % count
+  const rows: number[][] = []
+  groups.forEach((group, i) => {
+    const last = rows.at(-1)
+    if (!last || last.length >= columns || groups[last[0]!] !== group) rows.push([i])
+    else last.push(i)
+  })
+  const row = rows.findIndex((r) => r.includes(index))
+  const col = rows[row]!.indexOf(index)
+  const step = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0
+  if (!step) return index
+  const target = rows[(row + step + rows.length) % rows.length]!
+  return target[Math.min(col, target.length - 1)]!
 }

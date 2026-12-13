@@ -1324,7 +1324,11 @@
         "inlineMath": "Inline Math",
         "blockMath": "Block Math"
       },
-      "moreHint": "Type to search more: headings, lists, tables, quotes…",
+      "groups": {
+        "paper": "Paper",
+        "text": "Text",
+        "insert": "Insert"
+      },
       "searchBank": "Search Question Bank for “{query}”"
     },
     "canvas": {
