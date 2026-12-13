@@ -21,6 +21,8 @@ import type { Question, KnowledgePoint, Tag, TagCategory, TagPage } from '@/type
 const props = defineProps<{
   open: boolean
   subjectId: number | null
+  /** 打开时预填的搜索词（如斜杠菜单里没匹配到命令的输入）。 */
+  initialKeyword?: string
 }>()
 
 const emit = defineEmits<{
@@ -162,7 +164,7 @@ watch(
   () => props.open,
   (v) => {
     if (v) {
-      keyword.value = ''
+      keyword.value = props.initialKeyword ?? ''
       results.value = []
       selected.value = new Map()
       resetFilters()

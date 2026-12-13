@@ -30,6 +30,8 @@ export interface SlashCommandItem {
     icon: Component
     aliases?: string[]
     group?: string
+    /** 快捷输入提示（如 Markdown `##`），淡色显示在右侧。 */
+    hint?: string
     command: (opts: { editor: Editor; range: Range; options: SlashCommandOptions }) => void
 }
 
