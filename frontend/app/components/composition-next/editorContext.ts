@@ -26,6 +26,15 @@ export const QUESTION_ACTION_KEY: InjectionKey<((action: QuestionNodeAction, nod
 // 同步禁用（有未保存修改或正在同步）。
 export const SYNC_DISABLED_KEY: InjectionKey<Ref<boolean>> = Symbol('composition-sync-disabled')
 
+// 当前选中的块（题目/材料题内小题/参考答案/材料题，按节点 id），页面据此在 Inspector 显示其属性。
+// showProperties：块菜单「显示属性」，选中并请页面展开 Inspector。
+export interface BlockSelection {
+  id: Readonly<Ref<string | null>>
+  select: (id: string | null) => void
+  showProperties: (id: string) => void
+}
+export const BLOCK_SELECTION_KEY: InjectionKey<BlockSelection> = Symbol('composition-block-selection')
+
 // 有序根节点（含题目快照），供模块按 scope + 自身位置实时派生答案列表。
 export const ROOT_NODES_KEY: InjectionKey<Ref<EditorNodeLike[]>> =
   Symbol('composition-root-nodes')
@@ -60,4 +69,16 @@ export const FALLBACK_SYNC_DISABLED = ref(true)
 export const noopSync = (_ids: string[]) => {}
 export const FALLBACK_ROOT_NODES = ref([] as EditorNodeLike[])
 export const FALLBACK_ANSWER_SPACE_RULES = ref(DEFAULT_ANSWER_SPACE_RULES)
+export const FALLBACK_BLOCK_SELECTION: BlockSelection = {
+  id: ref(null),
+  select: () => {},
+  showProperties: () => {},
+}
+// 同一次指针事件里，最内层块（材料题内小题）先认领选中，外层材料题不再覆盖。
+const claimedEvents = new WeakSet<Event>()
+export function claimBlockEvent(event: Event): boolean {
+  if (claimedEvents.has(event)) return false
+  claimedEvents.add(event)
+  return true
+}
 export const noStimulusQuestions = async (_stimulusId: number): Promise<Question[]> => []

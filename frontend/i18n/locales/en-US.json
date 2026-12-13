@@ -1455,7 +1455,7 @@
     },
     "display": {
       "title": "Question Display",
-      "hint": "Stems and options are always shown. Toggle the fields below globally, or override them per question."
+      "hint": "The stem and options are always shown. Toggle the fields below globally, or select a question to set them individually under Selection."
     },
     "scoring": {
       "title": "Scoring",
@@ -1464,7 +1464,15 @@
       "total": "Total: {score} pts",
       "empty": "No questions on the canvas yet"
     },
-    "inspectorTitle": "Layout & Scoring",
+    "inspectorTitle": "Properties",
+    "tabs": {
+      "document": "Document",
+      "selection": "Selection"
+    },
+    "selection": {
+      "inherit": "Document default ({state})",
+      "groupSummary": "Sub-questions: {count}. Add more from the block's ⋯ menu."
+    },
     "outline": {
       "title": "Outline",
       "empty": "Add section headings (e.g., \"Part I: Multiple Choice\") to see the paper structure here.",
@@ -1541,13 +1549,13 @@
       "unavailableAtFinalize": "Question content was unavailable at finalization"
     },
     "questionUnavailable": "Question content unavailable (#{id})",
+    "showProperties": "Show Properties",
     "opaquePlaceholder": "Module placeholder: {type} (editing will be supported in a later release)",
     "module": {
       "title": "Answer Key",
       "scope": "Scope",
       "scopeAll": "All Questions",
       "scopeBefore": "Questions Before This Module",
-      "display": "Display",
       "displayFields": "Displayed Fields",
       "delete": "Delete Module",
       "emptyScope": "No questions in this scope yet.",
@@ -1563,9 +1571,7 @@
       "toLined": "Switch to Lined"
     },
     "group": {
-      "addQuestionTitle": "Add Sub-questions from Material Question",
       "addQuestion": "Add Sub-question",
-      "addQuestionHint": "Inserted in material order; sub-questions already included aren't listed",
       "noCandidates": "No sub-questions available to add",
       "delete": "Delete Material Question",
       "instruction": "Instructions",
@@ -1584,12 +1590,8 @@
       "score": "Score",
       "stale": "Updated in Bank",
       "deleted": "Deleted from Bank",
-      "layoutTitle": "Option layout: options per row",
-      "layout": "Option Layout",
-      "layoutLabel": "Option layout (options per row)",
-      "fields": "Fields",
-      "fieldsTitle": "Field Display for This Question",
-      "inherit": "Inherit",
+      "layoutLabel": "Option Layout",
+      "fieldsTitle": "Field Visibility",
       "show": "Show",
       "hide": "Hide",
       "exitPreviewAll": "Exit Full Preview",
@@ -1602,7 +1604,8 @@
       "locallyModifiedHint": "This question was edited in this composition and differs from the question bank version.",
       "slot": "Blank {index}",
       "number": "Number",
-      "scoreUnit": "pts"
+      "scoreUnit": "pts",
+      "staleHint": "This question has been updated in the Question Bank. This copy still shows the content from when it was inserted."
     }
   },
   "users": {

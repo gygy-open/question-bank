@@ -1455,7 +1455,7 @@
     },
     "display": {
       "title": "题目显示",
-      "hint": "题干与选项始终显示；下列字段可全局开关，也可在每道题上单独覆盖。"
+      "hint": "题干与选项始终显示；下列字段可全局开关，也可选中某道题，在“所选”里单独设置。"
     },
     "scoring": {
       "title": "赋分",
@@ -1464,7 +1464,15 @@
       "total": "合计 {score} 分",
       "empty": "画布中还没有题目"
     },
-    "inspectorTitle": "排版与分值",
+    "inspectorTitle": "属性",
+    "tabs": {
+      "document": "文稿",
+      "selection": "所选"
+    },
+    "selection": {
+      "inherit": "跟随文稿（{state}）",
+      "groupSummary": "包含 {count} 道小题。在块的 ⋯ 菜单中可添加小题。"
+    },
     "outline": {
       "title": "大纲",
       "empty": "添加章节标题（如「一、选择题」）后，这里会显示试卷结构",
@@ -1541,13 +1549,13 @@
       "unavailableAtFinalize": "题目内容在定稿时不可用"
     },
     "questionUnavailable": "题目内容不可用（#{id}）",
+    "showProperties": "显示属性",
     "opaquePlaceholder": "模块占位：{type}（编辑能力将在后续阶段实现）",
     "module": {
       "title": "参考答案",
       "scope": "范围",
       "scopeAll": "全篇题目",
       "scopeBefore": "此模块之前的题目",
-      "display": "显示",
       "displayFields": "显示字段",
       "delete": "删除模块",
       "emptyScope": "此范围内暂无题目。",
@@ -1563,9 +1571,7 @@
       "toLined": "切换为横线"
     },
     "group": {
-      "addQuestionTitle": "从材料题添加小题",
       "addQuestion": "添加小题",
-      "addQuestionHint": "按材料顺序插入；已在本题中的小题不再列出",
       "noCandidates": "材料下没有可添加的小题",
       "delete": "删除整道材料题",
       "instruction": "说明文字",
@@ -1584,12 +1590,8 @@
       "score": "分值",
       "stale": "题库有更新",
       "deleted": "题库已删除",
-      "layoutTitle": "选项排版：每行显示几个选项",
-      "layout": "选项排版",
-      "layoutLabel": "选项排版（每行显示几个）",
-      "fields": "字段",
-      "fieldsTitle": "此题字段显示",
-      "inherit": "继承",
+      "layoutLabel": "选项排版",
+      "fieldsTitle": "字段显示",
       "show": "显示",
       "hide": "隐藏",
       "exitPreviewAll": "退出预览全部内容",
@@ -1602,7 +1604,8 @@
       "locallyModifiedHint": "这道题在本稿内修改过，与题库内容不同",
       "slot": "第 {index} 空",
       "number": "题号",
-      "scoreUnit": "分"
+      "scoreUnit": "分",
+      "staleHint": "题库中这道题已更新，这里仍是插入时定格的内容"
     }
   },
   "users": {
