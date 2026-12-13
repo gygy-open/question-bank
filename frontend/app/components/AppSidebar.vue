@@ -63,7 +63,7 @@ const handleLogout = () => {
         </SidebarMenuItem>
       </SidebarMenu>
     </SidebarHeader>
-    <SidebarContent class="gap-5 pb-3">
+    <SidebarContent class="qb-scroll gap-5 pb-3">
       <SidebarGroup v-for="group in APP_NAV" :key="group.key" class="py-0">
         <SidebarGroupLabel v-if="group.labelKey">{{ t(group.labelKey) }}</SidebarGroupLabel>
         <SidebarGroupContent>

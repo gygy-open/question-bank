@@ -367,3 +367,20 @@ html[data-reduce-motion] *, html[data-reduce-motion] *::before, html[data-reduce
 .qb-fade-bottom {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
 }
+
+/* Scrollbars: thin and quiet everywhere (Windows shows classic always-on bars by default). */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+  }
+}
+
+/* Window panes (content, inspector, sidebar, AI): the thumb only appears while the pointer is over the pane,
+   close to macOS "show when scrolling". Never display:none — on Windows the bar is the cue that more content exists. */
+@utility qb-scroll {
+  scrollbar-color: transparent transparent;
+  &:hover {
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 40%, transparent) transparent;
+  }
+}
