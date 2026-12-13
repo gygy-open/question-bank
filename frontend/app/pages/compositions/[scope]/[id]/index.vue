@@ -183,6 +183,15 @@ const editorCrumbs = computed<ToolbarCrumb[]>(() => [
 ])
 
 const saving = computed(() => savingMeta.value || savingNodes.value)
+// 最近一次保存失败（非冲突）；下次成功保存后清除。冲突另由 editConflict 表示。
+const saveFailed = ref(false)
+type SaveState = 'saving' | 'failed' | 'edited' | 'saved'
+const saveState = computed<SaveState | null>(() => {
+  if (!composition.value) return null
+  if (saving.value) return 'saving'
+  if (saveFailed.value || editConflict.value) return 'failed'
+  return dirty.value ? 'edited' : 'saved'
+})
 
 const metaDirty = computed(
   () =>
@@ -193,9 +202,8 @@ const metaDirty = computed(
 const nodesDirty = computed(() => snapshotDocument(document.value) !== savedSnapshot.value)
 const dirty = computed(() => metaDirty.value || nodesDirty.value)
 // 存在过期题目（题库有更新但稿件仍是定格旧内容）。定稿不被阻止，仅提示。
-const hasStaleQuestions = computed(
-  () => collectStaleQuestionNodeIds(document.value, questionStatus.value).length > 0,
-)
+const staleQuestionNodeIds = computed(() => collectStaleQuestionNodeIds(document.value, questionStatus.value))
+const hasStaleQuestions = computed(() => staleQuestionNodeIds.value.length > 0)
 const staleQuestionGroups = computed(() => questionGroupStatus.value.filter((status) => status.stale))
 const hasStaleSources = computed(() => hasStaleQuestions.value || staleQuestionGroups.value.length > 0)
 const questionGroupUpdateSummary = computed(() => {
@@ -221,6 +229,17 @@ const staleQuestionGroupsMessage = computed(() => {
     count: staleQuestionGroups.value.length,
     details: parts.join(t('compositionEditor.staleGroups.separator')),
   })
+})
+// 「来源有更新」横幅的说明：题目、材料题、未选用的新小题合成一句。
+const sourcesNoticeDetail = computed(() => {
+  const items: string[] = []
+  if (staleQuestionNodeIds.value.length) items.push(t('compositionEditor.sources.questions', { count: staleQuestionNodeIds.value.length }))
+  if (staleQuestionGroups.value.length) items.push(staleQuestionGroupsMessage.value)
+  if (newStimulusQuestionCount.value) items.push(t('compositionEditor.staleGroups.newQuestions', { count: newStimulusQuestionCount.value }))
+  return t('compositionEditor.sources.detail', {
+    items: items.join(t('compositionEditor.sources.separator')),
+    note: hasStaleSources.value ? t('compositionEditor.sources.frozen') : '',
+  }).trim()
 })
 // 材料下新增了小题但尚未加入稿件：只提示，不算过期；在材料题内“添加小题”手动选用。
 const newStimulusQuestionCount = computed(() =>
@@ -345,6 +364,7 @@ async function saveMeta(opts?: { silent?: boolean }) {
     composition.value = { ...composition.value, ...updated }
     title.value = updated.title
     description.value = updated.description ?? ''
+    saveFailed.value = false
     if (!opts?.silent) toast.success(t('compositionEditor.toast.metaSaved'))
   } catch (err) {
     if (err instanceof CompositionConflictError && err.kind === 'revision') {
@@ -352,6 +372,7 @@ async function saveMeta(opts?: { silent?: boolean }) {
       editConflict.value = true
       toast.error(t('compositionEditor.toast.conflictUnsaved'))
     } else {
+      saveFailed.value = true
       toast.error(t('common.saveFailed'))
     }
   } finally {
@@ -388,6 +409,7 @@ async function saveNodes(opts?: { silent?: boolean }) {
     }
     composition.value = { ...composition.value, revision: resp.revision }
     editConflict.value = false
+    saveFailed.value = false
     if (!opts?.silent) toast.success(t('compositionEditor.toast.contentSaved'))
     await loadSourceStatus()
   } catch (err) {
@@ -396,6 +418,7 @@ async function saveNodes(opts?: { silent?: boolean }) {
       editConflict.value = true
       toast.error(t('compositionEditor.toast.contentConflictUnsaved'))
     } else {
+      saveFailed.value = true
       toast.error(t('compositionEditor.toast.saveContentFailed'))
     }
   } finally {
@@ -403,10 +426,10 @@ async function saveNodes(opts?: { silent?: boolean }) {
   }
 }
 
-// 同步 question 节点：刷新冻结快照并立即落库。dirty 时禁止（画布已把按钮禁用）。
+// 同步 question 节点：刷新冻结快照并立即落库；有未保存修改时先存掉。
 async function syncNodes(nodeIds: string[]) {
   if (!currentSubjectId.value || !composition.value || syncingNodes.value) return
-  if (dirty.value || !nodeIds.length) return
+  if (!nodeIds.length || !(await ensureSaved())) return
   syncingNodes.value = true
   try {
     const resp = await api.syncQuestionNodes(
@@ -445,7 +468,7 @@ function staleGroupsHaveLocalEdits(): boolean {
 async function syncQuestionGroups(localEdits?: 'keep' | 'overwrite') {
   if (!currentSubjectId.value || !composition.value || syncingQuestionGroups.value) return
   const nodeIds = staleQuestionGroups.value.map((status) => status.node_id)
-  if (dirty.value || !nodeIds.length) return
+  if (!nodeIds.length || !(await ensureSaved())) return
   if (!localEdits) {
     if (staleGroupsHaveLocalEdits()) {
       groupSyncChoiceOpen.value = true
@@ -483,6 +506,12 @@ async function syncQuestionGroups(localEdits?: 'keep' | 'overwrite') {
   }
 }
 
+// 「来源有更新」横幅的“全部同步”：依次同步题目与材料题（各自会先保存未保存的修改）。
+async function syncAllSources() {
+  if (staleQuestionNodeIds.value.length) await syncNodes(staleQuestionNodeIds.value)
+  if (staleQuestionGroups.value.length) await syncQuestionGroups()
+}
+
 function reloadFromServer() {
   load()
 }
@@ -515,10 +544,16 @@ function findQuestionNode(nodeId: string): QuestionNodeTarget | null {
 
 // 编辑/撤销/冲突处理都会直接落库并 bump revision：先把画布上的未保存修改存掉。
 async function ensureSaved(): Promise<boolean> {
+  // 自动保存可能正在进行：等它结束再补存剩余改动。
+  while (saving.value) await new Promise((resolve) => setTimeout(resolve, 100))
   if (metaDirty.value) await saveMeta({ silent: true })
   if (nodesDirty.value) await saveNodes({ silent: true })
   if (dirty.value || editConflict.value) {
-    toast.error(t('compositionQuestionEdit.toast.saveFirst'))
+    // 说清楚为什么没存上：标题为空、内容校验问题，其余（冲突/网络）由冲突条或保存失败提示说明。
+    const issue = collectDocumentIssues(document.value)[0]
+    if (!title.value.trim()) toast.error(t('compositionEditor.toast.titleRequired'))
+    else if (issue) toast.error(t('compositionEditor.toast.blockIssue', { issue }))
+    else toast.error(t('compositionQuestionEdit.toast.saveFirst'))
     return false
   }
   return true
@@ -818,11 +853,9 @@ function goFinalizeFromDownloadMenu() {
   openFinalize()
 }
 
-function openFinalize() {
-  if (dirty.value) {
-    toast.error(t('compositionEditor.toast.savingBeforeFinalize'))
-    return
-  }
+async function openFinalize() {
+  // 定稿冻结的是已保存的修订版本：先把正在编辑的内容存掉。
+  if (!(await ensureSaved())) return
   finalizeLabel.value = ''
   finalizeOpen.value = true
 }
@@ -910,10 +943,12 @@ onBeforeRouteLeave(async () => {
 <template>
   <PageHeader :title="composition?.title || t('compositionEditor.fallbackTitle')" :breadcrumbs="editorCrumbs">
     <template #leading>
-      <span class="hidden shrink-0 items-center gap-1.5 text-footnote sm:flex" :class="dirty && !saving ? 'text-warning' : 'text-muted-foreground'" role="status">
-        <template v-if="saving"><Spinner class="size-3" />{{ t('compositionEditor.saving') }}</template>
-        <template v-else-if="dirty">{{ t('compositionEditor.unsavedChanges') }}</template>
-        <template v-else-if="composition">{{ t('common.saved') }}</template>
+      <!-- 平时安静（灰色）；只有真的没存上时才用警告色 -->
+      <span class="hidden shrink-0 items-center gap-1.5 text-footnote sm:flex" :class="saveState === 'failed' ? 'text-warning' : 'text-muted-foreground'" role="status">
+        <template v-if="saveState === 'saving'"><Spinner class="size-3" />{{ t('compositionEditor.saving') }}</template>
+        <template v-else-if="saveState === 'failed'"><AlertTriangle class="size-3.5" />{{ t('compositionEditor.saveFailed') }}</template>
+        <template v-else-if="saveState === 'edited'">{{ t('compositionEditor.edited') }}</template>
+        <template v-else-if="saveState === 'saved'">{{ t('common.saved') }}</template>
       </span>
     </template>
     <template #actions>
@@ -973,14 +1008,11 @@ onBeforeRouteLeave(async () => {
     <TooltipProvider :delay-duration="300">
       <Tooltip>
         <TooltipTrigger as-child>
-          <!-- span 包裹：disabled 按钮不触发 tooltip 时仍可悬停提示 -->
-          <span>
-            <Button size="sm" :disabled="!composition || saving || dirty" @click="openFinalize">
-              <CheckCircle2 class="mr-2 h-4 w-4" /> {{ t('compositionEditor.finalize.button') }}
-            </Button>
-          </span>
+          <Button size="sm" :disabled="!composition || finalizing" @click="openFinalize">
+            <CheckCircle2 class="mr-2 h-4 w-4" /> {{ t('compositionEditor.finalize.button') }}
+          </Button>
         </TooltipTrigger>
-        <TooltipContent>{{ dirty ? t('compositionEditor.finalize.savingHint') : t('compositionEditor.finalize.tooltip') }}</TooltipContent>
+        <TooltipContent>{{ t('compositionEditor.finalize.tooltip') }}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
     </template>
@@ -1009,10 +1041,11 @@ onBeforeRouteLeave(async () => {
 
       <Separator />
 
-      <!-- 冲突条 -->
+      <!-- 编辑器提示：固定在画布上方，顺序 冲突 → AI 改动 → 来源更新，样式一致 -->
       <div
         v-if="editConflict"
         class="flex items-center gap-3 rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm"
+        role="alert"
       >
         <AlertTriangle class="h-4 w-4 shrink-0 text-warning" />
         <span class="flex-1">{{ t('compositionEditor.conflictBanner') }}</span>
@@ -1021,36 +1054,32 @@ onBeforeRouteLeave(async () => {
         </Button>
       </div>
 
+      <CompositionAiChangesBar
+        v-if="pendingAiEdit"
+        :summary="pendingAiEdit.summary"
+        :changes="pendingAiEdit.changes"
+        @apply="applyPendingAiEdit"
+        @discard="discardPendingAiEdit"
+      />
+
       <div
-        v-if="staleQuestionGroups.length || newStimulusQuestionCount"
+        v-if="hasStaleSources || newStimulusQuestionCount"
         class="flex flex-wrap items-center gap-3 rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm"
       >
-        <AlertTriangle class="h-4 w-4 shrink-0 text-warning" />
-        <span class="min-w-0 flex-1">
-          <template v-if="staleQuestionGroups.length">
-            {{ staleQuestionGroupsMessage }}
-          </template>
-          <template v-if="newStimulusQuestionCount">
-            {{ t('compositionEditor.staleGroups.newQuestions', { count: newStimulusQuestionCount }) }}
-          </template>
-        </span>
-        <Button v-if="staleQuestionGroups.length" size="sm" variant="outline" :disabled="dirty || syncingQuestionGroups" @click="syncQuestionGroups()">
-          <Spinner v-if="syncingQuestionGroups" class="mr-2 h-4 w-4" />
-          <RefreshCw v-else class="mr-2 h-4 w-4" />{{ t('compositionEditor.staleGroups.sync') }}
+        <RefreshCw class="h-4 w-4 shrink-0 text-warning" />
+        <div class="flex min-w-0 flex-1 flex-col">
+          <span class="font-medium">{{ t('compositionEditor.sources.title') }}</span>
+          <span class="text-footnote text-muted-foreground">{{ sourcesNoticeDetail }}</span>
+        </div>
+        <Button v-if="hasStaleSources" size="sm" variant="outline" :disabled="syncingNodes || syncingQuestionGroups || questionActionBusy" @click="syncAllSources">
+          <Spinner v-if="syncingNodes || syncingQuestionGroups" class="mr-2 h-4 w-4" />
+          <RefreshCw v-else class="mr-2 h-4 w-4" />{{ t('compositionEditor.sources.syncAll') }}
         </Button>
       </div>
 
-      <!-- 画布 + 题号面板 -->
+      <!-- 画布 -->
       <div class="flex flex-col gap-6">
         <div class="flex min-w-0 flex-1 flex-col gap-6">
-          <CompositionAiChangesBar
-            v-if="pendingAiEdit"
-            :summary="pendingAiEdit.summary"
-            :changes="pendingAiEdit.changes"
-            @apply="applyPendingAiEdit"
-            @discard="discardPendingAiEdit"
-          />
-
           <CompositionTiptapCanvas
             ref="canvasRef"
             v-model:document="document"
@@ -1062,7 +1091,6 @@ onBeforeRouteLeave(async () => {
             :scoring-enabled="scoringEnabled"
             :global-display-fields="questionDisplay"
             :question-status="questionStatus"
-            :sync-disabled="dirty"
             :syncing="syncingNodes || questionActionBusy"
             @sync="syncNodes"
             @question-action="handleQuestionAction"

@@ -1217,7 +1217,8 @@
     "sharedSpace": "共享空间",
     "personalSpace": "个人空间",
     "saving": "保存中…",
-    "unsavedChanges": "未保存改动",
+    "edited": "已编辑",
+    "saveFailed": "未能保存",
     "versionHistory": "版本历史",
     "timeline": "时间线",
     "conflictBanner": "组稿已被他人更新。你的本地修改仍保留；请重新加载最新版本后再编辑，或先在别处备份当前内容。",
@@ -1237,7 +1238,6 @@
       "syncGroupsConflict": "组稿已被他人更新，同步失败；本地内容仍保留",
       "syncGroupsFailed": "同步材料题失败",
       "enableNumberingFirst": "请先开启题号",
-      "savingBeforeFinalize": "正在自动保存，请稍候再定稿",
       "finalized": "已定稿为版本 v{version}",
       "finalizeConflict": "组稿已被他人更新，定稿失败；你的本地修改仍保留",
       "finalizeFailed": "定稿失败"
@@ -1258,7 +1258,6 @@
     },
     "finalize": {
       "button": "定稿",
-      "savingHint": "正在自动保存，请稍候",
       "tooltip": "冻结当前内容为不可变版本",
       "dialogTitle": "定稿为新版本",
       "dialogDescription": "将冻结当前修订版本 {revision} 为不可变版本。定稿不会修改组稿本身，可继续编辑。",
@@ -1268,13 +1267,20 @@
       "confirm": "确认定稿"
     },
     "staleGroups": {
-      "message": "{count} 道材料题有来源更新：{details}。当前仍显示冻结版本，不会自动刷新。",
+      "message": "{count} 道材料题有更新（{details}）",
       "stimulus": "材料 {count} 个",
       "structure": "小题顺序 {count} 个",
       "questions": "小题内容或归属 {count} 个",
       "separator": "，",
-      "newQuestions": "材料题下新增了 {count} 道未选用的小题，可在对应材料题中“添加小题”。",
-      "sync": "同步材料题"
+      "newQuestions": "材料题下另有 {count} 道小题未选用，可从材料题的 ⋯ 菜单添加"
+    },
+    "sources": {
+      "title": "题库中的内容有更新",
+      "questions": "{count} 道题目已更新",
+      "separator": "；",
+      "detail": "{items}。{note}",
+      "frozen": "稿件中仍是插入时的内容，同步后才会更新。",
+      "syncAll": "全部同步"
     },
     "footer": {
       "revision": "修订版本 r{revision}",
@@ -1331,10 +1337,6 @@
     },
     "canvas": {
       "placeholder": "输入内容，或输入 “/” 唤起命令菜单…",
-      "staleQuestions": "有 {count} 道题目在题库中已更新（当前仍显示定格的旧内容）。",
-      "saveFirst": "请先保存未保存的修改",
-      "syncAllHint": "把所有过期题目更新为题库最新内容",
-      "syncAll": "同步全部",
       "insertModule": "插入参考答案",
       "blockActions": "块操作",
       "insertAbove": "在上方插入行",
@@ -1510,7 +1512,7 @@
     "typeLocked": "在稿件中编辑时不能修改题型。",
     "revertConfirm": "撤销本稿修改后，这道题将恢复为题库当前内容。确定撤销吗？",
     "toast": {
-      "saveFirst": "请先保存稿件中的修改",
+      "saveFirst": "稿件里还有修改没能保存，你的内容仍在页面上。请稍后再试。",
       "reverted": "已恢复为题库内容",
       "savedLocal": "已保存到本稿",
       "savedToBank": "已更新题库原题并同步到本稿",

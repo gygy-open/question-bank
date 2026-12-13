@@ -23,7 +23,7 @@ export const SYNC_QUESTIONS_KEY: InjectionKey<(nodeIds: string[]) => void> =
 export type QuestionNodeAction = 'edit' | 'revert' | 'resolve'
 export const QUESTION_ACTION_KEY: InjectionKey<((action: QuestionNodeAction, nodeId: string) => void) | null> =
   Symbol('composition-question-action')
-// 同步禁用（有未保存修改或正在同步）。
+// 同步禁用（正在同步或执行题目操作）。
 export const SYNC_DISABLED_KEY: InjectionKey<Ref<boolean>> = Symbol('composition-sync-disabled')
 
 // 当前选中的块（题目/材料题内小题/参考答案/材料题，按节点 id），页面据此在 Inspector 显示其属性。

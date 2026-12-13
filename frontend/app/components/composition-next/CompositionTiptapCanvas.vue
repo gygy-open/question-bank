@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Spinner } from '@/components/ui/spinner'
 // 组稿「单一 tiptap 文档」画布：连续编辑 + DragHandle 拖块 + NodeRange 跨块选区，
 // 并镜像 RichEditor 的外围（Math/Blank 就地编辑、斜杠命令、工具栏、气泡菜单、图片）。
 import { ref, computed, watch, provide, nextTick } from 'vue'
@@ -9,7 +8,7 @@ import { useEditor, EditorContent } from '@tiptap/vue-3'
 import Placeholder from '@tiptap/extension-placeholder'
 import { NodeRange } from '@tiptap/extension-node-range'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
-import { GripVertical, SquareCheckBig, Files, ListChecks, RefreshCw, Copy, Trash2, Plus, ArrowUpToLine, ArrowDownToLine } from '@lucide/vue'
+import { GripVertical, SquareCheckBig, Files, ListChecks, Copy, Trash2, Plus, ArrowUpToLine, ArrowDownToLine } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -34,7 +33,7 @@ import { createBlankNodeView } from '@/components/rich-editor/blankNodeView'
 import { MATH_EDITOR_KEY, type OpenMathEditorParams } from '@/components/rich-editor/mathEditorKey'
 import { BLANK_EDITOR_KEY, type OpenBlankEditorParams } from '@/components/rich-editor/blankEditorKey'
 import {
-  cloneNodesForInsert, collectStaleQuestionNodeIds, questionsToRootNodes, DETAIL_PRESETS,
+  cloneNodesForInsert, questionsToRootNodes, DETAIL_PRESETS,
   documentFromNodes, type EditorDocument,
 } from '@/lib/compositionDocument'
 import type { CompositionDetail, CompositionScope, Question, QuestionPage } from '@/types'
@@ -69,9 +68,8 @@ const props = defineProps<{
   numberingEnabled?: boolean
   scoringEnabled?: boolean
   globalDisplayFields?: Record<AnswerFieldKey, boolean>
-  // 题目版本状态与同步禁用/进行中。
+  // 题目版本状态与同步进行中（进行中时禁用块上的同步/撤销）。
   questionStatus?: Map<number, QuestionRevisionStatus>
-  syncDisabled?: boolean
   syncing?: boolean
 }>()
 const emit = defineEmits<{
@@ -93,7 +91,7 @@ provide(NUMBERING_ENABLED_KEY, computed(() => props.numberingEnabled ?? false))
 provide(SCORING_ENABLED_KEY, computed(() => props.scoringEnabled ?? false))
 provide(DISPLAY_FIELDS_KEY, computed(() => props.globalDisplayFields ?? defaultDisplayFields()))
 provide(QUESTION_STATUS_KEY, computed(() => props.questionStatus ?? new Map()))
-provide(SYNC_DISABLED_KEY, computed(() => (props.syncDisabled ?? false) || (props.syncing ?? false)))
+provide(SYNC_DISABLED_KEY, computed(() => props.syncing ?? false))
 provide(SYNC_QUESTIONS_KEY, (ids: string[]) => emit('sync', ids))
 provide(QUESTION_ACTION_KEY, (action: QuestionNodeAction, nodeId: string) => emit('questionAction', action, nodeId))
 // 有序根节点（含题目快照），供模块按 scope + 位置实时派生答案。
@@ -104,10 +102,6 @@ provide(STIMULUS_QUESTIONS_KEY, async (stimulusId: number) => {
   const page = await $api<QuestionPage>('/questions', { query: { stimulus_id: stimulusId, size: 200 } })
   return page.items
 })
-
-const staleNodeIds = computed(() =>
-  collectStaleQuestionNodeIds(model.value, props.questionStatus ?? new Map()),
-)
 
 provideMediaSubject(() => props.subjectId)
 const { uploadImage } = useImageUpload()
@@ -495,24 +489,6 @@ watch(
 
 <template>
   <div class="composition-tiptap-canvas rounded-md border border-border bg-background">
-    <div
-      v-if="staleNodeIds.length"
-      class="flex items-center gap-3 rounded-t-md border-b border-warning/30 bg-warning-soft px-4 py-2.5 text-sm"
-    >
-      <RefreshCw class="h-4 w-4 shrink-0 text-warning" />
-      <span class="flex-1">{{ t('compositionEditor.canvas.staleQuestions', { count: staleNodeIds.length }) }}</span>
-      <Button
-        size="sm" variant="outline"
-        :disabled="(props.syncDisabled ?? false) || (props.syncing ?? false)"
-        :title="props.syncDisabled ? t('compositionEditor.canvas.saveFirst') : t('compositionEditor.canvas.syncAllHint')"
-        @click="emit('sync', staleNodeIds)"
-      >
-        <Spinner v-if="props.syncing" class="mr-2 h-4 w-4" />
-        <RefreshCw v-else class="mr-2 h-4 w-4" />
-        {{ t('compositionEditor.canvas.syncAll') }}
-      </Button>
-    </div>
-
     <div v-if="editor" class="sticky top-0 z-30 rounded-t-md bg-background">
       <RichEditorToolbar
         :editor="editor"
