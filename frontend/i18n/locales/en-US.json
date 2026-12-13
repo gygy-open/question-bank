@@ -1217,7 +1217,8 @@
     "sharedSpace": "Shared",
     "personalSpace": "Personal",
     "saving": "Saving…",
-    "unsavedChanges": "Unsaved Changes",
+    "edited": "Edited",
+    "saveFailed": "Not Saved",
     "versionHistory": "Version History",
     "timeline": "Timeline",
     "conflictBanner": "This composition was updated by someone else. Your local changes are kept; reload the latest version before editing, or back up your current content elsewhere first.",
@@ -1237,7 +1238,6 @@
       "syncGroupsConflict": "Sync failed because the composition was updated by someone else. Your local content is kept.",
       "syncGroupsFailed": "Failed to sync material questions",
       "enableNumberingFirst": "Enable question numbering first.",
-      "savingBeforeFinalize": "Autosaving. Please wait before finalizing.",
       "finalized": "Finalized as version v{version}",
       "finalizeConflict": "Finalize failed because the composition was updated by someone else. Your local changes are kept.",
       "finalizeFailed": "Failed to finalize"
@@ -1258,7 +1258,6 @@
     },
     "finalize": {
       "button": "Finalize",
-      "savingHint": "Autosaving. Please wait.",
       "tooltip": "Freeze current content as an immutable version",
       "dialogTitle": "Finalize as New Version",
       "dialogDescription": "Revision {revision} will be frozen as an immutable version. Finalizing doesn't change the composition itself; you can keep editing.",
@@ -1268,13 +1267,20 @@
       "confirm": "Finalize"
     },
     "staleGroups": {
-      "message": "{count} material questions have source updates: {details}. The frozen version is still shown and won't refresh automatically.",
+      "message": "Material questions updated: {count} ({details})",
       "stimulus": "material: {count}",
       "structure": "sub-question order: {count}",
       "questions": "sub-question content or membership: {count}",
       "separator": ", ",
-      "newQuestions": "{count} unselected sub-questions were added to material questions. Use “Add Sub-question” in the corresponding material question.",
-      "sync": "Sync Material Questions"
+      "newQuestions": "Unselected sub-questions in material questions: {count} — add them from the material question's ⋯ menu"
+    },
+    "sources": {
+      "title": "Question Bank content has been updated",
+      "questions": "Questions updated: {count}",
+      "separator": "; ",
+      "detail": "{items}. {note}",
+      "frozen": "The composition keeps the content as it was when inserted until you sync.",
+      "syncAll": "Sync All"
     },
     "footer": {
       "revision": "Revision r{revision}",
@@ -1331,10 +1337,6 @@
     },
     "canvas": {
       "placeholder": "Type something, or type “/” for commands…",
-      "staleQuestions": "{count} questions have been updated in the question bank (the frozen older content is still shown).",
-      "saveFirst": "Save your unsaved changes first.",
-      "syncAllHint": "Update all outdated questions to the latest question bank content",
-      "syncAll": "Sync All",
       "insertModule": "Insert Answer Key",
       "blockActions": "Block Actions",
       "insertAbove": "Insert Row Above",
@@ -1510,7 +1512,7 @@
     "typeLocked": "The question type can't be changed when editing in a composition.",
     "revertConfirm": "Reverting your changes will restore this question to its current content in the question bank. Revert anyway?",
     "toast": {
-      "saveFirst": "Save your changes to the composition first.",
+      "saveFirst": "Some changes to the composition couldn't be saved. Your content is still on the page. Please try again later.",
       "reverted": "Restored to the question bank version.",
       "savedLocal": "Saved to this composition.",
       "savedToBank": "Question bank updated and synced to this composition.",
