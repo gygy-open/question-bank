@@ -8,9 +8,9 @@ import { useEditor, EditorContent } from '@tiptap/vue-3'
 import Placeholder from '@tiptap/extension-placeholder'
 import { NodeRange } from '@tiptap/extension-node-range'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
-import { GripVertical, SquareCheckBig, Files, ListChecks, Copy, Trash2, ArrowUpToLine, ArrowDownToLine } from '@lucide/vue'
+import { ChevronDown, GripVertical, SquareCheckBig, Files, ListChecks, Copy, Trash2, ArrowUpToLine, ArrowDownToLine } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ButtonGroup } from '@/components/ui/button-group'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -315,7 +315,7 @@ const editor = useEditor({
     BlockInsertKeymap,
     // 按住 Mod（Cmd/Ctrl）拖拽跨块选区；配合 DragHandle 做可视化整块拖动。
     NodeRange,
-    Placeholder.configure({ placeholder: () => t('compositionEditor.canvas.placeholder'), showOnlyCurrent: false }),
+    Placeholder.configure({ placeholder: () => t('compositionEditor.canvas.placeholder') }),
     CompositionSlashCommand.configure({
       onImageSelect: triggerImagePicker,
       onInsertMath: openInsertMath,
@@ -326,7 +326,7 @@ const editor = useEditor({
   ],
   editorProps: {
     attributes: {
-      class: 'composition-doc prose prose-sm dark:prose-invert max-w-none focus:outline-none min-h-[240px] px-3 pt-2 pb-16 pl-8',
+      class: 'composition-doc prose prose-sm dark:prose-invert max-w-none focus:outline-none min-h-[60vh] px-[var(--paper-pad-x)] py-[var(--paper-pad-y)]',
     },
     handleDrop(_view: EditorView, event: DragEvent) {
       const files = event.dataTransfer?.files
@@ -364,6 +364,8 @@ const editor = useEditor({
       return false
     },
   },
+  onFocus: () => { focused.value = true },
+  onBlur: () => { focused.value = false },
   onUpdate: ({ editor: e }) => {
     model.value = pmDocToEditorDocument(e.getJSON() as never)
   },
@@ -391,6 +393,29 @@ provide(INSERT_PARAGRAPH_KEY, (blockId, before) => {
   inst.chain().insertContentAt(at, { type: 'paragraph' }).setTextSelection(at + 1).focus().run()
   selectedBlockId.value = null
 })
+
+// --- 纸面 ---
+const paperRef = ref<HTMLElement | null>(null)
+const isEmpty = computed(() => editor.value?.isEmpty ?? false)
+const focused = ref(false)
+
+// 点在纸张以外的桌面上：取消块选中，并把光标落到最近处（纸张上方 → 文首，下方 → 文末），不留“点了没反应”的空白。
+function onDeskPointerDown(event: PointerEvent) {
+  if (event.target !== event.currentTarget) return
+  const inst = editor.value
+  const paper = paperRef.value
+  if (!inst || !paper) return
+  event.preventDefault()
+  selectedBlockId.value = null
+  const rect = paper.getBoundingClientRect()
+  if (event.clientY >= rect.bottom) return void inst.commands.focus('end')
+  if (event.clientY <= rect.top) return void inst.commands.focus('start')
+  const content = inst.view.dom.getBoundingClientRect()
+  const left = Math.min(Math.max(event.clientX, content.left + 64), content.right - 64)
+  const hit = inst.view.posAtCoords({ left, top: event.clientY })
+  if (hit) inst.chain().focus().setTextSelection(hit.pos).run()
+  else inst.commands.focus()
+}
 
 // 点在块外（正文、空白处）时取消块选中，Inspector 回到“文稿”。
 function onCanvasPointerDown(event: PointerEvent) {
@@ -450,44 +475,53 @@ watch(
 </script>
 
 <template>
-  <div class="composition-tiptap-canvas rounded-md border border-border bg-background">
-    <div v-if="editor" class="sticky top-0 z-30 rounded-t-md bg-background">
-      <RichEditorToolbar
-        :editor="editor"
-        allow-heading
-        @image="triggerImagePicker"
-        @math="openInsertMath"
-        @blank="insertBlank"
-        @table="insertTable"
-      >
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button :aria-label="t('questionPicker.title')" type="button" variant="ghost" size="icon" class="size-8" @mousedown.prevent @click="openQuestionPicker">
-              <SquareCheckBig class="size-4" />
+  <div class="composition-tiptap-canvas flex flex-col">
+    <!-- 格式栏：吸顶在页面工具栏下方，横跨内容区；控件与纸张对齐 -->
+    <div v-if="editor" class="material sticky top-13 z-10 border-b border-border/60">
+      <div class="mx-auto w-full max-w-[52rem] px-2">
+        <RichEditorToolbar
+          :editor="editor"
+          allow-heading
+          flush
+          @image="triggerImagePicker"
+          @math="openInsertMath"
+          @blank="insertBlank"
+          @table="insertTable"
+        >
+          <!-- 插入：最常用的“题目”直接点，其余在 ▾ 里（拆分按钮） -->
+          <ButtonGroup>
+            <Button type="button" variant="ghost" size="sm" class="h-8 gap-1.5 px-2" @mousedown.prevent @click="openQuestionPicker">
+              <SquareCheckBig class="size-4" />{{ t('compositionEditor.canvas.insertQuestion') }}
             </Button>
-          </TooltipTrigger>
-          <TooltipContent>{{ t('questionPicker.title') }}</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button :aria-label="t('compositionEditor.picker.title')" type="button" variant="ghost" size="icon" class="size-8" @mousedown.prevent @click="openCompositionPicker">
-              <Files class="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{{ t('compositionEditor.picker.title') }}</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button :aria-label="t('compositionEditor.canvas.insertModule')" type="button" variant="ghost" size="icon" class="size-8" @mousedown.prevent @click="insertModule">
-              <ListChecks class="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{{ t('compositionEditor.canvas.insertModule') }}</TooltipContent>
-        </Tooltip>
-      </RichEditorToolbar>
+            <DropdownMenu>
+              <DropdownMenuTrigger as-child>
+                <Button type="button" variant="ghost" size="icon" class="size-8" :aria-label="t('compositionEditor.canvas.insertMore')" :title="t('compositionEditor.canvas.insertMore')" @mousedown.prevent>
+                  <ChevronDown class="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" class="w-56">
+                <DropdownMenuItem @click="openQuestionPicker">
+                  <SquareCheckBig class="mr-2 size-4" />{{ t('questionPicker.title') }}
+                </DropdownMenuItem>
+                <DropdownMenuItem @click="openCompositionPicker">
+                  <Files class="mr-2 size-4" />{{ t('compositionEditor.picker.title') }}
+                </DropdownMenuItem>
+                <DropdownMenuItem @click="insertModule">
+                  <ListChecks class="mr-2 size-4" />{{ t('compositionEditor.canvas.insertModule') }}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </ButtonGroup>
+        </RichEditorToolbar>
+      </div>
     </div>
 
-    <div class="relative overflow-hidden rounded-b-md" @pointerdown="onCanvasPointerDown">
+    <!-- 桌面：点纸张以外的地方也能落笔（纸张下方 → 文末） -->
+    <div class="composition-desk flex-1 px-4 pb-24 pt-6" @pointerdown="onDeskPointerDown">
+      <div v-if="$slots.notices" class="mx-auto mb-6 w-full max-w-[52rem] space-y-3 empty:hidden">
+        <slot name="notices" />
+      </div>
+      <div ref="paperRef" class="composition-paper relative mx-auto w-full max-w-[52rem] rounded-sm border border-border/60 bg-background" @pointerdown="onCanvasPointerDown">
       <DragHandle
         v-if="editor"
         :editor="editor"
@@ -517,6 +551,14 @@ watch(
         </DropdownMenu>
       </DragHandle>
       <EditorContent :editor="editor" />
+      <!-- 空文稿（未聚焦时）：说明怎么开始，并给出最常用的第一步；聚焦后交给编辑器自己的占位文字 -->
+      <div v-if="editor && isEmpty && !focused" class="composition-empty pointer-events-none absolute inset-x-0 space-y-3">
+        <p class="text-callout text-muted-foreground">{{ t('compositionEditor.canvas.emptyHint') }}</p>
+        <Button type="button" variant="outline" size="sm" class="pointer-events-auto" @mousedown.prevent @click="openQuestionPicker">
+          <SquareCheckBig class="mr-2 size-4" />{{ t('compositionEditor.canvas.insertFromBank') }}
+        </Button>
+      </div>
+      </div>
     </div>
 
     <RichEditorBubbleMenu v-if="editor" :editor="editor" />
@@ -559,19 +601,32 @@ watch(
 </template>
 
 <style scoped>
-.composition-drag-handle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 0.25rem;
-  cursor: grab;
-  transition: background-color 0.15s ease;
+/* 桌面与纸张：纸张约 A4 宽，所见即所得地对应导出的试卷。页边距用变量，分页缝隙据此铺满纸宽。 */
+.composition-desk {
+  --desk: color-mix(in oklab, var(--muted), var(--foreground) 3%);
+  background: var(--desk);
 }
 
-.composition-drag-handle:active {
-  cursor: grabbing;
+/* 深色下纸张仍要比桌面“亮”一层，桌面压暗 */
+.composition-desk:where(.dark *) {
+  --desk: color-mix(in oklab, var(--background), black 35%);
+}
+
+.composition-paper {
+  --paper-pad-x: 1.5rem;
+  --paper-pad-y: 2rem;
+}
+
+@media (min-width: 640px) {
+  .composition-paper {
+    --paper-pad-x: 3.5rem;
+    --paper-pad-y: 3rem;
+  }
+}
+
+.composition-empty {
+  top: calc(var(--paper-pad-y) + 0.5rem);
+  padding-inline: var(--paper-pad-x);
 }
 
 /* 间隙光标：两个整块（题目、材料题…）之间、或文末整块之后可直接点击落笔；画成一条横跨的细光标，便于看见 */
@@ -598,9 +653,11 @@ watch(
 }
 
 :deep(.composition-page-break) {
-  height: 0;
-  border-top: 2px dashed var(--border);
-  margin: 1rem 0;
+  /* 分页：两张纸之间露出一段桌面（向两侧铺过页边距，盖住纸张左右边框） */
+  height: 1.5rem;
+  margin: 2.5rem calc(-1 * var(--paper-pad-x) - 1px);
+  background: var(--desk);
+  border-block: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
 }
 
 /* 图片缩放手柄：tiptap 内置 ResizableNodeView 只写 data-* 属性，不带任何可见样式 */

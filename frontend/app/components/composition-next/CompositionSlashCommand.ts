@@ -5,6 +5,7 @@ import type { Editor, Range } from '@tiptap/core'
 import { Extension } from '@tiptap/core'
 import { VueRenderer } from '@tiptap/vue-3'
 import Suggestion from '@tiptap/suggestion'
+import { TextSelection } from '@tiptap/pm/state'
 import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion'
 import {
   Type, Heading1, Heading2, Heading3, List, ListOrdered, Quote, Code, Minus,
@@ -83,7 +84,13 @@ const ITEMS: CompositionSlashItemDef[] = [
   {
     titleKey: 'compositionEditor.slash.items.pageBreak', icon: SeparatorHorizontal, groupKey: 'compositionEditor.slash.groups.block', aliases: ['pagebreak', 'page', 'fenye'],
     command: ({ editor, range }) =>
-      editor.chain().focus().deleteRange(range).insertContent({ type: 'pageBreak' }).run(),
+      // 插入后把光标放到下一行：否则分页符保持整块选中，接着打字就会把它替换掉。
+      editor.chain().focus().deleteRange(range).insertContent({ type: 'pageBreak' }).command(({ tr, state }) => {
+        const after = tr.selection.to
+        if (!tr.doc.resolve(after).nodeAfter?.isTextblock) tr.insert(after, state.schema.nodes.paragraph!.create())
+        tr.setSelection(TextSelection.create(tr.doc, after + 1))
+        return true
+      }).run(),
   },
   {
     titleKey: 'compositionEditor.slash.items.answerSpace', icon: PencilLine, groupKey: 'compositionEditor.slash.groups.block',

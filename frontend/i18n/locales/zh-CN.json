@@ -1336,7 +1336,11 @@
       "insertModule": "插入参考答案",
       "blockActions": "块操作",
       "insertAbove": "在上方插入段落",
-      "insertBelow": "在下方插入段落"
+      "insertBelow": "在下方插入段落",
+      "insertQuestion": "插入题目",
+      "insertMore": "更多插入项",
+      "insertFromBank": "从题库插入题目",
+      "emptyHint": "在纸上直接输入，输入 “/” 插入题目、分页等，或者先从题库挑几道题："
     },
     "issues": {
       "emptyText": "第 {index} 个块（文本）内容为空",

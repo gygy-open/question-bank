@@ -1021,71 +1021,67 @@ onBeforeRouteLeave(async () => {
     </template>
   </PageHeader>
 
-  <div class="flex flex-1 flex-col px-4 py-6">
+  <div class="flex flex-1 flex-col">
     <div v-if="loading" class="flex justify-center py-16">
       <Spinner class="h-6 w-6 text-muted-foreground" />
     </div>
 
-    <div v-else-if="composition" class="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <!-- 编辑器提示：固定在画布上方，顺序 冲突 → AI 改动 → 来源更新，样式一致 -->
-      <div
-        v-if="editConflict"
-        class="flex items-center gap-3 rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm"
-        role="alert"
-      >
-        <AlertTriangle class="h-4 w-4 shrink-0 text-warning" />
-        <span class="flex-1">{{ t('compositionEditor.conflictBanner') }}</span>
-        <Button size="sm" variant="outline" @click="reloadFromServer">
-          <RefreshCw class="mr-2 h-4 w-4" /> {{ t('compositionEditor.reloadDiscardLocal') }}
-        </Button>
-      </div>
-
-      <CompositionAiChangesBar
-        v-if="pendingAiEdit"
-        :summary="pendingAiEdit.summary"
-        :changes="pendingAiEdit.changes"
-        @apply="applyPendingAiEdit"
-        @discard="discardPendingAiEdit"
-      />
-
-      <div
-        v-if="hasStaleSources || newStimulusQuestionCount"
-        class="flex flex-wrap items-center gap-3 rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm"
-      >
-        <RefreshCw class="h-4 w-4 shrink-0 text-warning" />
-        <div class="flex min-w-0 flex-1 flex-col">
-          <span class="font-medium">{{ t('compositionEditor.sources.title') }}</span>
-          <span class="text-footnote text-muted-foreground">{{ sourcesNoticeDetail }}</span>
-        </div>
-        <Button v-if="hasStaleSources" size="sm" variant="outline" :disabled="syncingNodes || syncingQuestionGroups || questionActionBusy" @click="syncAllSources">
-          <Spinner v-if="syncingNodes || syncingQuestionGroups" class="mr-2 h-4 w-4" />
-          <RefreshCw v-else class="mr-2 h-4 w-4" />{{ t('compositionEditor.sources.syncAll') }}
-        </Button>
-      </div>
-
-      <!-- 画布 -->
-      <div class="flex flex-col gap-6">
-        <div class="flex min-w-0 flex-1 flex-col gap-6">
-          <CompositionTiptapCanvas
-            ref="canvasRef"
-            v-model:document="document"
-            v-model:selected-block-id="selectedBlockId"
-            :subject-id="currentSubjectId"
-            :scope="scope"
-            :composition-id="compositionId"
-            :numbering-enabled="numberingEnabled"
-            :scoring-enabled="scoringEnabled"
-            :global-display-fields="questionDisplay"
-            :question-status="questionStatus"
-            :syncing="syncingNodes || questionActionBusy"
-            @sync="syncNodes"
-            @question-action="handleQuestionAction"
-            @show-properties="onShowProperties"
-          />
+    <CompositionTiptapCanvas
+      v-else-if="composition"
+      class="flex-1"
+      ref="canvasRef"
+      v-model:document="document"
+      v-model:selected-block-id="selectedBlockId"
+      :subject-id="currentSubjectId"
+      :scope="scope"
+      :composition-id="compositionId"
+      :numbering-enabled="numberingEnabled"
+      :scoring-enabled="scoringEnabled"
+      :global-display-fields="questionDisplay"
+      :question-status="questionStatus"
+      :syncing="syncingNodes || questionActionBusy"
+      @sync="syncNodes"
+      @question-action="handleQuestionAction"
+      @show-properties="onShowProperties"
+    >
+      <!-- 编辑器提示：固定在纸面上方，顺序 冲突 → AI 改动 → 来源更新，样式一致 -->
+      <template #notices>
+        <div
+          v-if="editConflict"
+          class="flex items-center gap-3 rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm"
+          role="alert"
+        >
+          <AlertTriangle class="h-4 w-4 shrink-0 text-warning" />
+          <span class="flex-1">{{ t('compositionEditor.conflictBanner') }}</span>
+          <Button size="sm" variant="outline" @click="reloadFromServer">
+            <RefreshCw class="mr-2 h-4 w-4" /> {{ t('compositionEditor.reloadDiscardLocal') }}
+          </Button>
         </div>
 
-      </div>
-    </div>
+        <CompositionAiChangesBar
+          v-if="pendingAiEdit"
+          :summary="pendingAiEdit.summary"
+          :changes="pendingAiEdit.changes"
+          @apply="applyPendingAiEdit"
+          @discard="discardPendingAiEdit"
+        />
+
+        <div
+          v-if="hasStaleSources || newStimulusQuestionCount"
+          class="flex flex-wrap items-center gap-3 rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm"
+        >
+          <RefreshCw class="h-4 w-4 shrink-0 text-warning" />
+          <div class="flex min-w-0 flex-1 flex-col">
+            <span class="font-medium">{{ t('compositionEditor.sources.title') }}</span>
+            <span class="text-footnote text-muted-foreground">{{ sourcesNoticeDetail }}</span>
+          </div>
+          <Button v-if="hasStaleSources" size="sm" variant="outline" :disabled="syncingNodes || syncingQuestionGroups || questionActionBusy" @click="syncAllSources">
+            <Spinner v-if="syncingNodes || syncingQuestionGroups" class="mr-2 h-4 w-4" />
+            <RefreshCw v-else class="mr-2 h-4 w-4" />{{ t('compositionEditor.sources.syncAll') }}
+          </Button>
+        </div>
+      </template>
+    </CompositionTiptapCanvas>
   </div>
 
   <!-- 页面自己的 Inspector：“文稿”是整稿设置，“所选”是当前选中块的属性。 -->

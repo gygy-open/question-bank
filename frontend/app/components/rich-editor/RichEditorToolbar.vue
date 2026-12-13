@@ -14,7 +14,8 @@ import RichEditorAlignMenu from './RichEditorAlignMenu.vue'
 import RichEditorHeadingMenu from './RichEditorHeadingMenu.vue'
 import RichEditorTableMenu from './RichEditorTableMenu.vue'
 
-const props = defineProps<{ editor: Editor; allowBlank?: boolean; allowHeading?: boolean; allowAudio?: boolean }>()
+// flush：外层已提供分隔线（如稿件编辑器的吸顶格式栏），不再画自己的底边框。
+const props = defineProps<{ editor: Editor; allowBlank?: boolean; allowHeading?: boolean; allowAudio?: boolean; flush?: boolean }>()
 const emit = defineEmits<{
     image: []
     audio: []
@@ -77,7 +78,7 @@ const historyGroup: ToolbarItem[] = [
 
 <template>
     <TooltipProvider :delay-duration="300">
-        <div class="flex flex-wrap items-center gap-0.5 border-b border-border p-1">
+        <div class="flex flex-wrap items-center gap-0.5 p-1" :class="flush ? '' : 'border-b border-border'">
             <!-- 段落样式 -->
             <template v-if="allowHeading">
                 <RichEditorHeadingMenu :editor="editor" />
