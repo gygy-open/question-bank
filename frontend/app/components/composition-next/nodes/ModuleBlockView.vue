@@ -11,10 +11,11 @@ import type { EditorNode } from '@/lib/compositionDocument'
 import { ANSWER_FIELD_KEYS } from '@/types/composition'
 import type { AnswerFieldKey } from '@/types/composition'
 import {
-  BLOCK_SELECTION_KEY, FALLBACK_BLOCK_SELECTION, FALLBACK_NUMBERING, FALLBACK_ROOT_NODES, NUMBERING_ENABLED_KEY,
+  BLOCK_SELECTION_KEY, FALLBACK_BLOCK_SELECTION, INSERT_PARAGRAPH_KEY, FALLBACK_NUMBERING, FALLBACK_ROOT_NODES, NUMBERING_ENABLED_KEY,
   ROOT_NODES_KEY, claimBlockEvent,
 } from '../editorContext'
 import BlockMenu, { type BlockAction } from './BlockMenu.vue'
+import { insertParagraphActions } from './insertActions'
 
 const props = defineProps<{
   node: { attrs: Record<string, unknown> }
@@ -34,6 +35,7 @@ const FIELD_LABELS: Record<AnswerFieldKey, string> = { answer: '答案', thinkin
 const detail = computed(() => detailPropsOf({ props: props.node.attrs.props } as EditorNode))
 
 const selection = inject(BLOCK_SELECTION_KEY, FALLBACK_BLOCK_SELECTION)
+const insertParagraph = inject(INSERT_PARAGRAPH_KEY, null)
 const uid = computed(() => props.node.attrs.uid as string)
 const active = computed(() => Boolean(props.selected) || selection.id.value === uid.value)
 function claimSelection(event: Event) {
@@ -41,6 +43,7 @@ function claimSelection(event: Event) {
 }
 const actions = computed<BlockAction[]>(() => [
   { key: 'properties', label: t('compositionNodes.showProperties'), icon: SlidersHorizontal, run: () => selection.showProperties(uid.value) },
+  ...insertParagraphActions(t, insertParagraph ? (before) => insertParagraph(uid.value, before) : null),
   { key: 'delete', label: t('compositionNodes.module.delete'), icon: Trash2, destructive: true, separatorBefore: true, run: () => props.deleteNode() },
 ])
 

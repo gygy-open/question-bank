@@ -150,6 +150,15 @@ describe('composition-next convert round-trip', () => {
     expect(back.nodes[0]!.locallyModified).toBe(true)
   })
 
+  it('drops only a trailing empty paragraph (the editor\'s writing spot)', () => {
+    const para = (text?: string) => ({ type: 'paragraph', ...(text ? { content: [{ type: 'text', text }] } : {}) })
+    const page = { type: 'pageBreak', attrs: { uid: 'pb' } }
+    expect(pmDocToEditorDocument({ type: 'doc', content: [page, para()] } as never).nodes.map((n) => n.nodeType))
+      .toEqual(['page_break'])
+    expect(pmDocToEditorDocument({ type: 'doc', content: [para(), page, para('x')] } as never).nodes.map((n) => n.nodeType))
+      .toEqual(['rich_text', 'page_break', 'rich_text'])
+  })
+
   it('page_break survives losslessly', () => {
     const doc: EditorDocument = { nodes: [pageBreakRow('p1')] }
     const back = pmDocToEditorDocument(editorDocumentToPmDoc(doc))

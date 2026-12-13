@@ -8,7 +8,7 @@ import { useEditor, EditorContent } from '@tiptap/vue-3'
 import Placeholder from '@tiptap/extension-placeholder'
 import { NodeRange } from '@tiptap/extension-node-range'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
-import { GripVertical, SquareCheckBig, Files, ListChecks, Copy, Trash2, Plus, ArrowUpToLine, ArrowDownToLine } from '@lucide/vue'
+import { GripVertical, SquareCheckBig, Files, ListChecks, Copy, Trash2, ArrowUpToLine, ArrowDownToLine } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -46,7 +46,7 @@ import {
   ANSWER_SPACE_RULES_KEY,
   DISPLAY_FIELDS_KEY, NUMBERING_ENABLED_KEY, QUESTION_STATUS_KEY, ROOT_NODES_KEY,
   SCORING_ENABLED_KEY, STIMULUS_QUESTIONS_KEY, SYNC_DISABLED_KEY, SYNC_QUESTIONS_KEY, defaultDisplayFields,
-  QUESTION_ACTION_KEY, BLOCK_SELECTION_KEY, type EditorNodeLike, type QuestionNodeAction,
+  QUESTION_ACTION_KEY, BLOCK_SELECTION_KEY, INSERT_PARAGRAPH_KEY, type EditorNodeLike, type QuestionNodeAction,
 } from './editorContext'
 import { NodeSelection } from '@tiptap/pm/state'
 
@@ -302,56 +302,6 @@ function insertRowRelative(before: boolean) {
   editor.value.chain().insertContentAt(at, { type: 'paragraph' }).setTextSelection(at + 1).focus().run()
 }
 
-// --- 块间悬浮「+」插入条：靠近块边界时显示，点击在该缝隙插入空段落 ---
-const editorWrapRef = ref<HTMLElement | null>(null)
-// 显示时携带插入位置（PM doc 位置）与容器内纵向偏移（px）。
-const insertBar = ref<{ pos: number; top: number } | null>(null)
-const INSERT_BAR_THRESHOLD = 14
-
-function updateInsertBar(clientY: number) {
-  const view = editor.value?.view
-  const container = editorWrapRef.value
-  if (!view || !container) { insertBar.value = null; return }
-  const containerRect = container.getBoundingClientRect()
-  const doc = view.state.doc
-  const blocks: { pos: number; size: number; top: number; bottom: number }[] = []
-  doc.forEach((node, offset) => {
-    const dom = view.nodeDOM(offset) as HTMLElement | null
-    if (!dom || dom.nodeType !== 1 || typeof dom.getBoundingClientRect !== 'function') return
-    const r = dom.getBoundingClientRect()
-    blocks.push({ pos: offset, size: node.nodeSize, top: r.top, bottom: r.bottom })
-  })
-  if (!blocks.length) { insertBar.value = null; return }
-
-  let chosen: { pos: number; top: number } | null = null
-  for (const b of blocks) {
-    if (clientY < b.top || clientY > b.bottom) continue
-    if (clientY - b.top <= INSERT_BAR_THRESHOLD) chosen = { pos: b.pos, top: b.top }
-    else if (b.bottom - clientY <= INSERT_BAR_THRESHOLD) chosen = { pos: b.pos + b.size, top: b.bottom }
-    break
-  }
-  if (!chosen) {
-    const first = blocks[0]!
-    const last = blocks[blocks.length - 1]!
-    if (clientY < first.top && first.top - clientY <= INSERT_BAR_THRESHOLD) chosen = { pos: first.pos, top: first.top }
-    else if (clientY > last.bottom && clientY - last.bottom <= INSERT_BAR_THRESHOLD) chosen = { pos: last.pos + last.size, top: last.bottom }
-  }
-  insertBar.value = chosen ? { pos: chosen.pos, top: chosen.top - containerRect.top } : null
-}
-
-function onCanvasMouseMove(event: MouseEvent) {
-  updateInsertBar(event.clientY)
-}
-function onCanvasMouseLeave() {
-  insertBar.value = null
-}
-function onInsertBarClick() {
-  const pos = insertBar.value?.pos
-  if (pos == null || !editor.value) return
-  editor.value.chain().insertContentAt(pos, { type: 'paragraph' }).setTextSelection(pos + 1).focus().run()
-  insertBar.value = null
-}
-
 const editor = useEditor({
   content: editorDocumentToPmDoc(model.value),
   extensions: [
@@ -376,7 +326,7 @@ const editor = useEditor({
   ],
   editorProps: {
     attributes: {
-      class: 'composition-doc prose prose-sm dark:prose-invert max-w-none focus:outline-none min-h-[240px] px-3 py-2 pl-8',
+      class: 'composition-doc prose prose-sm dark:prose-invert max-w-none focus:outline-none min-h-[240px] px-3 pt-2 pb-16 pl-8',
     },
     handleDrop(_view: EditorView, event: DragEvent) {
       const files = event.dataTransfer?.files
@@ -428,6 +378,18 @@ const editor = useEditor({
       if (uid) selectedBlockId.value = uid
     }
   },
+})
+
+provide(INSERT_PARAGRAPH_KEY, (blockId, before) => {
+  const inst = editor.value
+  if (!inst) return
+  let at = -1
+  inst.state.doc.forEach((node, offset) => {
+    if (at < 0 && node.attrs.uid === blockId) at = before ? offset : offset + node.nodeSize
+  })
+  if (at < 0) return
+  inst.chain().insertContentAt(at, { type: 'paragraph' }).setTextSelection(at + 1).focus().run()
+  selectedBlockId.value = null
 })
 
 // 点在块外（正文、空白处）时取消块选中，Inspector 回到“文稿”。
@@ -525,7 +487,7 @@ watch(
       </RichEditorToolbar>
     </div>
 
-    <div ref="editorWrapRef" class="relative overflow-hidden rounded-b-md" @mousemove="onCanvasMouseMove" @mouseleave="onCanvasMouseLeave" @pointerdown="onCanvasPointerDown">
+    <div class="relative overflow-hidden rounded-b-md" @pointerdown="onCanvasPointerDown">
       <DragHandle
         v-if="editor"
         :editor="editor"
@@ -554,20 +516,6 @@ watch(
           </DropdownMenuContent>
         </DropdownMenu>
       </DragHandle>
-      <div
-        v-if="insertBar"
-        class="composition-insert-bar"
-        :style="{ top: `${insertBar.top}px` }"
-      >
-        <button
-          type="button"
-          class="composition-insert-plus"
-          :aria-label="t('compositionEditor.canvas.insertHere')"
-          @click="onInsertBarClick"
-        >
-          <Plus class="size-3.5" />
-        </button>
-      </div>
       <EditorContent :editor="editor" />
     </div>
 
@@ -626,59 +574,15 @@ watch(
   cursor: grabbing;
 }
 
-/* 块间悬浮「+」插入条：一条横线 + 左侧圆形加号按钮，居中对齐到目标边界 */
-.composition-insert-bar {
-  position: absolute;
-  left: 0;
-  right: 0.5rem;
-  height: 0;
-  /* 低于题目卡片浮动工具条（z-10），避免线条压在工具条上；工具条不透明背景会遮住穿过的线段。 */
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  /* 线条为装饰，不拦截块体点击；仅「+」按钮可点。 */
-  pointer-events: none;
+/* 间隙光标：两个整块（题目、材料题…）之间、或文末整块之后可直接点击落笔；画成一条横跨的细光标，便于看见 */
+:deep(.ProseMirror-gapcursor::after) {
+  width: 100%;
+  border-top: 2px solid var(--tint);
+  animation: composition-gapcursor-blink 1.1s steps(2, start) infinite;
 }
 
-.composition-insert-bar::after {
-  content: '';
-  position: absolute;
-  left: 1.75rem;
-  right: 0.5rem;
-  top: -1px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--primary);
-  opacity: 0.45;
-  transition: opacity 0.12s ease;
-}
-
-.composition-insert-plus {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  z-index: 1;
-  transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 9999px;
-  color: var(--primary-foreground);
-  background: var(--primary);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
-  cursor: pointer;
-  pointer-events: auto;
-  transition: transform 0.12s ease;
-}
-
-.composition-insert-plus:hover {
-  transform: translate(-50%, -50%) scale(1.12);
-}
-
-.composition-insert-bar:hover::after {
-  opacity: 1;
+@keyframes composition-gapcursor-blink {
+  to { visibility: hidden; }
 }
 
 :deep(.ProseMirror) {

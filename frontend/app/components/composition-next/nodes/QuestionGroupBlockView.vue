@@ -7,6 +7,7 @@ import RichEditor from '@/components/rich-editor/RichEditor.vue'
 import { Button } from '@/components/ui/button'
 import QuestionBlockView from './QuestionBlockView.vue'
 import BlockMenu, { type BlockAction } from './BlockMenu.vue'
+import { insertParagraphActions } from './insertActions'
 import {
   createAnswerSpaceNode,
   createRichTextNode,
@@ -20,6 +21,7 @@ import { richDocToPlainText } from '@/components/rich-editor/richDoc'
 import {
   ANSWER_SPACE_RULES_KEY,
   BLOCK_SELECTION_KEY,
+  INSERT_PARAGRAPH_KEY,
   FALLBACK_ANSWER_SPACE_RULES,
   FALLBACK_BLOCK_SELECTION,
   STIMULUS_QUESTIONS_KEY,
@@ -40,6 +42,7 @@ const { t } = useI18n()
 const answerSpaceRules = inject(ANSWER_SPACE_RULES_KEY, FALLBACK_ANSWER_SPACE_RULES)
 const loadStimulusQuestions = inject(STIMULUS_QUESTIONS_KEY, noStimulusQuestions)
 const selection = inject(BLOCK_SELECTION_KEY, FALLBACK_BLOCK_SELECTION)
+const insertParagraph = inject(INSERT_PARAGRAPH_KEY, null)
 const uid = computed(() => props.node.attrs.uid as string)
 // 不看 tiptap 的 selected：选中小题时整道材料题也处于 NodeSelection，只按共享的选中 id 判断。
 const active = computed(() => selection.id.value === uid.value)
@@ -104,6 +107,7 @@ const actions = computed<BlockAction[]>(() => [
     })),
   },
   { key: 'properties', label: t('compositionNodes.showProperties'), icon: SlidersHorizontal, run: () => selection.showProperties(uid.value) },
+  ...insertParagraphActions(t, insertParagraph ? (before) => insertParagraph(uid.value, before) : null),
   { key: 'delete', label: t('compositionNodes.group.delete'), icon: Trash2, destructive: true, separatorBefore: true, run: () => props.deleteNode() },
 ])
 
@@ -236,6 +240,7 @@ function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank
             :delete-node="() => removeQuestion(child.id)"
             :deletable="questionCount > 1"
             :syncable="false"
+            nested
           />
           <Button
             v-if="!hasAnswerSpace(index)"
