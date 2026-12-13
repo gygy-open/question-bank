@@ -1,20 +1,12 @@
 <script setup lang="ts">
-import { Spinner } from '@/components/ui/spinner'
 import { computed, inject, ref } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
-import { Files, ListPlus, Plus, Trash2 } from '@lucide/vue'
+import { Files, ListPlus, Plus, SlidersHorizontal, Trash2 } from '@lucide/vue'
 import RichContent from '@/components/rich-editor/RichContent.vue'
 import RichEditor from '@/components/rich-editor/RichEditor.vue'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import QuestionBlockView from './QuestionBlockView.vue'
+import BlockMenu, { type BlockAction } from './BlockMenu.vue'
 import {
   createAnswerSpaceNode,
   createRichTextNode,
@@ -27,8 +19,11 @@ import { clampAnswerSpaceLines, resolveAnswerSpacePropsOrFallback } from '@/lib/
 import { richDocToPlainText } from '@/components/rich-editor/richDoc'
 import {
   ANSWER_SPACE_RULES_KEY,
+  BLOCK_SELECTION_KEY,
   FALLBACK_ANSWER_SPACE_RULES,
+  FALLBACK_BLOCK_SELECTION,
   STIMULUS_QUESTIONS_KEY,
+  claimBlockEvent,
   noStimulusQuestions,
 } from '../editorContext'
 import type { Question, RichDoc, RichDocNode } from '@/types'
@@ -44,6 +39,14 @@ const props = defineProps<{
 const { t } = useI18n()
 const answerSpaceRules = inject(ANSWER_SPACE_RULES_KEY, FALLBACK_ANSWER_SPACE_RULES)
 const loadStimulusQuestions = inject(STIMULUS_QUESTIONS_KEY, noStimulusQuestions)
+const selection = inject(BLOCK_SELECTION_KEY, FALLBACK_BLOCK_SELECTION)
+const uid = computed(() => props.node.attrs.uid as string)
+// 不看 tiptap 的 selected：选中小题时整道材料题也处于 NodeSelection，只按共享的选中 id 判断。
+const active = computed(() => selection.id.value === uid.value)
+// 小题先认领同一次指针事件，这里只在点到材料、说明等非小题区域时选中整道材料题。
+function claimSelection(event: Event) {
+  if (claimBlockEvent(event)) selection.select(uid.value)
+}
 
 const children = computed(() => (props.node.attrs.children as EditorNode[] | null) ?? [])
 const stimulus = computed(() => (props.node.attrs.stimulus as RichDocNode | null) ?? null)
@@ -62,8 +65,7 @@ function removeQuestion(questionNodeId: string) {
 const candidates = ref<Question[]>([])
 const candidatesLoading = ref(false)
 const candidatePositions = ref(new Map<number, number>())
-async function loadCandidates(open: boolean) {
-  if (!open) return
+async function loadCandidates() {
   const stimulusId = props.node.attrs.stimulusId as number | null
   if (stimulusId == null) return
   candidatesLoading.value = true
@@ -86,6 +88,24 @@ function preview(question: Question): string {
   const text = richDocToPlainText(question.content)
   return text.length > 40 ? `${text.slice(0, 40)}…` : text
 }
+
+const actions = computed<BlockAction[]>(() => [
+  {
+    key: 'add',
+    label: t('compositionNodes.group.addQuestion'),
+    icon: ListPlus,
+    loading: candidatesLoading.value,
+    emptyLabel: t('compositionNodes.group.noCandidates'),
+    onOpen: loadCandidates,
+    children: candidates.value.map(question => ({
+      key: String(question.id),
+      label: `#${question.id} ${preview(question)}`,
+      run: () => addQuestion(question),
+    })),
+  },
+  { key: 'properties', label: t('compositionNodes.showProperties'), icon: SlidersHorizontal, run: () => selection.showProperties(uid.value) },
+  { key: 'delete', label: t('compositionNodes.group.delete'), icon: Trash2, destructive: true, separatorBefore: true, run: () => props.deleteNode() },
+])
 
 function replaceChild(index: number, child: EditorNode) {
   const next = children.value.slice()
@@ -180,32 +200,17 @@ function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank
 <template>
   <NodeViewWrapper
     data-composition-block
-    class="group relative -mx-3 my-3 border-y bg-muted/20 px-3 py-4"
-    :class="selected ? 'border-primary/50' : 'border-border'"
+    :data-block-id="uid"
+    class="group relative -mx-3 my-3 border-y transition-colors"
+    :class="active ? 'border-tint/40 bg-muted/30' : 'border-border bg-muted/20'"
     contenteditable="false"
+    @pointerdown="claimSelection"
+    @focusin="claimSelection"
   >
-    <div class="mb-3 flex items-center gap-2">
-      <Files class="size-4 text-muted-foreground" />
-      <span class="text-sm font-medium">{{ t('compositionNodes.questionGroup', { id: node.attrs.stimulusId }) }}</span>
-      <Badge v-if="node.attrs.stimulusRevision != null" variant="secondary" class="text-[11px]">{{ t('compositionNodes.stimulusRevision', { revision: node.attrs.stimulusRevision }) }}</Badge>
-      <DropdownMenu @update:open="loadCandidates">
-        <DropdownMenuTrigger as-child>
-          <Button class="ml-auto h-7 text-xs" variant="ghost" size="sm" :title="t('compositionNodes.group.addQuestionTitle')">
-            <ListPlus class="mr-1 size-3.5" />{{ t('compositionNodes.group.addQuestion') }}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="w-80">
-          <DropdownMenuLabel class="text-xs text-muted-foreground">{{ t('compositionNodes.group.addQuestionHint') }}</DropdownMenuLabel>
-          <div v-if="candidatesLoading" class="flex justify-center py-4"><Spinner class="size-4" /></div>
-          <p v-else-if="candidates.length === 0" class="px-2 py-3 text-xs text-muted-foreground">{{ t('compositionNodes.group.noCandidates') }}</p>
-          <DropdownMenuItem v-for="question in candidates" :key="question.id" @click="addQuestion(question)">
-            <span class="truncate text-xs">#{{ question.id }} {{ preview(question) }}</span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Button class="size-7" variant="ghost" size="icon" :title="t('compositionNodes.group.delete')" :aria-label="t('compositionNodes.group.delete')" @click="deleteNode">
-        <Trash2 class="size-4 text-destructive" />
-      </Button>
+    <BlockMenu :actions="actions" :active="active" class="px-3 py-4">
+    <div class="mb-3 flex h-7 items-center gap-2 pr-12 text-footnote text-muted-foreground">
+      <Files class="size-4" />
+      <span>{{ t('compositionNodes.questionGroup', { id: node.attrs.stimulusId }) }}</span>
     </div>
 
     <div class="mb-4 border-l-2 border-primary/30 pl-4">
@@ -219,7 +224,7 @@ function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank
             <Button
               variant="ghost"
               size="sm"
-              class="h-6 text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+              class="h-7 text-footnote text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
               @click="insertCustomBefore(index, child.id)"
             >
               <Plus class="mr-1 size-3.5" />{{ t('compositionNodes.group.instruction') }}
@@ -236,7 +241,7 @@ function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank
             v-if="!hasAnswerSpace(index)"
             variant="ghost"
             size="sm"
-            class="ml-3 h-7 text-xs text-muted-foreground"
+            class="ml-3 h-7 text-footnote text-muted-foreground"
             @click="addAnswerSpace(index)"
           >
             <Plus class="mr-1 size-3.5" />{{ t('compositionNodes.group.answerArea') }}
@@ -306,12 +311,13 @@ function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank
         <Button
           variant="ghost"
           size="sm"
-          class="h-6 text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+          class="h-7 text-footnote text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
           @click="insertCustomBefore(children.length, null)"
         >
           <Plus class="mr-1 size-3.5" />{{ t('compositionNodes.group.instruction') }}
         </Button>
       </div>
     </div>
+    </BlockMenu>
   </NodeViewWrapper>
 </template>

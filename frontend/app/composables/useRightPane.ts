@@ -44,11 +44,17 @@ export const useRightPane = () => {
     } else inspectorHidden.value = !inspectorHidden.value
   }
 
+  /** Explicit "Show properties": bring the inspector up whatever its current state. */
+  const showInspector = () => {
+    if (compact.value) inspectorSheetOpen.value = true
+    else if (!inspectorShown.value) toggleInspector()
+  }
+
   const registerInspector = () => { inspectorProviders.value++ }
   const unregisterInspector = () => {
     inspectorProviders.value = Math.max(0, inspectorProviders.value - 1)
     if (inspectorProviders.value === 0) inspectorSheetOpen.value = false
   }
 
-  return { compact, hasInspector, inspectorShown, inspectorSheetOpen, isOpen, revealInspector, toggleInspector, registerInspector, unregisterInspector }
+  return { compact, hasInspector, inspectorShown, inspectorSheetOpen, isOpen, revealInspector, showInspector, toggleInspector, registerInspector, unregisterInspector }
 }

@@ -25,6 +25,8 @@ import { toast } from 'vue-sonner'
 import CompositionTiptapCanvas from '~/components/composition-next/CompositionTiptapCanvas.vue'
 import Inspector from '~/components/Inspector.vue'
 import CompositionOutline from '~/components/composition/CompositionOutline.vue'
+import CompositionBlockInspector from '~/components/composition/CompositionBlockInspector.vue'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import CompositionNumberingPanel from '~/components/composition/CompositionNumberingPanel.vue'
 import CompositionScoringPanel from '~/components/composition/CompositionScoringPanel.vue'
 import CompositionQuestionDisplayPanel from '~/components/composition/CompositionQuestionDisplayPanel.vue'
@@ -46,7 +48,7 @@ import {
   orderedScorableQuestions, patchNode, questionContentSnapshotFromQuestion, questionPropsWithScore,
   questionPropsWithSlot, snapshotDocument, totalScore,
 } from '~/lib/compositionDocument'
-import type { EditorDocument, NumberingMode } from '~/lib/compositionDocument'
+import type { EditorDocument, EditorNode, NumberingMode } from '~/lib/compositionDocument'
 import type { DocumentChange } from '~/lib/compositionDiff'
 import type {
   AnswerFieldKey, CompositionDetail, CompositionExportFormat, CompositionFolder, CompositionNode,
@@ -80,6 +82,33 @@ const description = ref('')
 const document = ref<EditorDocument>({ nodes: [] })
 const savedSnapshot = ref('')
 const editConflict = ref(false)
+
+// --- 选中块 → Inspector「所选」 ---
+const canvasRef = ref<InstanceType<typeof CompositionTiptapCanvas> | null>(null)
+const selectedBlockId = ref<string | null>(null)
+const inspectorTab = ref<'document' | 'selection'>('document')
+const rightPane = useRightPane()
+const selectedBlock = computed<EditorNode | null>(() => {
+  const id = selectedBlockId.value
+  if (!id) return null
+  for (const root of document.value.nodes) {
+    if (root.id === id) return root
+    const child = root.nodeType === 'question_group' ? root.children.find((c) => c.id === id) : undefined
+    if (child) return child
+  }
+  return null
+})
+// 选中块时自动切到“所选”，取消选中回到“文稿”（与 Pages 的格式面板一致）。
+watch(() => selectedBlock.value?.id ?? null, (id) => {
+  inspectorTab.value = id ? 'selection' : 'document'
+})
+function onShowProperties() {
+  inspectorTab.value = 'selection'
+  rightPane.showInspector()
+}
+function updateSelectedBlockProps(nextProps: unknown) {
+  if (selectedBlockId.value) canvasRef.value?.updateBlockProps(selectedBlockId.value, nextProps)
+}
 
 useAiScene().useSceneWhileMounted('composition_editor', () => ({
   composition_id: compositionId.value,
@@ -1023,7 +1052,9 @@ onBeforeRouteLeave(async () => {
           />
 
           <CompositionTiptapCanvas
+            ref="canvasRef"
             v-model:document="document"
+            v-model:selected-block-id="selectedBlockId"
             :subject-id="currentSubjectId"
             :scope="scope"
             :composition-id="compositionId"
@@ -1035,6 +1066,7 @@ onBeforeRouteLeave(async () => {
             :syncing="syncingNodes || questionActionBusy"
             @sync="syncNodes"
             @question-action="handleQuestionAction"
+            @show-properties="onShowProperties"
           />
 
           <p class="text-xs text-muted-foreground">
@@ -1047,32 +1079,47 @@ onBeforeRouteLeave(async () => {
     </div>
   </div>
 
-  <!-- Layout & scoring settings live in the shared right pane (mutually exclusive with the AI panel). -->
+  <!-- 页面自己的 Inspector：“文稿”是整稿设置，“所选”是当前选中块的属性。 -->
   <Inspector v-if="composition" :title="t('compositionPanels.inspectorTitle')">
     <div class="space-y-4 p-4">
-      <CompositionOutline :document="document" />
-      <Separator />
-      <CompositionNumberingPanel
-        :enabled="numberingEnabled"
-        :disabled="saving"
-        @update:enabled="toggleNumbering"
-        @autofill="autofillNumbers"
+      <Tabs v-model="inspectorTab">
+        <TabsList class="w-full">
+          <TabsTrigger value="document" class="flex-1">{{ t('compositionPanels.tabs.document') }}</TabsTrigger>
+          <TabsTrigger value="selection" class="flex-1" :disabled="!selectedBlock">{{ t('compositionPanels.tabs.selection') }}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <CompositionBlockInspector
+        v-if="inspectorTab === 'selection' && selectedBlock"
+        :node="selectedBlock"
+        :global-fields="questionDisplay"
+        :disabled="!!pendingAiEdit"
+        @update:props="updateSelectedBlockProps"
       />
-      <Separator />
-      <CompositionScoringPanel
-        :enabled="scoringEnabled"
-        :numbering-enabled="numberingEnabled"
-        :disabled="saving"
-        :items="scorableQuestions"
-        @update:enabled="toggleScoring"
-        @update-score="updateQuestionScore"
-      />
-      <Separator />
-      <CompositionQuestionDisplayPanel
-        :fields="questionDisplay"
-        :disabled="saving"
-        @toggle="toggleDisplayField"
-      />
+      <template v-else>
+        <CompositionOutline :document="document" />
+        <Separator />
+        <CompositionNumberingPanel
+          :enabled="numberingEnabled"
+          :disabled="saving"
+          @update:enabled="toggleNumbering"
+          @autofill="autofillNumbers"
+        />
+        <Separator />
+        <CompositionScoringPanel
+          :enabled="scoringEnabled"
+          :numbering-enabled="numberingEnabled"
+          :disabled="saving"
+          :items="scorableQuestions"
+          @update:enabled="toggleScoring"
+          @update-score="updateQuestionScore"
+        />
+        <Separator />
+        <CompositionQuestionDisplayPanel
+          :fields="questionDisplay"
+          :disabled="saving"
+          @toggle="toggleDisplayField"
+        />
+      </template>
     </div>
   </Inspector>
 

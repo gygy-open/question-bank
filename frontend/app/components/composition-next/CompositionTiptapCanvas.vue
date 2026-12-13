@@ -47,12 +47,17 @@ import {
   ANSWER_SPACE_RULES_KEY,
   DISPLAY_FIELDS_KEY, NUMBERING_ENABLED_KEY, QUESTION_STATUS_KEY, ROOT_NODES_KEY,
   SCORING_ENABLED_KEY, STIMULUS_QUESTIONS_KEY, SYNC_DISABLED_KEY, SYNC_QUESTIONS_KEY, defaultDisplayFields,
-  QUESTION_ACTION_KEY, type EditorNodeLike, type QuestionNodeAction,
+  QUESTION_ACTION_KEY, BLOCK_SELECTION_KEY, type EditorNodeLike, type QuestionNodeAction,
 } from './editorContext'
+import { NodeSelection } from '@tiptap/pm/state'
 
 const WORD_MATH_HTML_RE = /<\s*m:oMath|<\s*math[\s/>]/i
+// 有属性可在 Inspector 编辑的块（atom 节点）。
+const PROPERTY_BLOCK_TYPES = new Set(['question', 'questionGroup', 'questionDetails'])
 
 const model = defineModel<EditorDocument>('document', { required: true })
+// 选中块的节点 id（根块 uid 或材料题内小题 id）；点击块外正文时清空。
+const selectedBlockId = defineModel<string | null>('selectedBlockId', { default: null })
 const { t } = useI18n()
 
 const props = defineProps<{
@@ -72,7 +77,17 @@ const props = defineProps<{
 const emit = defineEmits<{
   sync: [nodeIds: string[]]
   questionAction: [action: QuestionNodeAction, nodeId: string]
+  showProperties: [nodeId: string]
 }>()
+
+provide(BLOCK_SELECTION_KEY, {
+  id: selectedBlockId,
+  select: (id) => { selectedBlockId.value = id },
+  showProperties: (id) => {
+    selectedBlockId.value = id
+    emit('showProperties', id)
+  },
+})
 
 provide(NUMBERING_ENABLED_KEY, computed(() => props.numberingEnabled ?? false))
 provide(SCORING_ENABLED_KEY, computed(() => props.scoringEnabled ?? false))
@@ -408,7 +423,54 @@ const editor = useEditor({
   onUpdate: ({ editor: e }) => {
     model.value = pmDocToEditorDocument(e.getJSON() as never)
   },
+  // 键盘把整块选中（NodeSelection）时同步为当前块；鼠标点击由各块自己认领。
+  onSelectionUpdate: ({ editor: e }) => {
+    const sel = e.state.selection
+    if (sel instanceof NodeSelection && PROPERTY_BLOCK_TYPES.has(sel.node.type.name)) {
+      const uid = sel.node.attrs.uid as string | undefined
+      // 点材料题里的小题时，ProseMirror 仍会选中整道材料题：保留小题的选中。
+      const children = sel.node.attrs.children as { id: string }[] | null | undefined
+      if (children?.some((child) => child.id === selectedBlockId.value)) return
+      if (uid) selectedBlockId.value = uid
+    }
+  },
 })
+
+// 点在块外（正文、空白处）时取消块选中，Inspector 回到“文稿”。
+function onCanvasPointerDown(event: PointerEvent) {
+  const target = event.target as HTMLElement | null
+  if (!target?.closest('[data-composition-block]')) selectedBlockId.value = null
+}
+
+/**
+ * Inspector 修改块属性：直接改编辑器内对应节点（与 NodeView updateAttributes 同一路径），
+ * 不经整篇 setContent，避免重建所有块。材料题内的小题写回其所在材料题的 children。
+ */
+function updateBlockProps(id: string, nextProps: unknown) {
+  const inst = editor.value
+  if (!inst) return
+  const { state } = inst
+  let tr = null as typeof state.tr | null
+  state.doc.descendants((node, pos) => {
+    if (tr) return false
+    if (node.attrs.uid === id) {
+      tr = state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, props: nextProps ?? null })
+      return false
+    }
+    const children = node.attrs.children as { id: string; props: unknown }[] | null | undefined
+    if (node.type.name === 'questionGroup' && children?.some((child) => child.id === id)) {
+      tr = state.tr.setNodeMarkup(pos, undefined, {
+        ...node.attrs,
+        children: children.map((child) => child.id === id ? { ...child, props: nextProps ?? null } : child),
+      })
+      return false
+    }
+    return true
+  })
+  if (tr) inst.view.dispatch(tr)
+}
+
+defineExpose({ updateBlockProps })
 
 // 外部替换文档（加载/保存回填）时重建编辑器内容；与本地编辑一致时不 setContent，避免打断。
 watch(
@@ -487,7 +549,7 @@ watch(
       </RichEditorToolbar>
     </div>
 
-    <div ref="editorWrapRef" class="relative overflow-hidden rounded-b-md" @mousemove="onCanvasMouseMove" @mouseleave="onCanvasMouseLeave">
+    <div ref="editorWrapRef" class="relative overflow-hidden rounded-b-md" @mousemove="onCanvasMouseMove" @mouseleave="onCanvasMouseLeave" @pointerdown="onCanvasPointerDown">
       <DragHandle
         v-if="editor"
         :editor="editor"
