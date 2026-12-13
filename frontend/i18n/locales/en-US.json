@@ -1336,7 +1336,11 @@
       "insertModule": "Insert Answer Key",
       "blockActions": "Block Actions",
       "insertAbove": "Insert Paragraph Above",
-      "insertBelow": "Insert Paragraph Below"
+      "insertBelow": "Insert Paragraph Below",
+      "insertQuestion": "Insert Question",
+      "insertMore": "More Insert Options",
+      "insertFromBank": "Insert from Question Bank",
+      "emptyHint": "Type directly on the page, type \"/\" to insert questions, page breaks, and more, or start by picking a few questions from the Question Bank:"
     },
     "issues": {
       "emptyText": "Block {index} (text) is empty",
