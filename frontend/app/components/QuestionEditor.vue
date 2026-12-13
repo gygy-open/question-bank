@@ -331,7 +331,7 @@ const toggleTag = (tagId: number) => {
     </PageHeader>
     <div
       v-else
-      class="material sticky top-13 z-10 flex items-center justify-between gap-2 rounded-t-xl border-b border-border/60 px-3 py-2"
+      class="material sticky top-0 z-10 flex items-center justify-between gap-2 rounded-t-xl border-b border-border/60 px-3 py-2"
     >
       <div class="flex min-w-0 items-center gap-1">
         <Button variant="ghost" size="sm" @click="handleBack">
