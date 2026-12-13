@@ -476,9 +476,9 @@ watch(
 
 <template>
   <div class="composition-tiptap-canvas flex flex-col">
-    <!-- 格式栏：吸顶在页面工具栏下方，横跨内容区；控件与纸张对齐 -->
-    <div v-if="editor" class="material sticky top-13 z-10 border-b border-border/60">
-      <div class="mx-auto w-full max-w-[52rem] px-2">
+    <!-- 格式栏：吸顶在内容区顶部（页面工具栏下方），比纸张略宽，避免控件换行 -->
+    <div v-if="editor" class="material sticky top-0 z-10 border-b border-border/60">
+      <div class="mx-auto w-full max-w-[64rem] px-2">
         <RichEditorToolbar
           :editor="editor"
           allow-heading

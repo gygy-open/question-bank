@@ -72,6 +72,22 @@ onMounted(async () => {
 })
 useGlobalShortcuts()
 provide(PAGE_TOOLBAR_KEY, true)
+
+// The window doesn't scroll: the content column and the inspector each scroll on their own (like Mail / Finder panes).
+// The router only restores window scroll, so remember the content column's position per page here.
+const contentScroller = ref<HTMLElement | null>(null)
+const scrollPositions = new Map<string, number>()
+const router = useRouter()
+const removeBefore = router.beforeEach((to, from) => {
+  if (to.path !== from.path && contentScroller.value) scrollPositions.set(from.path, contentScroller.value.scrollTop)
+})
+const removeAfter = router.afterEach((to, from) => {
+  if (to.path === from.path) return
+  nextTick(() => {
+    if (contentScroller.value) contentScroller.value.scrollTop = scrollPositions.get(to.path) ?? 0
+  })
+})
+onBeforeUnmount(() => { removeBefore(); removeAfter() })
 </script>
 
 <template>
@@ -79,9 +95,9 @@ provide(PAGE_TOOLBAR_KEY, true)
     <SidebarToggle />
     <CommandPalette />
     <AppSidebar />
-    <SidebarInset class="min-w-0">
+    <SidebarInset class="h-svh min-w-0 overflow-hidden">
       <!-- Page area: the page toolbar spans the content and its inspector; global surfaces (sidebar, AI) run full height. -->
-      <div :id="TOOLBAR_TARGET_ID" class="sticky top-0 z-20" />
+      <div :id="TOOLBAR_TARGET_ID" class="relative z-20 shrink-0" />
       <div
         v-if="showNoSubjectHint"
         class="m-4 rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning-soft-foreground"
@@ -89,13 +105,13 @@ provide(PAGE_TOOLBAR_KEY, true)
         {{ t('layout.noSubjectHint') }}
       </div>
       <div class="flex min-h-0 flex-1">
-        <div class="flex min-w-0 flex-1 flex-col"><slot /></div>
+        <div ref="contentScroller" data-page-scroller class="flex min-w-0 flex-1 flex-col overflow-y-auto"><slot /></div>
         <!-- The active page's inspector: part of the page, below its toolbar. -->
         <aside
           v-show="rightPane.inspectorShown.value"
           :id="INSPECTOR_TARGET_ID"
           :aria-label="t('rightPane.inspector')"
-          class="sticky top-13 h-[calc(100svh-3.25rem)] w-80 shrink-0 overflow-y-auto border-l border-border/60 bg-background"
+          class="w-80 shrink-0 overflow-y-auto border-l border-border/60 bg-background"
         />
       </div>
     </SidebarInset>
