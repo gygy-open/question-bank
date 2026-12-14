@@ -28,7 +28,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
-  Download, AlertTriangle, RefreshCw, History, CheckCircle2, ArrowDownUp } from '@lucide/vue'
+  Download, AlertTriangle, RefreshCw, History, CheckCircle2, ChevronDown } from '@lucide/vue'
+import { ButtonGroup, ButtonGroupSeparator } from '@/components/ui/button-group'
 import { toast } from 'vue-sonner'
 import CompositionTiptapCanvas from '~/components/composition-next/CompositionTiptapCanvas.vue'
 import Inspector from '~/components/Inspector.vue'
@@ -804,10 +805,6 @@ const groupByTypeLabels = computed<Record<GroupTypeKey, string>>(() => ({
   other: t('compositionEditor.groupByType.types.other'),
 }))
 
-const canGroupByType = computed(
-  () => !!composition.value && inspectGroupByTypeImpact(document.value).hasQuestions,
-)
-
 async function groupByQuestionType() {
   const impact = inspectGroupByTypeImpact(document.value)
   if (!impact.hasQuestions) return
@@ -859,6 +856,7 @@ async function autofillNumbers(mode: NumberingMode) {
 // --- 定稿（冻结当前 revision 为不可变版本） ---
 const finalizeOpen = ref(false)
 const finalizeLabel = ref('')
+const preferredExportFormat = ref<'docx' | 'latex'>('docx')
 const finalizing = ref(false)
 const historyOpen = ref(false)
 const historyTab = ref<'versions' | 'activity'>('versions')
@@ -916,10 +914,11 @@ async function openFinalize() {
   // 定稿冻结的是已保存的修订版本：先把正在编辑的内容存掉。
   if (!(await ensureSaved())) return
   finalizeLabel.value = ''
+  preferredExportFormat.value = exportApi.lastFormat()
   finalizeOpen.value = true
 }
 
-async function doFinalize() {
+async function doFinalize(downloadFormat?: 'docx' | 'latex') {
   if (!currentSubjectId.value || !composition.value || finalizing.value) return
   finalizing.value = true
   try {
@@ -932,7 +931,7 @@ async function doFinalize() {
         label: finalizeLabel.value.trim() || null,
       },
     )
-    // 定稿不改动本地 revision；仅提示并刷新版本列表、失效头部快捷下载缓存。
+    // 定稿不改动本地 revision；仅刷新版本缓存，不强行弹开历史抽屉遮挡画布。
     finalizeOpen.value = false
     latestVersionLoaded.value = false
     const quickFormat = exportApi.lastFormat()
@@ -946,28 +945,41 @@ async function doFinalize() {
     const finalizedTitle = firstFinalize
       ? t('moments.finalized.firstTitle', { version: version.version_no })
       : t('compositionEditor.toast.finalized', { version: version.version_no })
-    const finalizedOptions = {
-      description: summary,
-      action: {
-        label: quickFormat === 'latex' ? t('compositionEditor.download.latex') : t('compositionEditor.download.word'),
-        onClick: () => {
-          if (!currentSubjectId.value || !composition.value) return
-          exportApi.downloadVersion({
-            subjectId: currentSubjectId.value,
-            scope: scope.value,
-            compositionId: composition.value.id,
-            versionNo: version.version_no,
-            title: version.title,
-            format: quickFormat,
-          })
+
+    if (downloadFormat) {
+      exportApi.downloadVersion({
+        subjectId: currentSubjectId.value,
+        scope: scope.value,
+        compositionId: composition.value.id,
+        versionNo: version.version_no,
+        title: version.title,
+        format: downloadFormat,
+      })
+      if (firstFinalize) moments.celebrate(finalizedTitle, { description: summary })
+      else toast.success(finalizedTitle, { description: summary })
+    } else {
+      const finalizedOptions = {
+        description: summary,
+        action: {
+          label: quickFormat === 'latex' ? t('compositionEditor.download.latex') : t('compositionEditor.download.word'),
+          onClick: () => {
+            if (!currentSubjectId.value || !composition.value) return
+            exportApi.downloadVersion({
+              subjectId: currentSubjectId.value,
+              scope: scope.value,
+              compositionId: composition.value.id,
+              versionNo: version.version_no,
+              title: version.title,
+              format: quickFormat,
+            })
+          },
         },
-      },
+      }
+      if (firstFinalize) moments.celebrate(finalizedTitle, finalizedOptions)
+      else toast.success(finalizedTitle, finalizedOptions)
     }
-    if (firstFinalize) moments.celebrate(finalizedTitle, finalizedOptions)
-    else toast.success(finalizedTitle, finalizedOptions)
     historyTab.value = 'versions'
     if (historyOpen.value) historySheet.value?.refresh()
-    else historyOpen.value = true
   } catch (err) {
     if (err instanceof CompositionConflictError && err.kind === 'revision') {
       // 定稿 revision 冲突：保留本地内容并复用现有冲突条。
@@ -1018,18 +1030,9 @@ onBeforeRouteLeave(async () => {
       </span>
     </template>
     <template #actions>
-    <TooltipProvider :delay-duration="300">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button size="sm" variant="outline" :disabled="!canGroupByType" @click="groupByQuestionType">
-            <ArrowDownUp class="mr-2 h-4 w-4" /> {{ t('compositionEditor.groupByType.button') }}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{{ t('compositionEditor.groupByType.tooltip') }}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-    <Button variant="ghost" size="icon-sm" :disabled="!composition" :title="t('compositionEditor.history')" :aria-label="t('compositionEditor.history')" @click="historyOpen = true">
-      <History />
+    <Button variant="ghost" size="sm" :disabled="!composition" :title="t('compositionEditor.history')" :aria-label="t('compositionEditor.history')" @click="historyOpen = true">
+      <History class="h-4 w-4 sm:mr-1.5" />
+      <span class="hidden sm:inline">{{ t('compositionEditor.history') }}</span>
     </Button>
     <DropdownMenu v-model:open="downloadMenuOpen">
       <DropdownMenuTrigger as-child>
@@ -1290,13 +1293,45 @@ onBeforeRouteLeave(async () => {
         <AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
         <span>{{ t('compositionEditor.finalize.staleWarning') }}</span>
       </div>
-      <DialogFooter>
-        <Button variant="outline" :disabled="finalizing" @click="finalizeOpen = false">{{ t('common.cancel') }}</Button>
-        <Button :disabled="finalizing" @click="doFinalize">
-          <Spinner v-if="finalizing" class="mr-2 h-4 w-4" />
-          <CheckCircle2 v-else class="mr-2 h-4 w-4" />
-          {{ t('compositionEditor.finalize.confirm') }}
-        </Button>
+      <DialogFooter class="flex-wrap justify-between gap-2 sm:justify-between">
+        <Button variant="ghost" :disabled="finalizing" @click="finalizeOpen = false">{{ t('common.cancel') }}</Button>
+        <div class="flex items-center gap-2">
+          <Button variant="outline" :disabled="finalizing" @click="doFinalize()">
+            <CheckCircle2 class="mr-2 h-4 w-4" />
+            {{ t('compositionEditor.finalize.onlyFinalize') }}
+          </Button>
+          <ButtonGroup>
+            <Button :disabled="finalizing" class="pr-2.5" @click="doFinalize(preferredExportFormat)">
+              <Spinner v-if="finalizing" class="mr-2 h-4 w-4" />
+              <Download v-else class="mr-2 h-4 w-4" />
+              {{ preferredExportFormat === 'latex' ? t('compositionEditor.finalize.finalizeAndLatex') : t('compositionEditor.finalize.finalizeAndWord') }}
+            </Button>
+            <ButtonGroupSeparator class="bg-primary-foreground/30" />
+            <DropdownMenu>
+              <DropdownMenuTrigger as-child>
+                <Button
+                  size="icon"
+                  class="w-8 px-0 pr-0.5"
+                  :disabled="finalizing"
+                  :aria-label="t('compositionEditor.finalize.moreFormats')"
+                  :title="t('compositionEditor.finalize.moreFormats')"
+                >
+                  <ChevronDown class="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem @click="doFinalize('docx')">
+                  <Download class="mr-2 h-4 w-4" />
+                  {{ t('compositionEditor.finalize.finalizeAndWord') }}
+                </DropdownMenuItem>
+                <DropdownMenuItem @click="doFinalize('latex')">
+                  <Download class="mr-2 h-4 w-4" />
+                  {{ t('compositionEditor.finalize.finalizeAndLatex') }}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </ButtonGroup>
+        </div>
       </DialogFooter>
     </DialogContent>
   </Dialog>

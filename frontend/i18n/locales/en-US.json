@@ -1220,7 +1220,7 @@
     "saving": "Saving…",
     "edited": "Edited",
     "saveFailed": "Not Saved",
-    "history": "History",
+    "history": "Version History",
     "groupByType": {
       "button": "Group by Type",
       "tooltip": "Group questions of the same type together and automatically generate section headings.",
@@ -1279,7 +1279,11 @@
       "labelLabel": "Version Note (optional)",
       "labelPlaceholder": "e.g. Midterm final draft",
       "staleWarning": "Some question or question group sources have been updated. The older content currently shown will be frozen. To use the latest content, cancel and sync manually first.",
-      "confirm": "Finalize"
+      "confirm": "Finalize",
+      "onlyFinalize": "Finalize Only",
+      "finalizeAndWord": "Finalize and Download Word",
+      "finalizeAndLatex": "Finalize and Download LaTeX",
+      "moreFormats": "More Export Formats"
     },
     "staleGroups": {
       "message": "Material questions updated: {count} ({details})",

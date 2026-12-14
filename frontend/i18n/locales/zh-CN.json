@@ -1220,7 +1220,7 @@
     "saving": "保存中…",
     "edited": "已编辑",
     "saveFailed": "未能保存",
-    "history": "历史",
+    "history": "版本历史",
     "groupByType": {
       "button": "按题型归类",
       "tooltip": "将相同题型的题目聚拢排列，并自动生成大题标题",
@@ -1279,7 +1279,11 @@
       "labelLabel": "版本备注（可选）",
       "labelPlaceholder": "例如：期中卷终稿",
       "staleWarning": "部分题目或题组来源已更新，本次将冻结当前显示的旧版本内容。如需最新内容，请先取消并手动同步。",
-      "confirm": "确认定稿"
+      "confirm": "确认定稿",
+      "onlyFinalize": "仅定稿",
+      "finalizeAndWord": "定稿并下载 Word",
+      "finalizeAndLatex": "定稿并下载 LaTeX",
+      "moreFormats": "选择其他导出格式"
     },
     "staleGroups": {
       "message": "{count} 道材料题有更新（{details}）",
