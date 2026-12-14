@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useColorMode, useIntervalFn } from '@vueuse/core'
-import { ChevronsUpDown, LogOut, Settings, UserRound, Moon, Sun, Languages, Check } from '@lucide/vue'
+import { ChevronsUpDown, LogOut, Settings, UserRound, Moon, Sun, Languages, Check, BookOpen } from '@lucide/vue'
 import { APP_NAV, isNavItemActive } from '@/lib/appNav'
 
 const props = withDefaults(defineProps<SidebarProps>(), {
@@ -39,6 +39,7 @@ const { t, locale, locales, setLocale } = useI18n()
 const { user, logout } = useAuth()
 const router = useRouter()
 const colorMode = useColorMode()
+const { openQuickGuide } = useOnboardingGuide()
 const toggleColorMode = () => {
   colorMode.value = colorMode.value === 'dark' ? 'light' : 'dark'
 }
@@ -117,6 +118,10 @@ const handleLogout = () => {
               <DropdownMenuItem @click="router.push('/settings')">
                 <Settings class="mr-2 size-4" />
                 {{ t('toolbar.settings') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem @click="openQuickGuide">
+                <BookOpen class="mr-2 size-4" />
+                {{ t('quickGuide.menuLabel') }}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem @click="toggleColorMode">

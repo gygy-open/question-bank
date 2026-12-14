@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isListKeyTarget, matchListKey, matchShortcut } from '../shortcuts'
+import { isListKeyTarget, matchHelpShortcut, matchListKey, matchShortcut } from '../shortcuts'
 
 const key = (code: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) => ({
   code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods,
@@ -53,5 +53,21 @@ describe('list keys', () => {
     expect(matchListKey(key('Backspace', { metaKey: true }), true)).toBe('delete')
     expect(matchListKey(key('KeyB', { shiftKey: true }), false)).toBeNull()
     expect(matchListKey(key('KeyC', { metaKey: true }), true)).toBeNull()
+  })
+})
+
+describe('help shortcut', () => {
+  it('matches ? outside inputs and rich editors', () => {
+    document.body.innerHTML = '<input id="i"><div class="ProseMirror" contenteditable="true"><p>hi</p></div><button id="b">ok</button>'
+    const input = document.getElementById('i')
+    const editor = document.querySelector('.ProseMirror p')
+    const button = document.getElementById('b')
+    const helpEvent = { key: '?', metaKey: false, ctrlKey: false, altKey: false }
+
+    expect(matchHelpShortcut(helpEvent, document.body)).toBe(true)
+    expect(matchHelpShortcut(helpEvent, button)).toBe(true)
+    expect(matchHelpShortcut(helpEvent, input)).toBe(false)
+    expect(matchHelpShortcut(helpEvent, editor)).toBe(false)
+    expect(matchHelpShortcut({ ...helpEvent, metaKey: true }, document.body)).toBe(false)
   })
 })

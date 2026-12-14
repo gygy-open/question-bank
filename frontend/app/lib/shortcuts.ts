@@ -32,6 +32,22 @@ export function shortcutAllowedIn(action: ShortcutAction, target: EventTarget | 
   return action === 'settings' || !isRichEditable(target)
 }
 
+/** Single-key shortcuts (like `?`) yield to inputs, selects, textareas, and rich editors. */
+export function isTextInputTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  if (!el?.closest) return false
+  return isRichEditable(el) || !!el.closest('input, textarea, select')
+}
+
+export function matchHelpShortcut(
+  e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'>,
+  target: EventTarget | null,
+): boolean {
+  if (e.metaKey || e.ctrlKey || e.altKey) return false
+  if (e.key !== '?') return false
+  return !isTextInputTarget(target)
+}
+
 /** List keys (Space, arrows…) apply only when nothing else has focus or a list row itself is focused. */
 export function isListKeyTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null

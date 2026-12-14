@@ -6,24 +6,44 @@ import { Skeleton } from '@/components/ui/skeleton'
 import PageHeader from '~/components/PageHeader.vue'
 import StatCards from '~/components/dashboard/StatCards.vue'
 import ContinueWork from '~/components/dashboard/ContinueWork.vue'
+import OnboardingChecklist from '~/components/dashboard/OnboardingChecklist.vue'
 import TrendChart from '~/components/dashboard/TrendChart.vue'
 import TypeDonut from '~/components/dashboard/TypeDonut.vue'
 import QualityCard from '~/components/dashboard/QualityCard.vue'
 import KnowledgeCoverage from '~/components/dashboard/KnowledgeCoverage.vue'
 import ContributorBoard from '~/components/dashboard/ContributorBoard.vue'
 import type { DashboardStats } from '~/types/dashboard'
+import type { AIProvider } from '~/types/ai-config'
 import { useLocalStorage } from '@vueuse/core'
 import { crossedMilestone, dayPeriod } from '@/lib/moments'
+import { buildOnboardingSteps, shouldShowOnboardingChecklist } from '@/lib/onboardingGuide'
 
 const { t } = useI18n()
 const { $api } = useNuxtApp()
 const { currentSubjectId, currentSubject } = useSubjectContext()
+const { isAdmin } = usePermissions()
+const { checklistDismissed, dismissChecklist, openQuickGuide } = useOnboardingGuide()
 
 const stats = ref<DashboardStats | null>(null)
+const aiConfigured = ref(false)
 const loading = ref(false)
 const error = ref(false)
 const refreshKey = ref(0)
 let seq = 0
+
+const loadAiStatus = async () => {
+  if (!isAdmin.value) {
+    aiConfigured.value = true
+    return
+  }
+  try {
+    const providers = await $api<AIProvider[]>('/ai-config/providers')
+    aiConfigured.value = providers.some((p) => p.is_active && p.models.length > 0)
+  } catch {
+    // 探测失败时不阻塞概览页
+    aiConfigured.value = false
+  }
+}
 
 const load = async () => {
   const subjectId = currentSubjectId.value
@@ -35,7 +55,10 @@ const load = async () => {
   loading.value = true
   error.value = false
   try {
-    const res = await $api<DashboardStats>('/dashboard/stats', { query: { subject_id: subjectId } })
+    const [res] = await Promise.all([
+      $api<DashboardStats>('/dashboard/stats', { query: { subject_id: subjectId } }),
+      loadAiStatus(),
+    ])
     if (id === seq) stats.value = res
   } catch {
     if (id === seq) error.value = true
@@ -65,6 +88,22 @@ onActivated(() => {
 })
 
 const isEmpty = computed(() => stats.value?.overview.total_questions === 0)
+
+const onboardingSteps = computed(() => {
+  if (!stats.value) return []
+  return buildOnboardingSteps({
+    isAdmin: isAdmin.value,
+    overview: stats.value.overview,
+    aiConfigured: aiConfigured.value,
+  })
+})
+
+const showOnboardingChecklist = computed(() =>
+  !!stats.value && shouldShowOnboardingChecklist({
+    dismissed: checklistDismissed.value,
+    steps: onboardingSteps.value,
+  }),
+)
 
 // A light, time-aware greeting; hidden when the user reduces prompts.
 const { user } = useAuth()
@@ -129,6 +168,12 @@ watch(stats, (value) => {
     </template>
 
     <template v-else>
+      <OnboardingChecklist
+        v-if="showOnboardingChecklist"
+        :steps="onboardingSteps"
+        @dismiss="dismissChecklist"
+        @open-guide="openQuickGuide"
+      />
       <!-- Pick up unfinished work first; statistics come after. -->
       <ContinueWork :subject-id="stats.subject_id" :refresh-key="refreshKey" />
       <StatCards :overview="stats.overview" />

@@ -2,6 +2,8 @@
 import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import PageHeader, { type ToolbarCrumb } from '~/components/PageHeader.vue'
+import OnboardingHintBanner from '~/components/OnboardingHintBanner.vue'
+import { altModKey } from '@/lib/platform'
 import { ref, computed, onMounted, onActivated, onBeforeUnmount, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
@@ -1026,18 +1028,23 @@ onBeforeRouteLeave(async () => {
       <Spinner class="h-6 w-6 text-muted-foreground" />
     </div>
 
-    <CompositionTiptapCanvas
-      v-else-if="composition"
-      class="flex-1"
-      ref="canvasRef"
-      v-model:document="document"
-      v-model:selected-block-id="selectedBlockId"
-      :subject-id="currentSubjectId"
-      :scope="scope"
-      :composition-id="compositionId"
-      :numbering-enabled="numberingEnabled"
-      :scoring-enabled="scoringEnabled"
-      :global-display-fields="questionDisplay"
+    <template v-else-if="composition">
+      <OnboardingHintBanner
+        hint-key="hint-composition-editor"
+        :message="t('onboardingGuide.hint.composition', { inspectorKey: altModKey('I') })"
+        class="mx-4 mt-3"
+      />
+      <CompositionTiptapCanvas
+        class="flex-1"
+        ref="canvasRef"
+        v-model:document="document"
+        v-model:selected-block-id="selectedBlockId"
+        :subject-id="currentSubjectId"
+        :scope="scope"
+        :composition-id="compositionId"
+        :numbering-enabled="numberingEnabled"
+        :scoring-enabled="scoringEnabled"
+        :global-display-fields="questionDisplay"
       :question-status="questionStatus"
       :syncing="syncingNodes || questionActionBusy"
       @sync="syncNodes"
@@ -1082,6 +1089,7 @@ onBeforeRouteLeave(async () => {
         </div>
       </template>
     </CompositionTiptapCanvas>
+    </template>
   </div>
 
   <!-- 页面自己的 Inspector：“文稿”是整稿设置，“所选”是当前选中块的属性。 -->

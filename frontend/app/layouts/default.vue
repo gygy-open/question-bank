@@ -4,6 +4,7 @@ import AppSidebar from '~/components/AppSidebar.vue'
 import ChatSidePanel from '~/components/chat/ChatSidePanel.vue'
 import SidebarToggle from '~/components/SidebarToggle.vue'
 import CommandPalette from '~/components/CommandPalette.vue'
+import QuickGuideDialog from '~/components/QuickGuideDialog.vue'
 import { INSPECTOR_TARGET_ID, PAGE_TOOLBAR_KEY, TOOLBAR_TARGET_ID } from '@/composables/useRightPane'
 import { toast } from 'vue-sonner'
 import { useLocalStorage, useSessionStorage, useWindowSize } from '@vueuse/core'
@@ -94,6 +95,7 @@ onBeforeUnmount(() => { removeBefore(); removeAfter() })
   <SidebarProvider :auto-collapse="autoCollapseSidebar">
     <SidebarToggle />
     <CommandPalette />
+    <QuickGuideDialog />
     <AppSidebar />
     <SidebarInset class="h-svh min-w-0 overflow-hidden">
       <!-- Page area: the page toolbar spans the content and its inspector; global surfaces (sidebar, AI) run full height. -->

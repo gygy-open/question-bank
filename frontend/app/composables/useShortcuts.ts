@@ -1,6 +1,6 @@
 import { useEventListener } from '@vueuse/core'
 import { isMacPlatform } from '@/lib/platform'
-import { matchShortcut, shortcutAllowedIn } from '@/lib/shortcuts'
+import { matchHelpShortcut, matchShortcut, shortcutAllowedIn } from '@/lib/shortcuts'
 import { useGlobalChat } from '@/composables/useGlobalChat'
 
 type NewHandler = () => unknown
@@ -38,10 +38,16 @@ export function useGlobalShortcuts() {
   const router = useRouter()
   const pane = useRightPane()
   const chat = useGlobalChat()
+  const { quickGuideOpen } = useOnboardingGuide()
   const isMac = isMacPlatform()
 
   useEventListener('keydown', (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.repeat) return
+    if (matchHelpShortcut(e, e.target)) {
+      e.preventDefault()
+      quickGuideOpen.value = !quickGuideOpen.value
+      return
+    }
     const action = matchShortcut(e, isMac)
     if (!action || !shortcutAllowedIn(action, e.target)) return
     switch (action) {

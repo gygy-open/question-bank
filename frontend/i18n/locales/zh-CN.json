@@ -2362,6 +2362,91 @@
       "createFailed": "创建失败，请重试"
     }
   },
+  "onboardingGuide": {
+    "checklist": {
+      "title": "快速起步",
+      "description": "按以下步骤完成从准备题库到生成第一份试卷的核心流程，完成后会自动收起。",
+      "progress": "已完成 {completed} / {total}",
+      "openGuide": "使用指南",
+      "dismiss": "暂不显示"
+    },
+    "steps": {
+      "ai": {
+        "title": "配置 AI 模型服务",
+        "description": "接入模型后即可使用文档智能识别与 AI 助手辅助命题。",
+        "action": "前往配置"
+      },
+      "questions": {
+        "title": "导入或新建第一道题",
+        "description": "支持上传试卷文档、图片或粘贴文本，AI 解析后审阅入库。",
+        "action": "去导入"
+      },
+      "syllabus": {
+        "title": "整理知识点或标签（可选）",
+        "description": "建立学科知识点树与标签体系，方便按章节检索与统计覆盖度。",
+        "action": "去管理"
+      },
+      "composition": {
+        "title": "创建第一份组卷",
+        "description": "将入库题目编排成试卷，支持排版、计分与一键导出。",
+        "action": "去组卷"
+      }
+    },
+    "hint": {
+      "dismiss": "关闭提示",
+      "questions": "提示：单击题目可在右侧检查器（{inspectorKey}）直接修改难度、知识点与标签；按 Space 快速预览，按 Delete / Backspace 删除并支持撤销。",
+      "composition": "提示：在画布空行输入 / 可打开插入菜单；右侧检查器（{inspectorKey}）可切换「文稿 / 所选」调整整卷设置或当前题目排版。"
+    }
+  },
+  "quickGuide": {
+    "menuLabel": "快速上手与快捷键",
+    "title": "快速上手与快捷键",
+    "description": "了解 QuestionBank 的核心工作链路与常用桌面级快捷操作。",
+    "workflow": {
+      "heading": "核心工作流",
+      "import": {
+        "title": "录入",
+        "desc": "导入文档/图片或手动新建题目"
+      },
+      "review": {
+        "title": "审阅",
+        "desc": "在导入队列核对解析与查重后入库"
+      },
+      "manage": {
+        "title": "管理",
+        "desc": "按知识点、标签与难度检索整理"
+      },
+      "compose": {
+        "title": "组卷",
+        "desc": "自由排版、设置题号与分值"
+      },
+      "export": {
+        "title": "导出",
+        "desc": "定稿并导出可直接使用的试卷"
+      }
+    },
+    "shortcuts": {
+      "heading": "常用快捷键",
+      "palette": "打开命令面板",
+      "search": "聚焦当前页面搜索框",
+      "new": "在当前页面新建",
+      "inspector": "显示 / 隐藏右侧检查器",
+      "ai": "打开 / 收起 AI 助手",
+      "settings": "打开系统设置",
+      "preview": "列表快速预览选中题目",
+      "slash": "组卷画布插入菜单",
+      "help": "打开快速上手与快捷键"
+    },
+    "actions": {
+      "reopenChecklist": "重新显示首页起步清单",
+      "resetHints": "重置页面操作提示",
+      "close": "关闭"
+    },
+    "toast": {
+      "checklistReopened": "已恢复显示首页起步清单",
+      "hintsReset": "已重置各工作区的首次操作提示"
+    }
+  },
   "about": {
     "title": "关于",
     "productName": "QuestionBank 题库系统",

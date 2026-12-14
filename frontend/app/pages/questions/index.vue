@@ -4,7 +4,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { ref, reactive, computed, watch, nextTick, onActivated, onBeforeUnmount, onDeactivated } from 'vue'
 import { useEventListener, watchDebounced } from '@vueuse/core'
 import { isListKeyTarget, matchListKey } from '@/lib/shortcuts'
-import { isMacPlatform } from '@/lib/platform'
+import { altModKey, isMacPlatform } from '@/lib/platform'
 import type { Question, KnowledgePoint, TagCategory, Subject, QuestionPage, TagPage, User } from '~/types'
 import { useAPI } from '~/composables/useAPI'
 import KnowledgePointTreeSelector from '~/components/KnowledgePointTreeSelector.vue'
@@ -21,6 +21,7 @@ import { Plus, Trash2, ShoppingBasket, FileText, Edit, SlidersHorizontal, Chevro
 import { Skeleton } from '@/components/ui/skeleton'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import FilterBar from '~/components/FilterBar.vue'
+import OnboardingHintBanner from '~/components/OnboardingHintBanner.vue'
 import FilterPill from '~/components/FilterPill.vue'
 import SearchField from '~/components/SearchField.vue'
 import SelectionBar from '~/components/SelectionBar.vue'
@@ -686,6 +687,10 @@ useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
               </div>
 
               <FilterBar :chips="filterChips" @remove="(key) => removeQuestionFilter(filters, key)" @clear="resetFilters" />
+              <OnboardingHintBanner
+                hint-key="hint-questions-workspace"
+                :message="t('onboardingGuide.hint.questions', { inspectorKey: altModKey('I') })"
+              />
 
               <!-- Question List -->
               <div class="space-y-4">

@@ -2362,6 +2362,91 @@
       "createFailed": "Failed to create. Please try again."
     }
   },
+  "onboardingGuide": {
+    "checklist": {
+      "title": "Quick Start",
+      "description": "Follow these steps to go from setting up your question bank to creating your first paper. This checklist collapses automatically once completed.",
+      "progress": "{completed} / {total} completed",
+      "openGuide": "User Guide",
+      "dismiss": "Dismiss"
+    },
+    "steps": {
+      "ai": {
+        "title": "Configure AI Model Service",
+        "description": "Connect a model to enable smart document recognition and AI Assistant authoring.",
+        "action": "Configure"
+      },
+      "questions": {
+        "title": "Import or Create Your First Question",
+        "description": "Upload paper documents, images, or paste text—AI parses them for you to review and save.",
+        "action": "Import"
+      },
+      "syllabus": {
+        "title": "Organize Knowledge Points or Tags (Optional)",
+        "description": "Build a subject knowledge point tree and tag system for chapter-based search and coverage tracking.",
+        "action": "Manage"
+      },
+      "composition": {
+        "title": "Create Your First Composition",
+        "description": "Arrange saved questions into a paper with flexible layout, scoring, and one-click export.",
+        "action": "Compose"
+      }
+    },
+    "hint": {
+      "dismiss": "Dismiss Hint",
+      "questions": "Tip: Click a question to edit its difficulty, knowledge points, and tags in the right inspector ({inspectorKey}). Press Space to quick-preview, or Delete / Backspace to remove (undo supported).",
+      "composition": "Tip: Type / on an empty line in the canvas to open the insert menu. Use the right inspector ({inspectorKey}) to switch between Document and Selection for paper-wide or question layout settings."
+    }
+  },
+  "quickGuide": {
+    "menuLabel": "Quick Start & Shortcuts",
+    "title": "Quick Start & Shortcuts",
+    "description": "Learn QuestionBank's core workflow and handy desktop shortcuts.",
+    "workflow": {
+      "heading": "Core Workflow",
+      "import": {
+        "title": "Import",
+        "desc": "Import documents/images or create questions manually."
+      },
+      "review": {
+        "title": "Review",
+        "desc": "Verify parsed results and duplicates in the import queue before saving."
+      },
+      "manage": {
+        "title": "Manage",
+        "desc": "Search and organize by knowledge point, tag, and difficulty."
+      },
+      "compose": {
+        "title": "Compose",
+        "desc": "Customize layout, question numbering, and scores."
+      },
+      "export": {
+        "title": "Export",
+        "desc": "Finalize and export print-ready papers."
+      }
+    },
+    "shortcuts": {
+      "heading": "Keyboard Shortcuts",
+      "palette": "Open command palette",
+      "search": "Focus search on current page",
+      "new": "Create new on current page",
+      "inspector": "Show / hide right inspector",
+      "ai": "Toggle AI Assistant",
+      "settings": "Open settings",
+      "preview": "Quick-preview selected question",
+      "slash": "Composition canvas insert menu",
+      "help": "Open Quick Start & Shortcuts"
+    },
+    "actions": {
+      "reopenChecklist": "Show Quick Start Checklist",
+      "resetHints": "Reset Page Hints",
+      "close": "Close"
+    },
+    "toast": {
+      "checklistReopened": "Quick Start checklist restored.",
+      "hintsReset": "First-time workspace hints have been reset."
+    }
+  },
   "about": {
     "title": "About",
     "productName": "QuestionBank",

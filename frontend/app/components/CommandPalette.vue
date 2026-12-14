@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useColorMode, useEventListener } from '@vueuse/core'
-import { Moon, Settings, Sun, Upload } from '@lucide/vue'
+import { BookOpen, Moon, Settings, Sun, Upload } from '@lucide/vue'
 import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
 } from '@/components/ui/command'
@@ -10,6 +10,7 @@ const open = useState('command-palette-open', () => false)
 const { t } = useI18n()
 const router = useRouter()
 const colorMode = useColorMode()
+const { openQuickGuide } = useOnboardingGuide()
 
 useEventListener('keydown', (e: KeyboardEvent) => {
   if (e.code !== 'KeyK' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return
@@ -56,6 +57,10 @@ const run = (fn: () => void) => {
         <CommandItem :value="`action-import ${t('commandPalette.newImport')}`" @select="run(() => router.push('/imports?new=1'))">
           <Upload />
           {{ t('commandPalette.newImport') }}
+        </CommandItem>
+        <CommandItem :value="`action-guide ${t('quickGuide.menuLabel')}`" @select="run(openQuickGuide)">
+          <BookOpen />
+          {{ t('quickGuide.menuLabel') }}
         </CommandItem>
         <CommandItem
           :value="`action-theme ${t('commandPalette.toggleTheme')}`"
