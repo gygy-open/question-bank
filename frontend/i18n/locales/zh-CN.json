@@ -1221,6 +1221,21 @@
     "edited": "已编辑",
     "saveFailed": "未能保存",
     "history": "历史",
+    "groupByType": {
+      "button": "按题型归类",
+      "tooltip": "将相同题型的题目聚拢排列，并自动生成大题标题",
+      "confirmTitle": "按题型归类将调整现有排版",
+      "confirmDescription": "检测到文档中存在 {details}。归类排列会按题型重建大题标题并移除这些中间块（文首说明和文末参考答案会保留，操作后支持撤销）。",
+      "confirmAction": "继续归类",
+      "lostHeadings": "{count} 个大题/分段标题",
+      "lostRichTexts": "{count} 段中间说明文字",
+      "lostPageBreaks": "{count} 个分页符",
+      "done": "已按题型归类排列",
+      "types": {
+        "questionGroup": "材料题",
+        "other": "其他题型"
+      }
+    },
     "conflictBanner": "组稿已被他人更新。你的本地修改仍保留；请重新加载最新版本后再编辑，或先在别处备份当前内容。",
     "reloadDiscardLocal": "重新加载（放弃本地）",
     "toast": {

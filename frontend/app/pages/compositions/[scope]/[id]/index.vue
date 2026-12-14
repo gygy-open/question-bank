@@ -1,5 +1,11 @@
 <script setup lang="ts">
 import { confirmAction } from '@/composables/useConfirm'
+import { undoToast } from '@/lib/undoToast'
+import {
+  groupDocumentByQuestionType,
+  inspectGroupByTypeImpact,
+  type GroupTypeKey,
+} from '@/lib/compositionGroupByType'
 import { Spinner } from '@/components/ui/spinner'
 import PageHeader, { type ToolbarCrumb } from '~/components/PageHeader.vue'
 import OnboardingHintBanner from '~/components/OnboardingHintBanner.vue'
@@ -22,7 +28,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
-  Download, AlertTriangle, RefreshCw, History, CheckCircle2,} from '@lucide/vue'
+  Download, AlertTriangle, RefreshCw, History, CheckCircle2, ArrowDownUp } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import CompositionTiptapCanvas from '~/components/composition-next/CompositionTiptapCanvas.vue'
 import Inspector from '~/components/Inspector.vue'
@@ -61,7 +67,7 @@ import type {
 // Document page: full-width canvas, sidebar collapses on entry.
 definePageMeta({ documentLayout: true })
 const moments = useMoments()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const api = useCompositions()
@@ -787,6 +793,58 @@ async function toggleDisplayField(key: AnswerFieldKey, value: boolean) {
 }
 
 // 自动填充题号（一次性，覆盖已有）：仅改本地文档，经“保存内容”落库。
+const groupByTypeLabels = computed<Record<GroupTypeKey, string>>(() => ({
+  single_choice: t('questions.types.singleChoice'),
+  multiple_choice: t('questions.types.multipleChoice'),
+  true_false: t('questions.types.trueFalse'),
+  fill_in_the_blank: t('questions.types.fillInTheBlank'),
+  option_matching: t('questions.types.optionMatching'),
+  free_response: t('questions.types.freeResponse'),
+  question_group: t('compositionEditor.groupByType.types.questionGroup'),
+  other: t('compositionEditor.groupByType.types.other'),
+}))
+
+const canGroupByType = computed(
+  () => !!composition.value && inspectGroupByTypeImpact(document.value).hasQuestions,
+)
+
+async function groupByQuestionType() {
+  const impact = inspectGroupByTypeImpact(document.value)
+  if (!impact.hasQuestions) return
+
+  if (impact.lostMidNodesCount > 0) {
+    const details: string[] = []
+    if (impact.lostHeadingsCount > 0) {
+      details.push(t('compositionEditor.groupByType.lostHeadings', { count: impact.lostHeadingsCount }))
+    }
+    if (impact.lostRichTextCount > 0) {
+      details.push(t('compositionEditor.groupByType.lostRichTexts', { count: impact.lostRichTextCount }))
+    }
+    if (impact.lostPageBreaksCount > 0) {
+      details.push(t('compositionEditor.groupByType.lostPageBreaks', { count: impact.lostPageBreaksCount }))
+    }
+    const ok = await confirmAction({
+      title: t('compositionEditor.groupByType.confirmTitle'),
+      description: t('compositionEditor.groupByType.confirmDescription', {
+        details: details.join('、'),
+      }),
+      confirmLabel: t('compositionEditor.groupByType.confirmAction'),
+    })
+    if (!ok) return
+  }
+
+  const previousDocument = document.value
+  selectedBlockId.value = null
+  document.value = groupDocumentByQuestionType(previousDocument, {
+    labels: groupByTypeLabels.value,
+    locale: locale.value,
+  })
+  undoToast(t('compositionEditor.groupByType.done'), async () => {
+    selectedBlockId.value = null
+    document.value = previousDocument
+  })
+}
+
 async function autofillNumbers(mode: NumberingMode) {
   if (!composition.value) return
   if (
@@ -960,6 +1018,16 @@ onBeforeRouteLeave(async () => {
       </span>
     </template>
     <template #actions>
+    <TooltipProvider :delay-duration="300">
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button size="sm" variant="outline" :disabled="!canGroupByType" @click="groupByQuestionType">
+            <ArrowDownUp class="mr-2 h-4 w-4" /> {{ t('compositionEditor.groupByType.button') }}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('compositionEditor.groupByType.tooltip') }}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
     <Button variant="ghost" size="icon-sm" :disabled="!composition" :title="t('compositionEditor.history')" :aria-label="t('compositionEditor.history')" @click="historyOpen = true">
       <History />
     </Button>
@@ -1133,7 +1201,7 @@ onBeforeRouteLeave(async () => {
           <p class="text-footnote text-muted-foreground">{{ t('compositionPanels.info.hint') }}</p>
         </section>
         <Separator />
-        <CompositionOutline :document="document" />
+        <CompositionOutline :document="document" @group-by-type="groupByQuestionType" />
         <Separator />
         <CompositionNumberingPanel
           :enabled="numberingEnabled"

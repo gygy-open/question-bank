@@ -1221,6 +1221,21 @@
     "edited": "Edited",
     "saveFailed": "Not Saved",
     "history": "History",
+    "groupByType": {
+      "button": "Group by Type",
+      "tooltip": "Group questions of the same type together and automatically generate section headings.",
+      "confirmTitle": "Grouping by Question Type Will Adjust Layout",
+      "confirmDescription": "Detected {details} in the document. Grouping will rebuild section headings by question type and remove these intermediate blocks (opening instructions and the ending answer key will be kept; this action can be undone).",
+      "confirmAction": "Continue Grouping",
+      "lostHeadings": "{count} section/group heading(s)",
+      "lostRichTexts": "{count} intermediate text block(s)",
+      "lostPageBreaks": "{count} page break(s)",
+      "done": "Grouped by question type.",
+      "types": {
+        "questionGroup": "Material Question",
+        "other": "Other Question Types"
+      }
+    },
     "conflictBanner": "This composition was updated by someone else. Your local changes are kept; reload the latest version before editing, or back up your current content elsewhere first.",
     "reloadDiscardLocal": "Reload (Discard Local)",
     "toast": {
