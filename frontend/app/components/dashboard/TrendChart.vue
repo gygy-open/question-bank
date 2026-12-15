@@ -5,13 +5,28 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatDate, formatNumber } from '@/lib/locale'
 import { tooltipHtml } from '@/lib/dashboard'
-import type { DashboardTrendPoint } from '~/types/dashboard'
+import type { DashboardTrendPoint, HomeTrendScope } from '~/types/dashboard'
 
-const props = defineProps<{ trend: DashboardTrendPoint[] }>()
+const props = withDefaults(defineProps<{
+  trend: DashboardTrendPoint[]
+  scope?: HomeTrendScope
+  showScopeSwitch?: boolean
+}>(), {
+  scope: 'all',
+  showScopeSwitch: false,
+})
+const emit = defineEmits<{
+  'update:scope': [value: HomeTrendScope]
+}>()
 const { t } = useI18n()
 
 type Mode = 'created' | 'total'
 const mode = ref<Mode>('created')
+
+const scopeModel = computed<HomeTrendScope>({
+  get: () => props.scope,
+  set: (val) => emit('update:scope', val),
+})
 
 const COLOR = 'var(--chart-1)'
 const config = computed<ChartConfig>(() => ({
@@ -39,19 +54,27 @@ const crosshairTemplate = (d: DashboardTrendPoint) =>
 
 <template>
   <Card class="gap-4">
-    <CardHeader class="flex flex-row items-start justify-between gap-4">
+    <CardHeader class="flex flex-row flex-wrap items-start justify-between gap-3">
       <div class="grid gap-1.5">
         <CardTitle>{{ t('dashboard.trend.title') }}</CardTitle>
         <CardDescription>
           {{ t('dashboard.trend.description', { count: formatNumber(createdSum) }) }}
         </CardDescription>
       </div>
-      <Tabs v-model="mode">
-        <TabsList>
-          <TabsTrigger value="created">{{ t('dashboard.trend.created') }}</TabsTrigger>
-          <TabsTrigger value="total">{{ t('dashboard.trend.total') }}</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <div class="flex flex-wrap items-center gap-2">
+        <Tabs v-if="showScopeSwitch" v-model="scopeModel">
+          <TabsList>
+            <TabsTrigger value="all">{{ t('dashboard.trend.scopeAll') }}</TabsTrigger>
+            <TabsTrigger value="mine">{{ t('dashboard.trend.scopeMine') }}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <Tabs v-model="mode">
+          <TabsList>
+            <TabsTrigger value="created">{{ t('dashboard.trend.created') }}</TabsTrigger>
+            <TabsTrigger value="total">{{ t('dashboard.trend.total') }}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
     </CardHeader>
     <CardContent>
       <ChartContainer :config="config" class="aspect-auto h-[240px]" cursor>

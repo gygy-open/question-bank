@@ -298,7 +298,7 @@
       "last_superuser": "不能删除、降级或停用最后一个启用的超级管理员",
       "incorrect_password": "当前密码不正确",
       "password_unchanged": "新密码不能与当前密码相同",
-      "has_owned_compositions": "该用户仍拥有组稿、文件夹或协作者授权，请先转移或停用账号"
+      "has_owned_compositions": "该用户仍拥有稿件、文件夹或协作者授权，请先转移或停用账号"
     },
     "knowledge_point": {
       "embedding_not_configured": "请先在 AI 供应商与模型中配置并激活 Embedding 模型",
@@ -339,7 +339,7 @@
       "user_not_found": "用户不存在",
       "user_inactive": "不能将已停用的用户加入团队",
       "last_manager": "团队至少需要保留一名管理员",
-      "has_content": "团队下仍有组稿或文件夹，请先转移或清理后再删除",
+      "has_content": "团队下仍有稿件或文件夹，请先转移或清理后再删除",
       "member_lacks_source_access": "该成员缺少部分来源题库的访问权限，无法加入团队",
       "invalid_role": "无效的团队角色"
     }
@@ -448,69 +448,75 @@
     "refresh": "刷新",
     "retry": "重试",
     "loadFailed": "统计数据加载失败",
-    "noSubject": "请先选择一个题库",
+    "milestoneGlobalDescription": "全部可访问题库累计题量达成新里程碑。",
     "empty": {
-      "title": "当前题库还没有题目",
-      "description": "导入或创建题目后，这里会显示题库的结构、趋势和覆盖情况。"
+      "title": "还没有题目",
+      "description": "导入或创建题目后，这里会展示各题库的增长趋势与覆盖情况。"
     },
     "overview": {
-      "totalQuestions": "题目总数",
-      "newThisWeek": "近 7 天新增 {count}",
-      "publishedRatio": "发布率 {percent}%",
-      "pendingHint": "等待审核通过",
-      "stimuli": "材料",
+      "totalQuestions": "可用题目",
+      "newAndMine": "近 7 天 +{added} · 近 30 天我录入 {mine}",
+      "todoForMe": "待我处理",
+      "todoBreakdown": "待审题 {questions} · 待处理导入 {imports}",
       "compositions": "稿件",
-      "tags": "标签"
+      "compositionsBreakdown": "个人 {personal} · 团队与共享 {collab}",
+      "finalizedRecent": "近 30 天定稿 {count} 份",
+      "accessibleBanks": "我的题库",
+      "teamsCount": "所在团队 {count} 个",
+      "reviewedRecent": "近 30 天审核 {count} 题"
     },
     "trend": {
       "title": "题目增长",
       "description": "近 30 天新增 {count} 道题",
       "created": "每日新增",
-      "total": "累计总数"
-    },
-    "distribution": {
-      "typeTitle": "题型分布",
-      "typeDescription": "各题型的题目数量与占比",
-      "questions": "题目数",
-      "qualityTitle": "状态与难度",
-      "qualityDescription": "审核进度、难度梯度与可见范围",
-      "statusTitle": "审核状态",
-      "difficultyTitle": "难度分布",
-      "averageDifficulty": "平均难度 {value}",
-      "level": "难度 {level}",
-      "visibilityTitle": "可见性",
-      "public": "公开",
-      "private": "私有"
-    },
-    "coverage": {
-      "title": "知识点覆盖",
-      "description": "知识点被题目覆盖的情况，帮助发现出题空白",
-      "noKnowledgePoints": "当前题库还没有知识点",
-      "manage": "去管理知识点",
-      "rate": "覆盖率",
-      "covered": "{covered} / {total} 个知识点已有题目",
-      "topTitle": "题目最多的知识点",
-      "noLinked": "还没有题目关联知识点",
-      "uncoveredTitle": "尚无题目的知识点：{count}",
-      "withoutKp": "未关联知识点的题目",
-      "withoutTag": "未打标签的题目"
-    },
-    "contributors": {
-      "title": "贡献排行",
-      "description": "成员在本题库的出题与审核数量",
-      "days": "{days} 天",
-      "created": "出题 {count}",
-      "reviewed": "审核 {count}",
-      "empty": "这段时间还没有出题或审核记录"
+      "total": "累计总数",
+      "scopeAll": "全部",
+      "scopeMine": "仅我录入"
     },
     "continue": {
-      "reviewTitle": "待审阅的导入",
+      "reviewTitle": "待处理的导入",
       "openQueue": "导入队列",
-      "moreReviews": "还有 {count} 个待审阅",
-      "noReviews": "没有待审阅的导入，都处理完了",
-      "papersTitle": "最近编辑的试卷",
-      "allPapers": "全部试卷",
-      "noPapers": "还没有试卷，从题库挑题开始组卷吧"
+      "moreReviews": "还有 {count} 个待处理",
+      "noReviews": "没有待处理的导入，都处理完了",
+      "statusReviewReady": "待审阅",
+      "statusPaused": "已暂停",
+      "statusFailed": "导入失败",
+      "papersTitle": "最近编辑的稿件",
+      "allPapers": "全部稿件",
+      "noPapers": "还没有稿件，从题库挑题开始组卷吧",
+      "ownerPersonal": "个人",
+      "ownerTeam": "团队",
+      "ownerShared": "与我共享",
+      "ownerSharedBy": "共享自 {name}",
+      "outdatedBadge": "{count} 处原题待同步",
+      "restrictedBadge": "含受限内容"
+    },
+    "attention": {
+      "outdatedSummary": "有 {count} 份稿件的原题已更新：",
+      "restrictedSummary": "有 {count} 份稿件包含受限内容："
+    },
+    "banks": {
+      "title": "我的题库概览",
+      "description": "各题库题量、待审进度与知识点覆盖率",
+      "manage": "题库设置",
+      "empty": "还没有可访问的题库，联系管理员分配或前往设置创建。",
+      "questionCount": "{count} 道题",
+      "newRecent": "近 7 天 +{count}",
+      "pendingCount": "待审 {count}",
+      "noCoverage": "暂无知识点",
+      "roles": {
+        "admin": "管理员",
+        "manager": "负责人",
+        "editor": "编辑",
+        "viewer": "只读"
+      }
+    },
+    "collab": {
+      "title": "团队与共享动态",
+      "description": "团队近期更新与共享给我的稿件",
+      "viewAll": "与我共享",
+      "empty": "暂无团队或共享稿件动态",
+      "updatedBy": "{name} 更新"
     },
     "greeting": {
       "morning": "早上好，{name}",
@@ -1136,15 +1142,15 @@
     },
     "toast": {
       "loadFoldersFailed": "加载文件夹失败",
-      "loadListFailed": "加载组稿失败",
+      "loadListFailed": "加载稿件失败",
       "folderNameRequired": "请输入文件夹名称",
       "saveFolderFailed": "保存文件夹失败",
       "folderDeleted": "已删除文件夹",
       "deleteFolderFailed": "删除文件夹失败",
       "moved": "已移动",
       "moveFailed": "移动失败",
-      "titleRequired": "请输入组稿标题",
-      "createFailed": "创建组稿失败",
+      "titleRequired": "请输入稿件标题",
+      "createFailed": "创建稿件失败",
       "archived": "已归档",
       "unarchived": "已取消归档",
       "movedToTrash": "已移入回收站",
@@ -1170,7 +1176,7 @@
     "restore": "恢复",
     "archived": "已归档",
     "noDescription": "暂无描述",
-    "folderEmpty": "当前文件夹还没有组稿",
+    "folderEmpty": "当前文件夹还没有稿件",
     "actions": {
       "editInfo": "重命名 / 描述",
       "move": "移动",
@@ -1212,11 +1218,11 @@
     "form": {
       "title": "标题",
       "titleExample": "例如：第一单元测验",
-      "titlePlaceholder": "组稿标题",
+      "titlePlaceholder": "稿件标题",
       "description": "描述",
-      "descriptionPlaceholder": "组稿说明（可选）",
+      "descriptionPlaceholder": "稿件说明（可选）",
       "createAndOpen": "创建并打开",
-      "editTitle": "编辑组稿信息"
+      "editTitle": "编辑稿件信息"
     },
     "quickAdd": {
       "loadFailed": "加载稿件失败",
@@ -1241,18 +1247,18 @@
       "confirm": "加入所选稿件"
     },
     "defaultTitle": "新稿件 {date}",
-    "myDescription": "归属于我个人的组稿，可跨题库选题，也可随时分享给协作者或转移到团队。",
-    "sharedWithMeDescription": "他人或团队以协作者身份共享给我的组稿。",
-    "new": "新建组稿",
-    "searchPlaceholder": "搜索组稿标题...",
+    "myDescription": "归属于我个人的稿件，可跨题库选题，也可随时分享给协作者或转移到团队。",
+    "sharedWithMeDescription": "他人或团队以协作者身份共享给我的稿件。",
+    "new": "新建稿件",
+    "searchPlaceholder": "搜索稿件标题...",
     "defaultBank": "主题库",
     "defaultBankOptional": "主题库（可选）",
     "noDefaultBank": "不指定主题库",
-    "emptyList": "这里还没有组稿",
-    "deleteConfirm": "确定删除组稿「{title}」吗？",
-    "deleted": "组稿已删除",
-    "createDialogDescription": "创建一份新的组稿，支持从任意有权限的题库选题。",
-    "titleLabel": "组稿标题",
+    "emptyList": "这里还没有稿件",
+    "deleteConfirm": "确定删除稿件「{title}」吗？",
+    "deleted": "稿件已删除",
+    "createDialogDescription": "创建一份新的稿件，支持从任意有权限的题库选题。",
+    "titleLabel": "稿件标题",
     "titlePlaceholder": "例如：八年级数学期末复习卷",
     "roles": {
       "viewer": "只读",
@@ -1271,11 +1277,11 @@
       "transferTitle": "转移归属",
       "selectTransferTarget": "选择新的归属者",
       "transferAction": "转移归属",
-      "transferred": "组稿归属已转移"
+      "transferred": "稿件归属已转移"
     }
   },
   "compositionEditor": {
-    "fallbackTitle": "组稿",
+    "fallbackTitle": "稿件",
     "sharedSpace": "共享空间",
     "personalSpace": "个人空间",
     "saving": "保存中…",
@@ -1297,25 +1303,25 @@
         "other": "其他题型"
       }
     },
-    "conflictBanner": "组稿已被他人更新。你的本地修改仍保留；请重新加载最新版本后再编辑，或先在别处备份当前内容。",
+    "conflictBanner": "稿件已被他人更新。你的本地修改仍保留；请重新加载最新版本后再编辑，或先在别处备份当前内容。",
     "reloadDiscardLocal": "重新加载（放弃本地）",
     "toast": {
       "titleRequired": "请输入标题",
       "metaSaved": "已保存标题/描述",
-      "conflictUnsaved": "组稿已被他人更新，你的本地修改尚未保存",
+      "conflictUnsaved": "稿件已被他人更新，你的本地修改尚未保存",
       "blockIssue": "存在无法保存的块：{issue}",
       "contentSaved": "已保存内容",
       "contentConflictUnsaved": "内容已被他人更新，你的本地修改尚未保存",
       "saveContentFailed": "保存内容失败",
       "questionsSynced": "已同步 {count} 道题目",
-      "syncConflict": "组稿已被他人更新，同步失败；你的本地修改仍保留",
+      "syncConflict": "稿件已被他人更新，同步失败；你的本地修改仍保留",
       "syncQuestionsFailed": "同步题目失败",
       "groupsSynced": "已同步 {count} 道材料题",
-      "syncGroupsConflict": "组稿已被他人更新，同步失败；本地内容仍保留",
+      "syncGroupsConflict": "稿件已被他人更新，同步失败；本地内容仍保留",
       "syncGroupsFailed": "同步材料题失败",
       "enableNumberingFirst": "请先开启题号",
       "finalized": "已定稿为版本 v{version}",
-      "finalizeConflict": "组稿已被他人更新，定稿失败；你的本地修改仍保留",
+      "finalizeConflict": "稿件已被他人更新，定稿失败；你的本地修改仍保留",
       "finalizeFailed": "定稿失败"
     },
     "confirm": {
@@ -1489,11 +1495,11 @@
     "loadFailed": "无法加载此版本",
     "backToEditor": "返回编辑页",
     "events": {
-      "created": "创建组稿",
+      "created": "创建稿件",
       "updated": "更新元数据",
       "moved": "移动目录",
-      "deleted": "删除组稿",
-      "restored": "恢复组稿",
+      "deleted": "删除稿件",
+      "restored": "恢复稿件",
       "nodesReplaced": "保存内容",
       "questionNodesSynced": "同步题目",
       "finalized": "定稿",
@@ -1504,7 +1510,7 @@
     },
     "userFallback": "用户 #{id}",
     "timeline": {
-      "description": "谁在什么时候对这份组稿做了什么，按时间倒序排列。",
+      "description": "谁在什么时候对这份稿件做了什么，按时间倒序排列。",
       "loadFailed": "加载时间线失败",
       "empty": "暂无事件记录。"
     },
@@ -2384,7 +2390,7 @@
       "description": "版本信息、更新与反馈渠道。"
     },
     "teams": {
-      "description": "创建和管理协作团队，用于在多人之间共享组稿与文件夹。"
+      "description": "创建和管理协作团队，用于在多人之间共享稿件与文件夹。"
     }
   },
   "setup": {
@@ -3180,7 +3186,7 @@
     "create": "新建团队",
     "createTitle": "新建团队",
     "editTitle": "编辑团队",
-    "dialogDescription": "设置团队名称和简介，用于共享组稿。",
+    "dialogDescription": "设置团队名称和简介，用于共享稿件。",
     "nameLabel": "团队名称",
     "namePlaceholder": "例如：初二数学教研组",
     "descriptionLabel": "简介（可选）",

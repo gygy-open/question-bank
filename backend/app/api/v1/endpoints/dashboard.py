@@ -1,14 +1,26 @@
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 
 from app import models
 from app.api import deps
 from app.core.permissions import Permission
-from app.schemas.dashboard import DashboardContributors, DashboardStats
+from app.schemas.dashboard import DashboardContributors, DashboardHome, DashboardStats
 from app.services import dashboard_service
 
 router = APIRouter()
+
+
+@router.get("/home", response_model=DashboardHome)
+async def read_dashboard_home(
+    db: deps.SessionDep,
+    trend_scope: Literal["all", "mine"] = Query("all"),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    """跨题库个人工作台首页聚合数据，不依赖当前选中的题库。"""
+    return await dashboard_service.get_dashboard_home(
+        db, viewer=current_user, trend_scope=trend_scope
+    )
 
 
 @router.get("/stats", response_model=DashboardStats)
