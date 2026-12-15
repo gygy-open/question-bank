@@ -51,7 +51,7 @@ const coveragePercent = (bank: HomeBankSummary): number => {
             :to="`/questions?bank=${bank.id}`"
             class="flex min-w-0 flex-1 items-center gap-3 rounded-lg hover:text-tint"
           >
-            <SubjectAvatar :id="bank.id" :name="bank.name" size="md" />
+            <SubjectAvatar :id="bank.id" :name="bank.name" :icon="bank.icon" :color="bank.color" size="md" />
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">
                 <span class="truncate text-body font-medium">{{ bank.name }}</span>

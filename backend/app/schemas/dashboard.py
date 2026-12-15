@@ -151,6 +151,8 @@ class HomeBankSummary(BaseModel):
     id: int
     name: str
     slug: str
+    icon: Optional[str] = None
+    color: Optional[str] = None
     role: str
     can_review: bool
     total_questions: int

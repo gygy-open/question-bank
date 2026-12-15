@@ -1,5 +1,8 @@
+import re
+import secrets
 from typing import Any, List
 from fastapi import APIRouter, Depends
+from sqlalchemy import select
 from app import crud, schemas, models
 from app.api import deps
 from app.crud import crud_user
@@ -7,6 +10,26 @@ from app.core.permissions import Permission
 from app.core.api_errors import ApiError, ErrorCode
 
 router = APIRouter()
+
+
+def _slugify_name(name: str) -> str:
+    """从题库名称提取 ASCII 标识片段；纯中文等无 ASCII 字符时返回空串交由兜底前缀生成。"""
+    cleaned = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+    return cleaned[:48]
+
+
+async def _ensure_unique_slug(db: deps.SessionDep, candidate: str) -> str:
+    """确保 slug 在 subjects 表中唯一，冲突时追加短随机后缀。"""
+    base = candidate or f"bank-{secrets.token_hex(3)}"
+    slug = base
+    for _ in range(10):
+        exists = (
+            await db.execute(select(models.Subject.id).where(models.Subject.slug == slug))
+        ).scalar_one_or_none()
+        if exists is None:
+            return slug
+        slug = f"{base[:40]}-{secrets.token_hex(2)}"
+    return f"bank-{secrets.token_hex(4)}"
 
 @router.get("", response_model=List[schemas.Subject])
 async def read_subjects(
@@ -28,7 +51,10 @@ async def create_subject(
     subject_in: schemas.SubjectCreate,
     current_user: models.User = Depends(deps.get_current_active_superuser),
 ) -> Any:
-    subject = await crud.subject.create(db=db, obj_in=subject_in, user_id=current_user.id)
+    raw_slug = (subject_in.slug or "").strip()
+    resolved_slug = raw_slug or await _ensure_unique_slug(db, _slugify_name(subject_in.name))
+    payload = subject_in.model_copy(update={"slug": resolved_slug})
+    subject = await crud.subject.create(db=db, obj_in=payload, user_id=current_user.id)
     return subject
 
 @router.put("/{id}", response_model=schemas.Subject)

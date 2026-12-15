@@ -133,6 +133,8 @@ export interface HomeBankSummary {
   id: number
   name: string
   slug: string
+  icon: string | null
+  color: string | null
   role: string
   can_review: boolean
   total_questions: number

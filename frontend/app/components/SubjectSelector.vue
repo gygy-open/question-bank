@@ -45,7 +45,7 @@ const goCreateSubject = () => router.push('/settings/subjects?create=true')
         :aria-label="t('subjectSelector.switch')"
         class="inline-flex h-8 max-w-56 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 text-callout font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
       >
-        <SubjectAvatar v-if="currentSubject" :id="currentSubject.id" :name="currentSubject.name" size="sm" />
+        <SubjectAvatar v-if="currentSubject" :id="currentSubject.id" :name="currentSubject.name" :icon="currentSubject.icon" :color="currentSubject.color" size="sm" />
         <Library v-else class="size-3.5 shrink-0 text-muted-foreground" />
         <span class="min-w-0 flex-1 truncate">{{ currentSubject?.name || t('subjectSelector.select') }}</span>
         <ChevronsUpDown class="size-3.5 shrink-0 text-muted-foreground" />
@@ -53,7 +53,7 @@ const goCreateSubject = () => router.push('/settings/subjects?create=true')
     </DropdownMenuTrigger>
     <DropdownMenuContent class="min-w-52 rounded-lg" side="bottom" align="end" :side-offset="4">
       <DropdownMenuItem v-for="s in subjects" :key="s.id" @click="selectSubject(s.id)">
-        <SubjectAvatar :id="s.id" :name="s.name" size="sm" class="mr-2" />
+        <SubjectAvatar :id="s.id" :name="s.name" :icon="s.icon" :color="s.color" size="sm" class="mr-2" />
         <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
         <Check v-if="s.id === currentSubject?.id" class="ml-2 size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuItem>
@@ -68,7 +68,7 @@ const goCreateSubject = () => router.push('/settings/subjects?create=true')
         :aria-label="t('subjectSelector.switch')"
         class="h-8 px-2 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
       >
-        <SubjectAvatar v-if="currentSubject" :id="currentSubject.id" :name="currentSubject.name" size="sm" />
+        <SubjectAvatar v-if="currentSubject" :id="currentSubject.id" :name="currentSubject.name" :icon="currentSubject.icon" :color="currentSubject.color" size="sm" />
         <div v-else class="flex size-5 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
           <Library class="size-3" />
         </div>
@@ -88,7 +88,7 @@ const goCreateSubject = () => router.push('/settings/subjects?create=true')
       :side-offset="4"
     >
       <DropdownMenuItem v-for="s in subjects" :key="s.id" @click="selectSubject(s.id)">
-        <SubjectAvatar :id="s.id" :name="s.name" size="sm" class="mr-2" />
+        <SubjectAvatar :id="s.id" :name="s.name" :icon="s.icon" :color="s.color" size="sm" class="mr-2" />
         <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
         <Check v-if="s.id === currentSubject?.id" class="ml-2 size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuItem>

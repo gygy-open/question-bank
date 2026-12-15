@@ -11,6 +11,9 @@ class Subject(Base):
     name = Column(String(255), unique=True, index=True, nullable=False)
     slug = Column(String(255), unique=True, index=True, nullable=False) # 用于URL, 如 'math'
     description = Column(String(500), nullable=True)
+    # 自定义外观：语义图标 key（如 'sigma' / 'book-open' / 'initial'）与色板 key（如 'blue'）；为空时按名称与 ID 自动派生。
+    icon = Column(String(64), nullable=True)
+    color = Column(String(32), nullable=True)
     
     # 审核配置
     required_review_count = Column(Integer, default=1, nullable=False)

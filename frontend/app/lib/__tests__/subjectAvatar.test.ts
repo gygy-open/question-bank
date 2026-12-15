@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getSubjectIcon, getSubjectInitial } from '../subjectAvatar'
+import { getSubjectColor, getSubjectIcon, getSubjectInitial } from '../subjectAvatar'
 
 describe('subjectAvatar', () => {
   it('maps common subject names to an icon', () => {
@@ -10,6 +10,18 @@ describe('subjectAvatar', () => {
 
   it('returns null for unknown subjects', () => {
     expect(getSubjectIcon('Zzz Qqq')).toBeNull()
+  })
+
+  it('supports explicit icon keys and initial override', () => {
+    expect(getSubjectIcon('Zzz Qqq', 'target')).not.toBeNull()
+    expect(getSubjectIcon('初中数学', 'initial')).toBeNull()
+    expect(getSubjectIcon('初中数学', 'unknown-key')).not.toBeNull()
+  })
+
+  it('supports explicit color keys with id fallback', () => {
+    expect(getSubjectColor(1, 'emerald')).toBe('bg-emerald-500')
+    expect(getSubjectColor(0, null)).toBe('bg-red-500')
+    expect(getSubjectColor(0, 'nonexistent')).toBe('bg-red-500')
   })
 
   it('uses two initials for multi-word Latin names', () => {

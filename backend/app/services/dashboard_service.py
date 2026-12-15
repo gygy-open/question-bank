@@ -412,6 +412,8 @@ async def _load_home_banks(
                 id=s.id,
                 name=s.name,
                 slug=s.slug,
+                icon=s.icon,
+                color=s.color,
                 role=role_str,
                 can_review=can_review,
                 total_questions=total_by_bank.get(s.id, 0),

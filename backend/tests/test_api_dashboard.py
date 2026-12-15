@@ -349,3 +349,43 @@ async def test_dashboard_home_zero_banks_and_solo_mode(client, db_session):
     assert data["collab_feed"] == []
     assert len(data["trend"]) == 30
     assert data["recent_compositions"][0]["owner_kind"] == "me"
+
+
+async def test_subject_appearance_and_auto_slug(client, db_session):
+    """验证题库创建支持省略 slug 自动生成、读写 icon/color，以及 /dashboard/home 透传外观字段。"""
+    db = db_session
+    admin = await _add(
+        db,
+        User(username="appearance_admin", hashed_password="x", is_active=True, is_superuser=True),
+    )
+
+    # 1. 创建纯中文题库且省略 slug，同时传入 icon 和 color
+    r_create = await client.post(
+        f"{API}/subjects",
+        json={"name": "七上错题精选", "icon": "target", "color": "emerald", "required_review_count": 2},
+        headers=_auth(admin),
+    )
+    assert r_create.status_code == 200, r_create.text
+    created = r_create.json()
+    assert created["slug"].startswith("bank-")
+    assert created["icon"] == "target"
+    assert created["color"] == "emerald"
+    assert created["required_review_count"] == 2
+
+    # 2. /dashboard/home 应透传 icon 和 color
+    r_home = await client.get(f"{API}/dashboard/home", headers=_auth(admin))
+    assert r_home.status_code == 200, r_home.text
+    bank = next(b for b in r_home.json()["banks"] if b["id"] == created["id"])
+    assert bank["icon"] == "target"
+    assert bank["color"] == "emerald"
+
+    # 3. 更新 icon/color 为空串应规范化为 None（回退自动规则）
+    r_update = await client.put(
+        f"{API}/subjects/{created['id']}",
+        json={"icon": "  ", "color": ""},
+        headers=_auth(admin),
+    )
+    assert r_update.status_code == 200, r_update.text
+    updated = r_update.json()
+    assert updated["icon"] is None
+    assert updated["color"] is None
