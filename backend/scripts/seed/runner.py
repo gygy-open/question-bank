@@ -354,6 +354,8 @@ class Seeder:
     async def seed_compositions(self) -> None:
         from app.models.team import Team
 
+        # 确保已完成管理员初始化，后续创建团队与执行组稿 capability 均依赖 self.actor
+        assert self.actor is not None
         await self._load_subjects()
         for slug, comps in data.COMPOSITIONS.items():
             subject = self.subjects[slug]
@@ -362,7 +364,8 @@ class Seeder:
                 select(Team).where(Team.legacy_subject_id == subject.id, Team.deleted_at.is_(None))
             )
             if team is None:
-                team = Team(name=subject.name, legacy_subject_id=subject.id, created_by=self.admin.id)
+                # 使用当前超级管理员作为样例团队的创建人
+                team = Team(name=subject.name, legacy_subject_id=subject.id, created_by=self.actor.id)
                 self.db.add(team)
                 await self.db.flush()
 
