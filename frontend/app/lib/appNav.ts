@@ -30,7 +30,7 @@ export const APP_NAV: AppNavGroup[] = [
   },
   {
     key: 'bank',
-    labelKey: 'nav.library',
+    labelKey: 'nav.questionBank',
     header: 'subject-selector',
     items: [
       { key: 'questions', to: '/questions', icon: SquareCheckBig, labelKey: 'nav.questions' },
