@@ -1,123 +1,196 @@
-"""组稿域能力 —— 写路径。
+"""组稿 (Composition) 写路径能力 —— 资源级多态归属鉴权(user / team)。
 
-`_resolve_scope`(personal → owner_id 强制为当前用户)留在端点:它是传输层对客户端
-输入的收敛;解析结果作为入参传进来。subject 存在性与 scoped 可见性判定属于领域前置条件,
-放在各能力的 `load` 里。
-
-鉴权:组稿写路径统一按学科作用域的 EDIT_QUESTION 判权。personal 稿也不例外 ——
-归属某个学科的稿件就应该要求该学科的成员身份,owner_id 只决定可见性不决定权限。
-注意 `load` 先于 `authorize`,所以跨学科/跨 scope 仍是 404(不可见),仅已定位到实体
-但权限不够时才是 403。
+权限规则:
+- load 先于 authorize;无角色一律返回 404(防资源存在性枚举)。
+- 编辑节点/同步/定稿/元数据更新/复制需至少 EDITOR;
+- 删除与恢复:个人归属需 OWNER,团队归属 EDITOR 即可;
+- 转移归属、删除定稿版本、管理协作者需 OWNER。
 """
 from __future__ import annotations
 
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field
 
-from app import crud
 from app.core.api_errors import ErrorCode
-from app.core.permissions import Permission
 from app.crud import crud_composition
-from app.models.composition import Composition, CompositionStatus, Folder, ScopeType
+from app.models.composition import (
+    Composition,
+    CompositionStatus,
+    Folder,
+    OwnerType,
+)
 from app.schemas.composition import (
     CompositionNodeInput,
+    CompositionNodeRead,
     CompositionNodesReplaceResponse,
-    CompositionQuestionGroupNodesSyncResponse,
-    CompositionQuestionNodesSyncResponse,
 )
-from app.services import composition_service
+from app.services import composition_authz, composition_service
+from app.services.composition_authz import CompositionRole
 
 from .base import Authz, Capability, Scope
 from .context import ExecutionContext
-from .errors import NotFound
+from .errors import Forbidden, NotFound
 from .registry import register
 
 
-class CompositionScopeInput(BaseModel):
-    """组稿域一切读写的定位三元组;personal 稿的 owner_id 由调用方强制填当前用户。"""
-    subject_id: int
-    scope_type: ScopeType
-    owner_id: Optional[int] = None
+_ROLE_RANK = {
+    CompositionRole.VIEWER: 1,
+    CompositionRole.EDITOR: 2,
+    CompositionRole.OWNER: 3,
+}
 
 
-async def _ensure_subject(ctx: ExecutionContext, subject_id: int) -> None:
-    if not await crud.subject.get(ctx.db, id=subject_id):
-        raise NotFound("Subject not found", ErrorCode.COMPOSITION_SUBJECT_NOT_FOUND)
-
-
-async def _load_scoped_folder(ctx: ExecutionContext, inp: "FolderRefInput") -> Folder:
-    await _ensure_subject(ctx, inp.subject_id)
-    folder = await crud_composition.folder.get_scoped(
-        ctx.db,
-        folder_id=inp.folder_id,
-        subject_id=inp.subject_id,
-        scope_type=inp.scope_type,
-        owner_id=inp.owner_id,
-    )
-    if folder is None:
-        raise NotFound("Folder not found", ErrorCode.COMPOSITION_FOLDER_NOT_FOUND)
-    return folder
-
-
-async def _load_scoped_composition(
-    ctx: ExecutionContext,
-    inp: "CompositionRefInput",
-    *,
-    include_deleted: bool = False,
+async def _load_comp(
+    ctx: ExecutionContext, composition_id: int, *, include_deleted: bool = False
 ) -> Composition:
-    await _ensure_subject(ctx, inp.subject_id)
-    comp = await crud_composition.composition.get_scoped(
-        ctx.db,
-        composition_id=inp.composition_id,
-        subject_id=inp.subject_id,
-        scope_type=inp.scope_type,
-        owner_id=inp.owner_id,
-        include_deleted=include_deleted,
+    comp = await crud_composition.composition.get_by_id(
+        ctx.db, composition_id=composition_id, include_deleted=include_deleted
     )
     if comp is None:
         raise NotFound("Composition not found", ErrorCode.COMPOSITION_NOT_FOUND)
     return comp
 
 
-# --------------------------------------------------------------------------- #
-# Folder
-# --------------------------------------------------------------------------- #
-class FolderRefInput(CompositionScopeInput):
-    folder_id: int
+async def _require_comp_role(
+    ctx: ExecutionContext, comp: Composition, minimum: CompositionRole
+) -> None:
+    role = await composition_authz.composition_role(ctx.db, ctx.actor, comp)
+    if role is None:
+        raise NotFound("Composition not found", ErrorCode.COMPOSITION_NOT_FOUND)
+    if _ROLE_RANK[role] < _ROLE_RANK[minimum]:
+        raise Forbidden("Not enough permissions for this composition", ErrorCode.AUTH_FORBIDDEN)
 
 
-class FolderCreateInput(CompositionScopeInput):
+async def _load_folder(ctx: ExecutionContext, folder_id: int) -> Folder:
+    folder = await crud_composition.folder.get_by_id(ctx.db, folder_id=folder_id)
+    if folder is None:
+        raise NotFound("Folder not found", ErrorCode.COMPOSITION_FOLDER_NOT_FOUND)
+    return folder
+
+
+async def _require_folder_write(ctx: ExecutionContext, folder: Folder) -> None:
+    await composition_authz.require_target_owner_write(
+        ctx.db, ctx.actor, folder.owner_type, folder.owner_id
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Inputs
+# --------------------------------------------------------------------------- #
+class FolderCreateInput(BaseModel):
+    owner_type: OwnerType = OwnerType.USER
+    owner_id: Optional[int] = None
     name: str
     parent_id: Optional[int] = None
+
+
+class FolderRefInput(BaseModel):
+    folder_id: int
 
 
 class FolderUpdateInput(FolderRefInput):
     name: Optional[str] = None
     parent_id: Optional[int] = None
-    # 「显式传了 parent_id」与「没传」语义不同(前者可移到根目录),必须单独带过来。
-    parent_id_provided: bool = False
 
 
+class CompositionRefInput(BaseModel):
+    composition_id: int
+
+
+class CompositionRevisionInput(CompositionRefInput):
+    expected_revision: int
+
+
+class CompositionCreateInput(BaseModel):
+    owner_type: OwnerType = OwnerType.USER
+    owner_id: Optional[int] = None
+    default_subject_id: Optional[int] = None
+    title: str
+    description: Optional[str] = None
+    folder_id: Optional[int] = None
+
+
+class CompositionUpdateInput(CompositionRevisionInput):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    status: Optional[CompositionStatus] = None
+    default_subject_id: Optional[int] = None
+    folder_id: Optional[int] = None
+    numbering_enabled: Optional[bool] = None
+    scoring_enabled: Optional[bool] = None
+    question_display: Optional[Dict[str, bool]] = None
+
+
+class CompositionReplaceNodesInput(CompositionRevisionInput):
+    batch_id: Optional[str] = None
+    nodes: List[CompositionNodeInput] = Field(default_factory=list)
+
+
+class CompositionSyncNodesInput(CompositionRevisionInput):
+    node_ids: List[str] = Field(default_factory=list)
+
+
+class CompositionSyncQuestionGroupNodesInput(CompositionRevisionInput):
+    node_ids: List[str] = Field(default_factory=list)
+    local_edits: Literal["keep", "overwrite"] = "keep"
+
+
+class CompositionEditQuestionNodeInput(CompositionRevisionInput):
+    node_id: str
+    content: Dict[str, Any]
+
+
+class CompositionAcknowledgeQuestionUpdatesInput(CompositionRevisionInput):
+    node_ids: List[str] = Field(default_factory=list)
+
+
+class CompositionFinalizeInput(CompositionRevisionInput):
+    label: Optional[str] = None
+
+
+class CompositionDeleteVersionInput(CompositionRefInput):
+    version_no: int
+
+
+class CompositionDuplicateInput(CompositionRefInput):
+    target_owner_type: Optional[OwnerType] = None
+    target_owner_id: Optional[int] = None
+    target_folder_id: Optional[int] = None
+    title: Optional[str] = None
+    publish_private: bool = False
+    skip_restricted: bool = False
+
+
+class CompositionTransferInput(CompositionRevisionInput):
+    owner_type: OwnerType
+    owner_id: int
+    target_folder_id: Optional[int] = None
+    publish_private: bool = False
+
+
+# --------------------------------------------------------------------------- #
+# Folder Capabilities
+# --------------------------------------------------------------------------- #
 @register
 class CreateFolder(Capability[FolderCreateInput, Folder]):
     name = "composition.create_folder"
-    description = "Create a composition folder in the given subject and scope."
+    description = "Create a composition folder owned by a user or team."
     input_model = FolderCreateInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
-    async def load(self, ctx: ExecutionContext, inp: FolderCreateInput) -> None:
-        await _ensure_subject(ctx, inp.subject_id)
+    async def authorize(self, ctx: ExecutionContext, inp: FolderCreateInput, target: Any) -> None:
+        oid = inp.owner_id if inp.owner_id is not None else ctx.actor.id
+        await composition_authz.require_target_owner_write(ctx.db, ctx.actor, inp.owner_type.value, oid)
 
     async def execute(self, ctx: ExecutionContext, inp: FolderCreateInput, target: Any) -> Folder:
+        oid = inp.owner_id if inp.owner_id is not None else ctx.actor.id
         return await composition_service.create_folder(
             ctx.db,
-            subject_id=inp.subject_id,
-            scope_type=inp.scope_type,
-            owner_id=inp.owner_id,
+            owner_type=inp.owner_type.value,
+            owner_id=oid,
             actor=ctx.actor,
             name=inp.name,
             parent_id=inp.parent_id,
@@ -127,15 +200,17 @@ class CreateFolder(Capability[FolderCreateInput, Folder]):
 @register
 class UpdateFolder(Capability[FolderUpdateInput, Folder]):
     name = "composition.update_folder"
-    description = "Rename a composition folder or move it under another parent folder (pass parent_id=null to move it to the root)."
+    description = "Rename a composition folder or move it under another parent folder."
     input_model = FolderUpdateInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
     async def load(self, ctx: ExecutionContext, inp: FolderUpdateInput) -> Folder:
-        return await _load_scoped_folder(ctx, inp)
+        return await _load_folder(ctx, inp.folder_id)
+
+    async def authorize(self, ctx: ExecutionContext, inp: FolderUpdateInput, target: Folder) -> None:
+        await _require_folder_write(ctx, target)
 
     async def execute(self, ctx: ExecutionContext, inp: FolderUpdateInput, target: Folder) -> Folder:
         return await composition_service.update_folder(
@@ -144,180 +219,52 @@ class UpdateFolder(Capability[FolderUpdateInput, Folder]):
             actor=ctx.actor,
             name=inp.name,
             parent_id=inp.parent_id,
-            parent_id_provided=inp.parent_id_provided,
+            parent_id_provided="parent_id" in inp.model_fields_set,
         )
 
 
 @register
 class DeleteFolder(Capability[FolderRefInput, None]):
     name = "composition.delete_folder"
-    description = "Delete a composition folder. Fails if the folder is not empty."
+    description = "Soft-delete an empty composition folder."
     input_model = FolderRefInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
     async def load(self, ctx: ExecutionContext, inp: FolderRefInput) -> Folder:
-        return await _load_scoped_folder(ctx, inp)
+        return await _load_folder(ctx, inp.folder_id)
+
+    async def authorize(self, ctx: ExecutionContext, inp: FolderRefInput, target: Folder) -> None:
+        await _require_folder_write(ctx, target)
 
     async def execute(self, ctx: ExecutionContext, inp: FolderRefInput, target: Folder) -> None:
         await composition_service.delete_folder(ctx.db, folder=target, actor=ctx.actor)
 
 
 # --------------------------------------------------------------------------- #
-# Composition
+# Composition Capabilities
 # --------------------------------------------------------------------------- #
-class CompositionRefInput(CompositionScopeInput):
-    composition_id: int
-
-
-class CompositionRevisionInput(CompositionRefInput):
-    expected_revision: int
-
-
-class CompositionCreateInput(CompositionScopeInput):
-    title: str
-    description: Optional[str] = None
-    folder_id: Optional[int] = None
-
-
-class CompositionUpdateInput(CompositionRevisionInput):
-    title: Optional[str] = None
-    description: Optional[str] = None
-    status_value: Optional[str] = Field(default=None, description="Composition status: draft or archived.")
-    folder_id: Optional[int] = None
-    folder_id_provided: bool = False
-    numbering_enabled: Optional[bool] = None
-    scoring_enabled: Optional[bool] = None
-    question_display: Optional[Dict[str, bool]] = None
-
-    @field_validator("status_value")
-    @classmethod
-    def _check_status(cls, value: Optional[str]) -> Optional[str]:
-        # REST 由请求体的枚举把关;MCP 等入口直接构造本入参,这里兜底。
-        if value is not None:
-            CompositionStatus(value)
-        return value
-
-
-class CompositionReplaceNodesInput(CompositionRevisionInput):
-    batch_id: Optional[str] = None
-    items: List[CompositionNodeInput]
-
-
-class CompositionSyncNodesInput(CompositionRevisionInput):
-    node_ids: Optional[List[str]] = None
-
-
-class CompositionSyncQuestionGroupNodesInput(CompositionRevisionInput):
-    node_ids: List[str] = Field(default_factory=list)
-    local_edits: Literal["keep", "overwrite"] = Field(
-        default="keep",
-        description=(
-            "Member questions edited locally in this composition: 'keep' keeps the local copy and only "
-            "acknowledges the question bank revision; 'overwrite' replaces it with the latest bank content."
-        ),
-    )
-
-    @model_validator(mode="after")
-    def _check_node_ids(self) -> "CompositionSyncQuestionGroupNodesInput":
-        if not self.node_ids:
-            raise ValueError("node_ids must not be empty")
-        if len(self.node_ids) != len(set(self.node_ids)):
-            raise ValueError("node_ids must be unique")
-        return self
-
-
-class CompositionEditQuestionNodeInput(CompositionRevisionInput):
-    node_id: str = Field(description="Id of the question node to edit.")
-    content: Dict[str, Any] = Field(
-        description=(
-            "Full local copy of the question in the composition node content format: content_schema_version, "
-            "q_type (must equal the current one), content, options, answer, thinking, analysis, summary, "
-            "difficulty, source. Only this composition changes; the question bank is untouched."
-        ),
-    )
-
-
-class CompositionAcknowledgeQuestionUpdatesInput(CompositionRevisionInput):
-    node_ids: List[str] = Field(
-        default_factory=list,
-        description="Question node ids whose question bank updates should be ignored.",
-    )
-
-    @model_validator(mode="after")
-    def _check_node_ids(self) -> "CompositionAcknowledgeQuestionUpdatesInput":
-        if not self.node_ids:
-            raise ValueError("node_ids must not be empty")
-        if len(self.node_ids) != len(set(self.node_ids)):
-            raise ValueError("node_ids must be unique")
-        return self
-
-
-class CompositionFinalizeInput(CompositionRevisionInput):
-    label: Optional[str] = None
-
-
-class CompositionDuplicateInput(CompositionRefInput):
-    target_scope: Optional[ScopeType] = Field(
-        default=None,
-        description="Space for the copy. Omit to copy into the same space as the source.",
-    )
-    target_folder_id: Optional[int] = Field(
-        default=None,
-        description=(
-            "Folder in the target space. Omit to keep the source folder (same space) or use the root "
-            "(other space); pass null for the root."
-        ),
-    )
-    target_folder_id_provided: bool = False
-    title: Optional[str] = Field(
-        default=None, description="Title of the copy. Defaults to the source title with a copy suffix."
-    )
-    publish_private: bool = Field(
-        default=False,
-        description=(
-            "When copying into the shared space, make the caller's own private questions/materials in the "
-            "composition public instead of failing with composition.private_items_in_target."
-        ),
-    )
-
-
-class CompositionMoveToSharedInput(CompositionRevisionInput):
-    target_folder_id: Optional[int] = Field(
-        default=None, description="Shared folder to move into; null for the root."
-    )
-    publish_private: bool = Field(
-        default=False,
-        description=(
-            "Make the caller's own private questions/materials referenced by the composition or its "
-            "finalized versions public instead of failing with composition.private_items_in_target."
-        ),
-    )
-
-
 @register
 class CreateComposition(Capability[CompositionCreateInput, Composition]):
     name = "composition.create"
-    description = "Create a new composition (a draft paper)."
+    description = "Create an empty composition owned by a user or team (optionally with a default question bank)."
     input_model = CompositionCreateInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
-    async def load(self, ctx: ExecutionContext, inp: CompositionCreateInput) -> None:
-        await _ensure_subject(ctx, inp.subject_id)
+    async def authorize(self, ctx: ExecutionContext, inp: CompositionCreateInput, target: Any) -> None:
+        oid = inp.owner_id if inp.owner_id is not None else ctx.actor.id
+        await composition_authz.require_target_owner_write(ctx.db, ctx.actor, inp.owner_type.value, oid)
 
-    async def execute(
-        self, ctx: ExecutionContext, inp: CompositionCreateInput, target: Any
-    ) -> Composition:
+    async def execute(self, ctx: ExecutionContext, inp: CompositionCreateInput, target: Any) -> Composition:
+        oid = inp.owner_id if inp.owner_id is not None else ctx.actor.id
         return await composition_service.create_composition(
             ctx.db,
-            subject_id=inp.subject_id,
-            scope_type=inp.scope_type,
-            owner_id=inp.owner_id,
+            owner_type=inp.owner_type.value,
+            owner_id=oid,
+            default_subject_id=inp.default_subject_id,
             actor=ctx.actor,
             title=inp.title,
             description=inp.description,
@@ -328,19 +275,19 @@ class CreateComposition(Capability[CompositionCreateInput, Composition]):
 @register
 class UpdateComposition(Capability[CompositionUpdateInput, Composition]):
     name = "composition.update"
-    description = "Update composition metadata: title, description, status, folder (pass folder_id=null to move it to the root), numbering/scoring switches and question field display. Requires the current revision as expected_revision."
+    description = "Update composition metadata, display settings, default question bank, or folder."
     input_model = CompositionUpdateInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
     async def load(self, ctx: ExecutionContext, inp: CompositionUpdateInput) -> Composition:
-        return await _load_scoped_composition(ctx, inp)
+        return await _load_comp(ctx, inp.composition_id)
 
-    async def execute(
-        self, ctx: ExecutionContext, inp: CompositionUpdateInput, target: Composition
-    ) -> Composition:
+    async def authorize(self, ctx: ExecutionContext, inp: CompositionUpdateInput, target: Composition) -> None:
+        await _require_comp_role(ctx, target, CompositionRole.EDITOR)
+
+    async def execute(self, ctx: ExecutionContext, inp: CompositionUpdateInput, target: Composition) -> Composition:
         return await composition_service.update_composition(
             ctx.db,
             comp=target,
@@ -348,9 +295,11 @@ class UpdateComposition(Capability[CompositionUpdateInput, Composition]):
             expected_revision=inp.expected_revision,
             title=inp.title,
             description=inp.description,
-            status_value=inp.status_value,
+            status_value=inp.status.value if inp.status is not None else None,
+            default_subject_id=inp.default_subject_id,
+            default_subject_id_provided="default_subject_id" in inp.model_fields_set,
             folder_id=inp.folder_id,
-            folder_id_provided=inp.folder_id_provided,
+            folder_id_provided="folder_id" in inp.model_fields_set,
             numbering_enabled=inp.numbering_enabled,
             scoring_enabled=inp.scoring_enabled,
             question_display=inp.question_display,
@@ -360,85 +309,91 @@ class UpdateComposition(Capability[CompositionUpdateInput, Composition]):
 @register
 class ReplaceCompositionNodes(Capability[CompositionReplaceNodesInput, CompositionNodesReplaceResponse]):
     name = "composition.replace_nodes"
-    description = "Replace the whole node tree (layout content) of a composition. Uses optimistic locking: fails with a conflict if expected_revision is stale. Question nodes keep their stored content unless content_locally_modified is true and content carries a full local copy (same question type)."
+    description = "Replace the full AST of a composition (supports cross-question-bank questions under invariant I)."
     input_model = CompositionReplaceNodesInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
     async def load(self, ctx: ExecutionContext, inp: CompositionReplaceNodesInput) -> Composition:
-        return await _load_scoped_composition(ctx, inp)
+        return await _load_comp(ctx, inp.composition_id)
+
+    async def authorize(self, ctx: ExecutionContext, inp: CompositionReplaceNodesInput, target: Composition) -> None:
+        await _require_comp_role(ctx, target, CompositionRole.EDITOR)
 
     async def execute(
         self, ctx: ExecutionContext, inp: CompositionReplaceNodesInput, target: Composition
     ) -> CompositionNodesReplaceResponse:
-        revision, nodes = await composition_service.replace_nodes(
+        rev, nodes = await composition_service.replace_nodes(
             ctx.db,
             comp=target,
             actor=ctx.actor,
             expected_revision=inp.expected_revision,
             batch_id=inp.batch_id,
-            items=inp.items,
+            items=inp.nodes,
         )
-        return CompositionNodesReplaceResponse(revision=revision, nodes=nodes)
+        return CompositionNodesReplaceResponse(
+            revision=rev,
+            nodes=[CompositionNodeRead.model_validate(n) for n in nodes],
+        )
 
 
 @register
 class SyncCompositionQuestionNodes(
-    Capability[CompositionSyncNodesInput, CompositionQuestionNodesSyncResponse]
+    Capability[CompositionSyncNodesInput, CompositionNodesReplaceResponse]
 ):
     name = "composition.sync_question_nodes"
-    description = "Re-sync question nodes in a composition with the latest content from the question bank. Works for standalone questions and for members of a question group that still belong to its material. Also discards local edits (content_locally_modified) on those nodes."
+    description = "Refresh frozen question node snapshots from the live question bank."
     input_model = CompositionSyncNodesInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
     async def load(self, ctx: ExecutionContext, inp: CompositionSyncNodesInput) -> Composition:
-        return await _load_scoped_composition(ctx, inp)
+        return await _load_comp(ctx, inp.composition_id)
+
+    async def authorize(self, ctx: ExecutionContext, inp: CompositionSyncNodesInput, target: Composition) -> None:
+        await _require_comp_role(ctx, target, CompositionRole.EDITOR)
 
     async def execute(
         self, ctx: ExecutionContext, inp: CompositionSyncNodesInput, target: Composition
-    ) -> CompositionQuestionNodesSyncResponse:
-        revision, nodes = await composition_service.sync_question_nodes(
+    ) -> CompositionNodesReplaceResponse:
+        rev, nodes = await composition_service.sync_question_nodes(
             ctx.db,
             comp=target,
             actor=ctx.actor,
             expected_revision=inp.expected_revision,
             node_ids=inp.node_ids,
         )
-        return CompositionQuestionNodesSyncResponse(revision=revision, nodes=nodes)
+        return CompositionNodesReplaceResponse(
+            revision=rev,
+            nodes=[CompositionNodeRead.model_validate(n) for n in nodes],
+        )
 
 
 @register
 class SyncCompositionQuestionGroupNodes(
-    Capability[
-        CompositionSyncQuestionGroupNodesInput,
-        CompositionQuestionGroupNodesSyncResponse,
-    ]
+    Capability[CompositionSyncQuestionGroupNodesInput, CompositionNodesReplaceResponse]
 ):
     name = "composition.sync_question_group_nodes"
-    description = "Atomically refresh the frozen snapshots and order of question groups, their materials and all member questions in a composition."
+    description = "Refresh frozen question_group node snapshots from the live question bank."
     input_model = CompositionSyncQuestionGroupNodesInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
-    async def load(
-        self, ctx: ExecutionContext, inp: CompositionSyncQuestionGroupNodesInput
-    ) -> Composition:
-        return await _load_scoped_composition(ctx, inp)
+    async def load(self, ctx: ExecutionContext, inp: CompositionSyncQuestionGroupNodesInput) -> Composition:
+        return await _load_comp(ctx, inp.composition_id)
+
+    async def authorize(
+        self, ctx: ExecutionContext, inp: CompositionSyncQuestionGroupNodesInput, target: Composition
+    ) -> None:
+        await _require_comp_role(ctx, target, CompositionRole.EDITOR)
 
     async def execute(
-        self,
-        ctx: ExecutionContext,
-        inp: CompositionSyncQuestionGroupNodesInput,
-        target: Composition,
-    ) -> CompositionQuestionGroupNodesSyncResponse:
-        revision, nodes = await composition_service.sync_question_group_nodes(
+        self, ctx: ExecutionContext, inp: CompositionSyncQuestionGroupNodesInput, target: Composition
+    ) -> CompositionNodesReplaceResponse:
+        rev, nodes = await composition_service.sync_question_group_nodes(
             ctx.db,
             comp=target,
             actor=ctx.actor,
@@ -446,36 +401,35 @@ class SyncCompositionQuestionGroupNodes(
             node_ids=inp.node_ids,
             local_edits=inp.local_edits,
         )
-        return CompositionQuestionGroupNodesSyncResponse(revision=revision, nodes=nodes)
+        return CompositionNodesReplaceResponse(
+            revision=rev,
+            nodes=[CompositionNodeRead.model_validate(n) for n in nodes],
+        )
 
 
 @register
 class EditCompositionQuestionNode(
-    Capability[CompositionEditQuestionNodeInput, CompositionQuestionNodesSyncResponse]
+    Capability[CompositionEditQuestionNodeInput, CompositionNodesReplaceResponse]
 ):
     name = "composition.edit_question_node"
-    description = (
-        "Edit the content of a question inside this composition only (stem, options, answer, explanations, "
-        "difficulty, source). The question bank is not changed and the question type cannot change; the node "
-        "is flagged content_locally_modified. To change the bank question instead, use question_update and "
-        "then composition_sync_question_nodes; to save the edit as a new bank question, use "
-        "question_derived_create and point the node at the new question with composition_replace_nodes."
-    )
+    description = "Edit a question node locally inside the composition without changing the question bank."
     input_model = CompositionEditQuestionNodeInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
-    async def load(
-        self, ctx: ExecutionContext, inp: CompositionEditQuestionNodeInput
-    ) -> Composition:
-        return await _load_scoped_composition(ctx, inp)
+    async def load(self, ctx: ExecutionContext, inp: CompositionEditQuestionNodeInput) -> Composition:
+        return await _load_comp(ctx, inp.composition_id)
+
+    async def authorize(
+        self, ctx: ExecutionContext, inp: CompositionEditQuestionNodeInput, target: Composition
+    ) -> None:
+        await _require_comp_role(ctx, target, CompositionRole.EDITOR)
 
     async def execute(
         self, ctx: ExecutionContext, inp: CompositionEditQuestionNodeInput, target: Composition
-    ) -> CompositionQuestionNodesSyncResponse:
-        revision, nodes = await composition_service.edit_question_node(
+    ) -> CompositionNodesReplaceResponse:
+        rev, nodes = await composition_service.edit_question_node(
             ctx.db,
             comp=target,
             actor=ctx.actor,
@@ -483,61 +437,75 @@ class EditCompositionQuestionNode(
             node_id=inp.node_id,
             content=inp.content,
         )
-        return CompositionQuestionNodesSyncResponse(revision=revision, nodes=nodes)
+        return CompositionNodesReplaceResponse(
+            revision=rev,
+            nodes=[CompositionNodeRead.model_validate(n) for n in nodes],
+        )
 
 
 @register
 class AcknowledgeCompositionQuestionUpdates(
-    Capability[CompositionAcknowledgeQuestionUpdatesInput, CompositionQuestionNodesSyncResponse]
+    Capability[CompositionAcknowledgeQuestionUpdatesInput, CompositionNodesReplaceResponse]
 ):
     name = "composition.acknowledge_question_updates"
-    description = (
-        "Ignore newer question bank revisions for the given question nodes: keep their current content "
-        "(including local edits) and mark them as up to date until the bank question changes again."
-    )
+    description = "Acknowledge upstream question revisions while keeping the composition snapshot."
     input_model = CompositionAcknowledgeQuestionUpdatesInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
     async def load(
         self, ctx: ExecutionContext, inp: CompositionAcknowledgeQuestionUpdatesInput
     ) -> Composition:
-        return await _load_scoped_composition(ctx, inp)
+        return await _load_comp(ctx, inp.composition_id)
+
+    async def authorize(
+        self,
+        ctx: ExecutionContext,
+        inp: CompositionAcknowledgeQuestionUpdatesInput,
+        target: Composition,
+    ) -> None:
+        await _require_comp_role(ctx, target, CompositionRole.EDITOR)
 
     async def execute(
         self,
         ctx: ExecutionContext,
         inp: CompositionAcknowledgeQuestionUpdatesInput,
         target: Composition,
-    ) -> CompositionQuestionNodesSyncResponse:
-        revision, nodes = await composition_service.acknowledge_question_updates(
+    ) -> CompositionNodesReplaceResponse:
+        rev, nodes = await composition_service.acknowledge_question_updates(
             ctx.db,
             comp=target,
             actor=ctx.actor,
             expected_revision=inp.expected_revision,
             node_ids=inp.node_ids,
         )
-        return CompositionQuestionNodesSyncResponse(revision=revision, nodes=nodes)
+        return CompositionNodesReplaceResponse(
+            revision=rev,
+            nodes=[CompositionNodeRead.model_validate(n) for n in nodes],
+        )
 
 
 @register
 class DeleteComposition(Capability[CompositionRevisionInput, None]):
     name = "composition.delete"
-    description = "Soft-delete a composition (it can be restored later)."
+    description = "Soft-delete a composition (owner for personal, editor+ for team)."
     input_model = CompositionRevisionInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
     async def load(self, ctx: ExecutionContext, inp: CompositionRevisionInput) -> Composition:
-        return await _load_scoped_composition(ctx, inp)
+        return await _load_comp(ctx, inp.composition_id)
 
-    async def execute(
-        self, ctx: ExecutionContext, inp: CompositionRevisionInput, target: Composition
-    ) -> None:
+    async def authorize(self, ctx: ExecutionContext, inp: CompositionRevisionInput, target: Composition) -> None:
+        role = await composition_authz.composition_role(ctx.db, ctx.actor, target)
+        if role is None:
+            raise NotFound("Composition not found", ErrorCode.COMPOSITION_NOT_FOUND)
+        if not composition_authz.can_delete_composition(target, role):
+            raise Forbidden("Not enough permissions to delete this composition", ErrorCode.AUTH_FORBIDDEN)
+
+    async def execute(self, ctx: ExecutionContext, inp: CompositionRevisionInput, target: Composition) -> None:
         await composition_service.delete_composition(
             ctx.db, comp=target, actor=ctx.actor, expected_revision=inp.expected_revision
         )
@@ -546,22 +514,23 @@ class DeleteComposition(Capability[CompositionRevisionInput, None]):
 @register
 class RestoreComposition(Capability[CompositionRevisionInput, Composition]):
     name = "composition.restore"
-    description = "Restore a soft-deleted composition from the trash."
+    description = "Restore a soft-deleted composition."
     input_model = CompositionRevisionInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
     async def load(self, ctx: ExecutionContext, inp: CompositionRevisionInput) -> Composition:
-        comp = await _load_scoped_composition(ctx, inp, include_deleted=True)
-        if comp.deleted_at is None:
-            raise NotFound("Composition not found", ErrorCode.COMPOSITION_NOT_FOUND)
-        return comp
+        return await _load_comp(ctx, inp.composition_id, include_deleted=True)
 
-    async def execute(
-        self, ctx: ExecutionContext, inp: CompositionRevisionInput, target: Composition
-    ) -> Composition:
+    async def authorize(self, ctx: ExecutionContext, inp: CompositionRevisionInput, target: Composition) -> None:
+        role = await composition_authz.composition_role(ctx.db, ctx.actor, target)
+        if role is None:
+            raise NotFound("Composition not found", ErrorCode.COMPOSITION_NOT_FOUND)
+        if not composition_authz.can_delete_composition(target, role):
+            raise Forbidden("Not enough permissions to restore this composition", ErrorCode.AUTH_FORBIDDEN)
+
+    async def execute(self, ctx: ExecutionContext, inp: CompositionRevisionInput, target: Composition) -> Composition:
         return await composition_service.restore_composition(
             ctx.db, comp=target, actor=ctx.actor, expected_revision=inp.expected_revision
         )
@@ -570,62 +539,56 @@ class RestoreComposition(Capability[CompositionRevisionInput, Composition]):
 @register
 class DuplicateComposition(Capability[CompositionDuplicateInput, Composition]):
     name = "composition.duplicate"
-    description = (
-        "Duplicate a composition, optionally into the other space (personal <-> shared) and folder. "
-        "Nodes are copied as-is; questions are not re-synced. Versions and timeline are not copied."
-    )
+    description = "Duplicate a composition (optionally skipping restricted nodes or targeting another owner)."
     input_model = CompositionDuplicateInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
     async def load(self, ctx: ExecutionContext, inp: CompositionDuplicateInput) -> Composition:
-        return await _load_scoped_composition(ctx, inp)
+        return await _load_comp(ctx, inp.composition_id)
 
-    async def execute(
-        self, ctx: ExecutionContext, inp: CompositionDuplicateInput, target: Composition
-    ) -> Composition:
-        target_owner_id: Optional[int] = None
-        if inp.target_scope == ScopeType.PERSONAL:
-            target_owner_id = ctx.actor.id
+    async def authorize(self, ctx: ExecutionContext, inp: CompositionDuplicateInput, target: Composition) -> None:
+        await _require_comp_role(ctx, target, CompositionRole.EDITOR)
+
+    async def execute(self, ctx: ExecutionContext, inp: CompositionDuplicateInput, target: Composition) -> Composition:
         return await composition_service.duplicate_composition(
             ctx.db,
             source=target,
             actor=ctx.actor,
-            target_scope=inp.target_scope,
-            target_owner_id=target_owner_id,
+            target_owner_type=inp.target_owner_type.value if inp.target_owner_type else None,
+            target_owner_id=inp.target_owner_id,
             target_folder_id=inp.target_folder_id,
-            target_folder_provided=inp.target_folder_id_provided,
+            target_folder_provided="target_folder_id" in inp.model_fields_set,
             title=inp.title,
             publish_private=inp.publish_private,
+            skip_restricted=inp.skip_restricted,
         )
 
 
 @register
-class MoveCompositionToShared(Capability[CompositionMoveToSharedInput, Composition]):
-    name = "composition.move_to_shared"
-    description = (
-        "Move a personal composition into the subject's shared space, keeping its nodes, finalized "
-        "versions and timeline. Requires the current revision as expected_revision."
-    )
-    input_model = CompositionMoveToSharedInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+class TransferComposition(Capability[CompositionTransferInput, Composition]):
+    name = "composition.transfer"
+    description = "Transfer a composition to another owner (user or team), subject to invariant I."
+    input_model = CompositionTransferInput
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
-    async def load(self, ctx: ExecutionContext, inp: CompositionMoveToSharedInput) -> Composition:
-        return await _load_scoped_composition(ctx, inp)
+    async def load(self, ctx: ExecutionContext, inp: CompositionTransferInput) -> Composition:
+        return await _load_comp(ctx, inp.composition_id)
 
-    async def execute(
-        self, ctx: ExecutionContext, inp: CompositionMoveToSharedInput, target: Composition
-    ) -> Composition:
-        return await composition_service.move_composition_to_shared(
+    async def authorize(self, ctx: ExecutionContext, inp: CompositionTransferInput, target: Composition) -> None:
+        await _require_comp_role(ctx, target, CompositionRole.OWNER)
+
+    async def execute(self, ctx: ExecutionContext, inp: CompositionTransferInput, target: Composition) -> Composition:
+        return await composition_service.transfer_composition(
             ctx.db,
             comp=target,
             actor=ctx.actor,
             expected_revision=inp.expected_revision,
+            target_owner_type=inp.owner_type.value,
+            target_owner_id=inp.owner_id,
             target_folder_id=inp.target_folder_id,
             publish_private=inp.publish_private,
         )
@@ -634,24 +597,48 @@ class MoveCompositionToShared(Capability[CompositionMoveToSharedInput, Compositi
 @register
 class FinalizeCompositionVersion(Capability[CompositionFinalizeInput, Any]):
     name = "composition.finalize_version"
-    description = "Finalize a composition: freeze the current node tree into an immutable version snapshot."
+    description = "Freeze the current composition draft as an immutable version snapshot."
     input_model = CompositionFinalizeInput
-    authz = Authz.PERMISSION
-    permission = Permission.EDIT_QUESTION
-    scope = Scope.SUBJECT
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
     mutating = True
 
     async def load(self, ctx: ExecutionContext, inp: CompositionFinalizeInput) -> Composition:
-        # 软删除稿仍可定位(允许查看历史版本);能否新定稿由 service 裁决。
-        return await _load_scoped_composition(ctx, inp, include_deleted=True)
+        return await _load_comp(ctx, inp.composition_id)
 
-    async def execute(
-        self, ctx: ExecutionContext, inp: CompositionFinalizeInput, target: Composition
-    ) -> Any:
+    async def authorize(self, ctx: ExecutionContext, inp: CompositionFinalizeInput, target: Composition) -> None:
+        await _require_comp_role(ctx, target, CompositionRole.EDITOR)
+
+    async def execute(self, ctx: ExecutionContext, inp: CompositionFinalizeInput, target: Composition) -> Any:
         return await composition_service.finalize_version(
             ctx.db,
             comp=target,
             actor=ctx.actor,
             expected_revision=inp.expected_revision,
             label=inp.label,
+        )
+
+
+@register
+class DeleteCompositionVersion(Capability[CompositionDeleteVersionInput, None]):
+    name = "composition.delete_version"
+    description = "Delete a finalized version of a composition (owner only, recovery path)."
+    input_model = CompositionDeleteVersionInput
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    mutating = True
+
+    async def load(self, ctx: ExecutionContext, inp: CompositionDeleteVersionInput) -> Composition:
+        return await _load_comp(ctx, inp.composition_id, include_deleted=True)
+
+    async def authorize(
+        self, ctx: ExecutionContext, inp: CompositionDeleteVersionInput, target: Composition
+    ) -> None:
+        await _require_comp_role(ctx, target, CompositionRole.OWNER)
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: CompositionDeleteVersionInput, target: Composition
+    ) -> None:
+        await composition_service.delete_version(
+            ctx.db, comp=target, version_no=inp.version_no, actor=ctx.actor
         )

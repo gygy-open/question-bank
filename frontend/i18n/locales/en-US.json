@@ -127,7 +127,7 @@
       "group_visibility_conflict": "Public questions in question group {group} cannot be attached to a private material.",
       "outline_question_missing": "The composition outline references a question that does not exist: {ref}",
       "outline_group_missing": "The composition outline references a question group that does not exist: {ref}",
-      "subject_mismatch": "The subject of question {ref} does not match the import subject.",
+      "subject_mismatch": "Question {ref} belongs to a different question bank than the import target.",
       "no_questions": "No questions are selected.",
       "private_in_shared": "This import includes private questions, which cannot be added to a shared composition. Save to your personal space instead, or change the question visibility first.",
       "nothing_to_import": "There are no questions to import.",
@@ -141,7 +141,7 @@
       "folder_not_found": "Folder not found.",
       "parent_folder_not_found": "Parent folder not found.",
       "node_not_found": "Composition node not found.",
-      "subject_not_found": "Subject not found.",
+      "subject_not_found": "Question bank not found.",
       "folder_self_parent": "A folder can't be moved into itself.",
       "folder_cycle": "A folder can't be moved into one of its subfolders.",
       "folder_not_empty": "The folder isn't empty. Move or delete its contents first.",
@@ -150,17 +150,22 @@
       "version_conflict": "Version conflict. Please try again.",
       "scoring_requires_numbering": "Turn on question numbering before enabling scoring.",
       "question_unavailable": "Question {question} doesn't exist or has been deleted.",
-      "question_other_subject": "Question {question} belongs to a different subject.",
       "private_question_in_shared": "Private question {question} can't be added to a shared composition.",
       "question_needs_group": "Question {question} depends on material {stimulus} and must be added within a group.",
-      "stimulus_unavailable": "Material {stimulus} doesn't exist or belongs to a different subject.",
+      "stimulus_unavailable": "Material {stimulus} does not exist or belongs to another question bank.",
       "private_stimulus": "Private material {stimulus} can't be added to this composition.",
       "private_items_in_target": "Private questions or materials in this composition can't be placed in the target space: {count}.",
       "move_not_personal": "Only personal compositions can be moved to Shared.",
       "move_deleted": "Deleted compositions can't be moved.",
       "question_type_locked": "The question type can't be changed when editing only this composition.",
       "question_content_invalid": "The question content is incomplete or invalid: {reason}",
-      "version_not_found": "Version not found."
+      "version_not_found": "Finalized version not found.",
+      "source_not_readable": "Some source questions or materials are not readable by the current audience, so the operation cannot be completed.",
+      "sync_required": "This question contains a snapshot captured while private. Please sync before continuing.",
+      "export_restricted": "This composition contains restricted content you do not have permission to view. Incomplete papers cannot be exported.",
+      "folder_owner_mismatch": "The target folder and composition have different owners.",
+      "grant_not_found": "Collaborator grant not found.",
+      "grant_principal_invalid": "The collaborator does not exist or has been disabled or deleted."
     },
     "refs": {
       "separator": ", ",
@@ -206,11 +211,11 @@
     "prompt": {
       "template_not_found": "The prompt template does not exist.",
       "unknown_key": "Unknown prompt type.",
-      "subject_not_found": "The subject does not exist."
+      "subject_not_found": "Question bank not found."
     },
     "import_task": {
       "no_files": "Select files to import.",
-      "subject_required": "Select a subject first.",
+      "subject_required": "Please select a question bank first.",
       "no_valid_files": "No files to import. Supported formats: .docx, .md, .zip, and images.",
       "not_found": "Import task not found.",
       "forbidden": "You don't have permission to manage this import task.",
@@ -222,7 +227,7 @@
       "not_reviewable": "This import isn't awaiting review. It may have been saved or cancelled."
     },
     "upload": {
-      "subject_not_found": "Subject not found.",
+      "subject_not_found": "Question bank not found.",
       "file_required": "Please select a file.",
       "only_docx": "Only .docx files are supported.",
       "only_markdown": "Only .md files are supported.",
@@ -231,9 +236,10 @@
       "unknown_encoding": "Unable to detect the file encoding. Save the file as UTF-8 and try again."
     },
     "subject": {
-      "not_found": "Subject not found.",
+      "not_found": "Question bank not found.",
       "member_not_found": "Member not found.",
-      "answer_space_invalid_lines": "The maximum number of lines cannot be less than the minimum."
+      "answer_space_invalid_lines": "The maximum number of lines cannot be less than the minimum.",
+      "has_legacy_team": "This question bank still has an associated shared-area team. Please convert it to an independent team first."
     },
     "question": {
       "not_found": "Question not found.",
@@ -246,14 +252,14 @@
       "public_members_block_private": "This material has public sub-questions, so it cannot be made private.",
       "revision_mismatch": "This material was modified by someone else. Refresh and try again.",
       "has_members": "This material still has sub-questions and cannot be deleted.",
-      "subject_mismatch": "The material and its sub-questions must belong to the same subject.",
+      "subject_mismatch": "Material and sub-questions must belong to the same question bank.",
       "public_under_private": "A public question cannot belong to a private material.",
       "question_taken": "Question {question} already belongs to another material.",
       "content_required": "Enter the material content."
     },
     "question_relation": {
       "self": "A question cannot be linked to itself.",
-      "subject_mismatch": "Linked questions must belong to the same subject.",
+      "subject_mismatch": "Related questions must belong to the same question bank.",
       "exists": "This link already exists.",
       "cycle": "This link would create a cycle.",
       "not_found": "Link not found."
@@ -263,7 +269,7 @@
       "image_only": "Only images can be uploaded here.",
       "image_format_unsupported": "Unsupported image format. Upload a PNG, JPEG, GIF, or WebP file.",
       "file_unrecognized": "Unrecognized file. Upload a PNG, JPEG, GIF, or WebP image.",
-      "subject_required": "Images in question content must belong to a subject.",
+      "subject_required": "Question content images must belong to a question bank.",
       "owner_required": "Personal media must belong to a user.",
       "file_too_large": "File is too large (limit: {limit_mb} MB).",
       "file_empty": "The file is empty.",
@@ -272,17 +278,17 @@
       "not_accessible": "You don't have access to this media.",
       "file_missing": "The media file is missing.",
       "replace_content_only": "Only question content media can be replaced.",
-      "replace_target_invalid": "The new file must be another file in this subject's media library.",
+      "replace_target_invalid": "The replacement must be another file from this question bank's media library.",
       "replace_type_mismatch": "Files can only be replaced with the same type (image with image, audio with audio).",
       "replace_not_referenced": "The selected content doesn't use this image.",
       "replace_forbidden_partial": "You don't have permission to modify some of the selected content.",
       "edit_forbidden": "You don't have permission to edit this image.",
       "in_use": "This image is still used in {count} place(s) and cannot be deleted.",
       "nothing_to_download": "No images to download.",
-      "add_to_subject_content_only": "Only images in question content can be added to a subject.",
-      "add_to_subject_forbidden": "You don't have permission to add images to the target subject.",
-      "refs_invalid": "The image doesn't exist or doesn't belong to this subject (assets: {assets}).",
-      "import_subject_required": "Select a subject before importing a document with images."
+      "add_to_subject_content_only": "Only question content images can be added to a question bank.",
+      "add_to_subject_forbidden": "You do not have permission to add images to the target question bank.",
+      "refs_invalid": "Image not found or does not belong to this question bank (assets: {assets}).",
+      "import_subject_required": "Select a question bank before importing documents with images."
     },
     "common": {
       "xlsx_only": "Only .xlsx files are supported.",
@@ -291,12 +297,13 @@
     "user": {
       "last_superuser": "You can't delete, demote, or deactivate the last active super administrator.",
       "incorrect_password": "The current password is incorrect.",
-      "password_unchanged": "The new password must be different from the current password."
+      "password_unchanged": "The new password must be different from the current password.",
+      "has_owned_compositions": "This user still owns compositions, folders, or collaborator grants. Please transfer them or disable the account first."
     },
     "knowledge_point": {
       "embedding_not_configured": "Configure and activate an Embedding model under AI providers and models first.",
       "invalid_import_mode": "Invalid import mode.",
-      "slug_exists": "A knowledge point with the same identifier already exists in this subject.",
+      "slug_exists": "A knowledge point with this slug already exists in this question bank.",
       "not_found": "Knowledge point not found.",
       "reindex_failed": "Vector rebuild failed: {error}"
     },
@@ -305,8 +312,8 @@
       "not_found": "Tag not found."
     },
     "tag_category": {
-      "subject_required": "A subject must be specified.",
-      "name_exists": "A tag category with this name already exists in this subject.",
+      "subject_required": "A question bank must be specified.",
+      "name_exists": "A tag category with this name already exists in this question bank.",
       "not_found": "Tag category not found."
     },
     "system_setting": {
@@ -322,6 +329,19 @@
     "tools": {
       "invalid_template_path": "Invalid template path.",
       "template_not_found": "Template {template} not found."
+    },
+    "team": {
+      "not_found": "Team not found.",
+      "forbidden": "Team administrator permission is required.",
+      "name_required": "Please enter a team name.",
+      "legacy_readonly": "Members of a question bank shared space are synced from the question bank. Manage them in the question bank or convert to an independent team first.",
+      "not_legacy": "This team is already an independent team.",
+      "user_not_found": "User not found.",
+      "user_inactive": "Deactivated users cannot be added to a team.",
+      "last_manager": "A team must have at least one administrator.",
+      "has_content": "This team still contains compositions or folders. Move or remove them before deleting.",
+      "member_lacks_source_access": "This member lacks access to some source question banks and cannot be added to the team.",
+      "invalid_role": "Invalid team role."
     }
   },
   "validation": {
@@ -346,7 +366,7 @@
     "sharedSpace": "Shared",
     "personalSpace": "Personal",
     "import": "Import Queue",
-    "subjectResources": "Subject Resources",
+    "subjectResources": "Question Bank Resources",
     "syllabus": "Syllabus",
     "knowledgePoints": "Knowledge Points",
     "tags": "Tags",
@@ -354,8 +374,10 @@
     "system": "System",
     "users": "Users",
     "activityLogs": "Activity Logs",
-    "subjects": "Subjects",
-    "importReviewBadge": "Imports awaiting review: {count}"
+    "subjects": "Question Banks",
+    "importReviewBadge": "Imports awaiting review: {count}",
+    "myCompositions": "Mine",
+    "sharedWithMe": "Shared with Me"
   },
   "toolbar": {
     "showSidebar": "Show Sidebar",
@@ -426,9 +448,9 @@
     "refresh": "Refresh",
     "retry": "Retry",
     "loadFailed": "Failed to load statistics",
-    "noSubject": "Select a subject first",
+    "noSubject": "Select a question bank first.",
     "empty": {
-      "title": "No questions in this subject yet",
+      "title": "No questions in this question bank yet",
       "description": "Once you import or create questions, this page will show the structure, trends, and coverage of your question bank."
     },
     "overview": {
@@ -463,7 +485,7 @@
     "coverage": {
       "title": "Knowledge Point Coverage",
       "description": "How well knowledge points are covered by questions, to help spot gaps",
-      "noKnowledgePoints": "No knowledge points in this subject yet",
+      "noKnowledgePoints": "No knowledge points in this question bank yet.",
       "manage": "Manage knowledge points",
       "rate": "Coverage",
       "covered": "Knowledge points with questions: {covered} / {total}",
@@ -475,7 +497,7 @@
     },
     "contributors": {
       "title": "Top Contributors",
-      "description": "Questions created and reviewed by members in this subject",
+      "description": "Questions authored and reviewed by members in this question bank.",
       "days": "{days} days",
       "created": "Created: {count}",
       "reviewed": "Reviewed: {count}",
@@ -504,7 +526,7 @@
     "logout": "Log Out"
   },
   "layout": {
-    "noSubjectHint": "You have not been assigned to any subject yet, so no questions are visible. Ask an administrator to add you under \"Subjects → Members\".",
+    "noSubjectHint": "You have not been assigned to any question bank yet, so no questions are visible. Please contact an administrator to grant access under \"Question Banks → Members\".",
     "update": {
       "adminTitle": "New version v{version} available",
       "adminDescription": "Current v{current} · Run the new installer on the server to update",
@@ -555,19 +577,21 @@
     }
   },
   "subjectSelector": {
-    "switch": "Switch Subject",
-    "switchFailed": "Failed to switch subject",
-    "select": "Select Subject",
-    "createFirst": "Create a subject first.",
-    "noneAvailable": "No subjects available",
-    "contactAdmin": "Contact an administrator for access."
+    "switch": "Switch Question Bank",
+    "switchFailed": "Failed to switch question bank.",
+    "select": "Select Question Bank",
+    "createFirst": "Create a question bank first",
+    "noneAvailable": "No question banks available",
+    "contactAdmin": "Contact an administrator for access.",
+    "deepLinkSwitched": "Switched to question bank \"{name}\".",
+    "deepLinkForbidden": "You do not have permission to access this question bank."
   },
   "basket": {
     "title": "Question Basket",
     "description": "Saved questions you can add to a composition in one click.",
     "clearAll": "Clear Question Basket",
     "empty": "The Question Basket is empty.",
-    "subjectFallback": "Subject {id}",
+    "subjectFallback": "Question Bank {id}",
     "groupCount": "Questions: {count}",
     "addToComposition": "Add to Composition",
     "clearGroup": "Clear Group",
@@ -624,10 +648,10 @@
       "sourceUpdated": "Source updated for questions: {count}.",
       "sourceUpdateFailed": "Failed to update sources.",
       "perPageOption": "{count} per page",
-      "subjectFiltersCleared": "Subject changed. Knowledge point and tag filters have been cleared."
+      "subjectFiltersCleared": "Question bank switched; knowledge point and tag filters have been cleared."
     },
     "empty": {
-      "title": "No questions in this subject yet",
+      "title": "No questions in this question bank yet",
       "description": "Import papers, documents, or screenshots, or create the first question manually.",
       "readOnlyDescription": "Questions added by teachers with edit permission will appear here.",
       "import": "Import Questions",
@@ -723,7 +747,7 @@
       "usageEmpty": "No Sub-questions",
       "usageFilled": "Has Sub-questions"
     },
-    "selectSubjectFirst": "Select a subject first.",
+    "selectSubjectFirst": "Select a question bank first.",
     "loadFailed": "Failed to load material questions.",
     "empty": "No material questions yet.",
     "emptyDeleted": "No material questions in the trash.",
@@ -816,8 +840,8 @@
   "importSmart": {
     "alerts": {
       "embeddingNotConfigured": "No embedding model is configured, so knowledge points won't be matched automatically during import. Configure one in {link} before importing.",
-      "kpNotVectorizedAdmin": "Knowledge points for this subject haven't been indexed yet, so they won't be matched automatically during import. Rebuild the index in {link}.",
-      "kpNotVectorized": "Knowledge points for this subject haven't been indexed yet, so they won't be matched automatically during import. Ask an administrator to rebuild the index.",
+      "kpNotVectorizedAdmin": "Knowledge points in this question bank have not been vector-indexed yet and will not be matched automatically during import. Go to {link} to rebuild the index.",
+      "kpNotVectorized": "Knowledge points in this question bank have not been vector-indexed yet and will not be matched automatically during import. Please contact an administrator to rebuild the index.",
       "tagMissing": "No {tag} tag detected. Tag-based parsing may not find any questions."
     },
     "review": {
@@ -849,7 +873,7 @@
       "titlePlaceholder": "e.g. Grade 11 Math Quiz (7)",
       "scope": "Save To",
       "scopePersonal": "Personal (only you)",
-      "scopeShared": "Shared (visible within subject)",
+      "scopeShared": "Shared (visible in question bank)",
       "folder": "Target Folder",
       "rootFolder": "Root",
       "numbering": "Numbering",
@@ -971,7 +995,7 @@
       "discarded": "Discarded",
       "completedDescription": "Questions imported: {count}.",
       "viewDuplicates": "View Possible Duplicates ({count})",
-      "subjectSwitched": "Switched to subject \"{name}\" so you can view the questions from this import."
+      "subjectSwitched": "Switched to question bank \"{name}\" to view questions from this import."
     },
     "errors": {
       "no_questions": "No questions were recognized.",
@@ -984,7 +1008,7 @@
     },
     "review": {
       "empty": "No questions to import",
-      "noSubject": "This import has no subject and can't be saved to the question bank."
+      "noSubject": "This import is not assigned to a question bank and cannot be committed."
     },
     "newDialog": {
       "title": "New Import",
@@ -1019,7 +1043,12 @@
       "skipped": "Skipped unsupported files: {names}",
       "nameSeparator": ", ",
       "empty": "Select files or paste text first.",
-      "zipFailed": "Failed to package folder: {error}"
+      "zipFailed": "Failed to package folder: {error}",
+      "targetBank": "Target Question Bank"
+    },
+    "filter": {
+      "bank": "Question Bank",
+      "allBanks": "All Question Banks"
     }
   },
   "templateGuide": {
@@ -1093,7 +1122,7 @@
     "title": "Compositions",
     "newComposition": "New Composition",
     "scopeHint": {
-      "shared": "Shared: all team members in this subject can view and edit.",
+      "shared": "Shared: All members of this question bank can view and edit.",
       "personal": "Personal: visible only to you; other team members can't access it."
     },
     "scope": {
@@ -1128,8 +1157,8 @@
       "deleteFolder": "Delete folder “{name}”? It can only be deleted if empty."
     },
     "empty": {
-      "selectSubject": "Select a subject on the left first.",
-      "createSubject": "Create a subject before using Compositions."
+      "selectSubject": "Select a question bank on the left first.",
+      "createSubject": "Create a question bank before using Compositions."
     },
     "folders": "Folders",
     "newRootFolder": "New Root Folder",
@@ -1154,7 +1183,7 @@
       "copyTitle": "Make a Copy",
       "copyDescription": "Copies the current content and display settings to the selected space. The original composition stays unchanged. Version history and timeline are not copied.",
       "moveTitle": "Move to Shared",
-      "moveDescription": "Once moved, all members of this subject can view and edit this composition. Finalized versions and the timeline are kept and become visible to the team.",
+      "moveDescription": "After moving, all members of this question bank will be able to view and edit this composition. Finalized versions and the timeline will be preserved and visible to the team.",
       "defaultTitle": "{title} (Copy)",
       "targetScope": "Target Space",
       "targetFolder": "Target Folder",
@@ -1163,7 +1192,7 @@
       "blockedStimulus": "Material #{id}: {preview}",
       "deletedSuffix": " (deleted)",
       "notYoursSuffix": " (created by others)",
-      "publishHint": "You created all of these items. Make them public (visible to members of this subject) to continue.",
+      "publishHint": "You created all of these items. You can set them to public (visible to members of this question bank) to continue.",
       "cannotPublishHint": "Some private items were created by others, so you can't make them public. Remove them from the composition first, or ask their creators to change the visibility.",
       "publishAndContinue": "Make Public and Continue",
       "copiedTo": "Copied to {scope}.",
@@ -1211,7 +1240,39 @@
       "description": "Add {count} questions to a composition (sub-questions of the same material question are shown together).",
       "confirm": "Add to Selected"
     },
-    "defaultTitle": "Untitled Composition {date}"
+    "defaultTitle": "Untitled Composition {date}",
+    "myDescription": "Compositions you own. Select questions across question banks, share with collaborators, or transfer to a team anytime.",
+    "sharedWithMeDescription": "Compositions shared with you as a collaborator by other users or teams.",
+    "new": "New Composition",
+    "searchPlaceholder": "Search composition titles...",
+    "defaultBank": "Primary Question Bank",
+    "defaultBankOptional": "Primary Question Bank (Optional)",
+    "noDefaultBank": "No Primary Question Bank",
+    "emptyList": "No compositions yet.",
+    "deleteConfirm": "Are you sure you want to delete the composition \"{title}\"?",
+    "deleted": "Composition deleted.",
+    "createDialogDescription": "Create a new composition and select questions from any question bank you have access to.",
+    "titleLabel": "Composition Title",
+    "titlePlaceholder": "e.g., Grade 8 Math Final Review Paper",
+    "roles": {
+      "viewer": "Viewer",
+      "editor": "Editor",
+      "owner": "Owner"
+    },
+    "share": {
+      "collaborators": "Collaborators",
+      "userPrincipal": "User",
+      "teamPrincipal": "Team",
+      "selectPrincipal": "Select Collaborator",
+      "addCollaborator": "Add Collaborator",
+      "noCollaborators": "No collaborators added yet.",
+      "grantAdded": "Collaborator added.",
+      "grantRemoved": "Collaborator removed.",
+      "transferTitle": "Transfer Ownership",
+      "selectTransferTarget": "Select New Owner",
+      "transferAction": "Transfer Ownership",
+      "transferred": "Composition ownership transferred."
+    }
   },
   "compositionEditor": {
     "fallbackTitle": "Composition",
@@ -1514,7 +1575,7 @@
   "questionPicker": {
     "title": "Insert Questions",
     "openInBank": "Open in Question Bank",
-    "description": "Search the current subject's question bank and select questions to insert into the canvas. Multiple selection supported.",
+    "description": "Search and select questions from the current question bank to insert into the canvas. Multiple selection is supported.",
     "searchPlaceholder": "Search stem keywords…",
     "filter": "Filter",
     "noResults": "No matching questions",
@@ -1745,39 +1806,39 @@
     "errorDetails": "Failures ({count})"
   },
   "subjects": {
-    "listTitle": "Subjects",
-    "create": "Create Subject",
-    "edit": "Edit Subject",
-    "editDescription": "Edit subject details.",
-    "createDescription": "Add a new subject.",
+    "listTitle": "Question Banks",
+    "create": "Create Question Bank",
+    "edit": "Edit Question Bank",
+    "editDescription": "Update question bank details.",
+    "createDescription": "Add a new question bank.",
     "slug": "Slug",
     "slugLabel": "Slug",
     "description": "Description",
     "namePlaceholder": "e.g. Math",
     "slugPlaceholder": "e.g. math",
-    "descriptionPlaceholder": "Subject description...",
-    "deleteConfirm": "Are you sure you want to delete this subject?",
+    "descriptionPlaceholder": "Question bank description...",
+    "deleteConfirm": "Are you sure you want to delete this question bank?",
     "validation": {
       "nameMin": "Name must be at least 2 characters.",
       "nameMax": "Name must be at most 50 characters.",
       "slugMin": "Slug must be at least 2 characters.",
       "slugMax": "Slug must be at most 50 characters."
     },
-    "deleteConfirmWithImpact": "Are you sure you want to delete this subject? This may affect related questions and directories.",
-    "createNew": "New Subject",
+    "deleteConfirmWithImpact": "Are you sure you want to delete this question bank? Deleting it may affect associated questions and syllabi.",
+    "createNew": "New Question Bank",
     "requiredReviewCount": "Required Reviews",
     "members": "Manage Members",
-    "empty": "No subjects yet",
-    "dialogDescription": "Configure the subject's basic information.",
+    "empty": "No question banks yet",
+    "dialogDescription": "Configure the basic information for this question bank.",
     "namePlaceholderFull": "e.g. High School Math",
     "slugPlaceholderFull": "e.g. math-hs",
     "slugHint": "Used in URLs and as an internal identifier. English is recommended.",
-    "descriptionPlaceholderOptional": "Optional: detailed description of the subject",
+    "descriptionPlaceholderOptional": "Optional: Detailed description of the question bank",
     "requiredReviewHint": "Number of reviews a question needs before it can be published."
   },
   "subjectMembers": {
     "title": "Members · {name}",
-    "description": "Grant teachers a role in this subject: Viewer, Editor, or Manager. Teachers not listed here can't see this subject.",
+    "description": "Assign teachers a role in this question bank: Read-only, Editor, or Question Bank Manager. Teachers not listed here cannot view this question bank.",
     "selectTeacher": "Select Teacher",
     "role": "Role",
     "teacher": "Teacher",
@@ -1788,7 +1849,7 @@
     "roles": {
       "viewer": "Viewer",
       "editor": "Editor",
-      "manager": "Manager"
+      "manager": "Question Bank Manager"
     }
   },
   "tagCategories": {
@@ -1817,7 +1878,7 @@
   },
   "tagImport": {
     "title": "Batch Import Tags",
-    "description": "Create multiple tags for the current subject at once from an Excel file.",
+    "description": "Create multiple tags for the current question bank at once via Excel.",
     "steps": {
       "fill": "Fill in the {name} column, the {category} column (optional; missing categories are created automatically), and the {color} column (optional)",
       "upload": "Upload the completed file. Tags with existing names are skipped automatically (other tags still import). The whole file is rejected only on format errors (e.g. an empty {name} column); just fix them and upload again"
@@ -1848,7 +1909,7 @@
       "fill": "Fill in the knowledge point data in the template"
     },
     "columns": {
-      "subject": "Subject Name",
+      "subject": "Question Bank Name",
       "level1": "Level 1",
       "level2": "Level 2",
       "level8": "Level 8"
@@ -1865,13 +1926,13 @@
     "recommended": "Recommended",
     "useWithCaution": "Use with Caution",
     "incremental": {
-      "skipExisting": "• Existing knowledge points (same subject, parent, and name) are skipped automatically",
+      "skipExisting": "• Existing knowledge points (same question bank, parent, and name) are skipped automatically",
       "createNew": "• New knowledge points are created normally; {em}",
       "createNewEm": "existing questions keep their knowledge point links",
       "useCase": "Best for: routine additions, or re-importing after fixing data"
     },
     "rebuild": {
-      "deleteAll": "• First deletes {em} knowledge points of the subjects in the file, then imports the new data",
+      "deleteAll": "• Delete {em} knowledge points in the question banks referenced in the file before importing new data",
       "deleteAllEm": "all",
       "loseLinks": "⚠️ Linked questions will lose their knowledge point tags (the questions themselves are kept)",
       "irreversible": "⚠️ This action cannot be undone",
@@ -1900,11 +1961,11 @@
       "title": "Confirm Clear and Rebuild",
       "description": "You are about to perform an irreversible, destructive action. Please review carefully.",
       "impact": "Data Impact",
-      "existing": "• {count} existing knowledge points in subject “{subject}” will be deleted",
+      "existing": "• Question bank \"{subject}\" — existing knowledge points to be deleted: {count}",
       "affected": "• {count} questions will lose their knowledge point tags",
       "questionsKept": "• Question content itself will not be deleted",
       "noRollback": "• This action cannot be undone or rolled back",
-      "confirmLabel": "Enter the subject name “{name}” to confirm:",
+      "confirmLabel": "Type the question bank name \"{name}\" to confirm:",
       "confirm": "Delete and Import"
     }
   },
@@ -1916,13 +1977,13 @@
   "kpManager": {
     "addChild": "Add Child",
     "newChildName": "New child name",
-    "pageDescription": "Manage the knowledge point structure of each subject.",
-    "noSubjects": "No subjects yet. Add a subject first.",
+    "pageDescription": "Manage knowledge point hierarchies for each question bank.",
+    "noSubjects": "No question banks yet. Please add a question bank first.",
     "treeTitle": "Knowledge Point Tree",
     "batchImport": "Batch Import",
     "addRoot": "Add Root",
     "rootNamePlaceholder": "Root name",
-    "empty": "This subject has no knowledge points yet.",
+    "empty": "No knowledge points in this question bank yet.",
     "deleteConfirm": "Are you sure you want to delete this knowledge point and all its children?",
     "vector": {
       "notConfigured": "{reason}. To automatically match knowledge points during Smart Import, configure an Embedding model first. Otherwise, you can ignore this message.",
@@ -1972,7 +2033,7 @@
     "categoryHint": "Determines which group this tag appears under when filtering and selecting.",
     "deleteConfirm": "Are you sure you want to delete this tag?",
     "batchDeleteConfirm": "Are you sure you want to delete the {count} selected tags?",
-    "selectSubjectFirst": "Select a subject first.",
+    "selectSubjectFirst": "Select a question bank first.",
     "toast": {
       "updated": "Tag updated.",
       "created": "Tag created.",
@@ -2009,7 +2070,7 @@
     "resourceTypes": {
       "question": "Question",
       "knowledgePoint": "Knowledge Point",
-      "subject": "Subject",
+      "subject": "Question Bank",
       "tag": "Tag",
       "user": "User",
       "apiKey": "API Key",
@@ -2051,7 +2112,7 @@
     "uploaded": "Uploaded {count} files (files identical to existing ones are reused).",
     "usageCount": "{count} uses",
     "upload": "Upload",
-    "pageDescription": "Images and audio used in this subject's questions, material questions, and compositions. You can pick from here when inserting media in the editor.",
+    "pageDescription": "Images and audio used in questions, material questions, and compositions in this question bank. You can pick them directly when inserting in the editor.",
     "filters": {
       "search": "Search",
       "searchPlaceholder": "File name or alt text",
@@ -2064,7 +2125,7 @@
       "grid": "Grid View",
       "list": "List View"
     },
-    "selectSubjectFirst": "Select a subject first.",
+    "selectSubjectFirst": "Select a question bank first.",
     "loadFailed": "Failed to load media library.",
     "noMatch": "No matching files",
     "clearFilters": "Clear Filters",
@@ -2135,8 +2196,8 @@
       "downloadOriginal": "Download Original",
       "noReplaceable": "No replaceable references",
       "replace": "Replace",
-      "copyToSubject": "Add to Another Subject",
-      "copyToSubjectHint": "Copy to the target subject's media library",
+      "copyToSubject": "Add to Another Question Bank",
+      "copyToSubjectHint": "Copy to the target question bank's media library.",
       "deleteBlocked": "Still referenced. Remove it from that content before deleting.",
       "deleteBlockedHint": "Files still referenced can't be deleted; replace them with another file first. Frozen finalized versions always keep their references."
     }
@@ -2153,8 +2214,8 @@
       "image": "Insert Image",
       "audio": "Insert Audio"
     },
-    "description": "Upload a new {noun} or choose one from this subject's media library.",
-    "selectSubjectFirst": "Select a subject before inserting a {noun}.",
+    "description": "Upload new {noun}, or choose existing {noun} from this question bank's media library.",
+    "selectSubjectFirst": "Select a question bank before inserting {noun}.",
     "recent": "Recently Used",
     "uploading": "Uploading…",
     "dropHint": "Click to select or drop a {noun} here",
@@ -2176,8 +2237,9 @@
     "searchEmpty": "No matching settings.",
     "groups": {
       "personal": "Personal",
-      "subject": "Subject",
-      "system": "System"
+      "subject": "Question Bank",
+      "system": "System",
+      "team": "Team"
     },
     "nav": {
       "general": "General",
@@ -2188,7 +2250,8 @@
       "mcp": "MCP access",
       "account": "Account",
       "appearance": "Appearance & Language",
-      "lanShare": "LAN Sharing"
+      "lanShare": "LAN Sharing",
+      "teams": "Team Management"
     },
     "toast": {
       "fetchFailed": "Failed to load settings.",
@@ -2302,7 +2365,7 @@
       "reduceEffectsHint": "Turns off celebration animations, greetings, and mascot motion, and keeps tips shorter. Applies automatically when your system's Reduce Motion setting is on."
     },
     "subjects": {
-      "description": "Create subjects and assign owners and members to each one."
+      "description": "Create question banks and assign managers and members to each."
     },
     "users": {
       "description": "Manage accounts, roles, and active status."
@@ -2319,6 +2382,9 @@
     },
     "about": {
       "description": "Version info, updates, and feedback channels."
+    },
+    "teams": {
+      "description": "Create and manage teams to share compositions and folders with others."
     }
   },
   "setup": {
@@ -2363,21 +2429,21 @@
     }
   },
   "onboarding": {
-    "title": "Create Your First Subject",
-    "description": "The question bank is organized by subject. Create one to start; you can add or remove subjects anytime in Subject Management.",
-    "name": "Subject Name",
+    "title": "Create Your First Question Bank",
+    "description": "Questions, knowledge points, and tags are organized by question bank. Create one now—you can add or remove question banks anytime in \"Question Banks\".",
+    "name": "Question Bank Name",
     "namePlaceholder": "e.g. High School Math",
     "slug": "Slug",
     "slugPlaceholder": "e.g. math",
     "slugHint": "Used in URLs and as an internal identifier. Lowercase English is recommended; enter it manually if the name is not in English.",
     "descriptionLabel": "Description",
     "optional": "(Optional)",
-    "descriptionPlaceholder": "Optional: a brief description of the subject",
+    "descriptionPlaceholder": "Optional: Brief description of the question bank",
     "start": "Get Started",
     "toast": {
-      "nameRequired": "Enter a subject name.",
-      "slugRequired": "Enter a subject slug.",
-      "created": "Subject created. You're all set!",
+      "nameRequired": "Please enter a question bank name.",
+      "slugRequired": "Please enter a question bank slug.",
+      "created": "Question bank created. Let's get started!",
       "createFailed": "Failed to create. Please try again."
     }
   },
@@ -2402,7 +2468,7 @@
       },
       "syllabus": {
         "title": "Organize Knowledge Points or Tags (Optional)",
-        "description": "Build a subject knowledge point tree and tag system for chapter-based search and coverage tracking.",
+        "description": "Build the question bank's knowledge point tree and tag system for chapter-based search and coverage tracking.",
         "action": "Manage"
       },
       "composition": {
@@ -2708,9 +2774,9 @@
     }
   },
   "prompts": {
-    "subject": "Subject",
-    "selectSubject": "Select Subject",
-    "subjectHint": "Prompts are configured per subject. Subjects without customizations use the system defaults.",
+    "subject": "Question Bank",
+    "selectSubject": "Select Question Bank",
+    "subjectHint": "Prompts are configured per question bank; uncustomized question banks automatically use the system default.",
     "custom": "Customized",
     "usingDefault": "Default",
     "placeholder": "Saving an empty prompt has no effect. To restore the system default, click \"Reset to Default\". Click \"Fill Default Template\" to start from the default.",
@@ -2730,15 +2796,15 @@
       }
     },
     "emptyTitle": "No Configurable Prompts",
-    "emptyDescription": "Select a subject first.",
-    "noSubjectsTitle": "No Subjects to Manage",
-    "noSubjectsDescription": "Subject lead permissions are required to configure prompts.",
+    "emptyDescription": "Select a question bank first.",
+    "noSubjectsTitle": "No Manageable Question Banks",
+    "noSubjectsDescription": "Question Bank Manager permission is required to configure prompts.",
     "toast": {
-      "fetchSubjectsFailed": "Failed to load subjects.",
+      "fetchSubjectsFailed": "Failed to load question banks.",
       "fetchFailed": "Failed to load prompts.",
       "empty": "Content is empty",
       "emptyDescription": "To restore the default, use \"Reset to Default\".",
-      "savedDescription": "{title} applied to the current subject.",
+      "savedDescription": "{title} has been applied to the current question bank.",
       "resetDone": "Reset to default",
       "resetDescription": "{title} now uses the system default.",
       "resetFailed": "Reset failed."
@@ -2813,10 +2879,10 @@
     "discardConfirm": "This question has unsaved changes that will be discarded. Continue?",
     "joinStimulusHint": "Add this question to an existing material question, or create a new one.",
     "sourcePlaceholder": "Enter question source",
-    "visibilityPublic": "Public (shared within subject)",
+    "visibilityPublic": "Public (shared in question bank)",
     "visibilityPrivate": "Private (only visible to you)",
     "knowledgePoints": "Knowledge Points",
-    "selectSubjectForKnowledgePoints": "Select a subject first to load knowledge points.",
+    "selectSubjectForKnowledgePoints": "Select a question bank first to load knowledge points.",
     "otherTags": "Other",
     "type": "Question Type",
     "stem": "Stem",
@@ -3007,7 +3073,7 @@
       "done": "Done"
     },
     "image": {
-      "selectSubjectFirst": "Select a subject before inserting images.",
+      "selectSubjectFirst": "Select a question bank before inserting an image.",
       "uploadFailed": "Image upload failed."
     },
     "slash": {
@@ -3034,14 +3100,14 @@
       "addToComposition": "Add to Composition",
       "addToCompositionHint": "Add the material and all its sub-questions to a composition as one material question.",
       "cannotEdit": "Cannot Edit",
-      "selectSubjectFirstSentence": "Select a subject first.",
-      "noPermission": "You don't have permission to edit material questions in this subject",
-      "noPermissionSentence": "You don't have permission to edit material questions in this subject.",
-      "switchBackSubjectFirst": "Switch back to the draft's subject first.",
+      "selectSubjectFirstSentence": "Please select a question bank first.",
+      "noPermission": "You do not have permission to edit material questions in this question bank",
+      "noPermissionSentence": "You do not have permission to edit material questions in this question bank.",
+      "switchBackSubjectFirst": "Switch back to the draft's question bank first.",
       "contentRequired": "Enter the material content.",
-      "subjectSwitched": "Subject Changed",
-      "subjectSwitchedDescription": "The local draft still belongs to subject #{id} and has not been reloaded or overwritten. Switch back to that subject to continue saving, or return to the list to discard the draft.",
-      "restoreSubject": "Switch Back",
+      "subjectSwitched": "Question Bank Switched",
+      "subjectSwitchedDescription": "The local draft still belongs to question bank #{id} and has not been reloaded or overwritten. Switch back to the original question bank to save, or return to the list to discard the draft.",
+      "restoreSubject": "Restore Original Question Bank",
       "conflictTitle": "Material question was modified by someone else",
       "conflictDescription": "Your local content and sub-question order are preserved. You can load the latest version from the server, or keep editing your local draft and decide later.",
       "loadLatest": "Load Latest and Discard Local",
@@ -3107,6 +3173,46 @@
       "incompatible": "Public questions can't be added to a private material question",
       "noMatch": "No matching material questions.",
       "empty": "No material questions yet."
+    }
+  },
+  "teams": {
+    "listTitle": "Team List",
+    "create": "New Team",
+    "createTitle": "New Team",
+    "editTitle": "Edit Team",
+    "dialogDescription": "Set a name and description for the team to share compositions.",
+    "nameLabel": "Team Name",
+    "namePlaceholder": "e.g., Grade 8 Math Teaching Group",
+    "descriptionLabel": "Description (Optional)",
+    "descriptionPlaceholder": "Briefly describe the team's purpose",
+    "empty": "You haven't joined any teams yet.",
+    "selectHint": "Select a team on the left to view or manage its members.",
+    "memberCount": "Members: {count}",
+    "legacyBadge": "Question Bank Shared",
+    "legacyNoticeTitle": "Members synced from linked question bank",
+    "legacyNoticeDescription": "This team was migrated from the legacy \"{bank}\" Shared space. Its member list is read-only and updates automatically with the question bank's members. Convert it to a standalone team to add or remove members freely.",
+    "manageBankMembers": "Question Bank Members",
+    "convertStandalone": "Convert to Standalone Team",
+    "convertConfirmTitle": "Convert \"{name}\" to a standalone team?",
+    "convertConfirmDescription": "Current question bank members will be copied to this standalone team and will no longer sync with the question bank. This action cannot be undone.",
+    "deleteConfirmTitle": "Delete team \"{name}\"?",
+    "deleteConfirmDescription": "Once deleted, this team will no longer be accessible.",
+    "selectUserPlaceholder": "Select a user to add",
+    "addMember": "Add Member",
+    "removeMember": "Remove Member",
+    "roles": {
+      "viewer": "Viewer",
+      "editor": "Editor",
+      "manager": "Administrator"
+    },
+    "toast": {
+      "created": "Team created.",
+      "updated": "Team updated.",
+      "deleted": "Team deleted.",
+      "converted": "Converted to a standalone team.",
+      "memberAdded": "Member added.",
+      "roleUpdated": "Member role updated.",
+      "memberRemoved": "Removed member {name}."
     }
   }
 }

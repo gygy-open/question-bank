@@ -4,9 +4,9 @@ import { visibleSettingsSections } from '../settingsSections'
 const keys = (access: Parameters<typeof visibleSettingsSections>[0]) => visibleSettingsSections(access).map((s) => s.key)
 
 describe('visibleSettingsSections', () => {
-  it('shows only personal sections plus LAN/about to a regular member', () => {
+  it('shows only personal/team sections plus LAN/about to a regular member', () => {
     expect(keys({ isAdmin: false, isManagerSomewhere: false, canViewActivityLogs: false }))
-      .toEqual(['account', 'appearance', 'my-ai', 'mcp', 'lan-share', 'about'])
+      .toEqual(['account', 'appearance', 'my-ai', 'mcp', 'teams', 'lan-share', 'about'])
   })
 
   it('adds subject sections for subject managers but no system administration', () => {

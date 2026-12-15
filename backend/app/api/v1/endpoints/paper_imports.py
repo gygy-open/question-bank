@@ -1,7 +1,6 @@
 """整卷导入 API —— 预检与提交。
 
-与组稿同构:Subject 强上下文 + scope=shared|personal;personal 的 owner_id 由服务端
-强制为当前用户,客户端无从伪造。
+题目写入路径中的题库;“保存为组稿”通过 owner_type + owner_id 指定归属(默认当前用户)。
 """
 from typing import Any, Optional, Tuple
 
@@ -10,7 +9,7 @@ from fastapi import APIRouter, Depends
 from app import capabilities, models
 from app.api import deps
 from app.capabilities import paper_imports as paper_import_caps
-from app.models.composition import ScopeType
+from app.models.composition import OwnerType
 from app.schemas.paper_import import (
     PaperImportCommitRequest,
     PaperImportCommitResponse,
@@ -21,12 +20,15 @@ from app.schemas.paper_import import (
 router = APIRouter()
 
 
-def _resolve_scope(
-    scope: ScopeType, current_user: models.User
-) -> Tuple[ScopeType, Optional[int]]:
-    if scope == ScopeType.PERSONAL:
-        return scope, current_user.id
-    return scope, None
+def _resolve_owner(
+    owner_type: str, owner_id: Optional[int], current_user: models.User
+) -> Tuple[OwnerType, int]:
+    ot = OwnerType(owner_type)
+    if ot == OwnerType.USER:
+        return ot, owner_id if (owner_id is not None and current_user.is_superuser) else current_user.id
+    if owner_id is None:
+        return OwnerType.USER, current_user.id
+    return ot, owner_id
 
 
 @router.post(
@@ -39,13 +41,13 @@ async def preview_paper_import(
     db: deps.SessionDep,
     current_user: models.User = Depends(deps.get_current_active_user),
 ) -> Any:
-    scope_type, owner_id = _resolve_scope(ScopeType(payload.scope), current_user)
+    owner_type, owner_id = _resolve_owner(payload.owner_type, payload.owner_id, current_user)
     return await capabilities.run(
         "paper_import.preview",
         deps.api_context(db, current_user, subject_id=subject_id),
         paper_import_caps.PaperImportPreviewInput(
             subject_id=subject_id,
-            scope_type=scope_type,
+            owner_type=owner_type,
             owner_id=owner_id,
             questions=[q.model_dump() for q in payload.questions],
             outline=[o.model_dump() for o in payload.outline],
@@ -62,13 +64,13 @@ async def commit_paper_import(
     db: deps.SessionDep,
     current_user: models.User = Depends(deps.get_current_active_user),
 ) -> Any:
-    scope_type, owner_id = _resolve_scope(ScopeType(payload.scope), current_user)
+    owner_type, owner_id = _resolve_owner(payload.owner_type, payload.owner_id, current_user)
     return await capabilities.run(
         "paper_import.commit",
         deps.api_context(db, current_user, subject_id=subject_id),
         paper_import_caps.PaperImportCommitInput(
             subject_id=subject_id,
-            scope_type=scope_type,
+            owner_type=owner_type,
             owner_id=owner_id,
             questions=[q.model_dump() for q in payload.questions],
             outline=[o.model_dump() for o in payload.outline],

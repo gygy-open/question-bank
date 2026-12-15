@@ -3,6 +3,7 @@ from .user import User
 from .api_key import ApiKey
 from .subject import Subject
 from .subject_member import SubjectMember
+from .team import Team, TeamMember, TeamRole
 from .knowledge_point import KnowledgePoint
 from .tag import Tag
 from .tag_category import TagCategory
@@ -22,7 +23,8 @@ from .agent import AgentRun, AgentStep
 from .prompt import PromptTemplate
 from .paper import Paper, PaperQuestion
 from .composition import (
-    ScopeType,
+    OwnerType,
+    GrantRole,
     CompositionStatus,
     CompositionNodeKind,
     Folder,
@@ -30,6 +32,8 @@ from .composition import (
     CompositionNode,
     CompositionVersion,
     CompositionEvent,
+    CompositionGrant,
+    CompositionSource,
 )
 
 # 题目查重签名的 flush 钩子:随模型一起加载,保证任何写入路径都会维护签名。

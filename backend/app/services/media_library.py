@@ -15,7 +15,8 @@ from app.capabilities.errors import Conflict, Forbidden, NotFound, Unprocessable
 from app.core import permissions, storage
 from app.core.permissions import Permission
 from app.crud.crud_question import is_question_visible
-from app.models.composition import Composition, CompositionVersion, ScopeType
+from app.models.composition import Composition, CompositionVersion, OwnerType
+from app.services import composition_authz
 from app.models.media_asset import MediaAsset, MediaOwnerType, MediaPurpose, MediaReference
 from app.models.question import Question, QuestionVisibility
 from app.models.stimulus import Stimulus
@@ -252,12 +253,14 @@ def _snippet(raw: object, fallback: str) -> str:
     return text if len(text) <= _TITLE_LEN else f"{text[:_TITLE_LEN]}…"
 
 
-def _composition_visible(comp: Composition, viewer: User) -> bool:
+async def _composition_visible(db: AsyncSession, comp: Composition, viewer: User) -> bool:
     if viewer.is_superuser:
         return True
-    if not permissions.can(viewer, Permission.VIEW_QUESTION, subject_id=comp.subject_id):
-        return False
-    return comp.scope_type == ScopeType.SHARED or comp.owner_id == viewer.id
+    return await composition_authz.composition_role(db, viewer, comp) is not None
+
+
+def _legacy_scope_label(comp: Composition) -> str:
+    return "shared" if comp.owner_type == OwnerType.TEAM.value else "personal"
 
 
 async def describe_references(db: AsyncSession, asset_id: int, viewer: User) -> MediaReferences:
@@ -308,7 +311,7 @@ async def describe_references(db: AsyncSession, asset_id: int, viewer: User) -> 
     composition_ids = ids.get(MediaOwnerType.COMPOSITION.value, [])
     if composition_ids:
         for comp in await db.scalars(select(Composition).where(Composition.id.in_(composition_ids))):
-            if not _composition_visible(comp, viewer):
+            if not await _composition_visible(db, comp, viewer):
                 continue
             items.append(MediaReferenceItem(
                 owner_type=MediaOwnerType.COMPOSITION.value,
@@ -316,7 +319,7 @@ async def describe_references(db: AsyncSession, asset_id: int, viewer: User) -> 
                 title=comp.title,
                 deleted=comp.deleted_at is not None,
                 composition_id=comp.id,
-                scope=comp.scope_type.value,
+                scope=_legacy_scope_label(comp),
             ))
 
     version_ids = ids.get(MediaOwnerType.COMPOSITION_VERSION.value, [])
@@ -327,7 +330,7 @@ async def describe_references(db: AsyncSession, asset_id: int, viewer: User) -> 
             .where(CompositionVersion.id.in_(version_ids))
         )
         for version, comp in rows.all():
-            if not _composition_visible(comp, viewer):
+            if not await _composition_visible(db, comp, viewer):
                 continue
             items.append(MediaReferenceItem(
                 owner_type=MediaOwnerType.COMPOSITION_VERSION.value,
@@ -335,7 +338,7 @@ async def describe_references(db: AsyncSession, asset_id: int, viewer: User) -> 
                 title=version.title,
                 deleted=comp.deleted_at is not None,
                 composition_id=comp.id,
-                scope=comp.scope_type.value,
+                scope=_legacy_scope_label(comp),
                 version_no=version.version_no,
             ))
 

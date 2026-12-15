@@ -33,14 +33,14 @@ describe('useCompositions 请求构建', () => {
   it('listFolders 带 scope', async () => {
     const api = useCompositions()
     await api.listFolders(3, 'personal')
-    expect(calls[0]!.url).toBe('/subjects/3/folders')
+    expect(calls[0]!.url).toBe('/folders')
     expect(calls[0]!.opts.query).toEqual({ scope: 'personal' })
   })
 
   it('createComposition 传 body 与 scope，绝不带 owner_id', async () => {
     const api = useCompositions()
     await api.createComposition(3, 'personal', { title: 'T', folder_id: null })
-    expect(calls[0]!.url).toBe('/subjects/3/compositions')
+    expect(calls[0]!.url).toBe('/compositions')
     expect(calls[0]!.opts.method).toBe('POST')
     expect(calls[0]!.opts.query).toEqual({ scope: 'personal' })
     expect(calls[0]!.opts.body).toEqual({ title: 'T', folder_id: null })
@@ -50,7 +50,7 @@ describe('useCompositions 请求构建', () => {
   it('updateComposition 带 expected_revision 与显式 folder_id=null', async () => {
     const api = useCompositions()
     await api.updateComposition(3, 'shared', 9, { expected_revision: 5, folder_id: null })
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9')
+    expect(calls[0]!.url).toBe('/compositions/9')
     expect(calls[0]!.opts.method).toBe('PATCH')
     expect(calls[0]!.opts.body).toEqual({ expected_revision: 5, folder_id: null })
   })
@@ -58,7 +58,7 @@ describe('useCompositions 请求构建', () => {
   it('deleteComposition 把 expected_revision 放到 query', async () => {
     const api = useCompositions()
     await api.deleteComposition(3, 'shared', 9, 5)
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9')
+    expect(calls[0]!.url).toBe('/compositions/9')
     expect(calls[0]!.opts.method).toBe('DELETE')
     expect(calls[0]!.opts.query).toEqual({ scope: 'shared', expected_revision: 5 })
   })
@@ -66,7 +66,7 @@ describe('useCompositions 请求构建', () => {
   it('restoreComposition 命中 restore 路径', async () => {
     const api = useCompositions()
     await api.restoreComposition(3, 'personal', 9, 2)
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9/restore')
+    expect(calls[0]!.url).toBe('/compositions/9/restore')
     expect(calls[0]!.opts.method).toBe('POST')
     expect(calls[0]!.opts.query).toEqual({ scope: 'personal', expected_revision: 2 })
   })
@@ -82,7 +82,7 @@ describe('useCompositions 请求构建', () => {
       ],
     }
     await api.replaceNodes(3, 'shared', 9, payload)
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9/nodes')
+    expect(calls[0]!.url).toBe('/compositions/9/nodes')
     expect(calls[0]!.opts.method).toBe('PUT')
     expect(calls[0]!.opts.query).toEqual({ scope: 'shared' })
     expect(calls[0]!.opts.body).toBe(payload)
@@ -91,7 +91,7 @@ describe('useCompositions 请求构建', () => {
   it('getQuestionRevisions GET 题目版本状态路径，仅带 scope', async () => {
     const api = useCompositions()
     await api.getQuestionRevisions(3, 'shared', 9)
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9/question-revisions')
+    expect(calls[0]!.url).toBe('/compositions/9/question-revisions')
     expect(calls[0]!.opts.method).toBeUndefined()
     expect(calls[0]!.opts.query).toEqual({ scope: 'shared' })
   })
@@ -100,7 +100,7 @@ describe('useCompositions 请求构建', () => {
     const api = useCompositions()
     const payload = { expected_revision: 4, node_ids: ['n7', 'n8'] }
     await api.syncQuestionNodes(3, 'personal', 9, payload)
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9/question-nodes/sync')
+    expect(calls[0]!.url).toBe('/compositions/9/sync-question-nodes')
     expect(calls[0]!.opts.method).toBe('POST')
     expect(calls[0]!.opts.query).toEqual({ scope: 'personal' })
     expect(calls[0]!.opts.body).toBe(payload)
@@ -112,10 +112,10 @@ describe('useCompositions 请求构建', () => {
     const payload = { expected_revision: 4, node_ids: ['group-node'] }
     await api.syncQuestionGroupNodes(3, 'shared', 9, payload)
     expect(calls[0]).toMatchObject({
-      url: '/subjects/3/compositions/9/question-group-revisions', opts: { query: { scope: 'shared' } },
+      url: '/compositions/9/question-group-revisions', opts: { query: { scope: 'shared' } },
     })
     expect(calls[1]).toMatchObject({
-      url: '/subjects/3/compositions/9/question-group-nodes/sync',
+      url: '/compositions/9/sync-question-group-nodes',
       opts: { method: 'POST', query: { scope: 'shared' }, body: payload },
     })
   })
@@ -171,7 +171,7 @@ describe('版本 (Version) API 请求构建', () => {
   it('finalizeVersion POST 到 versions 路径，带 scope 与 body', async () => {
     const api = useCompositions()
     await api.finalizeVersion(3, 'shared', 9, { expected_revision: 2, label: '终稿' })
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9/versions')
+    expect(calls[0]!.url).toBe('/compositions/9/versions')
     expect(calls[0]!.opts.method).toBe('POST')
     expect(calls[0]!.opts.query).toEqual({ scope: 'shared' })
     expect(calls[0]!.opts.body).toEqual({ expected_revision: 2, label: '终稿' })
@@ -181,7 +181,7 @@ describe('版本 (Version) API 请求构建', () => {
   it('listVersions GET versions 路径，仅带 scope', async () => {
     const api = useCompositions()
     await api.listVersions(3, 'personal', 9)
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9/versions')
+    expect(calls[0]!.url).toBe('/compositions/9/versions')
     expect(calls[0]!.opts.method).toBeUndefined()
     expect(calls[0]!.opts.query).toEqual({ scope: 'personal' })
   })
@@ -189,14 +189,14 @@ describe('版本 (Version) API 请求构建', () => {
   it('getVersion GET 单版本路径（按 version_no），带 scope', async () => {
     const api = useCompositions()
     await api.getVersion(3, 'shared', 9, 4)
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9/versions/4')
+    expect(calls[0]!.url).toBe('/compositions/9/versions/4')
     expect(calls[0]!.opts.query).toEqual({ scope: 'shared' })
   })
 
   it('listEvents GET events 路径，带 scope/before_id/limit', async () => {
     const api = useCompositions()
     await api.listEvents(3, 'shared', 9, { beforeId: 42, limit: 10 })
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9/events')
+    expect(calls[0]!.url).toBe('/compositions/9/events')
     expect(calls[0]!.opts.method).toBeUndefined()
     expect(calls[0]!.opts.query).toEqual({ scope: 'shared', before_id: 42, limit: 10 })
   })
@@ -204,7 +204,7 @@ describe('版本 (Version) API 请求构建', () => {
   it('listEvents 省略可选参数时 query 仅带 scope 与 undefined', async () => {
     const api = useCompositions()
     await api.listEvents(3, 'shared', 9)
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9/events')
+    expect(calls[0]!.url).toBe('/compositions/9/events')
     expect(calls[0]!.opts.query).toEqual({ scope: 'shared', before_id: undefined, limit: undefined })
   })
 

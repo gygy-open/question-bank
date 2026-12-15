@@ -13,26 +13,23 @@ describe('useAiClientTools.open_composition', () => {
     it('builds the URL from validated parts', async () => {
         const res = await useAiClientTools().run('open_composition', {
             composition_id: 42,
-            scope: 'personal',
         })
         expect(res.ok).toBe(true)
-        expect(navigateTo).toHaveBeenCalledWith('/compositions/personal/42')
+        expect(navigateTo).toHaveBeenCalledWith('/compositions/42')
     })
 
     it('never navigates to a model-supplied path', async () => {
         // A prompt injection in an imported document must not become an open redirect.
         const res = await useAiClientTools().run('open_composition', {
             composition_id: '../../evil',
-            scope: 'personal',
         })
         expect(res.ok).toBe(false)
         expect(navigateTo).not.toHaveBeenCalled()
     })
 
-    it('rejects an unknown scope', async () => {
+    it('rejects a non-integer id', async () => {
         const res = await useAiClientTools().run('open_composition', {
-            composition_id: 1,
-            scope: 'https://evil.test',
+            composition_id: 1.5,
         })
         expect(res.ok).toBe(false)
         expect(navigateTo).not.toHaveBeenCalled()

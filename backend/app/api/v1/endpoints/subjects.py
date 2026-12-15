@@ -63,9 +63,24 @@ async def delete_subject(
     id: int,
     current_user: models.User = Depends(deps.get_current_active_superuser),
 ) -> Any:
+    from sqlalchemy import select
+    from app.models.team import Team
+
     subject = await crud.subject.get(db=db, id=id)
     if not subject:
         raise ApiError(404, ErrorCode.SUBJECT_NOT_FOUND, "Subject not found")
+    # 存在关联题库团队时拒绝删除，避免清空 legacy_subject_id 后团队成员瞬间归零。
+    legacy_team = (
+        await db.execute(
+            select(Team.id).where(Team.legacy_subject_id == id, Team.deleted_at.is_(None))
+        )
+    ).scalar_one_or_none()
+    if legacy_team is not None:
+        raise ApiError(
+            409,
+            ErrorCode.SUBJECT_HAS_LEGACY_TEAM,
+            "Question bank still has a linked legacy team; convert it to a standalone team first",
+        )
     subject = await crud.subject.remove(db=db, id=id, user_id=current_user.id)
     return subject
 
@@ -109,6 +124,12 @@ async def set_subject_member(
     target = await crud_user.user.get(db, id=user_id)
     if not target:
         raise ApiError(404, ErrorCode.AUTH_USER_NOT_FOUND, "User not found")
+    # W3: 若该题库存在关联题库团队，给题库加成员等价于给该团队加成员。
+    from app.services import composition_authz
+
+    await composition_authz.check_w3_for_subject_member(
+        db, actor=current_user, subject_id=subject_id, target_user_id=user_id
+    )
     await crud.subject_member.set_role(
         db, user_id=user_id, subject_id=subject_id, role=body.role
     )

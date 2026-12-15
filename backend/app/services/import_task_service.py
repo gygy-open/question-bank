@@ -145,7 +145,7 @@ async def find_duplicate_of(
         "original_filename": task.original_filename,
         "imported_at": task.created_at.isoformat() if task.created_at else None,
         "composition_id": comp.id if comp else None,
-        "composition_scope": comp.scope_type.value if comp and comp.scope_type else None,
+        "composition_scope": ("shared" if comp.owner_type == "team" else "personal") if comp else None,
     }
 
 

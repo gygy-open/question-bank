@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud.crud_question import visible_questions_filter
 from app.models.activity_log import ActivityLog
-from app.models.composition import Composition, ScopeType
+from app.models.composition import Composition, CompositionGrant, OwnerType
+from app.services import composition_authz
 from app.models.knowledge_point import KnowledgePoint
 from app.models.question import (
     Question,
@@ -90,14 +91,24 @@ async def _overview(db: AsyncSession, subject_id: int, viewer: User, scope: Any,
             ),
         )
 
-    composition_scope = and_(
-        Composition.subject_id == subject_id,
-        Composition.deleted_at.is_(None),
-        or_(
-            Composition.scope_type == ScopeType.SHARED,
-            and_(Composition.scope_type == ScopeType.PERSONAL, Composition.owner_id == viewer.id),
-        ),
-    )
+    # 按主题库统计当前用户有权限访问的未删除组稿(与升级前口径一致)。
+    candidate_comps = (
+        await db.execute(
+            select(Composition).where(
+                Composition.default_subject_id == subject_id,
+                Composition.deleted_at.is_(None),
+            )
+        )
+    ).scalars().all()
+    visible_comp_count = 0
+    for comp in candidate_comps:
+        if viewer.is_superuser:
+            # 超管列表不扩大到他人的个人组稿
+            if comp.owner_type == OwnerType.USER.value and comp.owner_id != viewer.id:
+                continue
+            visible_comp_count += 1
+        elif await composition_authz.composition_role(db, viewer, comp) is not None:
+            visible_comp_count += 1
 
     return DashboardOverview(
         total_questions=await _count(db, q_count),
@@ -105,7 +116,7 @@ async def _overview(db: AsyncSession, subject_id: int, viewer: User, scope: Any,
         published=status_counts.get(QuestionStatus.PUBLISHED.value, 0),
         pending=status_counts.get(QuestionStatus.PENDING.value, 0),
         stimuli=await _count(db, select(func.count(Stimulus.id)).where(stimulus_scope)),
-        compositions=await _count(db, select(func.count(Composition.id)).where(composition_scope)),
+        compositions=visible_comp_count,
         knowledge_points=await _count(
             db, select(func.count(KnowledgePoint.id)).where(KnowledgePoint.subject_id == subject_id)
         ),

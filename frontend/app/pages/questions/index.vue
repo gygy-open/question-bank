@@ -151,6 +151,7 @@ const { data: subjects, refresh: refreshSubjects } = await useAPI<Subject[]>('/s
 
 // Subject is now driven by the global subject context (sidebar selector).
 const { currentSubjectId, setSubject } = useSubjectContext()
+useBankDeepLink()
 const { can } = usePermissions()
 const canEditCurrentSubject = computed(() => can(Capability.EDIT_QUESTION, currentSubjectId.value))
 const selectedSubjectId = computed<string>({

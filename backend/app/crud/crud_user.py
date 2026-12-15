@@ -15,10 +15,13 @@ class CRUDUser(CRUDBase[User, UserCreate, UserUpdate]):
         return result.scalars().first()
 
     async def get_with_memberships(self, db: AsyncSession, *, id: int) -> Optional[User]:
-        """鉴权需要在内存里读 subject_memberships,故此处预加载。"""
+        """鉴权需要在内存里读 subject_memberships 与 team_memberships,故此处预加载。"""
         result = await db.execute(
             select(User)
-            .options(selectinload(User.subject_memberships))
+            .options(
+                selectinload(User.subject_memberships),
+                selectinload(User.team_memberships),
+            )
             .filter(User.id == id)
         )
         return result.scalars().first()

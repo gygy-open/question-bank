@@ -101,7 +101,7 @@ graph LR
     Attr --> A3("状态 (草稿/待审/发布/归档)")
 
     %% 关联关系子节点
-    Relation --> R1("所属学科")
+    Relation --> R1("所属题库")
     Relation --> R2("知识点 (多对多)")
     Relation --> R3("标签 (多对多)")
     Relation --> R4("结构关系 (母题/子题/拆分)")

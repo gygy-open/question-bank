@@ -32,6 +32,7 @@ const isSuperuser = computed(() => !!currentUser.value?.is_superuser)
 
 // Subject is driven by the global subject context (sidebar selector).
 const { currentSubjectId } = useSubjectContext()
+useBankDeepLink()
 const { can } = usePermissions()
 const canManage = computed(() => can(Capability.EDIT_TAXONOMY, currentSubjectId.value))
 const selectedSubjectId = computed(() => (currentSubjectId.value != null ? String(currentSubjectId.value) : ''))

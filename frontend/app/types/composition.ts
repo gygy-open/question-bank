@@ -5,15 +5,18 @@ import type { RichDocNode } from './richContent'
 import type { AnswerSpec, OptionSpec, QuestionType } from './question'
 
 export type CompositionScope = 'shared' | 'personal'
+export type OwnerType = 'user' | 'team'
+export type GrantRole = 'viewer' | 'editor'
+export type CompositionRole = 'viewer' | 'editor' | 'owner'
+export type CompositionOwnerFilter = 'me' | 'shared-with-me' | `team:${number}`
 
 export type CompositionStatus = 'draft' | 'archived'
 
 export interface CompositionFolder {
   id: number
   name: string
-  scope_type: CompositionScope
-  owner_id: number | null
-  subject_id: number
+  owner_type: OwnerType
+  owner_id: number
   parent_id: number | null
   created_at: string
   updated_at: string
@@ -28,19 +31,22 @@ export interface Composition {
   numbering_enabled: boolean
   scoring_enabled: boolean
   question_display: Record<AnswerFieldKey, boolean>
-  scope_type: CompositionScope
-  owner_id: number | null
-  subject_id: number
+  owner_type: OwnerType
+  owner_id: number
+  default_subject_id: number | null
   folder_id: number | null
+  my_role?: CompositionRole | null
   created_at: string
   updated_at: string
   deleted_at: string | null
 }
 
-// --- 请求体（scope/subject/owner 由路径与鉴权强制，前端绝不传递 owner） --- //
+// --- 请求体 --- //
 
 export interface FolderCreatePayload {
   name: string
+  owner_type?: OwnerType
+  owner_id?: number | null
   parent_id?: number | null
 }
 
@@ -52,23 +58,50 @@ export interface FolderUpdatePayload {
 
 export interface CompositionCreatePayload {
   title: string
+  owner_type?: OwnerType
+  owner_id?: number | null
+  default_subject_id?: number | null
   description?: string | null
   folder_id?: number | null
 }
 
-// 复制：不传 target_scope 即复制到源空间；target_folder_id 显式传 null 表示根目录。
+// 复制：不传目标归属即复制到源归属；skip_restricted=true 时跳过受限节点（恢复路径）。
 export interface CompositionDuplicatePayload {
-  target_scope?: CompositionScope
+  target_owner_type?: OwnerType
+  target_owner_id?: number | null
   target_folder_id?: number | null
   title?: string
   publish_private?: boolean
+  skip_restricted?: boolean
 }
 
-export interface CompositionMoveToSharedPayload {
+export interface CompositionTransferPayload {
   expected_revision: number
+  owner_type: OwnerType
+  owner_id: number
   target_folder_id?: number | null
   publish_private?: boolean
 }
+
+export interface CompositionGrant {
+  id: number
+  composition_id: number
+  principal_type: OwnerType
+  principal_id: number
+  principal_name?: string | null
+  role: GrantRole
+  created_by?: number | null
+  created_at: string
+}
+
+export interface CompositionGrantUpsertPayload {
+  principal_type: OwnerType
+  principal_id: number
+  role: GrantRole
+}
+
+// 兼容旧名称类型别名，逐步替换为 CompositionTransferPayload
+export type CompositionMoveToSharedPayload = CompositionTransferPayload
 
 // composition.private_items_in_target 错误的 params：阻止进入目标空间的私有题目/材料。
 export interface CompositionPrivateItem {
@@ -89,6 +122,7 @@ export interface CompositionMetaUpdatePayload {
   title?: string
   description?: string | null
   status?: CompositionStatus
+  default_subject_id?: number | null
   // 显式传 null 表示移出目录（根）。
   folder_id?: number | null
   numbering_enabled?: boolean

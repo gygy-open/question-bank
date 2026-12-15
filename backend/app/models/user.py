@@ -64,3 +64,7 @@ class User(Base):
     subject_memberships = relationship(
         "SubjectMember", back_populates="user", cascade="all, delete-orphan"
     )
+    # 团队成员关系(承载团队作用域角色)
+    team_memberships = relationship(
+        "TeamMember", back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )

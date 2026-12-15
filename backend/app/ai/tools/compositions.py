@@ -25,24 +25,26 @@ from app.capabilities.errors import (
     Unprocessable,
 )
 from app.ai.tools.registry import register
-from app.models.composition import ScopeType
+from app.models.composition import OwnerType
 from app.services.composition_authoring import (
     AUTHORABLE_NODE_TYPES,
     AuthoringError,
     build_nodes,
 )
 
-_SCOPE_VALUES = [s.value for s in ScopeType]
-
 
 def _resolve_subject(ctx: ExecutionContext) -> Optional[int]:
+    """解析默认题库(仅用于选题与上下文,不做跨题库约束)。"""
     return ctx.subject_id or getattr(ctx.actor, "last_active_subject_id", None)
 
 
-def _resolve_scope(ctx: ExecutionContext, raw: Optional[str]) -> tuple[ScopeType, Optional[int]]:
-    """复刻端点层的 `_resolve_scope`:personal 的 owner 强制为当前用户,模型无从伪造。"""
-    scope = ScopeType(raw) if raw else ScopeType.PERSONAL
-    return scope, (ctx.actor.id if scope == ScopeType.PERSONAL else None)
+def _resolve_owner(ctx: ExecutionContext, raw: Optional[str]) -> tuple[OwnerType, int]:
+    """解析归属:默认本人('me'),也支持 'team:<id>'。"""
+    if not raw or raw == "me":
+        return OwnerType.USER, ctx.actor.id
+    if raw.startswith("team:"):
+        return OwnerType.TEAM, int(raw.split(":", 1)[1])
+    raise ValueError("owner must be 'me' or 'team:<id>'")
 
 
 def _explain(exc: DomainError) -> str:
@@ -54,15 +56,14 @@ def _explain(exc: DomainError) -> str:
     if isinstance(exc, Unprocessable):
         return (
             f"引用的题目无法写入({exc.detail})。"
-            "常见原因:题目不存在、属于其它学科、或把私有题放进了共享稿件。"
-            "请改用 search_questions 在当前学科里重新找题。"
+            "常见原因:题目不存在、有受众成员无权访问来源题库、或私有题无法放入多人可见稿件。"
         )
     if isinstance(exc, Invalid):
         return f"节点结构不合法({exc.detail})。请调整 nodes 后重试。"
     if isinstance(exc, NotFound):
-        return f"找不到目标({exc.detail})。请确认 composition_id 与 scope 是否正确。"
+        return f"找不到目标({exc.detail})。请确认 composition_id 是否正确。"
     if isinstance(exc, Forbidden):
-        return f"当前用户没有该学科的组稿权限({exc.detail})。"
+        return f"当前用户没有该组稿或目标团队的编辑权限({exc.detail})。"
     return exc.detail
 
 
@@ -71,10 +72,9 @@ CREATE_COMPOSITION_PARAMS = {
     "properties": {
         "title": {"type": "string", "description": "稿件标题。"},
         "description": {"type": "string", "description": "稿件简介,可选。"},
-        "scope": {
+        "owner": {
             "type": "string",
-            "enum": _SCOPE_VALUES,
-            "description": "personal=只有自己可见(默认);shared=同学科成员都可见。",
+            "description": "归属:'me'(默认,个人)或 'team:<团队ID>'。",
         },
         "folder_id": {"type": "integer", "description": "放入的目录 id,可选。"},
     },
@@ -89,11 +89,6 @@ WRITE_COMPOSITION_NODES_PARAMS = {
         "expected_revision": {
             "type": "integer",
             "description": "稿件当前的 revision(乐观锁)。新建的稿件是 1。",
-        },
-        "scope": {
-            "type": "string",
-            "enum": _SCOPE_VALUES,
-            "description": "必须与建稿时相同。",
         },
         "nodes": {
             "type": "array",
@@ -176,27 +171,25 @@ WRITE_COMPOSITION_NODES_PARAMS = {
 
 
 async def create_composition(ctx: ExecutionContext, args: Dict[str, Any]) -> ToolResult:
-    subject_id = _resolve_subject(ctx)
-    if not subject_id:
-        return ToolResult.text("当前没有选定学科,无法新建稿件。请先让用户在界面上选择学科。")
+    default_subject_id = _resolve_subject(ctx)
 
     title = (args.get("title") or "").strip()
     if not title:
         return ToolResult.text("请提供稿件标题。")
 
     try:
-        scope, owner_id = _resolve_scope(ctx, args.get("scope"))
+        owner_type, owner_id = _resolve_owner(ctx, args.get("owner"))
     except ValueError:
-        return ToolResult.text(f"scope 只能是 {' 或 '.join(_SCOPE_VALUES)}。")
+        return ToolResult.text("owner 只能是 'me' 或 'team:<团队ID>'。")
 
     try:
         comp = await capabilities.run(
             "composition.create",
             ctx,
             composition_caps.CompositionCreateInput(
-                subject_id=subject_id,
-                scope_type=scope,
+                owner_type=owner_type,
                 owner_id=owner_id,
+                default_subject_id=default_subject_id,
                 title=title,
                 description=args.get("description"),
                 folder_id=args.get("folder_id"),
@@ -208,27 +201,23 @@ async def create_composition(ctx: ExecutionContext, args: Dict[str, Any]) -> Too
     return ToolResult(
         content=(
             f"已新建稿件「{comp.title}」。composition_id={comp.id},"
-            f"scope={scope.value},revision={comp.revision}。"
+            f"owner={owner_type.value}:{owner_id},revision={comp.revision}。"
             "接下来用 write_composition_nodes 写入内容。"
         ),
-        data={"composition_id": comp.id, "scope": scope.value, "revision": comp.revision},
+        data={
+            "composition_id": comp.id,
+            "owner_type": owner_type.value,
+            "owner_id": owner_id,
+            "revision": comp.revision,
+        },
     )
 
 
 async def write_composition_nodes(ctx: ExecutionContext, args: Dict[str, Any]) -> ToolResult:
-    subject_id = _resolve_subject(ctx)
-    if not subject_id:
-        return ToolResult.text("当前没有选定学科,无法写入稿件。")
-
     composition_id = args.get("composition_id")
     expected_revision = args.get("expected_revision")
     if not isinstance(composition_id, int) or not isinstance(expected_revision, int):
         return ToolResult.text("composition_id 与 expected_revision 都必须是整数。")
-
-    try:
-        scope, owner_id = _resolve_scope(ctx, args.get("scope"))
-    except ValueError:
-        return ToolResult.text(f"scope 只能是 {' 或 '.join(_SCOPE_VALUES)}。")
 
     try:
         items = build_nodes(args.get("nodes") or [])
@@ -243,12 +232,9 @@ async def write_composition_nodes(ctx: ExecutionContext, args: Dict[str, Any]) -
             "composition.replace_nodes",
             ctx,
             composition_caps.CompositionReplaceNodesInput(
-                subject_id=subject_id,
-                scope_type=scope,
-                owner_id=owner_id,
                 composition_id=composition_id,
                 expected_revision=expected_revision,
-                items=items,
+                nodes=items,
             ),
         )
     except DomainError as exc:

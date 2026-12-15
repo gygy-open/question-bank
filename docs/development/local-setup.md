@@ -26,7 +26,7 @@ uv run fastapi dev app/main.py
 
 后端默认监听 `http://localhost:8000`，API 文档在 `/docs`。用 `admin` / `password` 登录即可。
 
-只想要空库时，可以用 `uv run alembic upgrade head` 迁移，首次打开前端时在 `/setup` 向导中创建管理员，再在引导页创建第一个学科。
+只想要空库时，可以用 `uv run alembic upgrade head` 迁移，首次打开前端时在 `/setup` 向导中创建管理员，再在引导页创建第一个题库。
 
 ### 开发数据
 
@@ -40,9 +40,9 @@ uv run fastapi dev app/main.py
 
 示例数据包括：
 
-- 超管 `admin`，以及 `teacher`、`editor`、`viewer`、`outsider` 四个测试账号（分别是学科负责人、编辑、只读、未加入学科），密码都是 `password`
-- 数学、语文、英语三个学科，每个学科配知识点树、标签和覆盖各题型的示例题（含公式和材料题组）
-- 每个学科一份示例组卷
+- 超管 `admin`，以及 `teacher`、`editor`、`viewer`、`outsider` 四个测试账号（分别是题库负责人、编辑、只读、未加入题库），密码都是 `password`
+- 数学、语文、英语三个题库，每个题库配知识点树、标签和覆盖各题型的示例题（含公式和材料题组）
+- 每个题库一份示例组卷
 
 AI 服务商默认跳过。在 `backend/.env` 中设置 `SEED_OPENAI_API_KEY`（OpenAI 兼容接口，可配 `SEED_OPENAI_BASE_URL`、`SEED_OPENAI_MODELS`）或 `SEED_GEMINI_API_KEY` 后，seed 会创建全局服务商和模型，并在尚未配置时设置默认的文本、识图和向量模型，变量说明见 `.env.example`。
 

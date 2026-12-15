@@ -337,19 +337,19 @@ class StoredImage:
 
 
 async def load_content_images(
-    db: AsyncSession, asset_ids: Iterable[int], *, subject_id: int
+    db: AsyncSession, asset_ids: Iterable[int], *, subject_id: Optional[int] = None
 ) -> dict[int, StoredImage]:
-    """为导出预取同学科的内容图片;找不到或跨学科的 id 不返回(渲染时退化为 alt)。"""
+    """为导出预取内容图片;传入 subject_id 时限定单题库,为 None 时支持跨题库组稿(调用方负责判权)。"""
     ids = sorted(set(asset_ids))
     if not ids:
         return {}
-    rows = await db.scalars(
-        select(MediaAsset).where(
-            MediaAsset.id.in_(ids),
-            MediaAsset.purpose == MediaPurpose.CONTENT.value,
-            MediaAsset.subject_id == subject_id,
-        )
-    )
+    conditions = [
+        MediaAsset.id.in_(ids),
+        MediaAsset.purpose == MediaPurpose.CONTENT.value,
+    ]
+    if subject_id is not None:
+        conditions.append(MediaAsset.subject_id == subject_id)
+    rows = await db.scalars(select(MediaAsset).where(*conditions))
     return {
         asset.id: StoredImage(path=storage.object_path(asset.sha256), mime=asset.mime)
         for asset in rows.all()

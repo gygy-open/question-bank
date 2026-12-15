@@ -58,6 +58,8 @@ const total = ref(0)
 const summary = ref<ImportSummary | null>(null)
 // null:只看自己的;'all':管理员查看全部;数字:管理员查看某个用户的。
 const ownerFilter = ref<number | 'all' | null>(null)
+// null: 全部可访问题库；数字: 按指定题库筛选。
+const subjectFilter = ref<number | null>(null)
 const pageSize = ref(PAGE_STEP)
 const loaded = ref(false)
 
@@ -81,6 +83,7 @@ export function useImportQueue() {
     const query: Record<string, unknown> = { size: pageSize.value }
     if (ownerFilter.value === null) query.user_id = user.value?.id
     else if (ownerFilter.value !== 'all') query.user_id = ownerFilter.value
+    if (subjectFilter.value !== null) query.subject_id = subjectFilter.value
     try {
       const data = await $api<{ items: ImportTaskItem[]; total: number }>('/imports', { query })
       tasks.value = data.items
@@ -121,6 +124,7 @@ export function useImportQueue() {
     total,
     summary,
     ownerFilter,
+    subjectFilter,
     loaded,
     hasMore: computed(() => tasks.value.length < total.value),
     hasActive: computed(() => tasks.value.some(isActiveImport)),

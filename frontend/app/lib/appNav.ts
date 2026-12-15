@@ -14,6 +14,8 @@ export interface AppNavItem {
 export interface AppNavGroup {
   key: string
   labelKey?: string
+  /** 组头扩展槽位：目前支持在题库组头内嵌题库选择器。 */
+  header?: 'subject-selector'
   items: AppNavItem[]
 }
 
@@ -27,28 +29,23 @@ export const APP_NAV: AppNavGroup[] = [
     ],
   },
   {
-    key: 'library',
+    key: 'bank',
     labelKey: 'nav.library',
+    header: 'subject-selector',
     items: [
       { key: 'questions', to: '/questions', icon: SquareCheckBig, labelKey: 'nav.questions' },
       { key: 'materials', to: '/materials', icon: BookOpenText, labelKey: 'nav.materials' },
       { key: 'media', to: '/media', icon: Images, labelKey: 'nav.media' },
+      { key: 'knowledge-points', to: '/knowledge-points', icon: ListTree, labelKey: 'nav.knowledgePoints' },
+      { key: 'tags', to: '/tags', icon: Tags, labelKey: 'nav.tags' },
     ],
   },
   {
     key: 'compositions',
     labelKey: 'nav.compositionWorkbench',
     items: [
-      { key: 'shared', to: '/compositions/shared', icon: Users, labelKey: 'nav.sharedSpace' },
-      { key: 'personal', to: '/compositions/personal', icon: FolderLock, labelKey: 'nav.personalSpace' },
-    ],
-  },
-  {
-    key: 'syllabus',
-    labelKey: 'nav.syllabus',
-    items: [
-      { key: 'knowledge-points', to: '/knowledge-points', icon: ListTree, labelKey: 'nav.knowledgePoints' },
-      { key: 'tags', to: '/tags', icon: Tags, labelKey: 'nav.tags' },
+      { key: 'my-compositions', to: '/compositions/me', icon: FolderLock, labelKey: 'nav.myCompositions' },
+      { key: 'shared-with-me', to: '/compositions/shared-with-me', icon: Users, labelKey: 'nav.sharedWithMe' },
     ],
   },
 ]

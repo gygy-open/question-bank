@@ -1,15 +1,7 @@
-"""组稿 (Composition) 域的 scoped 查询 —— 第二阶段。
+"""组稿 (Composition) 域的数据访问层(多态归属: user / team)。"""
+from typing import Iterable, List, Optional
 
-职责边界(与 service 层划分):
-- 本模块只负责 **带范围约束的读取**:所有 get/list 都强制 subject_id + scope_type + owner_id,
-  确保不会先无范围 get 再漏校验(防越权与枚举)。
-- 事务、乐观锁、环检测等领域逻辑放在 app/services/composition_service.py。
-
-owner_id 语义:shared → None;personal → 具体用户 id。调用方须据 scope_type 传入正确的 owner_id。
-"""
-from typing import List, Optional
-
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -17,10 +9,11 @@ from app.crud.base import CRUDBase
 from app.models.composition import (
     Composition,
     CompositionEvent,
+    CompositionGrant,
     CompositionNode,
     CompositionVersion,
     Folder,
-    ScopeType,
+    OwnerType,
 )
 from app.schemas.composition import (
     CompositionCreate,
@@ -31,20 +24,31 @@ from app.schemas.composition import (
 
 
 class CRUDFolder(CRUDBase[Folder, FolderCreate, FolderUpdate]):
+    async def get_by_id(
+        self,
+        db: AsyncSession,
+        *,
+        folder_id: int,
+        include_deleted: bool = False,
+    ) -> Optional[Folder]:
+        query = select(Folder).where(Folder.id == folder_id)
+        if not include_deleted:
+            query = query.where(Folder.deleted_at.is_(None))
+        result = await db.execute(query)
+        return result.scalars().first()
+
     async def get_scoped(
         self,
         db: AsyncSession,
         *,
         folder_id: int,
-        subject_id: int,
-        scope_type: ScopeType,
-        owner_id: Optional[int],
+        owner_type: str,
+        owner_id: int,
         include_deleted: bool = False,
     ) -> Optional[Folder]:
         query = select(Folder).where(
             Folder.id == folder_id,
-            Folder.subject_id == subject_id,
-            Folder.scope_type == scope_type,
+            Folder.owner_type == owner_type,
             Folder.owner_id == owner_id,
         )
         if not include_deleted:
@@ -56,14 +60,12 @@ class CRUDFolder(CRUDBase[Folder, FolderCreate, FolderUpdate]):
         self,
         db: AsyncSession,
         *,
-        subject_id: int,
-        scope_type: ScopeType,
-        owner_id: Optional[int],
+        owner_type: str,
+        owner_id: int,
         include_deleted: bool = False,
     ) -> List[Folder]:
         query = select(Folder).where(
-            Folder.subject_id == subject_id,
-            Folder.scope_type == scope_type,
+            Folder.owner_type == owner_type,
             Folder.owner_id == owner_id,
         )
         if not include_deleted:
@@ -93,21 +95,35 @@ class CRUDFolder(CRUDBase[Folder, FolderCreate, FolderUpdate]):
 
 
 class CRUDComposition(CRUDBase[Composition, CompositionCreate, CompositionUpdate]):
+    async def get_by_id(
+        self,
+        db: AsyncSession,
+        *,
+        composition_id: int,
+        include_deleted: bool = False,
+        with_nodes: bool = False,
+    ) -> Optional[Composition]:
+        query = select(Composition).where(Composition.id == composition_id)
+        if with_nodes:
+            query = query.options(selectinload(Composition.nodes))
+        if not include_deleted:
+            query = query.where(Composition.deleted_at.is_(None))
+        result = await db.execute(query)
+        return result.scalars().first()
+
     async def get_scoped(
         self,
         db: AsyncSession,
         *,
         composition_id: int,
-        subject_id: int,
-        scope_type: ScopeType,
-        owner_id: Optional[int],
+        owner_type: str,
+        owner_id: int,
         include_deleted: bool = False,
         with_nodes: bool = False,
     ) -> Optional[Composition]:
         query = select(Composition).where(
             Composition.id == composition_id,
-            Composition.subject_id == subject_id,
-            Composition.scope_type == scope_type,
+            Composition.owner_type == owner_type,
             Composition.owner_id == owner_id,
         )
         if with_nodes:
@@ -135,9 +151,9 @@ class CRUDComposition(CRUDBase[Composition, CompositionCreate, CompositionUpdate
         self,
         db: AsyncSession,
         *,
-        subject_id: int,
-        scope_type: ScopeType,
-        owner_id: Optional[int],
+        owner_type: str,
+        owner_id: int,
+        default_subject_id: Optional[int] = None,
         folder_id: Optional[int] = None,
         root_only: bool = False,
         include_deleted: bool = False,
@@ -145,10 +161,11 @@ class CRUDComposition(CRUDBase[Composition, CompositionCreate, CompositionUpdate
         keyword: Optional[str] = None,
     ) -> List[Composition]:
         query = select(Composition).where(
-            Composition.subject_id == subject_id,
-            Composition.scope_type == scope_type,
+            Composition.owner_type == owner_type,
             Composition.owner_id == owner_id,
         )
+        if default_subject_id is not None:
+            query = query.where(Composition.default_subject_id == default_subject_id)
         if only_deleted:
             query = query.where(Composition.deleted_at.is_not(None))
         elif not include_deleted:
@@ -157,6 +174,43 @@ class CRUDComposition(CRUDBase[Composition, CompositionCreate, CompositionUpdate
             query = query.where(Composition.folder_id.is_(None))
         elif folder_id is not None:
             query = query.where(Composition.folder_id == folder_id)
+        if keyword:
+            query = query.where(Composition.title.ilike(f"%{keyword}%"))
+        query = query.order_by(Composition.updated_at.desc(), Composition.id.desc())
+        result = await db.execute(query)
+        return list(result.scalars().all())
+
+    async def list_shared_with_user(
+        self,
+        db: AsyncSession,
+        *,
+        user_id: int,
+        team_ids: Iterable[int],
+        default_subject_id: Optional[int] = None,
+        keyword: Optional[str] = None,
+    ) -> List[Composition]:
+        """列出通过 composition_grants 共享给该用户(或其所在团队)的未删除组稿。"""
+        tids = list(team_ids)
+        grant_conds = [
+            and_(
+                CompositionGrant.principal_type == OwnerType.USER.value,
+                CompositionGrant.principal_id == user_id,
+            )
+        ]
+        if tids:
+            grant_conds.append(
+                and_(
+                    CompositionGrant.principal_type == OwnerType.TEAM.value,
+                    CompositionGrant.principal_id.in_(tids),
+                )
+            )
+        granted_ids = select(CompositionGrant.composition_id).where(or_(*grant_conds))
+        query = select(Composition).where(
+            Composition.id.in_(granted_ids),
+            Composition.deleted_at.is_(None),
+        )
+        if default_subject_id is not None:
+            query = query.where(Composition.default_subject_id == default_subject_id)
         if keyword:
             query = query.where(Composition.title.ilike(f"%{keyword}%"))
         query = query.order_by(Composition.updated_at.desc(), Composition.id.desc())

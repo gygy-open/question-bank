@@ -14,7 +14,7 @@ from typing import Any, List, Literal, Optional
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app import models
@@ -184,12 +184,26 @@ async def list_import_tasks(
     size: int = Query(20, ge=1, le=200),
     status: Optional[str] = Query(None, description="Comma-separated statuses"),
     user_id: Optional[int] = None,
+    subject_id: Optional[int] = Query(None, description="Optional question bank filter"),
     current_user: models.User = Depends(deps.get_current_active_user),
 ) -> Any:
-    """导入列表:普通用户只看自己的;管理员可看全部或按用户筛选。"""
+    """导入列表:支持跨题库查询；传入 subject_id 时按题库过滤并校验可读权限。"""
     conditions = tasks_svc.visible_condition(
         current_user.id, is_superuser=current_user.is_superuser, owner_id=user_id
     )
+    if subject_id is not None:
+        deps.require(current_user, Permission.VIEW_QUESTION, subject_id=subject_id)
+        conditions.append(ImportTask.subject_id == subject_id)
+    else:
+        # 不传 subject_id 时返回操作人在全部可访问题库中的任务（保留历史 subject_id 为空的任务）。
+        accessible = permissions.accessible_subject_ids(current_user)
+        if accessible is not None:
+            if accessible:
+                conditions.append(
+                    or_(ImportTask.subject_id.is_(None), ImportTask.subject_id.in_(accessible))
+                )
+            else:
+                conditions.append(ImportTask.subject_id.is_(None))
     if status:
         wanted = [s.strip() for s in status.split(",") if s.strip()]
         valid = {s.value for s in ImportTaskStatus}

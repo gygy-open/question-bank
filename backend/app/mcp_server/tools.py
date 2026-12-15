@@ -23,7 +23,8 @@ from sqlalchemy import select
 
 from app import capabilities, crud, schemas
 from app.capabilities.base import Capability
-from app.capabilities.compositions import CompositionScopeInput
+from app.models.composition import OwnerType
+from app.services import composition_authz
 from app.capabilities.context import ExecutionContext
 from app.capabilities.errors import DomainError, Forbidden, NotFound, status_for
 from app.core import permissions
@@ -31,7 +32,7 @@ from app.core.api_errors import ErrorCode
 from app.core.permissions import Permission
 from app.crud import crud_composition
 from app.crud.crud_question import is_question_visible
-from app.models.composition import ScopeType
+from app.models.composition import Composition, Folder
 from app.models.knowledge_point import KnowledgePoint
 from app.models.question import QuestionType
 from app.models.subject import Subject
@@ -84,8 +85,9 @@ CAPABILITY_OUTPUT_TYPES: Dict[str, Any] = {
     "composition.delete": None,
     "composition.restore": CompositionRead,
     "composition.duplicate": CompositionRead,
-    "composition.move_to_shared": CompositionRead,
+    "composition.transfer": CompositionRead,
     "composition.finalize_version": CompositionVersionRead,
+    "composition.delete_version": None,
     "knowledge_point.create": schemas.KnowledgePoint,
     "tag.create": schemas.Tag,
 }
@@ -181,7 +183,7 @@ def error_payload(exc: BaseException) -> Dict[str, Any]:
 # Pydantic 用类 docstring 生成 $defs 的 description;docstring 是中文代码注释,
 # 给模型看的版本在这里用英文覆盖。tests/test_mcp.py 断言工具 schema 中不含中文。
 _DEF_DESCRIPTIONS: Dict[str, str] = {
-    "ScopeType": "Ownership scope: shared (visible to the subject team) or personal (visible only to you).",
+    "OwnerType": "Composition/folder owner type: 'user' (personal) or 'team' (shared team).",
     "CompositionNodeKind": "Node category in the composition AST.",
     "CompositionNodeInput": (
         "A single node in an AST replacement. `id` is a client-generated UUID; `position` is not sent by the client. "
@@ -193,13 +195,10 @@ _DEF_DESCRIPTIONS: Dict[str, str] = {
 
 def _hidden_fields(cap: Capability) -> set[str]:
     fields = cap.input_model.model_fields
-    hidden = {
+    return {
         name for name in fields
         if name.endswith(_PROVIDED_SUFFIX) and name[: -len(_PROVIDED_SUFFIX)] in fields
     }
-    if issubclass(cap.input_model, CompositionScopeInput):
-        hidden.add("owner_id")
-    return hidden
 
 
 def _input_schema(cap: Capability) -> Dict[str, Any]:
@@ -224,8 +223,6 @@ def prepare_capability_input(cap: Capability, ctx: ExecutionContext, args: Dict[
     for name in hidden:
         if name.endswith(_PROVIDED_SUFFIX):
             data[name] = name[: -len(_PROVIDED_SUFFIX)] in args
-    if issubclass(cap.input_model, CompositionScopeInput):
-        data["owner_id"] = ctx.actor.id if data.get("scope_type") == ScopeType.PERSONAL.value else None
     return cap.input_model.model_validate(data)
 
 
@@ -292,12 +289,18 @@ async def _require_subject(ctx: ExecutionContext, args: Dict[str, Any]) -> int:
     return subject_id
 
 
-def _scope_owner(ctx: ExecutionContext, args: Dict[str, Any]) -> tuple[ScopeType, Optional[int]]:
-    try:
-        scope_type = ScopeType(args.get("scope_type"))
-    except ValueError:
-        raise ToolError({"status": 422, "detail": "scope_type must be 'shared' or 'personal'"})
-    return scope_type, (ctx.actor.id if scope_type == ScopeType.PERSONAL else None)
+def _parse_owner(ctx: ExecutionContext, args: Dict[str, Any]) -> tuple[str, Optional[int]]:
+    raw = (args.get("owner") or "me").strip()
+    if raw == "me":
+        return OwnerType.USER.value, ctx.actor.id
+    if raw == "shared-with-me":
+        return "shared-with-me", None
+    if raw.startswith("team:"):
+        try:
+            return OwnerType.TEAM.value, int(raw.split(":", 1)[1])
+        except ValueError as exc:
+            raise ToolError({"status": 422, "detail": "owner must be 'me', 'team:<id>', or 'shared-with-me'"}) from exc
+    raise ToolError({"status": 422, "detail": "owner must be 'me', 'team:<id>', or 'shared-with-me'"})
 
 
 def _limit(value: Any, default: int = 20) -> int:
@@ -435,22 +438,43 @@ async def _list_tags(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, A
 
 
 async def _list_folders(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
-    subject_id = await _require_subject(ctx, args)
-    scope_type, owner_id = _scope_owner(ctx, args)
+    owner_type, owner_id = _parse_owner(ctx, args)
+    if owner_type == "shared-with-me" or owner_id is None:
+        return serialize(List[FolderRead], [])
+    if owner_type == OwnerType.TEAM.value and not ctx.actor.is_superuser:
+        roles = await composition_authz.user_team_roles(ctx.db, ctx.actor)
+        if owner_id not in roles:
+            raise NotFound("Team not found", ErrorCode.TEAM_NOT_FOUND)
     folders = await crud_composition.folder.list_scoped(
-        ctx.db, subject_id=subject_id, scope_type=scope_type, owner_id=owner_id
+        ctx.db, owner_type=owner_type, owner_id=owner_id
     )
     return serialize(List[FolderRead], folders)
 
 
 async def _list_compositions(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
-    subject_id = await _require_subject(ctx, args)
-    scope_type, owner_id = _scope_owner(ctx, args)
+    owner_type, owner_id = _parse_owner(ctx, args)
+    default_subject_id = _optional_int(args, "subject_id")
+    if owner_type == "shared-with-me":
+        t_roles = await composition_authz.user_team_roles(ctx.db, ctx.actor)
+        comps = await crud_composition.composition.list_shared_with_user(
+            ctx.db,
+            user_id=ctx.actor.id,
+            team_ids=t_roles.keys(),
+            default_subject_id=default_subject_id,
+            keyword=args.get("keyword") or None,
+        )
+        return serialize(List[CompositionRead], comps)
+
+    assert owner_id is not None
+    if owner_type == OwnerType.TEAM.value and not ctx.actor.is_superuser:
+        t_roles = await composition_authz.user_team_roles(ctx.db, ctx.actor)
+        if owner_id not in t_roles:
+            raise NotFound("Team not found", ErrorCode.TEAM_NOT_FOUND)
     comps = await crud_composition.composition.list_scoped(
         ctx.db,
-        subject_id=subject_id,
-        scope_type=scope_type,
+        owner_type=owner_type,
         owner_id=owner_id,
+        default_subject_id=default_subject_id,
         folder_id=_optional_int(args, "folder_id"),
         keyword=args.get("keyword") or None,
     )
@@ -458,19 +482,28 @@ async def _list_compositions(ctx: ExecutionContext, args: Dict[str, Any]) -> Dic
 
 
 async def _get_composition(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
-    subject_id = await _require_subject(ctx, args)
-    scope_type, owner_id = _scope_owner(ctx, args)
-    comp = await crud_composition.composition.get_scoped(
+    from app.schemas.composition import CompositionNodeRead
+
+    comp = await crud_composition.composition.get_by_id(
         ctx.db,
         composition_id=_int_arg(args, "composition_id"),
-        subject_id=subject_id,
-        scope_type=scope_type,
-        owner_id=owner_id,
         with_nodes=True,
     )
     if comp is None:
         raise NotFound("Composition not found", ErrorCode.COMPOSITION_NOT_FOUND)
-    return serialize(CompositionDetail, comp)
+    role = await composition_authz.composition_role(ctx.db, ctx.actor, comp)
+    if role is None:
+        raise NotFound("Composition not found", ErrorCode.COMPOSITION_NOT_FOUND)
+    node_dicts = [CompositionNodeRead.model_validate(n).model_dump() for n in comp.nodes]
+    restricted_ids, restricted_meta = await composition_authz.restricted_node_ids_for_viewer(
+        ctx.db, ctx.actor, comp.id
+    )
+    redacted_nodes = composition_authz.apply_redaction_to_node_dicts(
+        node_dicts, restricted_ids, restricted_meta
+    )
+    base = CompositionRead.model_validate(comp).model_copy(update={"my_role": role.value}).model_dump()
+    base["nodes"] = redacted_nodes
+    return serialize(CompositionDetail, CompositionDetail(**base))
 
 
 async def _write_composition_nodes(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
@@ -478,8 +511,6 @@ async def _write_composition_nodes(ctx: ExecutionContext, args: Dict[str, Any]) 
     from app.schemas.composition import CompositionNodeInput
     from app.services.composition_authoring import AuthoringError, build_nodes
 
-    subject_id = await _require_subject(ctx, args)
-    scope_type, owner_id = _scope_owner(ctx, args)
     composition_id = _int_arg(args, "composition_id")
     expected_revision = _int_arg(args, "expected_revision")
     mode = args.get("mode") or "append"
@@ -495,18 +526,16 @@ async def _write_composition_nodes(ctx: ExecutionContext, args: Dict[str, Any]) 
 
     items = list(new_items)
     if mode == "append":
-        comp = await crud_composition.composition.get_scoped(
+        comp = await crud_composition.composition.get_by_id(
             ctx.db,
             composition_id=composition_id,
-            subject_id=subject_id,
-            scope_type=scope_type,
-            owner_id=owner_id,
             with_nodes=True,
         )
         if comp is None:
             raise NotFound("Composition not found", ErrorCode.COMPOSITION_NOT_FOUND)
-        # 现有节点原样回写(保留 id → 保留题目冻结快照),新节点接在末尾。
-        # 只有正文/标题的 content 由客户端提供,其余节点的 content 是服务端冻结的快照,回写必须为空。
+        role = await composition_authz.composition_role(ctx.db, ctx.actor, comp)
+        if role is None:
+            raise NotFound("Composition not found", ErrorCode.COMPOSITION_NOT_FOUND)
         authored_content = {"rich_text", "heading"}
         existing = sorted(comp.nodes, key=lambda n: (n.parent_id is not None, n.position))
         kept = [
@@ -534,14 +563,11 @@ async def _write_composition_nodes(ctx: ExecutionContext, args: Dict[str, Any]) 
 
     result = await capabilities.run(
         "composition.replace_nodes",
-        ctx.with_subject(subject_id),
+        ctx,
         CompositionReplaceNodesInput(
-            subject_id=subject_id,
-            scope_type=scope_type,
-            owner_id=owner_id,
             composition_id=composition_id,
             expected_revision=expected_revision,
-            items=items,
+            nodes=items,
         ),
     )
     return {
@@ -601,11 +627,10 @@ _AUTHORING_NODE = {
 }
 
 
-_SUBJECT_ID = {"type": "integer", "description": "Subject ID, see list_subjects."}
-_SCOPE_TYPE = {
+_SUBJECT_ID = {"type": "integer", "description": "Question bank (subject) ID, see list_subjects."}
+_OWNER_PARAM = {
     "type": "string",
-    "enum": [s.value for s in ScopeType],
-    "description": "shared = shared with the subject team; personal = visible only to you.",
+    "description": "Composition/folder owner filter: 'me' (default), 'team:<id>', or 'shared-with-me'.",
 }
 
 
@@ -698,23 +723,22 @@ def _read_tools() -> List[McpTool]:
         ),
         McpTool(
             name="list_composition_folders",
-            description="List the composition folders in a subject and scope.",
+            description="List composition folders owned by the user ('me') or a team ('team:<id>').",
             input_schema=_schema({
-                "subject_id": _SUBJECT_ID,
-                "scope_type": _SCOPE_TYPE,
-            }, ["subject_id", "scope_type"]),
+                "owner": _OWNER_PARAM,
+            }, []),
             handler=_list_folders,
             read_only=True,
         ),
         McpTool(
             name="list_compositions",
-            description="List the compositions (draft papers) in a subject and scope.",
+            description="List compositions (draft papers) by owner ('me', 'team:<id>', or 'shared-with-me'). Optional subject_id filters by default question bank.",
             input_schema=_schema({
+                "owner": _OWNER_PARAM,
                 "subject_id": _SUBJECT_ID,
-                "scope_type": _SCOPE_TYPE,
                 "folder_id": {"type": "integer"},
                 "keyword": {"type": "string"},
-            }, ["subject_id", "scope_type"]),
+            }, []),
             handler=_list_compositions,
             read_only=True,
         ),
@@ -722,20 +746,18 @@ def _read_tools() -> List[McpTool]:
             name="composition_write_nodes",
             description=(
                 "Add content to a composition (paper) using simple layout nodes: headings, Markdown text, questions "
-                "from the bank, material groups, answer spaces, page breaks and an answer key. The server builds the "
-                "internal node tree, IDs and question snapshots for you. mode='append' (default) keeps the existing "
+                "from any accessible question bank (subject), material groups, answer spaces, page breaks and an answer key. "
+                "The server builds the internal node tree, IDs and question snapshots for you. mode='append' (default) keeps the existing "
                 "content and adds the nodes at the end; mode='replace' discards all existing content. "
                 "Typical flow: composition_create (revision 1) -> composition_write_nodes. "
                 "Requires the current revision as expected_revision; the new revision is returned."
             ),
             input_schema=_schema({
-                "subject_id": _SUBJECT_ID,
-                "scope_type": _SCOPE_TYPE,
                 "composition_id": {"type": "integer"},
                 "expected_revision": {"type": "integer", "description": "Current revision (a new composition starts at 1)."},
                 "mode": {"type": "string", "enum": ["append", "replace"], "default": "append"},
                 "nodes": {"type": "array", "items": _AUTHORING_NODE, "description": "Nodes in top-to-bottom layout order."},
-            }, ["subject_id", "scope_type", "composition_id", "expected_revision", "nodes"]),
+            }, ["composition_id", "expected_revision", "nodes"]),
             handler=_write_composition_nodes,
             read_only=False,
         ),
@@ -746,10 +768,8 @@ def _read_tools() -> List[McpTool]:
                 "Tools that modify a composition require expected_revision, so read the latest value here first."
             ),
             input_schema=_schema({
-                "subject_id": _SUBJECT_ID,
-                "scope_type": _SCOPE_TYPE,
                 "composition_id": {"type": "integer"},
-            }, ["subject_id", "scope_type", "composition_id"]),
+            }, ["composition_id"]),
             handler=_get_composition,
             read_only=True,
         ),

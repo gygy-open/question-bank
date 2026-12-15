@@ -40,8 +40,8 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 const { $api } = useNuxtApp()
 const { user } = useAuth()
-// 学科是全局上下文:导入到当前学科,不在表单里单独选择。
-const { currentSubjectId, currentSubject } = useSubjectContext()
+// 导入队列跨题库：对话框内允许选择目标题库，默认当前题库。
+const { currentSubjectId, subjects } = useSubjectContext()
 
 const ACCEPT = '.docx,.md,.markdown,.txt,.zip,image/*'
 // 与后端 structured_parser 的宽松匹配规则保持一致（全角/半角括号 + 别名）。
@@ -57,7 +57,12 @@ const mode = ref<ImportMode>('extract')
 const source = ref<'file' | 'text'>('file')
 const files = ref<File[]>([])
 const text = ref('')
-const subjectId = computed(() => currentSubjectId.value)
+const subjectId = ref<number | null>(currentSubjectId.value)
+const selectedSubject = computed(() => subjects.value.find((s) => s.id === subjectId.value) ?? null)
+const subjectSelectModel = computed({
+  get: () => (subjectId.value !== null ? String(subjectId.value) : ''),
+  set: (v: string) => { subjectId.value = v ? Number(v) : null },
+})
 const submitting = ref(false)
 const showGuide = ref(false)
 const isDragging = ref(false)
@@ -110,6 +115,7 @@ watch(() => props.open, (open) => {
   if (open) refreshAiDestinations()
   if (!open) return
   reset()
+  subjectId.value = currentSubjectId.value ?? subjects.value[0]?.id ?? null
   mode.value = 'extract'
   if (props.initialFiles?.length) addFiles(props.initialFiles)
   if (props.initialText) {
@@ -248,11 +254,24 @@ const submit = async () => {
     <DialogContent class="flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-xl" @paste="onPaste">
       <DialogHeader>
         <DialogTitle>{{ t('imports.newDialog.title') }}</DialogTitle>
-        <DialogDescription>{{ currentSubject ? t('imports.newDialog.description', { subject: currentSubject.name }) : t('apiErrors.import_task.subject_required') }}</DialogDescription>
+        <DialogDescription>{{ selectedSubject ? t('imports.newDialog.description', { subject: selectedSubject.name }) : t('apiErrors.import_task.subject_required') }}</DialogDescription>
       </DialogHeader>
 
       <!-- 内容超出窗口高度时只滚动中间部分,标题和按钮保持可见 -->
       <div class="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-1">
+      <div v-if="subjects.length > 0" class="space-y-1.5">
+        <Label>{{ t('imports.newDialog.targetBank') }}</Label>
+        <Select v-model="subjectSelectModel">
+          <SelectTrigger class="w-full">
+            <SelectValue :placeholder="t('subjectSelector.select')" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="s in subjects" :key="s.id" :value="String(s.id)">
+              {{ s.name }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
       <Tabs v-model="source" class="w-full">
         <TabsList class="grid w-full grid-cols-2">
           <TabsTrigger value="file">{{ t('imports.newDialog.tabs.file') }}</TabsTrigger>

@@ -127,7 +127,7 @@
       "group_visibility_conflict": "题组 {group} 的公开题目不能挂在私有材料下",
       "outline_question_missing": "稿件结构引用了不存在的题目：{ref}",
       "outline_group_missing": "稿件结构引用了不存在的题组：{ref}",
-      "subject_mismatch": "题目 {ref} 的学科与导入学科不一致",
+      "subject_mismatch": "题目 {ref} 的题库与导入题库不一致",
       "no_questions": "没有选中任何题目",
       "private_in_shared": "本次导入包含私有题，私有题不能加入共享稿件；请改存到个人空间，或先调整题目可见性",
       "nothing_to_import": "没有任何题目可以导入",
@@ -141,7 +141,7 @@
       "folder_not_found": "文件夹不存在",
       "parent_folder_not_found": "上级文件夹不存在",
       "node_not_found": "稿件节点不存在",
-      "subject_not_found": "学科不存在",
+      "subject_not_found": "题库不存在",
       "folder_self_parent": "文件夹不能移动到自身下面",
       "folder_cycle": "不能把文件夹移动到它的子文件夹下面",
       "folder_not_empty": "文件夹不为空，请先移走或删除其中的内容",
@@ -150,17 +150,22 @@
       "version_conflict": "版本号冲突，请重试",
       "scoring_requires_numbering": "开启计分需要先开启题号",
       "question_unavailable": "题目 {question} 不存在或已被删除",
-      "question_other_subject": "题目 {question} 属于其他学科",
       "private_question_in_shared": "私有题目 {question} 不能加入共享稿件",
       "question_needs_group": "题目 {question} 依赖材料 {stimulus}，必须放在题组中添加",
-      "stimulus_unavailable": "材料 {stimulus} 不存在或属于其他学科",
+      "stimulus_unavailable": "材料 {stimulus} 不存在或属于其他题库",
       "private_stimulus": "私有材料 {stimulus} 不能加入该稿件",
       "private_items_in_target": "稿件包含 {count} 项私有题目或材料，不能放入目标空间",
       "move_not_personal": "只有个人稿件可以移动到共享空间",
       "move_deleted": "已删除的稿件不能移动",
       "question_type_locked": "只改本稿时不能修改题型",
       "question_content_invalid": "题目内容不完整或格式有误：{reason}",
-      "version_not_found": "版本不存在"
+      "version_not_found": "定稿版本不存在",
+      "source_not_readable": "部分来源题目或材料对当前受众不可读，无法完成操作",
+      "sync_required": "该题目包含私有状态下捕获的快照，请执行同步后再继续",
+      "export_restricted": "稿件包含无权查看的受限内容，无法导出残缺试卷",
+      "folder_owner_mismatch": "目标目录与稿件归属不一致",
+      "grant_not_found": "协作者授权记录不存在",
+      "grant_principal_invalid": "协作者主体不存在或已停用/删除"
     },
     "refs": {
       "separator": "、",
@@ -206,11 +211,11 @@
     "prompt": {
       "template_not_found": "提示词模板不存在",
       "unknown_key": "未知的提示词类型",
-      "subject_not_found": "学科不存在"
+      "subject_not_found": "题库不存在"
     },
     "import_task": {
       "no_files": "请选择要导入的文件",
-      "subject_required": "请先选择所属学科",
+      "subject_required": "请先选择所属题库",
       "no_valid_files": "没有可导入的文件（支持 .docx、.md、.zip 和图片）",
       "not_found": "导入任务不存在",
       "forbidden": "您没有权限操作该导入任务",
@@ -222,7 +227,7 @@
       "not_reviewable": "该导入不在待审核状态，可能已入库或已取消"
     },
     "upload": {
-      "subject_not_found": "学科不存在",
+      "subject_not_found": "题库不存在",
       "file_required": "请选择文件",
       "only_docx": "仅支持 .docx 文件",
       "only_markdown": "仅支持 .md 文件",
@@ -231,9 +236,10 @@
       "unknown_encoding": "无法识别文件编码，请将文件另存为 UTF-8 后重试"
     },
     "subject": {
-      "not_found": "学科不存在",
+      "not_found": "题库不存在",
       "member_not_found": "成员不存在",
-      "answer_space_invalid_lines": "最大行数不能小于最小行数"
+      "answer_space_invalid_lines": "最大行数不能小于最小行数",
+      "has_legacy_team": "该题库仍有关联的题库共享区团队，请先将其转为独立团队"
     },
     "question": {
       "not_found": "题目不存在",
@@ -246,14 +252,14 @@
       "public_members_block_private": "材料下有公开小题，不能设为私有",
       "revision_mismatch": "材料已被他人修改，请刷新后重试",
       "has_members": "材料下仍有小题，不能删除",
-      "subject_mismatch": "材料与小题必须属于同一学科",
+      "subject_mismatch": "材料与小题必须属于同一题库",
       "public_under_private": "公开题目不能挂在私有材料下",
       "question_taken": "题目 {question} 已属于其他材料",
       "content_required": "请填写材料内容"
     },
     "question_relation": {
       "self": "题目不能关联自身",
-      "subject_mismatch": "关联的两道题必须属于同一学科",
+      "subject_mismatch": "关联的两道题必须属于同一题库",
       "exists": "该关联已存在",
       "cycle": "该关联会形成循环",
       "not_found": "关联不存在"
@@ -263,7 +269,7 @@
       "image_only": "这里只能上传图片",
       "image_format_unsupported": "不支持的图片格式，请上传 PNG、JPEG、GIF 或 WebP",
       "file_unrecognized": "无法识别的文件，请上传 PNG、JPEG、GIF 或 WebP 图片",
-      "subject_required": "题目内容图片必须归属学科",
+      "subject_required": "题目内容图片必须归属题库",
       "owner_required": "个人媒体必须归属用户",
       "file_too_large": "文件过大（上限 {limit_mb} MB）",
       "file_empty": "文件为空",
@@ -272,17 +278,17 @@
       "not_accessible": "无权访问该媒体",
       "file_missing": "媒体文件已丢失",
       "replace_content_only": "只有题目内容媒体可以替换",
-      "replace_target_invalid": "新文件必须是本学科媒体库中的另一个文件",
+      "replace_target_invalid": "新文件必须是本题库媒体库中的另一个文件",
       "replace_type_mismatch": "只能用同类型的文件替换（图片换图片、音频换音频）",
       "replace_not_referenced": "所选内容没有引用这张图片",
       "replace_forbidden_partial": "没有修改部分所选内容的权限",
       "edit_forbidden": "没有编辑该图片的权限",
       "in_use": "图片仍被 {count} 处内容引用，不能删除",
       "nothing_to_download": "没有可下载的图片",
-      "add_to_subject_content_only": "只有题目内容图片可以加入学科",
-      "add_to_subject_forbidden": "没有在目标学科添加图片的权限",
-      "refs_invalid": "图片不存在或不属于本学科（资产 {assets}）",
-      "import_subject_required": "导入含图片的文档前请先选择学科"
+      "add_to_subject_content_only": "只有题目内容图片可以加入题库",
+      "add_to_subject_forbidden": "没有在目标题库添加图片的权限",
+      "refs_invalid": "图片不存在或不属于本题库（资产 {assets}）",
+      "import_subject_required": "导入含图片的文档前请先选择题库"
     },
     "common": {
       "xlsx_only": "仅支持 .xlsx 格式的文件",
@@ -291,12 +297,13 @@
     "user": {
       "last_superuser": "不能删除、降级或停用最后一个启用的超级管理员",
       "incorrect_password": "当前密码不正确",
-      "password_unchanged": "新密码不能与当前密码相同"
+      "password_unchanged": "新密码不能与当前密码相同",
+      "has_owned_compositions": "该用户仍拥有组稿、文件夹或协作者授权，请先转移或停用账号"
     },
     "knowledge_point": {
       "embedding_not_configured": "请先在 AI 供应商与模型中配置并激活 Embedding 模型",
       "invalid_import_mode": "无效的导入模式",
-      "slug_exists": "该学科下已存在相同标识的知识点",
+      "slug_exists": "该题库下已存在相同标识的知识点",
       "not_found": "知识点不存在",
       "reindex_failed": "向量重建失败：{error}"
     },
@@ -305,8 +312,8 @@
       "not_found": "标签不存在"
     },
     "tag_category": {
-      "subject_required": "必须指定学科",
-      "name_exists": "该学科下已存在同名标签分类",
+      "subject_required": "必须指定题库",
+      "name_exists": "该题库下已存在同名标签分类",
       "not_found": "标签分类不存在"
     },
     "system_setting": {
@@ -322,6 +329,19 @@
     "tools": {
       "invalid_template_path": "模板路径无效",
       "template_not_found": "找不到模板 {template}"
+    },
+    "team": {
+      "not_found": "团队不存在",
+      "forbidden": "需要团队管理员权限",
+      "name_required": "请输入团队名称",
+      "legacy_readonly": "题库共享区的成员由题库成员同步，请前往题库管理或先转为独立团队",
+      "not_legacy": "该团队已是独立团队",
+      "user_not_found": "用户不存在",
+      "user_inactive": "不能将已停用的用户加入团队",
+      "last_manager": "团队至少需要保留一名管理员",
+      "has_content": "团队下仍有组稿或文件夹，请先转移或清理后再删除",
+      "member_lacks_source_access": "该成员缺少部分来源题库的访问权限，无法加入团队",
+      "invalid_role": "无效的团队角色"
     }
   },
   "validation": {
@@ -346,16 +366,18 @@
     "sharedSpace": "共享空间",
     "personalSpace": "个人空间",
     "import": "导入队列",
-    "subjectResources": "学科资源",
-    "syllabus": "学科大纲",
+    "subjectResources": "题库资源",
+    "syllabus": "题库大纲",
     "knowledgePoints": "知识点",
     "tags": "标签",
     "media": "媒体库",
     "system": "系统",
     "users": "用户管理",
     "activityLogs": "行为日志",
-    "subjects": "学科管理",
-    "importReviewBadge": "{count} 个导入待审核"
+    "subjects": "题库管理",
+    "importReviewBadge": "{count} 个导入待审核",
+    "myCompositions": "我的",
+    "sharedWithMe": "与我共享"
   },
   "toolbar": {
     "showSidebar": "显示侧栏",
@@ -426,9 +448,9 @@
     "refresh": "刷新",
     "retry": "重试",
     "loadFailed": "统计数据加载失败",
-    "noSubject": "请先选择一个学科",
+    "noSubject": "请先选择一个题库",
     "empty": {
-      "title": "当前学科还没有题目",
+      "title": "当前题库还没有题目",
       "description": "导入或创建题目后，这里会显示题库的结构、趋势和覆盖情况。"
     },
     "overview": {
@@ -463,7 +485,7 @@
     "coverage": {
       "title": "知识点覆盖",
       "description": "知识点被题目覆盖的情况，帮助发现出题空白",
-      "noKnowledgePoints": "当前学科还没有知识点",
+      "noKnowledgePoints": "当前题库还没有知识点",
       "manage": "去管理知识点",
       "rate": "覆盖率",
       "covered": "{covered} / {total} 个知识点已有题目",
@@ -475,7 +497,7 @@
     },
     "contributors": {
       "title": "贡献排行",
-      "description": "成员在本学科的出题与审核数量",
+      "description": "成员在本题库的出题与审核数量",
       "days": "{days} 天",
       "created": "出题 {count}",
       "reviewed": "审核 {count}",
@@ -504,7 +526,7 @@
     "logout": "退出登录"
   },
   "layout": {
-    "noSubjectHint": "您还没有被分配任何学科，暂时看不到题库内容。请联系管理员在“学科管理 → 成员管理”中为您开通。",
+    "noSubjectHint": "您还没有被分配任何题库，暂时看不到题目内容。请联系管理员在“题库管理 → 成员管理”中为您开通。",
     "update": {
       "adminTitle": "发现新版本 v{version}",
       "adminDescription": "当前 v{current} · 请在服务器上运行新版安装程序更新",
@@ -555,19 +577,21 @@
     }
   },
   "subjectSelector": {
-    "switch": "切换学科",
-    "switchFailed": "切换学科失败",
-    "select": "选择学科",
-    "createFirst": "请先创建学科",
-    "noneAvailable": "暂无可用学科",
-    "contactAdmin": "请联系管理员开通"
+    "switch": "切换题库",
+    "switchFailed": "切换题库失败",
+    "select": "选择题库",
+    "createFirst": "请先创建题库",
+    "noneAvailable": "暂无可用题库",
+    "contactAdmin": "请联系管理员开通",
+    "deepLinkSwitched": "已切换到题库「{name}」",
+    "deepLinkForbidden": "无权访问该题库"
   },
   "basket": {
     "title": "试题篮",
     "description": "暂存的题目，可一键加入稿件",
     "clearAll": "清空试题篮",
     "empty": "试题篮是空的",
-    "subjectFallback": "学科 {id}",
+    "subjectFallback": "题库 {id}",
     "groupCount": "{count} 题",
     "addToComposition": "加入稿件",
     "clearGroup": "清空本组",
@@ -624,10 +648,10 @@
       "sourceUpdated": "已更新 {count} 道题目的来源",
       "sourceUpdateFailed": "批量更新来源失败",
       "perPageOption": "每页 {count} 题",
-      "subjectFiltersCleared": "已切换学科，知识点和标签筛选已清除"
+      "subjectFiltersCleared": "已切换题库，知识点和标签筛选已清除"
     },
     "empty": {
-      "title": "这个学科还没有题目",
+      "title": "这个题库还没有题目",
       "description": "导入试卷、文档或截图，或者手动新建第一道题。",
       "readOnlyDescription": "有编辑权限的老师录入题目后，会显示在这里。",
       "import": "导入题目",
@@ -723,7 +747,7 @@
       "usageEmpty": "待出题",
       "usageFilled": "已有小题"
     },
-    "selectSubjectFirst": "请先选择学科",
+    "selectSubjectFirst": "请先选择题库",
     "loadFailed": "材料题加载失败",
     "empty": "暂无材料题。",
     "emptyDeleted": "回收站中暂无材料题。",
@@ -816,8 +840,8 @@
   "importSmart": {
     "alerts": {
       "embeddingNotConfigured": "未配置 Embedding 模型，导入时不会自动匹配知识点。可前往 {link} 配置后再导入。",
-      "kpNotVectorizedAdmin": "当前学科的知识点尚未建立向量索引，导入时不会自动匹配。可前往 {link} 重建索引。",
-      "kpNotVectorized": "当前学科的知识点尚未建立向量索引，导入时不会自动匹配，请联系管理员重建索引。",
+      "kpNotVectorizedAdmin": "当前题库的知识点尚未建立向量索引，导入时不会自动匹配。可前往 {link} 重建索引。",
+      "kpNotVectorized": "当前题库的知识点尚未建立向量索引，导入时不会自动匹配，请联系管理员重建索引。",
       "tagMissing": "未检测到{tag}标签，标签精准解析可能无法识别到任何题目。"
     },
     "review": {
@@ -849,7 +873,7 @@
       "titlePlaceholder": "例如：高二数学小测（7）",
       "scope": "保存空间",
       "scopePersonal": "个人空间（仅自己可见）",
-      "scopeShared": "共享空间（学科内可见）",
+      "scopeShared": "共享空间（题库内可见）",
       "folder": "目标目录",
       "rootFolder": "根目录",
       "numbering": "题号处理",
@@ -971,7 +995,7 @@
       "discarded": "已放弃",
       "completedDescription": "共导入 {count} 道题目。",
       "viewDuplicates": "查看疑似重复（{count}）",
-      "subjectSwitched": "已切换到学科「{name}」，以便查看本次导入的题目"
+      "subjectSwitched": "已切换到题库「{name}」，以便查看本次导入的题目"
     },
     "errors": {
       "no_questions": "没有识别到题目。",
@@ -984,7 +1008,7 @@
     },
     "review": {
       "empty": "没有可导入的题目",
-      "noSubject": "这条导入没有所属学科，无法入库"
+      "noSubject": "这条导入没有所属题库，无法入库"
     },
     "newDialog": {
       "title": "新建导入",
@@ -1019,7 +1043,12 @@
       "skipped": "以下文件格式不支持，已跳过：{names}",
       "nameSeparator": "、",
       "empty": "请先选择文件或粘贴文本",
-      "zipFailed": "打包文件夹失败：{error}"
+      "zipFailed": "打包文件夹失败：{error}",
+      "targetBank": "目标题库"
+    },
+    "filter": {
+      "bank": "题库",
+      "allBanks": "全部题库"
     }
   },
   "templateGuide": {
@@ -1093,7 +1122,7 @@
     "title": "组稿工作台",
     "newComposition": "新建稿件",
     "scopeHint": {
-      "shared": "共享空间：本学科团队成员均可查看与编辑。",
+      "shared": "共享空间：本题库团队成员均可查看与编辑。",
       "personal": "个人空间：仅你自己可见，团队其他成员无法访问。"
     },
     "scope": {
@@ -1128,8 +1157,8 @@
       "deleteFolder": "删除文件夹「{name}」？仅当其为空时可删除。"
     },
     "empty": {
-      "selectSubject": "请先在左侧选择一个学科",
-      "createSubject": "请先创建一个学科后再使用组稿工作台"
+      "selectSubject": "请先在左侧选择一个题库",
+      "createSubject": "请先创建一个题库后再使用组稿工作台"
     },
     "folders": "文件夹",
     "newRootFolder": "新建根文件夹",
@@ -1154,7 +1183,7 @@
       "copyTitle": "创建副本",
       "copyDescription": "复制当前内容和显示设置到所选空间，原稿件保持不变。版本历史和时间线不会复制。",
       "moveTitle": "移动到共享空间",
-      "moveDescription": "移动后本学科成员都能查看和编辑这份稿件，已定稿的版本和时间线会一并保留，并对团队可见。",
+      "moveDescription": "移动后本题库成员都能查看和编辑这份稿件，已定稿的版本和时间线会一并保留，并对团队可见。",
       "defaultTitle": "{title} 副本",
       "targetScope": "目标空间",
       "targetFolder": "目标文件夹",
@@ -1163,7 +1192,7 @@
       "blockedStimulus": "材料 #{id}：{preview}",
       "deletedSuffix": "（已删除）",
       "notYoursSuffix": "（他人创建）",
-      "publishHint": "这些内容都是你创建的。可以把它们改为公开（本学科成员可见）后继续。",
+      "publishHint": "这些内容都是你创建的。可以把它们改为公开（本题库成员可见）后继续。",
       "cannotPublishHint": "其中有他人创建的私有内容，你无法将其公开。请先从稿件中移除这些内容，或请创建者调整可见性。",
       "publishAndContinue": "改为公开并继续",
       "copiedTo": "已复制到{scope}",
@@ -1211,7 +1240,39 @@
       "description": "将 {count} 道题加入稿件（同一材料题的小题会合并呈现）",
       "confirm": "加入所选稿件"
     },
-    "defaultTitle": "新稿件 {date}"
+    "defaultTitle": "新稿件 {date}",
+    "myDescription": "归属于我个人的组稿，可跨题库选题，也可随时分享给协作者或转移到团队。",
+    "sharedWithMeDescription": "他人或团队以协作者身份共享给我的组稿。",
+    "new": "新建组稿",
+    "searchPlaceholder": "搜索组稿标题...",
+    "defaultBank": "主题库",
+    "defaultBankOptional": "主题库（可选）",
+    "noDefaultBank": "不指定主题库",
+    "emptyList": "这里还没有组稿",
+    "deleteConfirm": "确定删除组稿「{title}」吗？",
+    "deleted": "组稿已删除",
+    "createDialogDescription": "创建一份新的组稿，支持从任意有权限的题库选题。",
+    "titleLabel": "组稿标题",
+    "titlePlaceholder": "例如：八年级数学期末复习卷",
+    "roles": {
+      "viewer": "只读",
+      "editor": "可编辑",
+      "owner": "拥有者"
+    },
+    "share": {
+      "collaborators": "协作者",
+      "userPrincipal": "个人用户",
+      "teamPrincipal": "团队",
+      "selectPrincipal": "选择协作者",
+      "addCollaborator": "添加协作者",
+      "noCollaborators": "尚未添加协作者",
+      "grantAdded": "协作者已添加",
+      "grantRemoved": "已移除协作者",
+      "transferTitle": "转移归属",
+      "selectTransferTarget": "选择新的归属者",
+      "transferAction": "转移归属",
+      "transferred": "组稿归属已转移"
+    }
   },
   "compositionEditor": {
     "fallbackTitle": "组稿",
@@ -1514,7 +1575,7 @@
   "questionPicker": {
     "title": "插入题目",
     "openInBank": "在题库中打开",
-    "description": "从当前学科题库检索并选择题目插入画布，支持多选。",
+    "description": "从当前题库检索并选择题目插入画布，支持多选。",
     "searchPlaceholder": "搜索题干关键字…",
     "filter": "筛选",
     "noResults": "没有匹配的题目",
@@ -1745,39 +1806,39 @@
     "errorDetails": "失败明细（{count}）"
   },
   "subjects": {
-    "listTitle": "学科列表",
-    "create": "创建学科",
-    "edit": "编辑学科",
-    "editDescription": "修改学科信息",
-    "createDescription": "添加一个新的学科",
+    "listTitle": "题库列表",
+    "create": "创建题库",
+    "edit": "编辑题库",
+    "editDescription": "修改题库信息",
+    "createDescription": "添加一个新的题库",
     "slug": "标识",
     "slugLabel": "标识 (Slug)",
     "description": "描述",
     "namePlaceholder": "例如：数学",
     "slugPlaceholder": "例如：math",
-    "descriptionPlaceholder": "学科描述...",
-    "deleteConfirm": "确定要删除这个学科吗？",
+    "descriptionPlaceholder": "题库描述...",
+    "deleteConfirm": "确定要删除这个题库吗？",
     "validation": {
       "nameMin": "名称至少2个字符",
       "nameMax": "名称最多50个字符",
       "slugMin": "标识至少2个字符",
       "slugMax": "标识最多50个字符"
     },
-    "deleteConfirmWithImpact": "确定要删除这个学科吗？删除学科可能会影响关联的题目和目录。",
-    "createNew": "新建学科",
+    "deleteConfirmWithImpact": "确定要删除这个题库吗？删除题库可能会影响关联的题目和目录。",
+    "createNew": "新建题库",
     "requiredReviewCount": "所需审核次数",
     "members": "成员管理",
-    "empty": "暂无学科",
-    "dialogDescription": "配置学科的基本信息。",
+    "empty": "暂无题库",
+    "dialogDescription": "配置题库的基本信息。",
     "namePlaceholderFull": "例如：高中数学",
     "slugPlaceholderFull": "例如：math-hs",
     "slugHint": "用于 URL 和系统内部标识，建议使用英文。",
-    "descriptionPlaceholderOptional": "可选：学科的详细描述",
+    "descriptionPlaceholderOptional": "可选：题库的详细描述",
     "requiredReviewHint": "题目发布前需要经过的审核次数。"
   },
   "subjectMembers": {
     "title": "成员管理 · {name}",
-    "description": "为老师授予本学科的角色：只读、可编辑或学科负责人。未在此的老师看不到本学科。",
+    "description": "为老师授予本题库的角色：只读、可编辑或题库负责人。未在此的老师看不到本题库。",
     "selectTeacher": "选择老师",
     "role": "角色",
     "teacher": "老师",
@@ -1788,7 +1849,7 @@
     "roles": {
       "viewer": "只读",
       "editor": "可编辑",
-      "manager": "学科负责人"
+      "manager": "题库负责人"
     }
   },
   "tagCategories": {
@@ -1817,7 +1878,7 @@
   },
   "tagImport": {
     "title": "批量导入标签",
-    "description": "通过 Excel 一次性为当前学科创建多个标签",
+    "description": "通过 Excel 一次性为当前题库创建多个标签",
     "steps": {
       "fill": "填写{name}、{category}（可选，不存在会自动创建）、{color}（可选）",
       "upload": "上传填写好的文件 —— 已存在的重名标签会被自动跳过（不影响其他标签导入），格式错误（如{name}为空）时才会整体拒绝，修正后重新上传即可"
@@ -1848,7 +1909,7 @@
       "fill": "在模板中填写知识点数据"
     },
     "columns": {
-      "subject": "学科名称",
+      "subject": "题库名称",
       "level1": "一级目录",
       "level2": "二级目录",
       "level8": "八级目录"
@@ -1865,13 +1926,13 @@
     "recommended": "推荐",
     "useWithCaution": "谨慎使用",
     "incremental": {
-      "skipExisting": "• 已存在的知识点（相同学科、父节点、名称）自动跳过",
+      "skipExisting": "• 已存在的知识点（相同题库、父节点、名称）自动跳过",
       "createNew": "• 新知识点正常创建，{em}",
       "createNewEm": "不影响已有题目的知识点关联",
       "useCase": "适用：日常新增、修正数据后重新导入"
     },
     "rebuild": {
-      "deleteAll": "• 先删除文件中涉及学科的{em}知识点，再导入新数据",
+      "deleteAll": "• 先删除文件中涉及题库的{em}知识点，再导入新数据",
       "deleteAllEm": "所有",
       "loseLinks": "⚠️ 已关联的题目将失去知识点标签（题目本身保留）",
       "irreversible": "⚠️ 此操作不可撤销",
@@ -1900,11 +1961,11 @@
       "title": "确认清空重建",
       "description": "您即将执行不可撤销的危险操作，请仔细确认。",
       "impact": "数据影响评估",
-      "existing": "• 学科「{subject}」现有 {count} 个知识点将被删除",
+      "existing": "• 题库「{subject}」现有 {count} 个知识点将被删除",
       "affected": "• {count} 道题目将失去知识点标签",
       "questionsKept": "• 题目内容本身不会被删除",
       "noRollback": "• 此操作不可撤销，无法回滚",
-      "confirmLabel": "请输入学科名称「{name}」以确认：",
+      "confirmLabel": "请输入题库名称「{name}」以确认：",
       "confirm": "确认删除并导入"
     }
   },
@@ -1916,13 +1977,13 @@
   "kpManager": {
     "addChild": "添加子目录",
     "newChildName": "新目录名称",
-    "pageDescription": "管理各学科的知识点结构",
-    "noSubjects": "暂无学科，请先添加学科。",
+    "pageDescription": "管理各题库的知识点结构",
+    "noSubjects": "暂无题库，请先添加题库。",
     "treeTitle": "知识点树",
     "batchImport": "批量导入",
     "addRoot": "添加根目录",
     "rootNamePlaceholder": "根目录名称",
-    "empty": "该学科暂无知识点。",
+    "empty": "该题库暂无知识点。",
     "deleteConfirm": "确定要删除该知识点及其所有子知识点吗？",
     "vector": {
       "notConfigured": "{reason}，如果您需要在智能导入题目时自动匹配知识点，请先配置 Embedding 模型，否则可以忽略此提示。",
@@ -1972,7 +2033,7 @@
     "categoryHint": "决定这个标签在筛选和选择时归到哪一组",
     "deleteConfirm": "确定要删除这个标签吗？",
     "batchDeleteConfirm": "确定要删除选中的 {count} 个标签吗？",
-    "selectSubjectFirst": "请先选择学科",
+    "selectSubjectFirst": "请先选择题库",
     "toast": {
       "updated": "标签更新成功",
       "created": "标签创建成功",
@@ -2009,7 +2070,7 @@
     "resourceTypes": {
       "question": "题目",
       "knowledgePoint": "知识点",
-      "subject": "学科",
+      "subject": "题库",
       "tag": "标签",
       "user": "用户",
       "apiKey": "API Key",
@@ -2051,7 +2112,7 @@
     "uploaded": "已上传 {count} 个文件（与库中相同的文件会直接复用）",
     "usageCount": "{count} 处使用",
     "upload": "上传",
-    "pageDescription": "本学科题目、材料题与稿件中使用的图片和音频。编辑器里插入时可以直接从这里选择。",
+    "pageDescription": "本题库题目、材料题与稿件中使用的图片和音频。编辑器里插入时可以直接从这里选择。",
     "filters": {
       "search": "搜索",
       "searchPlaceholder": "文件名或替代文本",
@@ -2064,7 +2125,7 @@
       "grid": "网格视图",
       "list": "列表视图"
     },
-    "selectSubjectFirst": "请先选择学科",
+    "selectSubjectFirst": "请先选择题库",
     "loadFailed": "媒体库加载失败",
     "noMatch": "没有符合条件的图片",
     "clearFilters": "清除筛选",
@@ -2135,8 +2196,8 @@
       "downloadOriginal": "下载原件",
       "noReplaceable": "没有可替换的引用",
       "replace": "替换",
-      "copyToSubject": "加入其他学科",
-      "copyToSubjectHint": "复制到目标学科的媒体库",
+      "copyToSubject": "加入其他题库",
+      "copyToSubjectHint": "复制到目标题库的媒体库",
       "deleteBlocked": "仍被内容引用，需先从这些内容中移除后才能删除",
       "deleteBlockedHint": "仍被内容引用的文件不能删除；可以先替换成其他文件。已冻结的定稿版本会一直保留其引用。"
     }
@@ -2153,8 +2214,8 @@
       "image": "插入图片",
       "audio": "插入音频"
     },
-    "description": "上传新{noun}，或从本学科媒体库中选择已有{noun}。",
-    "selectSubjectFirst": "请先选择学科再插入{noun}。",
+    "description": "上传新{noun}，或从本题库媒体库中选择已有{noun}。",
+    "selectSubjectFirst": "请先选择题库再插入{noun}。",
     "recent": "最近使用",
     "uploading": "上传中…",
     "dropHint": "点击选择或拖入{noun}",
@@ -2176,8 +2237,9 @@
     "searchEmpty": "没有匹配的设置",
     "groups": {
       "personal": "个人",
-      "subject": "学科",
-      "system": "系统"
+      "subject": "题库",
+      "system": "系统",
+      "team": "团队"
     },
     "nav": {
       "general": "常规设置",
@@ -2188,7 +2250,8 @@
       "mcp": "MCP 接入",
       "account": "账户",
       "appearance": "外观与语言",
-      "lanShare": "局域网共享"
+      "lanShare": "局域网共享",
+      "teams": "团队管理"
     },
     "toast": {
       "fetchFailed": "获取设置失败",
@@ -2302,7 +2365,7 @@
       "reduceEffectsHint": "关闭庆祝动画、问候语和吉祥物动作，提示也会更简短。系统开启“减少动态效果”时会自动生效。"
     },
     "subjects": {
-      "description": "创建学科，并为每个学科分配负责人和成员。"
+      "description": "创建题库，并为每个题库分配负责人和成员。"
     },
     "users": {
       "description": "管理账号、角色与启用状态。"
@@ -2319,6 +2382,9 @@
     },
     "about": {
       "description": "版本信息、更新与反馈渠道。"
+    },
+    "teams": {
+      "description": "创建和管理协作团队，用于在多人之间共享组稿与文件夹。"
     }
   },
   "setup": {
@@ -2363,21 +2429,21 @@
     }
   },
   "onboarding": {
-    "title": "创建你的第一个学科",
-    "description": "题库以学科为单位组织。先创建一个学科，之后可随时在「学科管理」中增删。",
-    "name": "学科名称",
+    "title": "创建你的第一个题库",
+    "description": "题目、知识点与标签按题库组织。先创建一个题库，之后可随时在「题库管理」中增删。",
+    "name": "题库名称",
     "namePlaceholder": "例如：高中数学",
     "slug": "标识 (Slug)",
     "slugPlaceholder": "例如：math",
     "slugHint": "用于 URL 与系统内部标识，建议使用英文小写；名称为中文时请手动填写。",
     "descriptionLabel": "描述",
     "optional": "（可选）",
-    "descriptionPlaceholder": "可选：学科的简要说明",
+    "descriptionPlaceholder": "可选：题库的简要说明",
     "start": "开始使用",
     "toast": {
-      "nameRequired": "请输入学科名称",
-      "slugRequired": "请输入学科标识 (slug)",
-      "created": "学科已创建，开始使用吧",
+      "nameRequired": "请输入题库名称",
+      "slugRequired": "请输入题库标识 (slug)",
+      "created": "题库已创建，开始使用吧",
       "createFailed": "创建失败，请重试"
     }
   },
@@ -2402,7 +2468,7 @@
       },
       "syllabus": {
         "title": "整理知识点或标签（可选）",
-        "description": "建立学科知识点树与标签体系，方便按章节检索与统计覆盖度。",
+        "description": "建立题库知识点树与标签体系，方便按章节检索与统计覆盖度。",
         "action": "去管理"
       },
       "composition": {
@@ -2708,9 +2774,9 @@
     }
   },
   "prompts": {
-    "subject": "配置学科",
-    "selectSubject": "选择学科",
-    "subjectHint": "提示词按学科独立配置；未定制的学科自动使用系统默认。",
+    "subject": "配置题库",
+    "selectSubject": "选择题库",
+    "subjectHint": "提示词按题库独立配置；未定制的题库自动使用系统默认。",
     "custom": "已自定义",
     "usingDefault": "使用默认",
     "placeholder": "留空并保存无效；如需恢复系统默认请点『重置为默认』。可点『填入默认模板』基于默认修改。",
@@ -2730,15 +2796,15 @@
       }
     },
     "emptyTitle": "暂无可配置的提示词",
-    "emptyDescription": "请先选择一个学科",
-    "noSubjectsTitle": "暂无可管理的学科",
-    "noSubjectsDescription": "需要学科负责人权限才能配置提示词",
+    "emptyDescription": "请先选择一个题库",
+    "noSubjectsTitle": "暂无可管理的题库",
+    "noSubjectsDescription": "需要题库负责人权限才能配置提示词",
     "toast": {
-      "fetchSubjectsFailed": "获取学科失败",
+      "fetchSubjectsFailed": "获取题库失败",
       "fetchFailed": "获取提示词失败",
       "empty": "内容为空",
       "emptyDescription": "如需恢复默认，请使用“重置为默认”。",
-      "savedDescription": "{title} 已应用于当前学科",
+      "savedDescription": "{title} 已应用于当前题库",
       "resetDone": "已重置为默认",
       "resetDescription": "{title} 恢复使用系统默认",
       "resetFailed": "重置失败"
@@ -2813,10 +2879,10 @@
     "discardConfirm": "本题有未保存的修改，继续将丢弃这些修改。确定继续吗？",
     "joinStimulusHint": "把本题加入已有材料题，或新建一道材料题",
     "sourcePlaceholder": "输入题目来源",
-    "visibilityPublic": "公开（学科内共享）",
+    "visibilityPublic": "公开（题库内共享）",
     "visibilityPrivate": "私有（仅自己可见）",
     "knowledgePoints": "所属知识点",
-    "selectSubjectForKnowledgePoints": "请先选择学科以加载知识点",
+    "selectSubjectForKnowledgePoints": "请先选择题库以加载知识点",
     "otherTags": "其他",
     "type": "题目类型",
     "stem": "题干",
@@ -3007,7 +3073,7 @@
       "done": "完成"
     },
     "image": {
-      "selectSubjectFirst": "请先选择学科再插入图片",
+      "selectSubjectFirst": "请先选择题库再插入图片",
       "uploadFailed": "图片上传失败"
     },
     "slash": {
@@ -3034,14 +3100,14 @@
       "addToComposition": "加入稿件",
       "addToCompositionHint": "把材料和全部小题作为一道材料题加入稿件",
       "cannotEdit": "无法编辑",
-      "selectSubjectFirstSentence": "请先选择学科。",
-      "noPermission": "你没有编辑该学科材料题的权限",
-      "noPermissionSentence": "你没有编辑该学科材料题的权限。",
-      "switchBackSubjectFirst": "请先切回草稿所属学科",
+      "selectSubjectFirstSentence": "请先选择题库。",
+      "noPermission": "你没有编辑该题库材料题的权限",
+      "noPermissionSentence": "你没有编辑该题库材料题的权限。",
+      "switchBackSubjectFirst": "请先切回草稿所属题库",
       "contentRequired": "请填写材料内容",
-      "subjectSwitched": "当前学科已切换",
-      "subjectSwitchedDescription": "本地草稿仍属于学科 #{id}，未被重新加载或覆盖。请切回原学科后继续保存，或返回列表放弃草稿。",
-      "restoreSubject": "切回原学科",
+      "subjectSwitched": "当前题库已切换",
+      "subjectSwitchedDescription": "本地草稿仍属于题库 #{id}，未被重新加载或覆盖。请切回原题库后继续保存，或返回列表放弃草稿。",
+      "restoreSubject": "切回原题库",
       "conflictTitle": "材料题已被其他人修改",
       "conflictDescription": "你的本地内容与小题顺序仍然保留。可以加载服务器最新版本，或继续编辑本地草稿后再决定。",
       "loadLatest": "加载最新并放弃本地",
@@ -3107,6 +3173,46 @@
       "incompatible": "公开题不能加入私有材料题",
       "noMatch": "没有匹配的材料题",
       "empty": "还没有材料题"
+    }
+  },
+  "teams": {
+    "listTitle": "团队列表",
+    "create": "新建团队",
+    "createTitle": "新建团队",
+    "editTitle": "编辑团队",
+    "dialogDescription": "设置团队名称和简介，用于共享组稿。",
+    "nameLabel": "团队名称",
+    "namePlaceholder": "例如：初二数学教研组",
+    "descriptionLabel": "简介（可选）",
+    "descriptionPlaceholder": "简要说明团队用途",
+    "empty": "还没有加入任何团队",
+    "selectHint": "从左侧选择一个团队查看或管理成员",
+    "memberCount": "{count} 名成员",
+    "legacyBadge": "题库共享区",
+    "legacyNoticeTitle": "成员由关联题库自动同步",
+    "legacyNoticeDescription": "该团队由旧版「{bank}」共享空间迁移生成，成员列表只读并随题库成员实时更新。转为独立团队后可自由增删成员。",
+    "manageBankMembers": "前往题库成员",
+    "convertStandalone": "转为独立团队",
+    "convertConfirmTitle": "确定将「{name}」转为独立团队吗？",
+    "convertConfirmDescription": "将复制当前题库成员作为独立团队成员，此后不再随题库成员变化同步。此操作不可逆。",
+    "deleteConfirmTitle": "确定删除团队「{name}」吗？",
+    "deleteConfirmDescription": "删除后团队将不可再访问。",
+    "selectUserPlaceholder": "选择要添加的用户",
+    "addMember": "添加成员",
+    "removeMember": "移除成员",
+    "roles": {
+      "viewer": "只读",
+      "editor": "可编辑",
+      "manager": "管理员"
+    },
+    "toast": {
+      "created": "团队已创建",
+      "updated": "团队已更新",
+      "deleted": "团队已删除",
+      "converted": "已转为独立团队",
+      "memberAdded": "成员已添加",
+      "roleUpdated": "成员角色已更新",
+      "memberRemoved": "已移除成员 {name}"
     }
   }
 }

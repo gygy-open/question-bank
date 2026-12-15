@@ -56,6 +56,7 @@ import { toast } from 'vue-sonner'
 const { t } = useI18n()
 const { $api } = useNuxtApp()
 const { currentSubjectId, currentSubject, hasSubjects } = useSubjectContext()
+useBankDeepLink()
 const { can } = usePermissions()
 // 标签分类与批量导入需学科负责人;标签本身的增删改编辑者即可。
 const canManage = computed(() => can(Capability.MANAGE_SUBJECT, currentSubjectId.value))

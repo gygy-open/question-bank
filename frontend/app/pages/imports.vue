@@ -41,8 +41,23 @@ const { $api } = useNuxtApp()
 const route = useRoute()
 const router = useRouter()
 const { user } = useAuth()
+const { subjects } = useSubjectContext()
 const queue = useImportQueue()
-const { tasks, summary, ownerFilter, hasMore, hasActive } = queue
+const { tasks, summary, ownerFilter, subjectFilter, hasMore, hasActive } = queue
+
+const subjectNameMap = computed(() => new Map(subjects.value.map((s) => [s.id, s.name])))
+const subjectName = (id: number | null) => (id !== null ? subjectNameMap.value.get(id) ?? null : null)
+const subjectFilterOptions = computed(() => [
+  { label: t('imports.filter.allBanks'), value: '0' },
+  ...subjects.value.map((s) => ({ label: s.name, value: String(s.id) })),
+])
+const subjectFilterModel = computed({
+  get: () => (subjectFilter.value !== null ? String(subjectFilter.value) : undefined),
+  set: (v: string | undefined) => {
+    subjectFilter.value = v ? Number(v) : null
+  },
+})
+watch(subjectFilter, () => queue.refresh())
 
 const isSuperuser = computed(() => !!user.value?.is_superuser)
 const selectedId = computed(() => (route.params.id ? Number(route.params.id) : null))
@@ -270,6 +285,10 @@ useNewShortcut(() => openNew())
       class="qb-scroll border-r md:sticky md:top-0 md:h-[calc(100svh-3.25rem)] md:overflow-y-auto"
       :class="selectedId ? 'hidden md:block' : ''"
     >
+      <div v-if="subjects.length > 1" class="flex items-center gap-2 border-b px-3 py-2">
+        <FilterPill v-model="subjectFilterModel" :label="t('imports.filter.bank')" :options="subjectFilterOptions" />
+      </div>
+
       <div v-if="pausedReason" class="m-3 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm">
         <div class="flex gap-2">
           <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
@@ -315,7 +334,7 @@ useNewShortcut(() => openNew())
                   <span class="truncate">{{ t(statusLine(task).key, statusLine(task).params ?? {}) }}</span>
                 </span>
                 <span class="block truncate text-xs text-muted-foreground">
-                  {{ formatRelativeTime(task.updated_at || task.created_at) }}<template v-if="ownerFilter !== null && task.owner_name"> · {{ task.owner_name }}</template>
+                  {{ formatRelativeTime(task.updated_at || task.created_at) }}<template v-if="subjectName(task.subject_id)"> · {{ subjectName(task.subject_id) }}</template><template v-if="ownerFilter !== null && task.owner_name"> · {{ task.owner_name }}</template>
                 </span>
               </span>
             </NuxtLink>

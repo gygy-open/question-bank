@@ -4,18 +4,54 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud.base import CRUDBase
-from app.models.composition import Composition, CompositionNode, ScopeType
+from app.models.composition import (
+    Composition,
+    CompositionGrant,
+    CompositionNode,
+    OwnerType,
+)
 from app.models.question import Question
 from app.models.stimulus import Stimulus
+from app.models.subject_member import SubjectMember
+from app.models.team import Team, TeamMember
 from app.schemas.stimulus import StimulusCreate, StimulusUpdate
 
 
 def composition_usage_count(stimulus_id: Any, *, viewer_id: int, is_superuser: bool):
-    """引用该材料的未删除稿件数;只统计查看者看得到的(共享或本人个人稿)。"""
+    """引用该材料的未删除稿件数;只统计查看者有权限看到的组稿(本人、所在团队或协作者授权)。"""
     conditions = [CompositionNode.stimulus_id == stimulus_id, Composition.deleted_at.is_(None)]
     if not is_superuser:
+        standalone_team_ids = select(TeamMember.team_id).where(TeamMember.user_id == viewer_id)
+        legacy_team_ids = (
+            select(Team.id)
+            .join(SubjectMember, SubjectMember.subject_id == Team.legacy_subject_id)
+            .where(SubjectMember.user_id == viewer_id, Team.deleted_at.is_(None))
+        )
+        my_team_ids = standalone_team_ids.union(legacy_team_ids)
+        granted_comp_ids = select(CompositionGrant.composition_id).where(
+            or_(
+                and_(
+                    CompositionGrant.principal_type == OwnerType.USER.value,
+                    CompositionGrant.principal_id == viewer_id,
+                ),
+                and_(
+                    CompositionGrant.principal_type == OwnerType.TEAM.value,
+                    CompositionGrant.principal_id.in_(my_team_ids),
+                ),
+            )
+        )
         conditions.append(
-            or_(Composition.scope_type == ScopeType.SHARED, Composition.owner_id == viewer_id)
+            or_(
+                and_(
+                    Composition.owner_type == OwnerType.USER.value,
+                    Composition.owner_id == viewer_id,
+                ),
+                and_(
+                    Composition.owner_type == OwnerType.TEAM.value,
+                    Composition.owner_id.in_(my_team_ids),
+                ),
+                Composition.id.in_(granted_comp_ids),
+            )
         )
     return (
         select(func.count(func.distinct(CompositionNode.composition_id)))

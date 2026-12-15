@@ -202,13 +202,20 @@ async def _migrate_stimuli(m: _Migrator) -> None:
 
 async def _migrate_compositions(m: _Migrator) -> None:
     rows = (await m.db.execute(
-        select(CompositionNode.id, CompositionNode.composition_id, CompositionNode.content, Composition.subject_id)
+        select(
+            CompositionNode.id,
+            CompositionNode.composition_id,
+            CompositionNode.content,
+            Composition.default_subject_id,
+        )
         .join(Composition, Composition.id == CompositionNode.composition_id)
     )).all()
-    touched: dict[int, int] = {}
+    touched: set[int] = set()
     for row in rows:
+        if row.default_subject_id is None:
+            continue
         content = row.content
-        if not await m.link_images(content, row.subject_id):
+        if not await m.link_images(content, row.default_subject_id):
             continue
         await m.db.execute(
             update(CompositionNode)
@@ -216,21 +223,23 @@ async def _migrate_compositions(m: _Migrator) -> None:
             .values(content=content, updated_at=CompositionNode.updated_at)
         )
         m.report.nodes_updated += 1
-        touched[row.composition_id] = row.subject_id
-    for composition_id, subject_id in touched.items():
-        await media_refs.sync_composition_refs(m.db, composition_id, subject_id)
+        touched.add(row.composition_id)
+    for composition_id in touched:
+        await media_refs.sync_composition_refs(m.db, composition_id)
 
 
 async def _index_versions(m: _Migrator) -> None:
     rows = (await m.db.execute(
-        select(CompositionVersion.id, CompositionVersion.snapshot, Composition.subject_id)
+        select(CompositionVersion.id, CompositionVersion.snapshot, Composition.default_subject_id)
         .join(Composition, Composition.id == CompositionVersion.composition_id)
     )).all()
     for row in rows:
+        if row.default_subject_id is None:
+            continue
         paths = media_service.collect_legacy_paths(row.snapshot)
         if not paths:
             continue
-        legacy_ids = [await m.asset_for(row.subject_id, p) for p in sorted(paths)]
+        legacy_ids = [await m.asset_for(row.default_subject_id, p) for p in sorted(paths)]
         await media_refs.sync_refs(
             m.db,
             MediaOwnerType.COMPOSITION_VERSION,
