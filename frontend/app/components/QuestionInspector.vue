@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
-import { Archive, FilePenLine } from '@lucide/vue'
+import { useLocalStorage } from '@vueuse/core'
+import { Archive, ChevronRight, FilePenLine } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -11,12 +13,12 @@ import TagFilter from '~/components/TagFilter.vue'
 import StatusGlyph from '~/components/StatusGlyph.vue'
 import QuestionSummary from '~/components/QuestionSummary.vue'
 import QuestionDetails from '~/components/QuestionDetails.vue'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getApiErrorDetail } from '@/lib/apiErrors'
 import { questionStatusKind } from '@/lib/status'
 import type { KnowledgePoint, Question, Tag, TagCategory } from '~/types'
 
-// Quick property edits for the focused question; every change is saved right away.
+// 单题检查器：采用单栏纵向可折叠分区，同时呈现快捷属性编辑与答案解析，避免双 Tab 来回切换。
+// 属性修改立即调用 API 保存。
 const props = defineProps<{
   question: Question
   knowledgePoints: KnowledgePoint[]
@@ -30,8 +32,16 @@ const emit = defineEmits<{ updated: [question: Question] }>()
 const { t } = useI18n()
 const { $api } = useNuxtApp()
 const saving = ref(false)
-// Kept across focused questions so browsing with the arrow keys stays on the same tab.
-const tab = ref<'properties' | 'content'>('properties')
+
+// 持久化各分区的展开/折叠状态，方便用户按个人习惯保留常用视图。
+// 默认展开「属性」与「答案与解析」，折叠「完整题干」（列表行已展示）与「记录」（低频审计信息）。
+const sectionsOpen = useLocalStorage('qb-question-inspector-sections', {
+  properties: true,
+  details: true,
+  stem: false,
+  audit: false,
+})
+
 const sourceDraft = ref(props.question.source ?? '')
 watch(() => props.question.id, () => { sourceDraft.value = props.question.source ?? '' })
 
@@ -82,79 +92,147 @@ const copyId = async () => {
 </script>
 
 <template>
-  <div class="space-y-5 p-4">
-    <div class="flex items-start justify-between gap-2">
-      <div class="min-w-0 space-y-1">
+  <div class="flex flex-col">
+    <!-- 吸顶头部：展示题号、题型、状态与「完整编辑」入口，滚动长解析时无需回到底部即可进入编辑 -->
+    <div class="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border/60 bg-background/95 px-4 py-3 backdrop-blur-xs">
+      <div class="min-w-0 space-y-0.5">
         <div class="flex items-center gap-1.5 text-footnote text-muted-foreground">
-          <button type="button" class="font-id rounded hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" :title="t('questionItem.copyIdTitle', { id: question.id })" @click="copyId">#{{ question.id }}</button>
-          <span>·</span>
-          <span>{{ typeLabel }}</span>
+          <button
+            type="button"
+            class="font-id rounded hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            :title="t('questionItem.copyIdTitle', { id: question.id })"
+            @click="copyId"
+          >#{{ question.id }}</button>
+          <span aria-hidden="true">·</span>
+          <span class="truncate">{{ typeLabel }}</span>
         </div>
         <div class="flex items-center gap-1.5 text-callout">
           <StatusGlyph v-if="statusGlyph" :kind="statusGlyph" :size="14" />
           <Archive v-else class="size-3.5" aria-hidden="true" />
-          {{ t(`questions.statuses.${question.status}`) }}
+          <span>{{ t(`questions.statuses.${question.status}`) }}</span>
+          <Spinner v-if="saving" class="ml-1 size-3.5 text-muted-foreground" :aria-label="t('common.saving')" />
         </div>
       </div>
-      <Spinner v-if="saving" class="size-4 text-muted-foreground" :aria-label="t('common.saving')" />
+      <Button variant="outline" size="sm" class="shrink-0" as-child>
+        <NuxtLink :to="`/questions/${question.id}`">
+          <FilePenLine class="size-3.5" aria-hidden="true" />
+          {{ t('questions.inspector.fullEdit') }}
+        </NuxtLink>
+      </Button>
     </div>
 
-    <Tabs v-model="tab">
-      <TabsList class="w-full">
-        <TabsTrigger value="properties" class="flex-1">{{ t('questions.inspector.properties') }}</TabsTrigger>
-        <TabsTrigger value="content" class="flex-1">{{ t('questions.inspector.content') }}</TabsTrigger>
-      </TabsList>
-    </Tabs>
+    <div class="divide-y divide-border-muted">
+      <!-- 分区 1：属性（紧凑两列键值布局，放在上方保证键盘切题时控件位置固定不跳动） -->
+      <Collapsible v-model:open="sectionsOpen.properties" class="px-4 py-3">
+        <CollapsibleTrigger as-child>
+          <button
+            type="button"
+            class="group flex min-h-7 w-full items-center gap-1.5 rounded text-left text-footnote font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <ChevronRight class="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
+            <span>{{ t('questions.inspector.properties') }}</span>
+          </button>
+        </CollapsibleTrigger>
+        <CollapsibleContent class="pt-2.5">
+          <div class="space-y-2.5">
+            <div class="flex items-center gap-2">
+              <span class="w-12 shrink-0 text-footnote text-muted-foreground">{{ t('questions.filters.difficulty') }}</span>
+              <ToggleGroup v-model="difficulty" type="single" variant="outline" size="sm" class="flex-1" :disabled="!canEdit">
+                <ToggleGroupItem v-for="n in 5" :key="n" :value="String(n)" class="flex-1 px-0 tabular-nums">{{ n }}</ToggleGroupItem>
+              </ToggleGroup>
+            </div>
 
-    <template v-if="tab === 'content'">
-      <QuestionSummary :item="question" />
-      <QuestionDetails :item="question" class="border-t border-border-muted pt-4" />
-    </template>
-    <template v-else>
-      <div class="space-y-1.5">
-        <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.difficulty') }}</div>
-        <ToggleGroup v-model="difficulty" type="single" variant="outline" size="sm" :disabled="!canEdit">
-          <ToggleGroupItem v-for="n in 5" :key="n" :value="String(n)" class="w-9 tabular-nums">{{ n }}</ToggleGroupItem>
-        </ToggleGroup>
-      </div>
+            <div class="flex items-center gap-2">
+              <span class="w-12 shrink-0 text-footnote text-muted-foreground">{{ t('questions.filters.status') }}</span>
+              <div class="min-w-0 flex-1">
+                <Select v-model="status" :disabled="!canEdit">
+                  <SelectTrigger size="sm" class="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem v-for="s in ['draft', 'pending', 'published', 'archived']" :key="s" :value="s">{{ t(`questions.statuses.${s}`) }}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
 
-      <div class="space-y-1.5">
-        <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.status') }}</div>
-        <Select v-model="status" :disabled="!canEdit">
-          <SelectTrigger size="sm" class="w-full"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="s in ['draft', 'pending', 'published', 'archived']" :key="s" :value="s">{{ t(`questions.statuses.${s}`) }}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+            <div class="flex items-start gap-2">
+              <span class="w-12 shrink-0 pt-2 text-footnote text-muted-foreground">{{ t('questions.filters.knowledgePoint') }}</span>
+              <div class="min-w-0 flex-1">
+                <KnowledgePointSelector v-model="knowledgePointIds" :knowledge-points="knowledgePoints" :disabled="!canEdit" />
+              </div>
+            </div>
 
-      <div class="space-y-1.5">
-        <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.knowledgePoint') }}</div>
-        <KnowledgePointSelector v-model="knowledgePointIds" :knowledge-points="knowledgePoints" :disabled="!canEdit" />
-      </div>
+            <div class="flex items-center gap-2">
+              <span class="w-12 shrink-0 text-footnote text-muted-foreground">{{ t('questions.filters.tags') }}</span>
+              <div class="min-w-0 flex-1">
+                <TagFilter v-model="tagIds" :tags="tags" :categories="tagCategories" />
+              </div>
+            </div>
 
-      <div class="space-y-1.5">
-        <div class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.tags') }}</div>
-        <TagFilter v-model="tagIds" :tags="tags" :categories="tagCategories" />
-      </div>
+            <div class="flex items-center gap-2">
+              <label :for="`inspector-source-${question.id}`" class="w-12 shrink-0 text-footnote text-muted-foreground">{{ t('questions.filters.source') }}</label>
+              <Input
+                :id="`inspector-source-${question.id}`"
+                v-model="sourceDraft"
+                class="h-8 min-w-0 flex-1"
+                :disabled="!canEdit"
+                :placeholder="t('questionEditor.sourcePlaceholder')"
+                @blur="commitSource"
+                @keydown.enter="commitSource"
+              />
+            </div>
 
-      <div class="space-y-1.5">
-        <label :for="`inspector-source-${question.id}`" class="text-footnote font-medium text-muted-foreground">{{ t('questions.filters.source') }}</label>
-        <Input
-          :id="`inspector-source-${question.id}`"
-          v-model="sourceDraft"
-          :disabled="!canEdit"
-          :placeholder="t('questionEditor.sourcePlaceholder')"
-          @blur="commitSource"
-          @keydown.enter="commitSource"
-        />
-      </div>
+            <p v-if="!canEdit" class="text-footnote text-muted-foreground">{{ t('questions.inspector.readOnly') }}</p>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
 
-      <p v-if="!canEdit" class="text-footnote text-muted-foreground">{{ t('questions.inspector.readOnly') }}</p>
-    </template>
+      <!-- 分区 2：答案与解析（列表行未展示的核心内容，默认展开与属性同屏可见） -->
+      <Collapsible v-model:open="sectionsOpen.details" class="px-4 py-3">
+        <CollapsibleTrigger as-child>
+          <button
+            type="button"
+            class="group flex min-h-7 w-full items-center gap-1.5 rounded text-left text-footnote font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <ChevronRight class="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
+            <span>{{ t('questions.inspector.answerAndAnalysis') }}</span>
+          </button>
+        </CollapsibleTrigger>
+        <CollapsibleContent class="pt-2.5">
+          <QuestionDetails :item="question" part="body" />
+        </CollapsibleContent>
+      </Collapsible>
 
-    <Button shape="rect" variant="outline" class="w-full" as-child>
-      <NuxtLink :to="`/questions/${question.id}`"><FilePenLine class="size-4" />{{ t('questions.inspector.fullEdit') }}</NuxtLink>
-    </Button>
+      <!-- 分区 3：完整题干与选项（默认折叠，仅在列表截断时按需展开查看；隐藏重复元信息行） -->
+      <Collapsible v-model:open="sectionsOpen.stem" class="px-4 py-3">
+        <CollapsibleTrigger as-child>
+          <button
+            type="button"
+            class="group flex min-h-7 w-full items-center gap-1.5 rounded text-left text-footnote font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <ChevronRight class="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
+            <span>{{ t('questions.inspector.fullStem') }}</span>
+          </button>
+        </CollapsibleTrigger>
+        <CollapsibleContent class="pt-2.5">
+          <QuestionSummary :item="question" hide-meta />
+        </CollapsibleContent>
+      </Collapsible>
+
+      <!-- 分区 4：创建与审核记录（低频审计信息默认折叠，隐藏与属性区重复的来源行） -->
+      <Collapsible v-model:open="sectionsOpen.audit" class="px-4 py-3">
+        <CollapsibleTrigger as-child>
+          <button
+            type="button"
+            class="group flex min-h-7 w-full items-center gap-1.5 rounded text-left text-footnote font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <ChevronRight class="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
+            <span>{{ t('questions.inspector.records') }}</span>
+          </button>
+        </CollapsibleTrigger>
+        <CollapsibleContent class="pt-2.5">
+          <QuestionDetails :item="question" part="audit" :show-source="false" />
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
   </div>
 </template>
