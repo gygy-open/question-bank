@@ -211,6 +211,7 @@
     "apiErrors.subject.member_not_found": "b3b97ad25361",
     "apiErrors.subject.answer_space_invalid_lines": "e8de5c69f606",
     "apiErrors.subject.has_legacy_team": "3f9e503a54bf",
+    "apiErrors.subject.stimulus_in_use": "0ea9b2f44ab1",
     "apiErrors.question.not_found": "a51a5ae17e2d",
     "apiErrors.question.duplicate_suspected": "5d4e36ebfca0",
     "apiErrors.question.invalid_review_action": "a04108258249",

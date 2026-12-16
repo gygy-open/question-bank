@@ -112,6 +112,7 @@ class ErrorCode(StrEnum):
     # common / question / stimulus / question_relation
     SUBJECT_NOT_FOUND = "subject.not_found"
     SUBJECT_HAS_LEGACY_TEAM = "subject.has_legacy_team"
+    SUBJECT_STIMULUS_IN_USE = "subject.stimulus_in_use"
     USER_HAS_OWNED_COMPOSITIONS = "user.has_owned_compositions"
     # team
     TEAM_NOT_FOUND = "team.not_found"

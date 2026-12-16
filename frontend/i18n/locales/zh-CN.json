@@ -247,7 +247,8 @@
       "not_found": "题库不存在",
       "member_not_found": "成员不存在",
       "answer_space_invalid_lines": "最大行数不能小于最小行数",
-      "has_legacy_team": "该题库仍有关联的题库共享区团队，请先将其转为独立团队"
+      "has_legacy_team": "该题库仍有关联的题库共享区团队，请先将其转为独立团队",
+      "stimulus_in_use": "该题库下仍有题目材料正被组稿引用，请先在相关组稿中移除对应材料题组"
     },
     "question": {
       "not_found": "题目不存在",

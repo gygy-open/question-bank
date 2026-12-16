@@ -19,7 +19,7 @@ class Tag(Base):
 
     creator = relationship("User", foreign_keys=[created_by], back_populates="tags_created")
     updater = relationship("User", foreign_keys=[updated_by], back_populates="tags_updated")
-    subject = relationship("Subject", backref="tags")
+    subject = relationship("Subject", back_populates="tags")
     category = relationship("TagCategory", backref="tags")
 
     # 关系

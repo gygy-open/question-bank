@@ -27,5 +27,7 @@ class Subject(Base):
     creator = relationship("User", foreign_keys=[created_by], back_populates="subjects_created")
     updater = relationship("User", foreign_keys=[updated_by], back_populates="subjects_updated")
     
-    # 关系: 一个学科下有多个知识点
+    # 关系: 一个学科下有多个知识点、标签与标签分类
     knowledge_points = relationship("KnowledgePoint", back_populates="subject", cascade="all, delete-orphan")
+    tags = relationship("Tag", back_populates="subject", cascade="all, delete-orphan")
+    tag_categories = relationship("TagCategory", back_populates="subject", cascade="all, delete-orphan")

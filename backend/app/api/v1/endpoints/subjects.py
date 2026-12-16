@@ -90,6 +90,8 @@ async def delete_subject(
     current_user: models.User = Depends(deps.get_current_active_superuser),
 ) -> Any:
     from sqlalchemy import select
+    from app.models.composition import CompositionNode
+    from app.models.stimulus import Stimulus
     from app.models.team import Team
 
     subject = await crud.subject.get(db=db, id=id)
@@ -106,6 +108,21 @@ async def delete_subject(
             409,
             ErrorCode.SUBJECT_HAS_LEGACY_TEAM,
             "Question bank still has a linked legacy team; convert it to a standalone team first",
+        )
+    # 组稿中的 question_group 节点通过 CHECK 约束强依赖 stimulus_id NOT NULL，不能在仍有引用时删除题库材料。
+    stimulus_in_use = (
+        await db.execute(
+            select(CompositionNode.id)
+            .join(Stimulus, CompositionNode.stimulus_id == Stimulus.id)
+            .where(Stimulus.subject_id == id)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if stimulus_in_use is not None:
+        raise ApiError(
+            409,
+            ErrorCode.SUBJECT_STIMULUS_IN_USE,
+            "Question bank still has materials referenced by compositions; remove those material groups from compositions first",
         )
     subject = await crud.subject.remove(db=db, id=id, user_id=current_user.id)
     return subject

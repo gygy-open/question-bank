@@ -247,7 +247,8 @@
       "not_found": "Question bank not found.",
       "member_not_found": "Member not found.",
       "answer_space_invalid_lines": "The maximum number of lines cannot be less than the minimum.",
-      "has_legacy_team": "This question bank still has an associated shared-area team. Please convert it to an independent team first."
+      "has_legacy_team": "This question bank still has an associated shared-area team. Please convert it to an independent team first.",
+      "stimulus_in_use": "This question bank still has question materials referenced by compositions. Remove the corresponding material question groups from those compositions first."
     },
     "question": {
       "not_found": "Question not found.",
