@@ -21,12 +21,19 @@ import type { CompositionFolderNode } from '~/types/composition'
 
 const { t } = useI18n()
 
-defineProps<{
-  nodes: CompositionFolderNode[]
-  selectedId: number | null
-  expanded: Set<number>
-  depth?: number
-}>()
+withDefaults(
+  defineProps<{
+    nodes: CompositionFolderNode[]
+    selectedId: number | null
+    expanded: Set<number>
+    depth?: number
+    canWrite?: boolean
+  }>(),
+  {
+    depth: 0,
+    canWrite: true,
+  },
+)
 
 const emit = defineEmits<{
   select: [id: number]
@@ -68,7 +75,7 @@ const emit = defineEmits<{
           />
           <span class="truncate">{{ node.name }}</span>
         </button>
-        <DropdownMenu>
+        <DropdownMenu v-if="canWrite">
           <DropdownMenuTrigger as-child>
             <Button :aria-label="t('common.moreActions')"
               variant="ghost"
@@ -102,6 +109,7 @@ const emit = defineEmits<{
         :selected-id="selectedId"
         :expanded="expanded"
         :depth="(depth ?? 0) + 1"
+        :can-write="canWrite"
         @select="emit('select', $event)"
         @toggle="emit('toggle', $event)"
         @create-child="emit('create-child', $event)"

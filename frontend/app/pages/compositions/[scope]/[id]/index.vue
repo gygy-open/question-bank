@@ -175,20 +175,33 @@ const folders = ref<CompositionFolder[]>([])
 const folderBreadcrumbChain = computed(() =>
   folderBreadcrumb(folders.value, composition.value?.folder_id ?? null),
 )
+const ownerListBasePath = computed(() => {
+  const comp = composition.value
+  if (comp?.owner_type === 'team') return `/compositions/team/${comp.owner_id}`
+  return '/compositions/me'
+})
 async function loadFolders() {
-  if (!currentSubjectId.value) return
+  const comp = composition.value
+  if (!comp) return
+  const ownerKey = comp.owner_type === 'team' ? (`team:${comp.owner_id}` as const) : 'me'
   try {
-    folders.value = await api.listFolders(currentSubjectId.value, scope.value)
+    folders.value = await api.listFoldersByOwner(ownerKey)
   } catch {
     folders.value = []
   }
 }
 
 // Toolbar location: Compositions / space / folders… / title (the title is the last crumb).
-const editorCrumbs = computed<ToolbarCrumb[]>(() => [
-  { label: scope.value === 'shared' ? t('compositionEditor.sharedSpace') : t('compositionEditor.personalSpace'), to: `/compositions/${scope.value}` },
-  ...folderBreadcrumbChain.value.map(folder => ({ label: folder.name, to: `/compositions/${scope.value}?folder=${folder.id}` })),
-])
+const editorCrumbs = computed<ToolbarCrumb[]>(() => {
+  const base = ownerListBasePath.value
+  const rootLabel = composition.value?.owner_type === 'team'
+    ? t('compositionEditor.sharedSpace')
+    : t('compositionEditor.personalSpace')
+  return [
+    { label: rootLabel, to: base },
+    ...folderBreadcrumbChain.value.map(folder => ({ label: folder.name, to: `${base}?folder=${folder.id}` })),
+  ]
+})
 
 const saving = computed(() => savingMeta.value || savingNodes.value)
 // 最近一次保存失败（非冲突）；下次成功保存后清除。冲突另由 editConflict 表示。
@@ -348,7 +361,9 @@ onActivated(() => {
   loadFolders()
 })
 watch([currentSubjectId, scope, compositionId], load)
-watch([currentSubjectId, scope], loadFolders)
+watch(() => [composition.value?.owner_type, composition.value?.owner_id] as const, () => {
+  void loadFolders()
+})
 
 async function saveMeta(opts?: { silent?: boolean }) {
   if (!currentSubjectId.value || !composition.value || saving.value) return
