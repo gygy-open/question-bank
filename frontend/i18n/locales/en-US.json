@@ -2141,7 +2141,8 @@
       "delete": "Delete",
       "restore": "Restore",
       "review": "Review",
-      "mcpCall": "MCP call"
+      "mcpCall": "MCP call",
+      "dataMigration": "Data Migration"
     },
     "resourceTypes": {
       "question": "Question",
@@ -2150,7 +2151,9 @@
       "tag": "Tag",
       "user": "User",
       "apiKey": "API Key",
-      "mcpTool": "MCP tool"
+      "mcpTool": "MCP tool",
+      "composition": "Composition",
+      "folder": "Folder"
     }
   },
   "media": {

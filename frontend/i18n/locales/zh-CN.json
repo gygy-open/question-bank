@@ -2141,7 +2141,8 @@
       "delete": "删除",
       "restore": "恢复",
       "review": "审核",
-      "mcpCall": "MCP 调用"
+      "mcpCall": "MCP 调用",
+      "dataMigration": "数据迁移"
     },
     "resourceTypes": {
       "question": "题目",
@@ -2150,7 +2151,9 @@
       "tag": "标签",
       "user": "用户",
       "apiKey": "API Key",
-      "mcpTool": "MCP 工具"
+      "mcpTool": "MCP 工具",
+      "composition": "稿件",
+      "folder": "文件夹"
     }
   },
   "media": {

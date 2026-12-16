@@ -617,3 +617,293 @@ def test_data_migration_downgrade_restores_v1(tmp_path):
     command.upgrade(cfg, DATA_REV)
     questions = _fetch_questions(sync_url)
     assert all(questions[f["id"]]["content_schema_version"] == 1 for f in _FIXTURES)
+
+
+# --------------------------------------------------------------------------- #
+# Composition ownership: scope_type -> owner_type/owner_id (a8b9c0d1e2f3)
+# --------------------------------------------------------------------------- #
+OWNERSHIP_PRE_REV = "f3a4b5c6d7e8"
+_OWNERSHIP_TABLES = [
+    "user",
+    "subjects",
+    "subject_members",
+    "questions",
+    "folders",
+    "compositions",
+    "composition_nodes",
+    "composition_versions",
+]
+_DOC = {"type": "doc", "content": []}
+
+
+@pytest.fixture(params=["sqlite", "mysql"])
+def ownership_db(request, tmp_path):
+    """(async_url, sync_url) of an empty database; MySQL gets a fresh schema per test."""
+    if request.param == "sqlite":
+        yield _sqlite_urls(tmp_path)
+        return
+    if not MYSQL_TEST_URL:
+        pytest.skip("MYSQL_TEST_URL not set (needs a real MySQL)")
+    base = sa.engine.make_url(MYSQL_TEST_URL)
+    db_name = f"{base.database}_ownership"
+    server = create_engine(base.set(drivername="mysql+pymysql", database=None))
+    with server.begin() as conn:
+        conn.exec_driver_sql(f"DROP DATABASE IF EXISTS `{db_name}`")
+        conn.exec_driver_sql(f"CREATE DATABASE `{db_name}` CHARACTER SET utf8mb4")
+    try:
+        yield (
+            base.set(database=db_name).render_as_string(hide_password=False),
+            base.set(drivername="mysql+pymysql", database=db_name).render_as_string(
+                hide_password=False
+            ),
+        )
+    finally:
+        with server.begin() as conn:
+            conn.exec_driver_sql(f"DROP DATABASE IF EXISTS `{db_name}`")
+        server.dispose()
+
+
+def _seed_ownership_fixture(sync_url):
+    """alice(1) / bob(2); 数学(1) / 语文(2).
+
+    - c100 shared@数学: q10 public + q11 (bob's, public when added, private now); one version.
+    - c101 personal alice@数学: q11 (bob's private) + q12 (alice's own private).
+    - c102 personal alice@语文: q20 public.
+    - Folders: alice has root "期中卷" in both banks (collide after merge), a unique
+      root "单元", a nested "期中卷" (no collision), and a shared root folder.
+    """
+    from datetime import datetime
+
+    now = datetime(2026, 1, 1)
+    engine = create_engine(sync_url)
+    try:
+        metadata = sa.MetaData()
+        metadata.reflect(engine, only=_OWNERSHIP_TABLES)
+        t = metadata.tables
+        with engine.begin() as conn:
+            conn.execute(
+                t["user"].insert(),
+                [
+                    {"id": 1, "username": "alice", "hashed_password": "x"},
+                    {"id": 2, "username": "bob", "hashed_password": "x"},
+                ],
+            )
+            conn.execute(
+                t["subjects"].insert(),
+                [
+                    {"id": 1, "name": "数学", "slug": "math", "required_review_count": 1},
+                    {"id": 2, "name": "语文", "slug": "chinese", "required_review_count": 1},
+                ],
+            )
+            conn.execute(
+                t["subject_members"].insert(),
+                [
+                    {"user_id": 1, "subject_id": 1, "role": "editor"},
+                    {"user_id": 2, "subject_id": 1, "role": "editor"},
+                    {"user_id": 1, "subject_id": 2, "role": "editor"},
+                ],
+            )
+            conn.execute(
+                t["questions"].insert(),
+                [
+                    {"id": qid, "content": json.dumps(_DOC), "q_type": "free_response",
+                     "status": "draft", "subject_id": sid, "visibility": vis, "created_by": author}
+                    for qid, sid, vis, author in [
+                        (10, 1, "public", 2),
+                        (11, 1, "private", 2),
+                        (12, 1, "private", 1),
+                        (20, 2, "public", 1),
+                    ]
+                ],
+            )
+            conn.execute(
+                t["folders"].insert(),
+                [
+                    {"id": fid, "name": name, "scope_type": scope, "owner_id": owner,
+                     "subject_id": sid, "parent_id": parent, "created_by": 1}
+                    for fid, name, scope, owner, sid, parent in [
+                        (1, "期中卷", "personal", 1, 1, None),
+                        (2, "期中卷", "personal", 1, 2, None),
+                        (3, "单元", "personal", 1, 1, None),
+                        (4, "期中卷", "personal", 1, 1, 3),
+                        (5, "共享夹", "shared", None, 1, None),
+                    ]
+                ],
+            )
+            conn.execute(
+                t["compositions"].insert(),
+                [
+                    {"id": cid, "title": f"c{cid}", "status": "draft", "revision": 1,
+                     "scope_type": scope, "owner_id": owner, "subject_id": sid,
+                     "folder_id": folder, "created_by": 1}
+                    for cid, scope, owner, sid, folder in [
+                        (100, "shared", None, 1, 5),
+                        (101, "personal", 1, 1, 1),
+                        (102, "personal", 1, 2, 2),
+                    ]
+                ],
+            )
+            conn.execute(
+                t["composition_nodes"].insert(),
+                [
+                    {"id": nid, "composition_id": cid, "position": pos, "node_kind": "block",
+                     "node_type": "question", "content": _DOC, "schema_version": 1,
+                     "question_id": qid, "question_revision": 1,
+                     "created_at": now, "updated_at": now}
+                    for nid, cid, pos, qid in [
+                        ("n-100-a", 100, 0, 10),
+                        ("n-100-b", 100, 1, 11),
+                        ("n-101-a", 101, 0, 11),
+                        ("n-101-b", 101, 1, 12),
+                        ("n-102-a", 102, 0, 20),
+                    ]
+                ],
+            )
+            conn.execute(
+                t["composition_versions"].insert(),
+                {
+                    "id": 1, "composition_id": 100, "version_no": 1, "source_revision": 1,
+                    "title": "c100", "subject_id": 1, "finalized_at": now, "finalized_by": 1,
+                    "snapshot": {"nodes": [{"question_id": 11, "question_revision": 1,
+                                            "content": _DOC}]},
+                },
+            )
+    finally:
+        engine.dispose()
+
+
+def _assert_ownership_migrated(sync_url):
+    engine = create_engine(sync_url)
+    try:
+        with engine.connect() as conn:
+            teams = conn.execute(
+                sa.text("SELECT id, name, legacy_subject_id FROM teams")
+            ).all()
+            assert [(name, sid) for _, name, sid in teams] == [("数学", 1)]
+            team_id = teams[0][0]
+
+            comps = {
+                r[0]: tuple(r[1:])
+                for r in conn.execute(
+                    sa.text("SELECT id, owner_type, owner_id, default_subject_id, folder_id "
+                            "FROM compositions")
+                )
+            }
+            assert comps == {
+                100: ("team", team_id, 1, 5),
+                101: ("user", 1, 1, 1),
+                102: ("user", 1, 2, 2),
+            }
+
+            folders = {
+                r[0]: tuple(r[1:])
+                for r in conn.execute(
+                    sa.text("SELECT id, name, owner_type, owner_id, parent_id FROM folders")
+                )
+            }
+            assert folders == {
+                1: ("期中卷 (数学)", "user", 1, None),
+                2: ("期中卷 (语文)", "user", 1, None),
+                3: ("单元", "user", 1, None),
+                4: ("期中卷", "user", 1, 3),
+                5: ("共享夹", "team", team_id, None),
+            }
+
+            assert conn.execute(sa.text("SELECT COUNT(*) FROM composition_nodes")).scalar() == 5
+            assert conn.execute(sa.text("SELECT COUNT(*) FROM composition_versions")).scalar() == 1
+
+            sources = {
+                (r[0], r[1], r[2], r[3]): (bool(r[4]), r[5])
+                for r in conn.execute(
+                    sa.text("SELECT composition_id, holder_type, holder_id, source_id, "
+                            "is_restricted, restricted_to_user_id FROM composition_sources "
+                            "WHERE source_type = 'question'")
+                )
+            }
+            # Frozen content readable before the upgrade stays readable; only the
+            # owner's own private question in a personal composition is restricted.
+            assert sources == {
+                (100, "node", "n-100-a", 10): (False, None),
+                (100, "node", "n-100-b", 11): (False, None),
+                (100, "version", "1", 11): (False, None),
+                (101, "node", "n-101-a", 11): (False, None),
+                (101, "node", "n-101-b", 12): (True, 1),
+                (102, "node", "n-102-a", 20): (False, None),
+            }
+
+            logs = {
+                r[1]: (r[0], json.loads(r[2]) if isinstance(r[2], str) else r[2])
+                for r in conn.execute(
+                    sa.text("SELECT user_id, resource_type, details FROM activity_logs "
+                            "WHERE action = 'data_migration'")
+                )
+            }
+            assert set(logs) == {"composition", "folder"}
+            assert all(user_id is None for user_id, _ in logs.values())
+            summary = logs["composition"][1]
+            assert summary["legacy_teams"] == 1
+            assert summary["preserved_private_sources"] == 3
+            assert summary["preserved_private_composition_ids"] == [100, 101]
+            renamed = sorted(logs["folder"][1]["renamed_root_folders"], key=lambda r: r["id"])
+            assert renamed == [
+                {"id": 1, "from": "期中卷", "to": "期中卷 (数学)"},
+                {"id": 2, "from": "期中卷", "to": "期中卷 (语文)"},
+            ]
+    finally:
+        engine.dispose()
+
+
+def test_composition_ownership_migration_maps_owners_sources_and_folders(ownership_db):
+    async_url, sync_url = ownership_db
+    cfg = _alembic_config(async_url)
+    command.upgrade(cfg, OWNERSHIP_PRE_REV)
+    _seed_ownership_fixture(sync_url)
+
+    command.upgrade(cfg, "head")
+
+    _assert_ownership_migrated(sync_url)
+
+
+# (op attribute, object name) at which the first upgrade attempt aborts. MySQL DDL
+# auto-commits, so the retry starts from a half-migrated schema; on SQLite the
+# batch rebuilds bypass ``op.drop_column`` and only the index hook fires.
+_OWNERSHIP_FAILURE_POINTS = [
+    ("create_index", "ix_compositions_owner_id"),
+    ("create_index", "ix_folders_owner_type_owner_id"),
+    ("drop_column", "owner_id"),
+]
+
+
+@pytest.mark.parametrize("op_name, target", _OWNERSHIP_FAILURE_POINTS)
+def test_composition_ownership_migration_resumes_after_partial_failure(
+    ownership_db, monkeypatch, op_name, target
+):
+    from alembic import op
+
+    async_url, sync_url = ownership_db
+    if op_name == "drop_column" and async_url.startswith("sqlite"):
+        pytest.skip("SQLite drops columns inside batch rebuilds")
+    cfg = _alembic_config(async_url)
+    command.upgrade(cfg, OWNERSHIP_PRE_REV)
+    _seed_ownership_fixture(sync_url)
+
+    original = getattr(op, op_name)
+    fired = []
+
+    def fail_once(*args, **kwargs):
+        name = args[1] if op_name == "drop_column" else args[0]
+        table = args[0] if op_name == "drop_column" else args[1]
+        if not fired and name == target and (op_name != "drop_column" or table == "folders"):
+            fired.append(name)
+            raise RuntimeError(f"simulated failure at {op_name}({name})")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(op, op_name, fail_once)
+    with pytest.raises(RuntimeError, match="simulated failure"):
+        command.upgrade(cfg, "head")
+    monkeypatch.setattr(op, op_name, original)
+
+    command.upgrade(cfg, "head")
+
+    _assert_ownership_migrated(sync_url)
+    command.check(cfg)

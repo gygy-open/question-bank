@@ -50,7 +50,9 @@ docker compose up -d --build
 docker compose run --rm migrate
 ```
 
-It is recommended to [back up](/en/server/database#backup-and-restore-mysql) before upgrading.
+::: warning Always back up MySQL before upgrading
+MySQL schema changes cannot be rolled back, so a migration that fails midway leaves the database partially migrated. [Back up](/en/server/database#backup-and-restore-mysql) (`mysqldump`) before upgrading. If a migration fails, fix the cause (for example disk space or permissions) and run `docker compose run --rm migrate` again to resume from where it stopped; if it still cannot finish, restore from the backup.
+:::
 
 ### Post-Upgrade Data Cleanup
 
