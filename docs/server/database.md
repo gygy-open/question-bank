@@ -39,35 +39,37 @@ uv run alembic upgrade head
 
 ## 备份与恢复（服务器版 / MySQL）
 
+### 升级前自动备份
+
+通过 Docker Compose 升级时，`migrate` 服务在应用新迁移前会自动调用 `mysqldump`，把压缩后的备份写入 `app_data` 卷的 `/data/backups/` 目录（保留最近 5 份，也可在「设置 → 备份与恢复」中查看和下载）。如需关闭自动备份，可在 `.env` 中设置 `AUTO_BACKUP_BEFORE_MIGRATE=0`。
+
+### 手动全量备份与恢复
+
 **备份：**
 
 ```bash
 # 导出 MySQL 数据
-docker compose exec mysql mysqldump -u root -p question_bank > backup.sql
+docker compose exec mysql mysqldump --single-transaction -u root -p question_bank | gzip > backup.sql.gz
 
-# 同时备份向量库与上传文件
-tar czf data-backup.tgz chromadb_data backend/uploads backend/static
+# 同时备份媒体与上传数据卷（含 storage/objects、static/media、uploads）
+docker compose run --rm --no-deps -v "$(pwd):/backup" backend \
+  tar czf /backup/app-data-backup.tgz -C /data storage static uploads
 ```
 
 **恢复：**
 
 ```bash
-# 恢复 MySQL
-docker compose exec -T mysql mysql -u root -p question_bank < backup.sql
+# 恢复 MySQL（如使用升级前自动备份，直接指向对应的 .sql.gz 即可）
+gunzip -c backup.sql.gz | docker compose exec -T mysql mysql -u root -p question_bank
 
-# 恢复数据文件(解压覆盖)
-tar xzf data-backup.tgz
+# 恢复媒体与上传文件
+docker compose run --rm --no-deps -v "$(pwd):/backup" backend \
+  tar xzf /backup/app-data-backup.tgz -C /data
 ```
 
 ## 备份（桌面版 / SQLite）
 
-关闭桌面应用后，直接复制数据目录：
-
-```
-%APPDATA%\QuestionBank
-```
-
-详见 [个人使用 · 备份与恢复](/desktop/personal#备份与恢复)。
+桌面版升级时会自动备份数据库并支持失败回滚；换电脑或离线留档可在 **「设置 → 备份与恢复」** 中一键导出完整 `.zip` 备份包，详见 [个人使用 · 备份与恢复](/desktop/personal#备份与恢复)。
 
 ## 从桌面版迁移到服务器版
 

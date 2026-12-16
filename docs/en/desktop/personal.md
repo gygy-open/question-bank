@@ -24,20 +24,38 @@ This includes the SQLite database, uploaded original files, configuration, and l
 
 ## Backup and Restore {#backup-and-restore}
 
-**Back up:**
+### Routine upgrades: automatic protection, no manual backup needed
 
-1. Right-click the tray icon → **Quit** to make sure the app is closed.
-2. Copy the entire `%APPDATA%\QuestionBank` directory to a safe location (external drive / cloud storage).
+Whenever the desktop edition detects pending database migrations on startup, it automatically saves a pre-upgrade snapshot in the `backups/` subfolder of your data directory (keeping the latest 5 snapshots). If a migration fails, the app automatically restores the pre-upgrade snapshot so your data is not corrupted. You can also view, download, or restore these snapshots under **Settings → Backup & Restore**.
 
-**Restore / move to a new computer:**
+### Export a full backup (for cloud storage or moving to a new computer)
 
-1. Install the desktop edition on the new computer and launch it at least once (to create the directory).
-2. Quit the app.
-3. Overwrite the new computer's `%APPDATA%\QuestionBank` directory with your backup.
-4. Start the app again.
+No need to quit the app or hunt for hidden folders:
 
-::: warning Note
-Always back up / restore while the app is **closed**, so the SQLite database is not being written to and the files do not get corrupted.
+1. Open **Settings → Backup & Restore** in the web interface.
+2. Click **Export full backup** to download a single `.zip` archive (containing the database, question images and media files, and runtime configuration).
+3. Save the `.zip` file to an external drive or cloud storage.
+
+::: tip Vector index excluded by design
+The ChromaDB vector index used for semantic knowledge-point search is excluded from the `.zip` to keep backups compact. If you use semantic search, re-sync vectors in Settings after restoring.
+:::
+
+### Restore data / move to a new computer
+
+**Option 1: Restore directly in the first-run wizard on a new computer (recommended)**
+
+1. Install and launch the desktop edition on the new computer to open the **setup wizard**.
+2. In Step 1, choose **Restore from backup (new device / reinstall)** and select the `.zip` archive exported from your old computer.
+3. Review the backup timestamp and media file count, then click **Start restore**. Once finished, sign in directly with your original administrator account — no need to create a temporary account.
+
+**Option 2: Restore inside an already-configured installation**
+
+1. Sign in as an administrator and open **Settings → Backup & Restore**.
+2. Click **Choose backup archive…**, select your `.zip` file, review the summary, and confirm the restore.
+3. The app automatically saves a `pre-restore` snapshot of your current database before overwriting; sign in again with the restored account once done.
+
+::: details Advanced fallback: manually copying the data folder
+If the web interface cannot open at all, right-click the tray icon → **Open Data Folder** (or open `%APPDATA%\QuestionBank` on Windows / `~/Library/Application Support/QuestionBank` on macOS), right-click the tray icon → **Quit** first, and then copy or replace the folder. Always make sure the app is **completely closed** before copying SQLite files manually.
 :::
 
 ## Moving from Personal Use to Team Collaboration

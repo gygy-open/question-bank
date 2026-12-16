@@ -30,6 +30,7 @@ MESSAGES: Dict[str, Dict[str, str]] = {
         "app.name": "QuestionBank",
         "app.name_preview": "QuestionBank 测试版",
         "menu.open": "打开题库",
+        "menu.open_data_dir": "打开数据目录",
         "menu.lan_share": "局域网共享",
         "menu.launch_at_login": "登录时启动",
         "menu.restart": "重启",
@@ -57,6 +58,11 @@ MESSAGES: Dict[str, Dict[str, str]] = {
             "原因：{error}\n\n"
             "请完全退出后重新启动重试；仍然失败请把日志发给我们排查：\n{log}"
         ),
+        "error.migration_failed_rolled_back": (
+            "数据库升级未完成，但已自动恢复到升级前的状态，你的题库数据没有受损。\n\n"
+            "原因：{error}\n\n"
+            "请完全退出后重新启动重试，或退回上一版本；仍然失败请把日志发给我们排查：\n{log}"
+        ),
         "error.ports_busy": "端口 {first}~{last} 都被其他程序占用，无法启动。\n\n请关闭占用这些端口的程序后重试。",
         "info.port_fallback": "端口 {default} 已被其他程序占用，本次改用 {port}。",
         "error.login_item_failed": "无法更改「登录时启动」设置：{error}",
@@ -77,6 +83,7 @@ MESSAGES: Dict[str, Dict[str, str]] = {
         "app.name": "QuestionBank",
         "app.name_preview": "QuestionBank Preview",
         "menu.open": "Open QuestionBank",
+        "menu.open_data_dir": "Open Data Folder",
         "menu.lan_share": "LAN sharing",
         "menu.launch_at_login": "Open at Login",
         "menu.restart": "Restart",
@@ -103,6 +110,11 @@ MESSAGES: Dict[str, Dict[str, str]] = {
             "The database upgrade failed, so some features may not work (for example \"table doesn't exist\" errors).\n\n"
             "Reason: {error}\n\n"
             "Please quit completely and start again; if it still fails, send us the log file:\n{log}"
+        ),
+        "error.migration_failed_rolled_back": (
+            "The database upgrade did not finish, but your data was automatically restored to its pre-upgrade state and is safe.\n\n"
+            "Reason: {error}\n\n"
+            "Please quit completely and try again, or switch back to the previous version. If it still fails, send us the log file:\n{log}"
         ),
         "error.ports_busy": (
             "Ports {first}-{last} are all in use by other programs, so QuestionBank cannot start.\n\n"

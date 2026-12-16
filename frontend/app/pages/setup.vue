@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorCodeMessage } from '@/lib/apiErrors'
-import { Database, HardDrive, Server, Check } from '@lucide/vue'
+import { formatDateTime } from '@/lib/locale'
+import { ArchiveRestore, Database, HardDrive, Server, Check, Upload } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { SetupStatus } from '@/types'
 
@@ -13,10 +14,24 @@ const { t } = useI18n()
 const { $api } = useNuxtApp()
 const router = useRouter()
 
-type DbType = 'sqlite' | 'mysql'
+type DbType = 'sqlite' | 'mysql' | 'restore'
+
+interface SetupBackupInspect {
+  valid: boolean
+  compatible: boolean
+  incompatible_reason: string | null
+  app_version: string | null
+  created_at: string | null
+  media_file_count: number
+  media_size_bytes: number
+}
 
 const step = ref<1 | 2>(1)
 const dbType = ref<DbType>('sqlite')
+const backupFile = ref<File | null>(null)
+const backupInfo = ref<SetupBackupInspect | null>(null)
+const inspectingBackup = ref(false)
+const backupInput = ref<HTMLInputElement | null>(null)
 
 const mysql = reactive({
   host: 'localhost',
@@ -67,7 +82,60 @@ function dbPayload() {
 // 切换数据库类型时重置连接测试状态
 watch(dbType, () => {
   testPassed.value = false
+  if (dbType.value !== 'restore') {
+    backupFile.value = null
+    backupInfo.value = null
+  }
 })
+
+async function handleBackupSelected(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  inspectingBackup.value = true
+  backupFile.value = null
+  backupInfo.value = null
+  try {
+    const form = new FormData()
+    form.append('file', file)
+    const info = await $api<SetupBackupInspect>('/setup/inspect-backup', {
+      method: 'POST',
+      body: form,
+    })
+    if (!info.compatible) {
+      toast.error(t('setup.restore.incompatible'), {
+        description: info.incompatible_reason || undefined,
+      })
+      return
+    }
+    backupFile.value = file
+    backupInfo.value = info
+  } catch (e: any) {
+    toast.error(getApiErrorCodeMessage(e) || e?.data?.detail || t('setup.restore.inspectFailed'))
+  } finally {
+    inspectingBackup.value = false
+  }
+}
+
+async function restoreFromBackup() {
+  if (!backupFile.value) return
+  submitting.value = true
+  try {
+    const form = new FormData()
+    form.append('file', backupFile.value)
+    await $api('/setup/restore-backup', {
+      method: 'POST',
+      body: form,
+    })
+    toast.success(t('setup.restore.done'))
+    router.replace('/login')
+  } catch (e: any) {
+    toast.error(getApiErrorCodeMessage(e) || e?.data?.detail || t('setup.restore.failed'))
+  } finally {
+    submitting.value = false
+  }
+}
 
 async function testConnection() {
   testing.value = true
@@ -197,6 +265,44 @@ async function createAdmin() {
             </button>
           </div>
 
+          <button
+            type="button"
+            class="flex items-start gap-3 rounded-lg border p-4 text-left transition-colors"
+            :class="dbType === 'restore' ? 'border-primary ring-1 ring-primary' : 'hover:bg-muted/50'"
+            @click="dbType = 'restore'"
+          >
+            <ArchiveRestore class="mt-0.5 h-5 w-5 shrink-0" />
+            <div class="grid gap-0.5">
+              <span class="font-medium">{{ t('setup.restore.optionTitle') }}</span>
+              <span class="text-xs text-muted-foreground">{{ t('setup.restore.optionHint') }}</span>
+            </div>
+          </button>
+
+          <!-- 从备份包恢复 -->
+          <div v-if="dbType === 'restore'" class="grid gap-3 rounded-lg border p-4">
+            <input
+              ref="backupInput"
+              type="file"
+              accept=".zip,application/zip"
+              class="hidden"
+              @change="handleBackupSelected"
+            />
+            <Button type="button" variant="outline" :disabled="inspectingBackup || submitting" @click="backupInput?.click()">
+              <Spinner v-if="inspectingBackup" class="mr-2 h-4 w-4" />
+              <Upload v-else class="mr-2 h-4 w-4" />
+              {{ backupFile ? t('setup.restore.reselect') : t('setup.restore.selectFile') }}
+            </Button>
+            <div v-if="backupFile && backupInfo" class="rounded-md bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground space-y-1">
+              <div class="font-medium text-foreground truncate">{{ backupFile.name }}</div>
+              <div>
+                <span v-if="backupInfo.app_version">{{ t('settings.backup.inspect.version', { version: backupInfo.app_version }) }} · </span>
+                <span v-if="backupInfo.created_at">{{ formatDateTime(backupInfo.created_at) }} · </span>
+                <span>{{ t('setup.restore.mediaCount', { count: backupInfo.media_file_count }) }}</span>
+              </div>
+              <div>{{ t('setup.restore.keepAccountHint') }}</div>
+            </div>
+          </div>
+
           <!-- MySQL 连接信息 -->
           <div v-if="dbType === 'mysql'" class="grid gap-3 rounded-lg border p-4">
             <div class="grid grid-cols-3 gap-3">
@@ -231,7 +337,18 @@ async function createAdmin() {
             </Button>
           </div>
 
-          <Button shape="rect" type="button" class="w-full" :disabled="submitting" @click="configureDatabase">
+          <Button
+            v-if="dbType === 'restore'"
+            shape="rect"
+            type="button"
+            class="w-full"
+            :disabled="submitting || inspectingBackup || !backupFile"
+            @click="restoreFromBackup"
+          >
+            <Spinner v-if="submitting" class="mr-2 h-4 w-4" />
+            {{ t('setup.restore.submit') }}
+          </Button>
+          <Button v-else shape="rect" type="button" class="w-full" :disabled="submitting" @click="configureDatabase">
             <Spinner v-if="submitting" class="mr-2 h-4 w-4" />
             {{ dbType === 'sqlite' ? t('setup.startNow') : t('setup.next') }}
           </Button>

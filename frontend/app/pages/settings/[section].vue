@@ -23,6 +23,7 @@ const SECTION_COMPONENTS: Record<string, Component> = {
   'registration': RegistrationSection,
   'users': defineAsyncComponent(() => import('~/components/manager/UserManager.vue')),
   'activity-logs': defineAsyncComponent(() => import('~/components/settings/sections/ActivityLogsSection.vue')),
+  'backup': defineAsyncComponent(() => import('~/components/settings/sections/BackupSection.vue')),
   'lan-share': LanShareSection,
   'about': defineAsyncComponent(() => import('~/components/settings/sections/AboutSection.vue')),
 }

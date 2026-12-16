@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends
 from app.api import deps
-from app.api.v1.endpoints import subjects, knowledge_points, tags, tag_categories, questions, upload, login, users, system_settings, ai_config, chat, tools, activity_logs, import_tasks, prompts, setup, system, subject_prompts, subject_answer_space, compositions, paper_imports, stimuli, media, dashboard, api_keys, teams
+from app.api.v1.endpoints import subjects, knowledge_points, tags, tag_categories, questions, upload, login, users, system_settings, ai_config, chat, tools, activity_logs, import_tasks, prompts, setup, system, subject_prompts, subject_answer_space, compositions, paper_imports, stimuli, media, dashboard, api_keys, teams, backups
 
 api_router = APIRouter()
 api_router.include_router(setup.router, prefix="/setup", tags=["setup"])
 api_router.include_router(system.router, prefix="/system", tags=["system"])
+api_router.include_router(backups.router, prefix="/backups", tags=["backups"])
 api_router.include_router(login.router, tags=["login"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])
 api_router.include_router(teams.router, prefix="/teams", tags=["teams"])

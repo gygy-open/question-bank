@@ -213,6 +213,14 @@
       "unknown_key": "Unknown prompt type.",
       "subject_not_found": "Question bank not found."
     },
+    "backup": {
+      "unsupported": "In-app full backup and restore are not supported in the current database mode.",
+      "invalid_archive": "The backup file is invalid or corrupted.",
+      "incompatible": "This backup was created by a newer version of the app. Please update to the latest version before restoring.",
+      "snapshot_not_found": "The requested automatic backup file was not found.",
+      "restore_failed": "Restore failed. Please check the logs or try again.",
+      "local_only": "Opening the data directory is only allowed on the local machine."
+    },
     "import_task": {
       "no_files": "Select files to import.",
       "subject_required": "Please select a question bank first.",
@@ -536,7 +544,7 @@
     "noSubjectHint": "You have not been assigned to any question bank yet, so no questions are visible. Please contact an administrator to grant access under \"Question Banks → Members\".",
     "update": {
       "adminTitle": "New version v{version} available",
-      "adminDescription": "Current v{current} · Run the new installer on the server to update",
+      "adminDescription": "Current: v{current} · The desktop app automatically backs up the database when updating. You can also export a full backup first in Settings → Backup & Restore.",
       "download": "Download",
       "ignore": "Skip this version",
       "userTitle": "New system version v{version} available",
@@ -2330,6 +2338,7 @@
       "account": "Account",
       "appearance": "Appearance & Language",
       "lanShare": "LAN Sharing",
+      "backup": "Backup & Restore",
       "teams": "Team Management"
     },
     "toast": {
@@ -2452,6 +2461,63 @@
     "activityLogs": {
       "description": "View all members' changes to the question bank."
     },
+    "backup": {
+      "description": "Export a full data backup, migrate to another device, or restore from an automatic pre-upgrade backup.",
+      "fullBackupTitle": "Full Backup & Migration",
+      "fullBackupFooter": "A full backup includes the database, Question Bank images, and media files. Rebuildable Knowledge Point vector indexes are excluded and can be re-synced after restoring.",
+      "dataSizeLabel": "Current Data Size",
+      "dataSizeDetail": "Database: {db} · Media files: {count} ({media})",
+      "exportLabel": "Export Full Backup",
+      "exportDescription": "Package all Question Bank data and images into a single .zip file for device migration or cloud storage.",
+      "exportButton": "Export Full Backup",
+      "exporting": "Packaging…",
+      "restoreLabel": "Restore from Backup",
+      "restoreDescription": "Select a previously exported .zip backup to overwrite current data. A snapshot of your existing data will be saved automatically first.",
+      "restoreButton": "Select Backup…",
+      "restoring": "Restoring…",
+      "restoreConfirmTitle": "Overwrite Current Data with Backup?",
+      "restoreConfirmDescription": "{summary}. A snapshot of the current database will be saved automatically beforehand. You will need to sign in again after restoring.",
+      "restoreConfirmAction": "Confirm Restore",
+      "inspect": {
+        "version": "Version v{version}",
+        "time": "Backed up: {time}",
+        "media": "Media files: {count} ({size})"
+      },
+      "serverModeTitle": "Server Database Mode",
+      "serverModeDescription": "An external database is in use. During upgrades, the migrate service automatically runs mysqldump to back up to the backups directory on the data volume.",
+      "serverModeFooter": "Refer to the operations documentation for full server backup and restore instructions.",
+      "dbTypeLabel": "Current Database",
+      "snapshotsTitle": "Automatic Snapshots",
+      "snapshotsFooter": "Before each database upgrade or restore, the system automatically keeps the 5 most recent local snapshots and rolls back automatically if an upgrade fails.",
+      "openFolder": "Open Backup Folder",
+      "noSnapshots": "No automatic snapshots yet.",
+      "snapshotActions": "Snapshot Actions",
+      "downloadSnapshot": "Download Snapshot",
+      "restoreSnapshot": "Restore Snapshot",
+      "snapshotRestoreTitle": "Restore This Automatic Backup?",
+      "snapshotRestoreDescription": "This will overwrite the current database with {name} ({time}). A snapshot of the current database will be saved automatically first.",
+      "snapshotDeleteTitle": "Delete Backup {name}?",
+      "kinds": {
+        "preUpgrade": "Pre-Upgrade Backup",
+        "preRestore": "Pre-Restore Backup",
+        "failed": "Failure Snapshot",
+        "legacy": "Legacy Backup",
+        "snapshot": "Auto Snapshot"
+      },
+      "toast": {
+        "loadFailed": "Failed to load backup information.",
+        "exportSuccess": "Full backup download started.",
+        "exportFailed": "Failed to export backup.",
+        "incompatible": "This backup is incompatible with the current version.",
+        "restoreSuccess": "Backup restored.",
+        "restoreReloginHint": "Please sign in again using an account from the backup.",
+        "restoreFailed": "Failed to restore backup.",
+        "downloadFailed": "Failed to download snapshot.",
+        "deleteSuccess": "Backup deleted.",
+        "deleteFailed": "Failed to delete backup.",
+        "openFolderFailed": "Unable to open local folder."
+      }
+    },
     "lanShare": {
       "status": "Sharing Status",
       "on": "Sharing",
@@ -2486,6 +2552,19 @@
     },
     "startNow": "Get Started",
     "next": "Next",
+    "restore": {
+      "optionTitle": "Restore from Backup (Migration / Reinstall)",
+      "optionHint": "Upload a .zip full backup from your previous device to restore your Question Bank, images, and original Administrator account.",
+      "selectFile": "Select .zip Backup",
+      "reselect": "Choose Another Backup",
+      "mediaCount": "Media files: {count}",
+      "keepAccountHint": "Your original account will be preserved, so you do not need to create a new Administrator.",
+      "submit": "Start Restore",
+      "done": "Data restored. Please sign in with your original account.",
+      "incompatible": "The backup is from a newer version of the app. Please update before restoring.",
+      "inspectFailed": "Backup verification failed.",
+      "failed": "Restore failed."
+    },
     "admin": {
       "username": "Administrator Username",
       "password": "Password",
@@ -2618,6 +2697,7 @@
     "currentVersion": "Current version v{version}",
     "checkUpdate": "Check for Updates",
     "downloadNew": "Download v{version}",
+    "backupFirst": "Back Up First",
     "newVersionContactAdmin": "New version v{version} available · Contact your administrator to update",
     "checking": "Checking version...",
     "upToDate": "You're up to date",

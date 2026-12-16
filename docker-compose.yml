@@ -33,10 +33,13 @@ services:
       dockerfile: Dockerfile
       target: pro
     restart: "on-failure:5"
-    command: ["alembic", "upgrade", "head"]
+    command: ["python", "-m", "app.db.migrations"]
     environment:
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
       DB_URL: ${DB_URL:-mysql+aiomysql://question_bank:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-question_bank}}
+      AUTO_BACKUP_BEFORE_MIGRATE: ${AUTO_BACKUP_BEFORE_MIGRATE:-1}
+    volumes:
+      - app_data:/data
     depends_on:
       mysql:
         condition: service_healthy

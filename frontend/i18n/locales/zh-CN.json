@@ -213,6 +213,14 @@
       "unknown_key": "未知的提示词类型",
       "subject_not_found": "题库不存在"
     },
+    "backup": {
+      "unsupported": "当前数据库模式不支持应用内完整备份或恢复",
+      "invalid_archive": "备份文件无效或已损坏",
+      "incompatible": "该备份来自更高版本的应用，请先升级到最新版本后再恢复",
+      "snapshot_not_found": "未找到对应的自动备份文件",
+      "restore_failed": "恢复失败，请检查日志或重试",
+      "local_only": "仅允许在本机上打开数据目录"
+    },
     "import_task": {
       "no_files": "请选择要导入的文件",
       "subject_required": "请先选择所属题库",
@@ -536,7 +544,7 @@
     "noSubjectHint": "您还没有被分配任何题库，暂时看不到题目内容。请联系管理员在“题库管理 → 成员管理”中为您开通。",
     "update": {
       "adminTitle": "发现新版本 v{version}",
-      "adminDescription": "当前 v{current} · 请在服务器上运行新版安装程序更新",
+      "adminDescription": "当前 v{current} · 桌面版覆盖安装后会自动备份数据库，也可在「设置 → 备份与恢复」先导出一份完整备份",
       "download": "下载新版",
       "ignore": "忽略此版",
       "userTitle": "发现系统新版本 v{version}",
@@ -2330,6 +2338,7 @@
       "account": "账户",
       "appearance": "外观与语言",
       "lanShare": "局域网共享",
+      "backup": "备份与恢复",
       "teams": "团队管理"
     },
     "toast": {
@@ -2452,6 +2461,63 @@
     "activityLogs": {
       "description": "查看所有成员对题库的修改记录。"
     },
+    "backup": {
+      "description": "导出完整数据备份、换设备迁移，或从升级前的自动备份恢复。",
+      "fullBackupTitle": "完整备份与换设备",
+      "fullBackupFooter": "完整备份包含数据库、题库图片与媒体文件（不含可重建的知识点向量索引，恢复后按需重新同步即可）。",
+      "dataSizeLabel": "当前数据大小",
+      "dataSizeDetail": "数据库 {db} · 媒体文件 {count} 个（{media}）",
+      "exportLabel": "导出完整备份",
+      "exportDescription": "打包全部题库数据与图片为单个 .zip 文件，适合换电脑或存入网盘。",
+      "exportButton": "导出完整备份",
+      "exporting": "正在打包…",
+      "restoreLabel": "从备份包恢复",
+      "restoreDescription": "选择之前导出的 .zip 备份包覆盖当前数据；覆盖前会自动为现有数据留一份快照。",
+      "restoreButton": "选择备份包…",
+      "restoring": "正在恢复…",
+      "restoreConfirmTitle": "确认用备份覆盖当前数据？",
+      "restoreConfirmDescription": "{summary}。覆盖前会自动保存一份当前数据库的快照，恢复完成后需要重新登录。",
+      "restoreConfirmAction": "确认恢复",
+      "inspect": {
+        "version": "版本 v{version}",
+        "time": "备份于 {time}",
+        "media": "媒体文件 {count} 个（{size}）"
+      },
+      "serverModeTitle": "服务器数据库模式",
+      "serverModeDescription": "当前使用外部数据库，升级时 migrate 服务会自动执行 mysqldump 备份到数据卷的 backups 目录。",
+      "serverModeFooter": "完整服务器备份与恢复请参考运维文档。",
+      "dbTypeLabel": "当前数据库",
+      "snapshotsTitle": "自动备份快照",
+      "snapshotsFooter": "每次升级数据库或执行恢复前，系统会自动在本地保留最近 5 份数据库快照，升级失败时会自动回滚。",
+      "openFolder": "打开备份文件夹",
+      "noSnapshots": "暂无自动备份快照",
+      "snapshotActions": "快照操作",
+      "downloadSnapshot": "下载快照",
+      "restoreSnapshot": "恢复此快照",
+      "snapshotRestoreTitle": "确认恢复到此自动备份？",
+      "snapshotRestoreDescription": "将使用 {name}（{time}）覆盖当前数据库，覆盖前会先自动保存一份当前快照。",
+      "snapshotDeleteTitle": "确认删除备份 {name}？",
+      "kinds": {
+        "preUpgrade": "升级前自动备份",
+        "preRestore": "恢复前自动备份",
+        "failed": "失败现场保留",
+        "legacy": "旧版自动备份",
+        "snapshot": "自动快照"
+      },
+      "toast": {
+        "loadFailed": "加载备份信息失败",
+        "exportSuccess": "完整备份已开始下载",
+        "exportFailed": "导出备份失败",
+        "incompatible": "该备份与当前版本不兼容",
+        "restoreSuccess": "备份已恢复",
+        "restoreReloginHint": "请使用备份中的账号重新登录",
+        "restoreFailed": "恢复备份失败",
+        "downloadFailed": "下载快照失败",
+        "deleteSuccess": "备份已删除",
+        "deleteFailed": "删除备份失败",
+        "openFolderFailed": "无法打开本地文件夹"
+      }
+    },
     "lanShare": {
       "status": "共享状态",
       "on": "共享中",
@@ -2486,6 +2552,19 @@
     },
     "startNow": "直接开始",
     "next": "下一步",
+    "restore": {
+      "optionTitle": "从备份恢复（换设备 / 重装）",
+      "optionHint": "上传旧设备导出的 .zip 完整备份包，直接还原题库、图片与原管理员账号",
+      "selectFile": "选择 .zip 备份包",
+      "reselect": "重新选择备份包",
+      "mediaCount": "含 {count} 个媒体文件",
+      "keepAccountHint": "恢复后将直接保留原账号，无需重新创建管理员。",
+      "submit": "开始恢复",
+      "done": "数据已恢复，请使用原账号登录",
+      "incompatible": "备份包版本高于当前应用，请先升级后再恢复",
+      "inspectFailed": "备份包校验失败",
+      "failed": "恢复失败"
+    },
     "admin": {
       "username": "管理员用户名",
       "password": "密码",
@@ -2618,6 +2697,7 @@
     "currentVersion": "当前版本 v{version}",
     "checkUpdate": "检查更新",
     "downloadNew": "下载新版本 v{version}",
+    "backupFirst": "先备份一份",
     "newVersionContactAdmin": "发现新版 v{version} · 请联系管理员更新",
     "checking": "检查版本中...",
     "upToDate": "已是最新版本",

@@ -227,6 +227,13 @@ class ErrorCode(StrEnum):
     PROMPT_TEMPLATE_NOT_FOUND = "prompt.template_not_found"
     PROMPT_UNKNOWN_KEY = "prompt.unknown_key"
     PROMPT_SUBJECT_NOT_FOUND = "prompt.subject_not_found"
+    # backup
+    BACKUP_UNSUPPORTED = "backup.unsupported"
+    BACKUP_INVALID_ARCHIVE = "backup.invalid_archive"
+    BACKUP_INCOMPATIBLE = "backup.incompatible"
+    BACKUP_SNAPSHOT_NOT_FOUND = "backup.snapshot_not_found"
+    BACKUP_RESTORE_FAILED = "backup.restore_failed"
+    BACKUP_LOCAL_ONLY = "backup.local_only"
 
 
 class ApiError(HTTPException):

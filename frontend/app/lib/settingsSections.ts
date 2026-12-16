@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  Activity, Cpu, Info, Library, MessageSquareText, Palette, Plug, Settings, Sparkles, UserPlus, UserRound, Users, Wifi,
+  Activity, Archive, Cpu, Info, Library, MessageSquareText, Palette, Plug, Settings, Sparkles, UserPlus, UserRound, Users, Wifi,
 } from '@lucide/vue'
 
 export type SettingsGroupKey = 'personal' | 'subject' | 'team' | 'system'
@@ -49,6 +49,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { key: 'registration', group: 'system', icon: UserPlus, tile: '#34c759', labelKey: 'settings.nav.registration', descriptionKey: 'settings.registration.description', visible: adminOnly },
   { key: 'users', group: 'system', icon: Users, tile: '#007aff', labelKey: 'nav.users', descriptionKey: 'settings.users.description', wide: true, visible: adminOnly },
   { key: 'activity-logs', group: 'system', icon: Activity, tile: '#ff2d55', labelKey: 'nav.activityLogs', descriptionKey: 'settings.activityLogs.description', wide: true, visible: (a) => a.canViewActivityLogs },
+  { key: 'backup', group: 'system', icon: Archive, tile: '#ff9500', labelKey: 'settings.nav.backup', descriptionKey: 'settings.backup.description', visible: adminOnly },
   { key: 'lan-share', group: 'system', icon: Wifi, tile: '#30b0c7', labelKey: 'settings.nav.lanShare', descriptionKey: 'lanShare.description', visible: always },
   { key: 'about', group: 'system', icon: Info, tile: '#8e8e93', labelKey: 'userMenu.about', descriptionKey: 'settings.about.description', visible: always },
 ]

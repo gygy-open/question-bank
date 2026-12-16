@@ -50,8 +50,10 @@ docker compose up -d --build
 docker compose run --rm migrate
 ```
 
-::: warning 升级前务必备份 MySQL
-MySQL 的表结构变更无法回滚，迁移中途失败时数据库会停在半迁移状态。升级前请先 [备份](/server/database#备份与恢复-服务器版-mysql)（`mysqldump`）。迁移失败后排除原因（如磁盘空间、权限），再执行 `docker compose run --rm migrate` 即可从中断处继续；仍无法完成时用备份恢复。
+::: tip 升级前自动备份 MySQL
+`migrate` 服务在检测到有待执行的数据库迁移时，会**自动执行 `mysqldump`** 并将压缩备份保存到持久化卷 `/data/backups/pre-upgrade-mysql-*.sql.gz`（默认保留最近 5 份；如需关闭可在 `.env` 设置 `AUTO_BACKUP_BEFORE_MIGRATE=0`）。
+
+由于 MySQL 表结构变更无法自动回滚，若迁移中途失败，请先排查原因（如磁盘空间、权限）再重跑 `docker compose run --rm migrate`；仍无法完成时可使用 `/data/backups/` 中的自动备份恢复（详见 [备份与恢复](/server/database#备份与恢复-服务器版-mysql)）。
 :::
 
 ### 升级后的数据整理

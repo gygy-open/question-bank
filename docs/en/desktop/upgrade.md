@@ -6,8 +6,12 @@
 2. Right-click the tray icon → **Quit** to close the running app.
 3. Run the new installer and **install over** the existing version.
 
-::: tip Your data is kept
-An upgrade installs over the existing version: program files are replaced, but your data directory `%APPDATA%\QuestionBank` (SQLite database, uploaded files, configuration) is **not affected**. To be safe, we still recommend making a [backup](/en/desktop/personal#backup-and-restore) before upgrading.
+::: tip Your data is kept and backed up automatically on upgrade
+An upgrade installs over the existing version: program files are replaced, while your data directory (SQLite database, images and media files, configuration) is **not affected**.
+
+**On launch after an upgrade, the desktop edition automatically backs up the database** into the `backups/` subfolder of your data directory (keeping the latest 5 snapshots). If a migration fails unexpectedly, the app automatically rolls back to the pre-upgrade state so your data stays safe. For routine upgrades, **just install over the existing version — no manual backup is needed**.
+
+If you want an extra offline copy that also includes all images before a major upgrade, go to **Settings → Backup & Restore** and click **Export full backup**; see [Backup and Restore](/en/desktop/personal#backup-and-restore).
 :::
 
 ::: info First launch after upgrading
