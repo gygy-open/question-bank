@@ -164,26 +164,31 @@ async def test_composition_refs_and_frozen_versions(client, ctx, db_session):
     sid = ctx["subject"].id
     h = _auth(ctx["editor"])
     a = await _asset(client, ctx["editor"], sid)
-    comp = (await client.post(f"{API}/subjects/{sid}/compositions?scope=shared", json={"title": "稿"}, headers=h)).json()
-    base = f"{API}/subjects/{sid}/compositions/{comp['id']}"
+    comp = (await client.post(f"{API}/compositions", json={"title": "稿", "default_subject_id": sid}, headers=h)).json()
+    base = f"{API}/compositions/{comp['id']}"
 
-    put = await client.put(f"{base}/nodes?scope=shared", json={"expected_revision": 1, "nodes": [_rich_text_node(a)]}, headers=h)
+    put = await client.put(f"{base}/nodes", json={"expected_revision": 1, "nodes": [_rich_text_node(a)]}, headers=h)
     assert put.status_code == 200, put.text
     assert await _refs(db_session, MediaOwnerType.COMPOSITION, comp["id"]) == {a}
 
-    version = await client.post(f"{base}/versions?scope=shared", json={"expected_revision": 2}, headers=h)
+    version = await client.post(f"{base}/versions", json={"expected_revision": 2}, headers=h)
     assert version.status_code == 201, version.text
     version_id = version.json()["id"]
 
-    cleared = await client.put(f"{base}/nodes?scope=shared", json={"expected_revision": 2, "nodes": []}, headers=h)
+    cleared = await client.put(f"{base}/nodes", json={"expected_revision": 2, "nodes": []}, headers=h)
     assert cleared.status_code == 200, cleared.text
     assert await _refs(db_session, MediaOwnerType.COMPOSITION, comp["id"]) == set()
     # 定稿版本的引用不随工作区变化。
     assert await _refs(db_session, MediaOwnerType.COMPOSITION_VERSION, version_id) == {a}
 
+    # 跨题库组稿允许引用调用者有权访问的其他题库资产，但拒绝不存在的资产。
     foreign = await _asset(client, ctx["editor"], ctx["other_subject"].id)
+    ok_cross = await client.put(
+        f"{base}/nodes", json={"expected_revision": 3, "nodes": [_rich_text_node(foreign)]}, headers=h
+    )
+    assert ok_cross.status_code == 200, ok_cross.text
     rejected = await client.put(
-        f"{base}/nodes?scope=shared", json={"expected_revision": 3, "nodes": [_rich_text_node(foreign)]}, headers=h
+        f"{base}/nodes", json={"expected_revision": 4, "nodes": [_rich_text_node(999999)]}, headers=h
     )
     assert rejected.status_code == 422, rejected.text
 
@@ -263,11 +268,11 @@ async def test_replace_rewrites_editable_refs_and_keeps_versions(client, ctx, db
     await client.put(f"{API}/questions/{mine['id']}", json={"analysis": _doc_with_image(old, "解析")}, headers=h)
     hidden = (await _create_question(client, ctx["other"], sid, _doc_with_image(old), visibility="private")).json()
 
-    comp = (await client.post(f"{API}/subjects/{sid}/compositions?scope=shared", json={"title": "稿"}, headers=h)).json()
-    base = f"{API}/subjects/{sid}/compositions/{comp['id']}"
+    comp = (await client.post(f"{API}/compositions", json={"title": "稿", "default_subject_id": sid}, headers=h)).json()
+    base = f"{API}/compositions/{comp['id']}"
     node = {"id": str(uuid.uuid4()), "node_kind": "block", "node_type": "question", "question_id": mine["id"]}
-    assert (await client.put(f"{base}/nodes?scope=shared", json={"expected_revision": 1, "nodes": [node]}, headers=h)).status_code == 200
-    version = (await client.post(f"{base}/versions?scope=shared", json={"expected_revision": 2}, headers=h)).json()
+    assert (await client.put(f"{base}/nodes", json={"expected_revision": 1, "nodes": [node]}, headers=h)).status_code == 200
+    version = (await client.post(f"{base}/versions", json={"expected_revision": 2}, headers=h)).json()
 
     url = f"{API}/media/{old}/replace"
     assert (await client.post(url, json={"new_asset_id": foreign}, headers=h)).status_code == 422

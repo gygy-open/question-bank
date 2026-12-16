@@ -53,8 +53,8 @@ async def ctx(db_session, grant_role):
 
 async def _create_composition(client, sid: int, headers: dict, scope="shared") -> dict:
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions?scope={scope}",
-        json={"title": "稿件"}, headers=headers,
+        f"{API}/compositions",
+        json={"title": "稿件", "default_subject_id": sid}, headers=headers,
     )
     assert r.status_code == 201, r.text
     return r.json()
@@ -62,7 +62,7 @@ async def _create_composition(client, sid: int, headers: dict, scope="shared") -
 
 async def _update(client, sid, comp_id, headers, *, expected_revision, scope="shared"):
     r = await client.patch(
-        f"{API}/subjects/{sid}/compositions/{comp_id}?scope={scope}",
+        f"{API}/compositions/{comp_id}",
         json={"expected_revision": expected_revision, "title": "改名"},
         headers=headers,
     )
@@ -71,12 +71,13 @@ async def _update(client, sid, comp_id, headers, *, expected_revision, scope="sh
 
 
 async def _list_events(client, sid, comp_id, headers, *, scope="shared", before_id=None, limit=None):
-    params = f"?scope={scope}"
+    q = []
     if before_id is not None:
-        params += f"&before_id={before_id}"
+        q.append(f"before_id={before_id}")
     if limit is not None:
-        params += f"&limit={limit}"
-    return await client.get(f"{API}/subjects/{sid}/compositions/{comp_id}/events{params}", headers=headers)
+        q.append(f"limit={limit}")
+    params = ("?" + "&".join(q)) if q else ""
+    return await client.get(f"{API}/compositions/{comp_id}/events{params}", headers=headers)
 
 
 # --------------------------------------------------------------------------- #
@@ -127,17 +128,15 @@ async def test_events_cursor_pagination(client, ctx):
 
 
 # --------------------------------------------------------------------------- #
-# 跨 scope / subject → 404;软删除稿仍可查看时间线
+# 跨归属者 → 404;软删除稿仍可查看时间线
 # --------------------------------------------------------------------------- #
-async def test_events_cross_scope_subject_not_found(client, ctx):
+async def test_events_cross_owner_not_found(client, ctx):
     sid = ctx["subject"].id
-    sid2 = ctx["subject2"].id
     h = _auth(ctx["user"])
+    hb = _auth(ctx["other"])
     comp = await _create_composition(client, sid, h)
 
-    r = await _list_events(client, sid, comp["id"], h, scope="personal")
-    assert r.status_code == 404
-    r = await _list_events(client, sid2, comp["id"], h)
+    r = await _list_events(client, sid, comp["id"], hb)
     assert r.status_code == 404
 
 
@@ -147,7 +146,7 @@ async def test_events_visible_after_soft_delete(client, ctx):
     comp = await _create_composition(client, sid, h)
 
     r = await client.delete(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared&expected_revision=1",
+        f"{API}/compositions/{comp['id']}?expected_revision=1",
         headers=h,
     )
     assert r.status_code == 204, r.text

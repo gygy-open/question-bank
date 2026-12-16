@@ -14,11 +14,13 @@ from app.models.composition import (
     NODE_TYPE_ANSWER_SPACE,
     NODE_TYPE_QUESTION,
     NODE_TYPE_QUESTION_GROUP,
-    ScopeType,
+    OwnerType,
 )
 from app.models.question import Question, QuestionType
 from app.models.stimulus import Stimulus
 from app.models.subject import Subject
+from app.models.subject_member import SubjectMember
+from app.models.team import Team, TeamMember
 from app.models.user import User
 from app.schemas.composition import CompositionNodeInput
 from app.services.composition_service import replace_nodes
@@ -71,15 +73,23 @@ async def _seed(db_session):
         content=json.dumps(_rich_doc("独立题"), ensure_ascii=False),
         created_by=actor.id,
     )
+    team = Team(name="语文组")
+    db_session.add(team)
+    await db_session.flush()
+    db_session.add(TeamMember(team_id=team.id, user_id=actor.id, role="editor"))
+    db_session.add(SubjectMember(user_id=actor.id, subject_id=subject.id, role="editor"))
+
     db_session.add_all([*questions, standalone])
     composition = Composition(
         title="材料题稿",
-        scope_type=ScopeType.SHARED,
-        subject_id=subject.id,
+        owner_type=OwnerType.TEAM.value,
+        owner_id=team.id,
+        default_subject_id=subject.id,
         created_by=actor.id,
     )
     db_session.add(composition)
     await db_session.commit()
+    actor = await crud_user.get_with_memberships(db_session, id=actor.id)
     return actor, composition, stimulus, questions, standalone
 
 
@@ -270,18 +280,22 @@ async def test_stimulus_bound_question_cannot_be_frozen_as_root_node(db_session)
 async def test_stimulus_list_counts_visible_compositions_and_filters_empty(db_session):
     actor, composition, stimulus, questions, _ = await _seed(db_session)
     bob = User(username="bob", full_name="Bob", hashed_password="x")
-    empty = Stimulus(subject_id=composition.subject_id, content=json.dumps(_rich_doc("空材料")), created_by=actor.id)
+    empty = Stimulus(subject_id=composition.default_subject_id, content=json.dumps(_rich_doc("空材料")), created_by=actor.id)
     db_session.add_all([bob, empty])
     await db_session.flush()
+    db_session.add(TeamMember(team_id=composition.owner_id, user_id=bob.id, role="viewer"))
+    db_session.add(SubjectMember(user_id=bob.id, subject_id=composition.default_subject_id, role="editor"))
     personal = Composition(
-        title="bob 的稿", scope_type=ScopeType.PERSONAL, owner_id=bob.id,
-        subject_id=composition.subject_id, created_by=bob.id,
+        title="bob 的稿", owner_type=OwnerType.USER.value, owner_id=bob.id,
+        default_subject_id=composition.default_subject_id, created_by=bob.id,
     )
     trashed = Composition(
-        title="已删除", scope_type=ScopeType.SHARED, subject_id=composition.subject_id, created_by=actor.id,
+        title="已删除", owner_type=OwnerType.TEAM.value, owner_id=composition.owner_id,
+        default_subject_id=composition.default_subject_id, created_by=actor.id,
     )
     db_session.add_all([personal, trashed])
     await db_session.commit()
+    bob = await crud_user.get_with_memberships(db_session, id=bob.id)
     for comp, who in ((composition, actor), (personal, bob), (trashed, actor)):
         module_id = _uid()
         await _replace(db_session, comp, who, [_module(module_id, stimulus.id), _child(module_id, questions[0].id)])
@@ -290,7 +304,7 @@ async def test_stimulus_list_counts_visible_compositions_and_filters_empty(db_se
 
     async def counts(user_id, superuser=False, **filters):
         rows, _ = await crud_stimulus.get_page(
-            db_session, subject_id=composition.subject_id, viewer_id=user_id,
+            db_session, subject_id=composition.default_subject_id, viewer_id=user_id,
             is_superuser=superuser, skip=0, limit=10, **filters,
         )
         return {s.id: (q, c) for s, q, c in rows}

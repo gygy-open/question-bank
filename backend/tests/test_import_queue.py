@@ -545,7 +545,7 @@ async def test_desktop_notifier_reports_each_change_once(engine, db_session, peo
 
 
 async def test_delete_completed_import_keeps_questions_and_compositions(client, db_session, people):
-    from app.models.composition import Composition, ScopeType
+    from app.models.composition import Composition, OwnerType
 
     alice = people["alice"]
     task = await _task(db_session, alice, status=ImportTaskStatus.COMPLETED)
@@ -557,7 +557,7 @@ async def test_delete_completed_import_keeps_questions_and_compositions(client, 
         created_by=alice.id,
     )
     comp = Composition(
-        title="导入稿", subject_id=people["subject"].id, scope_type=ScopeType.PERSONAL,
+        title="导入稿", default_subject_id=people["subject"].id, owner_type=OwnerType.USER.value,
         owner_id=alice.id, source_import_task_id=task.id, created_by=alice.id,
     )
     db_session.add_all([question, comp])

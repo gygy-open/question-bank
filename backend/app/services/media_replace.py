@@ -21,7 +21,8 @@ from app.models.question import Question, QuestionVisibility
 from app.models.stimulus import Stimulus
 from app.models.user import User
 from app.schemas.media import MediaReplaceRequest, MediaReplaceResult, MediaReplaceTarget
-from app.services import media_library, media_refs, media_service
+from app.services import composition_authz, media_library, media_refs, media_service
+from app.services.composition_authz import CompositionRole
 from app.services.composition_service import _add_event
 from app.core.api_errors import ErrorCode
 
@@ -65,10 +66,9 @@ def _can_edit_stimulus(stimulus: Stimulus, actor: User) -> bool:
     return permissions.can(actor, Permission.EDIT_QUESTION, subject_id=stimulus.subject_id)
 
 
-def _can_edit_composition(comp: Composition, actor: User) -> bool:
-    return media_library._composition_visible(comp, actor) and permissions.can(
-        actor, Permission.EDIT_QUESTION, subject_id=comp.subject_id
-    )
+async def _can_edit_composition(db: AsyncSession, comp: Composition, actor: User) -> bool:
+    role = await composition_authz.composition_role(db, actor, comp)
+    return role in (CompositionRole.EDITOR, CompositionRole.OWNER)
 
 
 async def replace_asset(
@@ -116,7 +116,7 @@ async def replace_asset(
 
     allowed_questions = [q for q in questions if _can_edit_question(q, actor)]
     allowed_stimuli = [s for s in stimuli if _can_edit_stimulus(s, actor)]
-    allowed_comps = [c for c in comps if _can_edit_composition(c, actor)]
+    allowed_comps = [c for c in comps if await _can_edit_composition(db, c, actor)]
     skipped = len(wanted) - len(allowed_questions) - len(allowed_stimuli) - len(allowed_comps)
     if explicit and skipped:
         raise Forbidden("没有修改部分所选内容的权限", ErrorCode.MEDIA_REPLACE_FORBIDDEN_PARTIAL)
@@ -181,7 +181,7 @@ async def replace_asset(
                 payload={"old_asset_id": old.id, "new_asset_id": new.id},
             )
         await db.flush()
-        await media_refs.sync_composition_refs(db, comp.id, comp.subject_id)
+        await media_refs.sync_composition_refs(db, comp.id)
         replaced.append(MediaReplaceTarget(owner_type="composition", owner_id=comp.id))
 
     await db.commit()

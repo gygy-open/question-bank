@@ -119,8 +119,8 @@ async def ctx(db_session, grant_role):
 
 async def _create_composition(client, sid: int, headers: dict, scope="shared") -> dict:
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions?scope={scope}",
-        json={"title": "稿件"}, headers=headers,
+        f"{API}/compositions",
+        json={"title": "稿件", "default_subject_id": sid}, headers=headers,
     )
     assert r.status_code == 201, r.text
     return r.json()
@@ -128,7 +128,7 @@ async def _create_composition(client, sid: int, headers: dict, scope="shared") -
 
 async def _put_nodes(client, sid, comp_id, headers, *, expected_revision, nodes, scope="shared"):
     r = await client.put(
-        f"{API}/subjects/{sid}/compositions/{comp_id}/nodes?scope={scope}",
+        f"{API}/compositions/{comp_id}/nodes",
         json={"expected_revision": expected_revision, "nodes": nodes},
         headers=headers,
     )
@@ -141,7 +141,7 @@ async def _finalize(client, sid, comp_id, headers, *, expected_revision, label=N
     if label is not None:
         body["label"] = label
     return await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp_id}/versions?scope={scope}",
+        f"{API}/compositions/{comp_id}/versions",
         json=body, headers=headers,
     )
 
@@ -151,7 +151,7 @@ async def _export(client, sid, comp_id, headers, *, version_no, fmt="docx", titl
     if title is not None:
         body["title"] = title
     return await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp_id}/versions/{version_no}/export?scope={scope}",
+        f"{API}/compositions/{comp_id}/versions/{version_no}/export",
         json=body, headers=headers,
     )
 
@@ -215,7 +215,7 @@ async def test_finalize_freezes_numbering_scoring_and_question_display(client, c
     comp = await _create_composition(client, sid, h)
 
     r = await client.patch(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared",
+        f"{API}/compositions/{comp['id']}",
         json={
             "expected_revision": 1,
             "numbering_enabled": True,
@@ -257,7 +257,7 @@ async def test_version_snapshot_is_immutable_after_question_edit(client, ctx, db
     await db_session.commit()
 
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/versions/1?scope=shared", headers=h
+        f"{API}/compositions/{comp['id']}/versions/1", headers=h
     )
     assert detail.status_code == 200, detail.text
     nodes = detail.json()["snapshot"]["nodes"]
@@ -293,7 +293,7 @@ async def test_two_finalizations_same_revision_increment_version_no(client, ctx)
     assert r2.status_code == 201, r2.text
     assert r2.json()["version_no"] == 2
 
-    got = await client.get(f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared", headers=h)
+    got = await client.get(f"{API}/compositions/{comp['id']}", headers=h)
     assert got.json()["revision"] == 1
 
 
@@ -337,25 +337,17 @@ async def test_finalize_freezes_module_and_answer_items(client, ctx, db_session)
 # --------------------------------------------------------------------------- #
 # 跨 scope / subject / 个人 owner → 404
 # --------------------------------------------------------------------------- #
-async def test_versions_cross_scope_subject_owner_not_found(client, ctx):
+async def test_versions_cross_owner_not_found(client, ctx):
     sid = ctx["subject"].id
-    sid2 = ctx["subject2"].id
     h = _auth(ctx["user"])
-    comp = await _create_composition(client, sid, h)
-    await _finalize(client, sid, comp["id"], h, expected_revision=1)
-
-    r = await client.get(f"{API}/subjects/{sid}/compositions/{comp['id']}/versions?scope=personal", headers=h)
-    assert r.status_code == 404
-    r = await client.get(f"{API}/subjects/{sid2}/compositions/{comp['id']}/versions?scope=shared", headers=h)
-    assert r.status_code == 404
-
-    personal = await _create_composition(client, sid, h, scope="personal")
+    personal = await _create_composition(client, sid, h)
+    await _finalize(client, sid, personal["id"], h, expected_revision=1)
     hb = _auth(ctx["other"])
     r = await client.get(
-        f"{API}/subjects/{sid}/compositions/{personal['id']}/versions?scope=personal", headers=hb
+        f"{API}/compositions/{personal['id']}/versions", headers=hb
     )
     assert r.status_code == 404
-    r = await _finalize(client, sid, personal["id"], hb, expected_revision=1, scope="personal")
+    r = await _finalize(client, sid, personal["id"], hb, expected_revision=1)
     assert r.status_code == 404
 
 
@@ -370,18 +362,18 @@ async def test_deleted_composition_allows_list_detail_but_not_finalize(client, c
     assert r.status_code == 201
 
     d = await client.delete(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared&expected_revision=1", headers=h
+        f"{API}/compositions/{comp['id']}?expected_revision=1", headers=h
     )
     assert d.status_code == 204, d.text
 
-    lst = await client.get(f"{API}/subjects/{sid}/compositions/{comp['id']}/versions?scope=shared", headers=h)
+    lst = await client.get(f"{API}/compositions/{comp['id']}/versions", headers=h)
     assert lst.status_code == 200
     assert len(lst.json()) == 1
-    det = await client.get(f"{API}/subjects/{sid}/compositions/{comp['id']}/versions/1?scope=shared", headers=h)
+    det = await client.get(f"{API}/compositions/{comp['id']}/versions/1", headers=h)
     assert det.status_code == 200
 
     r = await _finalize(client, sid, comp["id"], h, expected_revision=2)
-    assert r.status_code == 409, r.text
+    assert r.status_code == 404, r.text
 
 
 # --------------------------------------------------------------------------- #
@@ -393,7 +385,7 @@ async def test_version_list_excludes_snapshot(client, ctx):
     comp = await _create_composition(client, sid, h)
     await _finalize(client, sid, comp["id"], h, expected_revision=1, label="v1")
 
-    lst = await client.get(f"{API}/subjects/{sid}/compositions/{comp['id']}/versions?scope=shared", headers=h)
+    lst = await client.get(f"{API}/compositions/{comp['id']}/versions", headers=h)
     assert lst.status_code == 200
     items = lst.json()
     assert len(items) == 1
@@ -476,7 +468,7 @@ async def test_legacy_v2_snapshot_can_still_be_read_and_exported(client, ctx, db
     await db_session.commit()
 
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/versions/1?scope=shared",
+        f"{API}/compositions/{comp['id']}/versions/1",
         headers=h,
     )
     assert detail.status_code == 200, detail.text
@@ -527,7 +519,7 @@ async def test_export_allowed_after_composition_soft_deleted(client, ctx):
     assert r.status_code == 201
 
     d = await client.delete(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared&expected_revision=1", headers=h
+        f"{API}/compositions/{comp['id']}?expected_revision=1", headers=h
     )
     assert d.status_code == 204, d.text
 
@@ -569,5 +561,5 @@ async def test_export_unsupported_node_type_returns_422(client, ctx, db_session)
     assert body["node_type"] == "weird"
     assert body["version_no"] == version_no
 
-    got = await client.get(f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared", headers=h)
+    got = await client.get(f"{API}/compositions/{comp['id']}", headers=h)
     assert got.json()["revision"] == 1

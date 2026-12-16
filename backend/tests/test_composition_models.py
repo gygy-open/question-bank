@@ -25,7 +25,7 @@ from app.models.composition import (
     NODE_TYPE_QUESTION,
     NODE_TYPE_QUESTION_DETAILS,
     NODE_TYPE_RICH_TEXT,
-    ScopeType,
+    OwnerType,
 )
 from app.models.question import Question, QuestionType
 from app.models.subject import Subject
@@ -76,39 +76,32 @@ def _make_version(comp, subject, user, version_no=1, snapshot=None):
     )
 
 
-async def test_shared_and_personal_folders_persist(db_session):
-    user, subject = await _seed_user_subject(db_session)
+async def test_user_and_team_folders_persist(db_session):
+    user, _ = await _seed_user_subject(db_session)
 
-    shared = Folder(name="共享", scope_type=ScopeType.SHARED, subject_id=subject.id)
-    personal = Folder(
-        name="我的", scope_type=ScopeType.PERSONAL, owner_id=user.id, subject_id=subject.id
-    )
-    db_session.add_all([shared, personal])
+    team_folder = Folder(name="团队", owner_type=OwnerType.TEAM.value, owner_id=42)
+    personal = Folder(name="我的", owner_type=OwnerType.USER.value, owner_id=user.id)
+    db_session.add_all([team_folder, personal])
     await db_session.commit()
 
-    assert shared.owner_id is None
+    assert team_folder.owner_type == OwnerType.TEAM.value
+    assert team_folder.owner_id == 42
+    assert personal.owner_type == OwnerType.USER.value
     assert personal.owner_id == user.id
 
 
-async def test_shared_folder_with_owner_violates_check(db_session):
-    _, subject = await _seed_user_subject(db_session)
-    user2 = User(username="bob", hashed_password="x")
-    db_session.add(user2)
-    await db_session.flush()
-
-    bad = Folder(
-        name="非法", scope_type=ScopeType.SHARED, owner_id=user2.id, subject_id=subject.id
-    )
+async def test_folder_without_owner_violates_not_null(db_session):
+    bad = Folder(name="非法", owner_type=OwnerType.TEAM.value, owner_id=None)
     db_session.add(bad)
     with pytest.raises(IntegrityError):
         await db_session.commit()
 
 
-async def test_personal_composition_without_owner_violates_check(db_session):
+async def test_composition_without_owner_violates_not_null(db_session):
     _, subject = await _seed_user_subject(db_session)
 
     bad = Composition(
-        title="缺 owner", scope_type=ScopeType.PERSONAL, subject_id=subject.id
+        title="缺 owner", owner_type=OwnerType.USER.value, default_subject_id=subject.id
     )
     db_session.add(bad)
     with pytest.raises(IntegrityError):
@@ -116,8 +109,8 @@ async def test_personal_composition_without_owner_violates_check(db_session):
 
 
 async def test_non_question_node_with_question_ref_violates_check(db_session):
-    _, subject = await _seed_user_subject(db_session)
-    comp = Composition(title="稿", scope_type=ScopeType.SHARED, subject_id=subject.id)
+    user, subject = await _seed_user_subject(db_session)
+    comp = Composition(title="稿", owner_type=OwnerType.USER.value, owner_id=user.id, default_subject_id=subject.id)
     db_session.add(comp)
     await db_session.flush()
     q = await _seed_question(db_session, subject_id=subject.id)
@@ -136,8 +129,8 @@ async def test_non_question_node_with_question_ref_violates_check(db_session):
 
 
 async def test_question_node_without_question_id_violates_check(db_session):
-    _, subject = await _seed_user_subject(db_session)
-    comp = Composition(title="稿", scope_type=ScopeType.SHARED, subject_id=subject.id)
+    user, subject = await _seed_user_subject(db_session)
+    comp = Composition(title="稿", owner_type=OwnerType.USER.value, owner_id=user.id, default_subject_id=subject.id)
     db_session.add(comp)
     await db_session.flush()
 
@@ -155,8 +148,8 @@ async def test_question_node_without_question_id_violates_check(db_session):
 
 
 async def test_composition_and_node_defaults(db_session):
-    _, subject = await _seed_user_subject(db_session)
-    comp = Composition(title="稿", scope_type=ScopeType.SHARED, subject_id=subject.id)
+    user, subject = await _seed_user_subject(db_session)
+    comp = Composition(title="稿", owner_type=OwnerType.USER.value, owner_id=user.id, default_subject_id=subject.id)
     db_session.add(comp)
     await db_session.flush()
     node = CompositionNode(
@@ -175,8 +168,8 @@ async def test_composition_and_node_defaults(db_session):
 
 
 async def test_self_referential_parent_persists(db_session):
-    _, subject = await _seed_user_subject(db_session)
-    comp = Composition(title="稿", scope_type=ScopeType.SHARED, subject_id=subject.id)
+    user, subject = await _seed_user_subject(db_session)
+    comp = Composition(title="稿", owner_type=OwnerType.USER.value, owner_id=user.id, default_subject_id=subject.id)
     db_session.add(comp)
     await db_session.flush()
 
@@ -212,7 +205,7 @@ async def test_self_referential_parent_persists(db_session):
 
 async def test_version_no_unique_per_composition(db_session):
     user, subject = await _seed_user_subject(db_session)
-    comp = Composition(title="稿", scope_type=ScopeType.SHARED, subject_id=subject.id)
+    comp = Composition(title="稿", owner_type=OwnerType.USER.value, owner_id=user.id, default_subject_id=subject.id)
     db_session.add(comp)
     await db_session.flush()
 
@@ -225,8 +218,8 @@ async def test_version_no_unique_per_composition(db_session):
 
 
 async def test_version_requires_finalized_by(db_session):
-    _, subject = await _seed_user_subject(db_session)
-    comp = Composition(title="稿", scope_type=ScopeType.SHARED, subject_id=subject.id)
+    user, subject = await _seed_user_subject(db_session)
+    comp = Composition(title="稿", owner_type=OwnerType.USER.value, owner_id=user.id, default_subject_id=subject.id)
     db_session.add(comp)
     await db_session.flush()
 
@@ -244,8 +237,8 @@ async def test_version_requires_finalized_by(db_session):
 
 
 async def test_event_requires_actor_and_summary(db_session):
-    _, subject = await _seed_user_subject(db_session)
-    comp = Composition(title="稿", scope_type=ScopeType.SHARED, subject_id=subject.id)
+    user, subject = await _seed_user_subject(db_session)
+    comp = Composition(title="稿", owner_type=OwnerType.USER.value, owner_id=user.id, default_subject_id=subject.id)
     db_session.add(comp)
     await db_session.flush()
 
@@ -257,7 +250,7 @@ async def test_event_requires_actor_and_summary(db_session):
 
 async def test_orm_cascade_deletes_children(db_session):
     user, subject = await _seed_user_subject(db_session)
-    comp = Composition(title="稿", scope_type=ScopeType.SHARED, subject_id=subject.id)
+    comp = Composition(title="稿", owner_type=OwnerType.USER.value, owner_id=user.id, default_subject_id=subject.id)
     db_session.add(comp)
     await db_session.flush()
 
@@ -311,13 +304,13 @@ async def test_orm_cascade_deletes_children(db_session):
     assert (await db_session.execute(select(CompositionEvent))).scalars().all() == []
 
 
-def test_schema_scope_owner_mirror():
+def test_schema_owner_validation():
     with pytest.raises(ValidationError):
-        FolderCreate(name="x", scope_type=ScopeType.SHARED, subject_id=1, owner_id=9)
+        FolderCreate(name="x", owner_type="invalid", owner_id=9)
     with pytest.raises(ValidationError):
-        CompositionCreate(title="x", scope_type=ScopeType.PERSONAL, subject_id=1)
+        CompositionCreate(title="x", owner_type=OwnerType.USER)
 
-    ok = CompositionCreate(title="x", scope_type=ScopeType.PERSONAL, subject_id=1, owner_id=7)
+    ok = CompositionCreate(title="x", owner_type=OwnerType.USER, owner_id=7, default_subject_id=1)
     assert ok.owner_id == 7
 
 

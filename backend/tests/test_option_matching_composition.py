@@ -5,9 +5,11 @@ import pytest
 from pydantic import ValidationError
 
 from app.capabilities.errors import Invalid
-from app.models.composition import Composition, CompositionNodeKind, NODE_TYPE_QUESTION, ScopeType
+from app.crud.crud_user import user as crud_user
+from app.models.composition import Composition, CompositionNodeKind, NODE_TYPE_QUESTION, OwnerType
 from app.models.question import Question, QuestionType
 from app.models.subject import Subject
+from app.models.subject_member import SubjectMember
 from app.models.user import User
 from app.schemas.composition import CompositionNodeInput
 from app.services.composition_service import replace_nodes, sync_question_nodes
@@ -62,10 +64,12 @@ async def _seed(db_session):
         created_by=actor.id,
     )
     composition = Composition(
-        title="选项匹配", scope_type=ScopeType.SHARED, subject_id=subject.id, created_by=actor.id,
+        title="选项匹配", owner_type=OwnerType.USER.value, owner_id=actor.id, default_subject_id=subject.id, created_by=actor.id,
     )
+    db_session.add(SubjectMember(user_id=actor.id, subject_id=subject.id, role="editor"))
     db_session.add_all([matching, single, composition])
     await db_session.commit()
+    actor = await crud_user.get_with_memberships(db_session, id=actor.id)
     return actor, composition, matching, single
 
 

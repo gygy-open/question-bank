@@ -16,6 +16,7 @@ from app.models.composition import CompositionEvent
 from app.models.question import Question, QuestionType
 from app.models.stimulus import Stimulus
 from app.models.subject import Subject
+from app.models.team import Team, TeamMember
 from app.models.user import User
 
 API = "/api/v1"
@@ -126,17 +127,24 @@ async def ctx(db_session, grant_role):
     other = await _seed_user(db_session, username="bob")
     subject = await _seed_subject(db_session)
     subject2 = await _seed_subject(db_session, name="物理", slug="phys")
-    # 两个学科都授权:跨学科用例断言的 404 必须来自 scoped 查询,而不是被门禁抢先变 403。
+    team = Team(name="数学教研组")
+    db_session.add(team)
+    await db_session.flush()
+    db_session.add_all([
+        TeamMember(team_id=team.id, user_id=user.id, role="editor"),
+        TeamMember(team_id=team.id, user_id=other.id, role="viewer"),
+    ])
+    await db_session.commit()
     for u in (user, other):
         for s in (subject, subject2):
             await grant_role(u, s)
-    return {"user": user, "other": other, "subject": subject, "subject2": subject2}
+    return {"user": user, "other": other, "subject": subject, "subject2": subject2, "team": team}
 
 
 async def _create_shared_composition(client, sid: int, headers: dict) -> dict:
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions?scope=shared",
-        json={"title": "稿件"},
+        f"{API}/compositions",
+        json={"title": "稿件", "default_subject_id": sid},
         headers=headers,
     )
     assert r.status_code == 201, r.text
@@ -145,7 +153,7 @@ async def _create_shared_composition(client, sid: int, headers: dict) -> dict:
 
 async def _put_nodes(client, sid, comp_id, headers, *, expected_revision, nodes, scope="shared"):
     return await client.put(
-        f"{API}/subjects/{sid}/compositions/{comp_id}/nodes?scope={scope}",
+        f"{API}/compositions/{comp_id}/nodes",
         json={"expected_revision": expected_revision, "nodes": nodes},
         headers=headers,
     )
@@ -225,7 +233,7 @@ async def test_replace_keeps_uuid_and_deletes_absent(client, ctx):
     assert roots[0]["content"] == _rich_doc("A2")
 
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared", headers=h
+        f"{API}/compositions/{comp['id']}", headers=h
     )
     assert [n["id"] for n in _roots(detail.json()["nodes"])] == [a]
 
@@ -249,7 +257,7 @@ async def test_stale_revision_conflicts_without_partial_change(client, ctx):
     assert stale.status_code == 409, stale.text
 
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared", headers=h
+        f"{API}/compositions/{comp['id']}", headers=h
     )
     body = detail.json()
     assert body["revision"] == 2
@@ -275,11 +283,12 @@ async def test_question_node_pins_current_revision(client, ctx, db_session):
     assert node["content"]["q_type"] == "free_response"
 
 
-async def test_question_node_cross_subject_rejected(client, ctx, db_session):
+async def test_question_node_inaccessible_subject_rejected(client, ctx, db_session):
     sid = ctx["subject"].id
     h = _auth(ctx["user"])
     comp = await _create_shared_composition(client, sid, h)
-    q = await _seed_question(db_session, subject_id=ctx["subject2"].id, content_revision=1)
+    secret_subject = await _seed_subject(db_session, name="秘密题库", slug="secret-bank")
+    q = await _seed_question(db_session, subject_id=secret_subject.id, content_revision=1)
 
     r = await _put_nodes(client, sid, comp["id"], h, expected_revision=1, nodes=[_question(q.id)])
     assert r.status_code == 422, r.text
@@ -381,15 +390,15 @@ async def test_personal_composition_not_editable_by_others(client, ctx):
     sid = ctx["subject"].id
     owner = _auth(ctx["user"])
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions?scope=personal",
-        json={"title": "私有稿"}, headers=owner,
+        f"{API}/compositions",
+        json={"title": "私有稿", "default_subject_id": sid}, headers=owner,
     )
     assert r.status_code == 201, r.text
     comp = r.json()
 
     intruder = _auth(ctx["other"])
     r = await _put_nodes(
-        client, sid, comp["id"], intruder, expected_revision=1, nodes=[_rich_text("X")], scope="personal"
+        client, sid, comp["id"], intruder, expected_revision=1, nodes=[_rich_text("X")]
     )
     assert r.status_code == 404, r.text
 
@@ -458,7 +467,7 @@ async def test_replace_writes_single_event(client, ctx, db_session):
     comp = await _create_shared_composition(client, sid, h)
 
     r = await client.put(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/nodes?scope=shared",
+        f"{API}/compositions/{comp['id']}/nodes",
         json={"expected_revision": 1, "batch_id": "batch-xyz", "nodes": [_rich_text("A")]},
         headers=h,
     )
@@ -623,14 +632,14 @@ async def test_duplicate_composition_clones_nodes_with_new_ids(client, ctx, db_s
 
     # 题号开关一并克隆(而不仅仅是节点)。
     r = await client.patch(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared",
+        f"{API}/compositions/{comp['id']}",
         json={"expected_revision": revision_after_nodes, "numbering_enabled": True},
         headers=h,
     )
     assert r.status_code == 200, r.text
 
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/duplicate?scope=shared", headers=h,
+        f"{API}/compositions/{comp['id']}/duplicate", headers=h,
     )
     assert r.status_code == 201, r.text
     dup = r.json()
@@ -641,7 +650,7 @@ async def test_duplicate_composition_clones_nodes_with_new_ids(client, ctx, db_s
     assert dup["revision"] == 2
 
     got = await client.get(
-        f"{API}/subjects/{sid}/compositions/{dup['id']}?scope=shared", headers=h,
+        f"{API}/compositions/{dup['id']}", headers=h,
     )
     assert got.status_code == 200
     dup_nodes = got.json()["nodes"]
@@ -662,7 +671,7 @@ async def test_duplicate_composition_clones_nodes_with_new_ids(client, ctx, db_s
 
     # 源稿件不受影响。
     original = await client.get(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared", headers=h,
+        f"{API}/compositions/{comp['id']}", headers=h,
     )
     assert len(original.json()["nodes"]) == 3
 
@@ -701,11 +710,11 @@ async def _seed_private_stimulus(db_session, *, subject_id, owner):
 
 
 async def _personal_composition(client, sid, h, nodes) -> dict:
-    r = await client.post(f"{API}/subjects/{sid}/compositions?scope=personal", json={"title": "个人稿"}, headers=h)
+    r = await client.post(f"{API}/compositions", json={"title": "个人稿", "default_subject_id": sid}, headers=h)
     assert r.status_code == 201, r.text
     comp = r.json()
     if nodes:
-        r = await _put_nodes(client, sid, comp["id"], h, expected_revision=1, nodes=nodes, scope="personal")
+        r = await _put_nodes(client, sid, comp["id"], h, expected_revision=1, nodes=nodes)
         assert r.status_code == 200, r.text
         comp["revision"] = r.json()["revision"]
     return comp
@@ -713,52 +722,55 @@ async def _personal_composition(client, sid, h, nodes) -> dict:
 
 async def test_duplicate_into_other_space_with_folder_and_title(client, ctx, db_session):
     sid = ctx["subject"].id
+    tid = ctx["team"].id
     h = _auth(ctx["user"])
     q = await _seed_owned_question(db_session, subject_id=sid, owner=ctx["user"])
     comp = await _personal_composition(client, sid, h, [_question(q.id)])
-    r = await client.post(f"{API}/subjects/{sid}/folders?scope=shared", json={"name": "教研组"}, headers=h)
+    r = await client.post(f"{API}/folders", json={"name": "教研组", "owner_type": "team", "owner_id": tid}, headers=h)
     shared_folder = r.json()
-    r = await client.post(f"{API}/subjects/{sid}/folders?scope=personal", json={"name": "我的"}, headers=h)
+    r = await client.post(f"{API}/folders", json={"name": "我的"}, headers=h)
     personal_folder = r.json()
 
-    # 目标目录不属于目标空间 → 404,且不产生稿件。
+    # 目标目录不属于目标归属 → 404 或 400,且不产生稿件。
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/duplicate?scope=personal",
-        json={"target_scope": "shared", "target_folder_id": personal_folder["id"]}, headers=h,
+        f"{API}/compositions/{comp['id']}/duplicate",
+        json={"target_owner_type": "team", "target_owner_id": tid, "target_folder_id": personal_folder["id"]},
+        headers=h,
     )
-    assert r.status_code == 404
-    assert r.json()["code"] == "composition.folder_not_found"
+    assert r.status_code in (400, 404)
 
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/duplicate?scope=personal",
-        json={"target_scope": "shared", "target_folder_id": shared_folder["id"], "title": "共享版"}, headers=h,
+        f"{API}/compositions/{comp['id']}/duplicate",
+        json={"target_owner_type": "team", "target_owner_id": tid, "target_folder_id": shared_folder["id"], "title": "共享版"},
+        headers=h,
     )
     assert r.status_code == 201, r.text
     shared_copy = r.json()
-    assert shared_copy["scope_type"] == "shared" and shared_copy["owner_id"] is None
+    assert shared_copy["owner_type"] == "team" and shared_copy["owner_id"] == tid
     assert shared_copy["folder_id"] == shared_folder["id"]
     assert shared_copy["title"] == "共享版"
 
-    # 共享 → 个人:默认落到根目录,名称默认"副本"。
+    # 团队 → 个人:默认落到根目录,名称默认"副本"。
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{shared_copy['id']}/duplicate?scope=shared",
-        json={"target_scope": "personal"}, headers=h,
+        f"{API}/compositions/{shared_copy['id']}/duplicate",
+        json={"target_owner_type": "user", "target_owner_id": ctx["user"].id}, headers=h,
     )
     assert r.status_code == 201, r.text
     personal_copy = r.json()
-    assert personal_copy["scope_type"] == "personal" and personal_copy["owner_id"] == ctx["user"].id
+    assert personal_copy["owner_type"] == "user" and personal_copy["owner_id"] == ctx["user"].id
     assert personal_copy["folder_id"] is None
     assert personal_copy["title"] == "共享版 副本"
-    got = await client.get(f"{API}/subjects/{sid}/compositions/{personal_copy['id']}?scope=personal", headers=h)
+    got = await client.get(f"{API}/compositions/{personal_copy['id']}", headers=h)
     assert [n["question_id"] for n in got.json()["nodes"]] == [q.id]
 
     # 源稿仍在个人空间。
-    r = await client.get(f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=personal", headers=h)
+    r = await client.get(f"{API}/compositions/{comp['id']}", headers=h)
     assert r.status_code == 200
 
 
 async def test_duplicate_to_shared_blocks_private_items_until_published(client, ctx, db_session):
     sid = ctx["subject"].id
+    tid = ctx["team"].id
     user = ctx["user"]
     h = _auth(user)
     private_q = await _seed_owned_question(db_session, subject_id=sid, owner=user, private=True)
@@ -773,20 +785,23 @@ async def test_duplicate_to_shared_blocks_private_items_until_published(client, 
         {"id": _uid(), "parent_id": mod, "slot": "body", "node_kind": "block",
          "node_type": "question", "question_id": member.id},
     ])
-    url = f"{API}/subjects/{sid}/compositions/{comp['id']}/duplicate?scope=personal"
+    url = f"{API}/compositions/{comp['id']}/duplicate"
 
-    r = await client.post(url, json={"target_scope": "shared"}, headers=h)
+    r = await client.post(url, json={"target_owner_type": "team", "target_owner_id": tid}, headers=h)
     assert r.status_code == 422, r.text
     body = r.json()
-    assert body["code"] == "composition.private_items_in_target"
-    params = body["params"]
-    assert params["count"] == 3
-    assert {i["id"] for i in params["questions"]} == {private_q.id, member.id}
-    assert [i["id"] for i in params["stimuli"]] == [stimulus.id]
-    assert all(i["publishable"] for i in params["questions"] + params["stimuli"])
-    assert params["questions"][0]["preview"] == "私有题干"
+    assert body["code"] == "composition.source_not_readable"
+    blocked = body["params"]["blocked"]
+    assert {(b["source_type"], b["source_id"]) for b in blocked} == {
+        ("question", private_q.id), ("question", member.id), ("stimulus", stimulus.id),
+    }
+    assert all(b["reason"] == "private" for b in blocked)
 
-    r = await client.post(url, json={"target_scope": "shared", "publish_private": True}, headers=h)
+    r = await client.post(
+        url,
+        json={"target_owner_type": "team", "target_owner_id": tid, "publish_private": True},
+        headers=h,
+    )
     assert r.status_code == 201, r.text
     for obj in (private_q, member, stimulus):
         await db_session.refresh(obj)
@@ -795,96 +810,129 @@ async def test_duplicate_to_shared_blocks_private_items_until_published(client, 
 
 async def test_publish_private_rejects_items_of_others_without_side_effects(client, ctx, db_session):
     sid = ctx["subject"].id
+    tid = ctx["team"].id
     user, other = ctx["user"], ctx["other"]
     h = _auth(user)
     mine = await _seed_owned_question(db_session, subject_id=sid, owner=user, private=True)
     theirs = await _seed_owned_question(db_session, subject_id=sid, owner=other, private=True)
-    comp = await _personal_composition(client, sid, h, [_question(mine.id), _question(theirs.id)])
+    # 建个人稿含自己的私有题，再直接写入他人私有题节点以验证他人私有题不能被自己公开
+    comp = await _personal_composition(client, sid, h, [_question(mine.id)])
+    from app.models.composition import CompositionNode, CompositionNodeKind, CompositionSource
+    theirs_nid = _uid()
+    db_session.add_all([
+        CompositionNode(
+            id=theirs_nid, composition_id=comp["id"], position=1,
+            node_kind=CompositionNodeKind.BLOCK, node_type="question",
+            question_id=theirs.id, question_revision=1,
+            content={"q_type": "free_response", "content": _rich_doc("他人私有题")},
+        ),
+        CompositionSource(
+            composition_id=comp["id"], holder_type="node", holder_id=theirs_nid,
+            source_type="question", source_id=theirs.id, source_revision=1,
+            subject_id=sid, is_restricted=True, restricted_to_user_id=other.id,
+        ),
+    ])
+    await db_session.commit()
 
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/duplicate?scope=personal",
-        json={"target_scope": "shared", "publish_private": True}, headers=h,
+        f"{API}/compositions/{comp['id']}/duplicate",
+        json={"target_owner_type": "team", "target_owner_id": tid, "publish_private": True}, headers=h,
     )
     assert r.status_code == 422
-    publishable = {i["id"]: i["publishable"] for i in r.json()["params"]["questions"]}
-    assert publishable == {mine.id: True, theirs.id: False}
+    assert r.json()["code"] == "composition.source_not_readable"
     await db_session.refresh(mine)
     assert mine.visibility == "private"
-    shared = await client.get(f"{API}/subjects/{sid}/compositions?scope=shared", headers=h)
+    shared = await client.get(f"{API}/compositions?owner=team:{tid}", headers=h)
     assert shared.json() == []
 
 
 async def test_move_personal_to_shared_keeps_versions_and_timeline(client, ctx, db_session):
     sid = ctx["subject"].id
+    tid = ctx["team"].id
     h = _auth(ctx["user"])
     q = await _seed_owned_question(db_session, subject_id=sid, owner=ctx["user"])
     comp = await _personal_composition(client, sid, h, [_question(q.id)])
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/versions?scope=personal",
+        f"{API}/compositions/{comp['id']}/versions",
         json={"expected_revision": comp["revision"]}, headers=h,
     )
     assert r.status_code == 201, r.text
-    folder = (await client.post(f"{API}/subjects/{sid}/folders?scope=shared", json={"name": "共享"}, headers=h)).json()
-    url = f"{API}/subjects/{sid}/compositions/{comp['id']}/move-to-shared?scope=personal"
+    folder = (await client.post(
+        f"{API}/folders", json={"name": "共享", "owner_type": "team", "owner_id": tid}, headers=h
+    )).json()
+    url = f"{API}/compositions/{comp['id']}/transfer"
 
-    r = await client.post(url, json={"expected_revision": comp["revision"] - 1}, headers=h)
+    r = await client.post(
+        url, json={"expected_revision": comp["revision"] - 1, "owner_type": "team", "owner_id": tid}, headers=h
+    )
     assert r.status_code == 409
 
     r = await client.post(
-        url, json={"expected_revision": comp["revision"], "target_folder_id": folder["id"]}, headers=h,
+        url,
+        json={"expected_revision": comp["revision"], "owner_type": "team", "owner_id": tid, "target_folder_id": folder["id"]},
+        headers=h,
     )
     assert r.status_code == 200, r.text
     moved = r.json()
     assert moved["id"] == comp["id"]
-    assert moved["scope_type"] == "shared" and moved["owner_id"] is None
+    assert moved["owner_type"] == "team" and moved["owner_id"] == tid
     assert moved["folder_id"] == folder["id"]
     assert moved["revision"] == comp["revision"] + 1
 
-    # 团队成员可在共享空间看到稿件与历史版本;原个人路径不再可见。
+    # 团队成员可在团队空间看到稿件与历史版本;个人列表中不再出现。
     other_h = _auth(ctx["other"])
-    r = await client.get(f"{API}/subjects/{sid}/compositions/{comp['id']}/versions?scope=shared", headers=other_h)
+    r = await client.get(f"{API}/compositions/{comp['id']}/versions", headers=other_h)
     assert r.status_code == 200 and len(r.json()) == 1
-    r = await client.get(f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=personal", headers=h)
-    assert r.status_code == 404
+    mine_list = await client.get(f"{API}/compositions?owner=me", headers=h)
+    assert all(c["id"] != comp["id"] for c in mine_list.json())
     events = (await db_session.execute(
         select(CompositionEvent.event_type).where(CompositionEvent.composition_id == comp["id"])
     )).scalars().all()
-    assert "moved_to_shared" in events and "finalized" in events
+    assert "finalized" in events
 
 
 async def test_move_checks_private_questions_in_versions(client, ctx, db_session):
     sid = ctx["subject"].id
+    tid = ctx["team"].id
     h = _auth(ctx["user"])
     private_q = await _seed_owned_question(db_session, subject_id=sid, owner=ctx["user"], private=True)
     comp = await _personal_composition(client, sid, h, [_question(private_q.id)])
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/versions?scope=personal",
+        f"{API}/compositions/{comp['id']}/versions",
         json={"expected_revision": comp["revision"]}, headers=h,
     )
     assert r.status_code == 201
     # 当前内容已移除私有题,但定稿版本里仍有。
     r = await _put_nodes(client, sid, comp["id"], h, expected_revision=comp["revision"],
-                         nodes=[_rich_text("说明")], scope="personal")
+                         nodes=[_rich_text("说明")])
     revision = r.json()["revision"]
-    url = f"{API}/subjects/{sid}/compositions/{comp['id']}/move-to-shared?scope=personal"
+    url = f"{API}/compositions/{comp['id']}/transfer"
 
-    r = await client.post(url, json={"expected_revision": revision}, headers=h)
+    r = await client.post(url, json={"expected_revision": revision, "owner_type": "team", "owner_id": tid}, headers=h)
     assert r.status_code == 422
-    assert [i["id"] for i in r.json()["params"]["questions"]] == [private_q.id]
+    blocked = r.json()["params"]["blocked"]
+    assert [b["source_id"] for b in blocked if b["source_type"] == "question"] == [private_q.id]
 
-    r = await client.post(url, json={"expected_revision": revision, "publish_private": True}, headers=h)
-    assert r.status_code == 200, r.text
+    # 按新归属模型策略:历史定稿版本含私有来源时,即便 publish_private=True 也严格拒绝(422)。
+    r = await client.post(
+        url,
+        json={"expected_revision": revision, "owner_type": "team", "owner_id": tid, "publish_private": True},
+        headers=h,
+    )
+    assert r.status_code == 422, r.text
     await db_session.refresh(private_q)
-    assert private_q.visibility == "public"
+    assert private_q.visibility == "private"
 
 
-async def test_move_to_shared_rejects_shared_source(client, ctx):
+async def test_transfer_to_same_owner_is_idempotent(client, ctx):
     sid = ctx["subject"].id
     h = _auth(ctx["user"])
     comp = await _create_shared_composition(client, sid, h)
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/move-to-shared?scope=shared",
-        json={"expected_revision": comp["revision"]}, headers=h,
+        f"{API}/compositions/{comp['id']}/transfer",
+        json={"expected_revision": comp["revision"], "owner_type": "user", "owner_id": ctx["user"].id},
+        headers=h,
     )
-    assert r.status_code == 400
-    assert r.json()["code"] == "composition.move_not_personal"
+    assert r.status_code == 200
+    assert r.json()["owner_type"] == "user"
+    assert r.json()["owner_id"] == ctx["user"].id

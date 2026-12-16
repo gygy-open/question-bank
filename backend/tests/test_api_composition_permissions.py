@@ -1,18 +1,16 @@
 """组稿域门禁的聚焦测试。
 
-组稿此前只校验登录:任何用户都能读写任意学科的 shared 稿件。现在读路径要 VIEW_QUESTION、
-写路径要 EDIT_QUESTION,均按学科作用域判定。
-
-覆盖:读写权限矩阵、非成员被拒、personal 稿也要求成员身份、跨学科仍是 404 而非 403。
+组稿按归属(owner_type + owner_id:个人或团队)及协作者授权判定权限:
+- 团队内按团队角色(viewer / editor / admin)与超管控制读写;非成员不可见(404)或不可写(403/404)。
+- 个人稿件仅归属者本人(及超管/受邀协作者)可读写,不依赖题库成员身份。
 """
 import pytest
 from sqlalchemy import select
 
-from app.core.permissions import SubjectRole
 from app.core.security import create_access_token
-from app.models.composition import Composition, ScopeType
+from app.models.composition import Composition, OwnerType
 from app.models.subject import Subject
-from app.models.subject_member import SubjectMember
+from app.models.team import Team, TeamMember
 from app.models.user import User
 
 API = "/api/v1"
@@ -42,7 +40,7 @@ def _auth(user: User) -> dict:
 
 
 @pytest.fixture
-async def ctx(db_session, grant_role):
+async def ctx(db_session):
     admin = await _seed_user(db_session, username="admin", is_superuser=True)
     viewer = await _seed_user(db_session, username="viewer")
     editor = await _seed_user(db_session, username="editor")
@@ -50,18 +48,21 @@ async def ctx(db_session, grant_role):
     outsider = await _seed_user(db_session, username="outsider")
 
     subject = await _seed_subject(db_session)
-    subject2 = await _seed_subject(db_session, name="物理", slug="phys")
+    team = Team(name="数学教研组")
+    db_session.add(team)
+    await db_session.flush()
+    db_session.add_all([
+        TeamMember(team_id=team.id, user_id=viewer.id, role="viewer"),
+        TeamMember(team_id=team.id, user_id=editor.id, role="editor"),
+        TeamMember(team_id=team.id, user_id=manager.id, role="manager"),
+    ])
 
-    await grant_role(viewer, subject, SubjectRole.VIEWER)
-    await grant_role(editor, subject, SubjectRole.EDITOR)
-    await grant_role(manager, subject, SubjectRole.MANAGER)
-
-    # 由 editor 建一份 shared 稿件作为读写目标。
+    # 由 editor 建一份团队稿件作为读写目标。
     comp = Composition(
         title="期中卷",
-        subject_id=subject.id,
-        scope_type=ScopeType.SHARED,
-        owner_id=None,
+        default_subject_id=subject.id,
+        owner_type=OwnerType.TEAM.value,
+        owner_id=team.id,
         created_by=editor.id,
         revision=1,
     )
@@ -71,20 +72,20 @@ async def ctx(db_session, grant_role):
 
     return {
         "admin": admin, "viewer": viewer, "editor": editor, "manager": manager,
-        "outsider": outsider, "subject": subject, "subject2": subject2, "comp": comp,
+        "outsider": outsider, "subject": subject, "team": team, "comp": comp,
     }
 
 
 # --------------------------------------------------------------------------- #
-# 读路径 —— VIEW_QUESTION
+# 读路径 —— 团队成员可见,非成员 404
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
     "actor, expected",
-    [("viewer", 200), ("editor", 200), ("manager", 200), ("admin", 200), ("outsider", 403)],
+    [("viewer", 200), ("editor", 200), ("manager", 200), ("admin", 200), ("outsider", 404)],
 )
 async def test_list_compositions_permission_matrix(client, ctx, actor, expected):
     r = await client.get(
-        f"{API}/subjects/{ctx['subject'].id}/compositions?scope=shared",
+        f"{API}/compositions?owner=team:{ctx['team'].id}",
         headers=_auth(ctx[actor]),
     )
     assert r.status_code == expected
@@ -92,11 +93,11 @@ async def test_list_compositions_permission_matrix(client, ctx, actor, expected)
 
 @pytest.mark.parametrize(
     "actor, expected",
-    [("viewer", 200), ("editor", 200), ("manager", 200), ("admin", 200), ("outsider", 403)],
+    [("viewer", 200), ("editor", 200), ("manager", 200), ("admin", 200), ("outsider", 404)],
 )
 async def test_list_folders_permission_matrix(client, ctx, actor, expected):
     r = await client.get(
-        f"{API}/subjects/{ctx['subject'].id}/folders?scope=shared",
+        f"{API}/folders?owner=team:{ctx['team'].id}",
         headers=_auth(ctx[actor]),
     )
     assert r.status_code == expected
@@ -107,17 +108,17 @@ async def test_list_folders_permission_matrix(client, ctx, actor, expected):
     ["", "/question-revisions", "/question-group-revisions", "/versions", "/events"],
 )
 async def test_composition_reads_reject_non_member(client, ctx, path_suffix):
-    """稿件维度的读路径全部要成员身份,不能靠任一入口绕过。"""
-    sid, cid = ctx["subject"].id, ctx["comp"].id
+    """稿件维度的读路径全部要成员/协作者身份,不能靠任一入口绕过。"""
+    cid = ctx["comp"].id
     r = await client.get(
-        f"{API}/subjects/{sid}/compositions/{cid}{path_suffix}?scope=shared",
+        f"{API}/compositions/{cid}{path_suffix}",
         headers=_auth(ctx["outsider"]),
     )
-    assert r.status_code == 403
+    assert r.status_code == 404
 
 
 # --------------------------------------------------------------------------- #
-# 写路径 —— EDIT_QUESTION
+# 写路径 —— 团队 editor/admin 或超管
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
     "actor, expected",
@@ -125,8 +126,8 @@ async def test_composition_reads_reject_non_member(client, ctx, path_suffix):
 )
 async def test_create_composition_permission_matrix(client, ctx, actor, expected):
     r = await client.post(
-        f"{API}/subjects/{ctx['subject'].id}/compositions?scope=shared",
-        json={"title": "新稿"},
+        f"{API}/compositions",
+        json={"title": "新稿", "owner_type": "team", "owner_id": ctx["team"].id},
         headers=_auth(ctx[actor]),
     )
     assert r.status_code == expected
@@ -138,8 +139,8 @@ async def test_create_composition_permission_matrix(client, ctx, actor, expected
 )
 async def test_create_folder_permission_matrix(client, ctx, actor, expected):
     r = await client.post(
-        f"{API}/subjects/{ctx['subject'].id}/folders?scope=shared",
-        json={"name": "目录"},
+        f"{API}/folders",
+        json={"name": "目录", "owner_type": "team", "owner_id": ctx["team"].id},
         headers=_auth(ctx[actor]),
     )
     assert r.status_code == expected
@@ -147,12 +148,12 @@ async def test_create_folder_permission_matrix(client, ctx, actor, expected):
 
 @pytest.mark.parametrize(
     "actor, expected",
-    [("editor", 200), ("manager", 200), ("admin", 200), ("viewer", 403), ("outsider", 403)],
+    [("editor", 200), ("manager", 200), ("admin", 200), ("viewer", 403), ("outsider", 404)],
 )
 async def test_update_composition_permission_matrix(client, ctx, actor, expected):
-    sid, cid = ctx["subject"].id, ctx["comp"].id
+    cid = ctx["comp"].id
     r = await client.patch(
-        f"{API}/subjects/{sid}/compositions/{cid}?scope=shared",
+        f"{API}/compositions/{cid}",
         json={"expected_revision": 1, "title": "改名"},
         headers=_auth(ctx[actor]),
     )
@@ -161,12 +162,12 @@ async def test_update_composition_permission_matrix(client, ctx, actor, expected
 
 @pytest.mark.parametrize(
     "actor, expected",
-    [("editor", 200), ("manager", 200), ("admin", 200), ("viewer", 403), ("outsider", 403)],
+    [("editor", 200), ("manager", 200), ("admin", 200), ("viewer", 403), ("outsider", 404)],
 )
 async def test_replace_nodes_permission_matrix(client, ctx, actor, expected):
-    sid, cid = ctx["subject"].id, ctx["comp"].id
+    cid = ctx["comp"].id
     r = await client.put(
-        f"{API}/subjects/{sid}/compositions/{cid}/nodes?scope=shared",
+        f"{API}/compositions/{cid}/nodes",
         json={"expected_revision": 1, "nodes": []},
         headers=_auth(ctx[actor]),
     )
@@ -174,14 +175,14 @@ async def test_replace_nodes_permission_matrix(client, ctx, actor, expected):
 
 
 # --------------------------------------------------------------------------- #
-# 边界:personal 稿 / 跨学科
+# 边界:个人稿件不依赖题库成员 / 未知团队 / 撤销成员
 # --------------------------------------------------------------------------- #
-async def test_personal_composition_still_requires_membership(client, ctx, db_session):
-    """自己拥有的 personal 稿也要学科成员身份 —— owner_id 只决定可见性,不决定权限。"""
+async def test_personal_composition_accessible_without_subject_membership(client, ctx, db_session):
+    """无任何题库/团队成员身份的用户仍可读写自己的个人稿件,但他人不可见。"""
     comp = Composition(
         title="我的草稿",
-        subject_id=ctx["subject"].id,
-        scope_type=ScopeType.PERSONAL,
+        default_subject_id=None,
+        owner_type=OwnerType.USER.value,
         owner_id=ctx["outsider"].id,
         created_by=ctx["outsider"].id,
         revision=1,
@@ -190,49 +191,36 @@ async def test_personal_composition_still_requires_membership(client, ctx, db_se
     await db_session.commit()
     await db_session.refresh(comp)
 
-    sid = ctx["subject"].id
     h = _auth(ctx["outsider"])
-    r = await client.get(f"{API}/subjects/{sid}/compositions/{comp.id}?scope=personal", headers=h)
-    assert r.status_code == 403
-    r = await client.patch(
-        f"{API}/subjects/{sid}/compositions/{comp.id}?scope=personal",
+    assert (await client.get(f"{API}/compositions/{comp.id}", headers=h)).status_code == 200
+    assert (await client.patch(
+        f"{API}/compositions/{comp.id}",
         json={"expected_revision": 1, "title": "x"}, headers=h,
-    )
-    assert r.status_code == 403
+    )).status_code == 200
+    assert (await client.get(f"{API}/compositions/{comp.id}", headers=_auth(ctx["editor"]))).status_code == 404
 
 
-async def test_member_cross_subject_is_404_not_403(client, ctx, grant_role):
-    """已是两个学科的成员时,跨学科定位仍必须是 404,不能被门禁抢先变成 403。"""
-    await grant_role(ctx["editor"], ctx["subject2"], SubjectRole.EDITOR)
-    sid2, cid = ctx["subject2"].id, ctx["comp"].id
+async def test_unknown_team_is_404(client, ctx):
     r = await client.get(
-        f"{API}/subjects/{sid2}/compositions/{cid}?scope=shared", headers=_auth(ctx["editor"])
-    )
-    assert r.status_code == 404
-
-
-async def test_unknown_subject_is_404_before_403(client, ctx):
-    """学科不存在时先 404,与 capability 层 load→authorize 的顺序一致。"""
-    r = await client.get(
-        f"{API}/subjects/999999/compositions?scope=shared", headers=_auth(ctx["outsider"])
+        f"{API}/compositions?owner=team:999999", headers=_auth(ctx["outsider"])
     )
     assert r.status_code == 404
 
 
 async def test_revoked_member_loses_write_access(client, ctx, db_session):
-    """撤销成员关系后立即失去写权限(权限来自 subject_memberships,无缓存)。"""
-    sid = ctx["subject"].id
+    """撤销团队成员关系后立即失去写权限。"""
+    tid = ctx["team"].id
     h = _auth(ctx["editor"])
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions?scope=shared", json={"title": "a"}, headers=h
+        f"{API}/compositions", json={"title": "a", "owner_type": "team", "owner_id": tid}, headers=h
     )
     assert r.status_code == 201
 
     member = (
         await db_session.execute(
-            select(SubjectMember).where(
-                SubjectMember.user_id == ctx["editor"].id,
-                SubjectMember.subject_id == sid,
+            select(TeamMember).where(
+                TeamMember.user_id == ctx["editor"].id,
+                TeamMember.team_id == tid,
             )
         )
     ).scalar_one()
@@ -240,6 +228,6 @@ async def test_revoked_member_loses_write_access(client, ctx, db_session):
     await db_session.commit()
 
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions?scope=shared", json={"title": "b"}, headers=h
+        f"{API}/compositions", json={"title": "b", "owner_type": "team", "owner_id": tid}, headers=h
     )
     assert r.status_code == 403

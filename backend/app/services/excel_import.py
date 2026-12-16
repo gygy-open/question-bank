@@ -93,10 +93,10 @@ EXCEL_TEXT: Dict[str, Dict[str, str]] = {
         "tag.err.bad_color": "颜色 '{color}' 格式不正确，需为十六进制色值（如 #4F81BD）",
         # knowledge point
         "knowledge_point.sheet": "知识点导入",
-        "knowledge_point.col.subject": "学科名称",
+        "knowledge_point.col.subject": "题库名称",
         **{f"knowledge_point.col.level_{i + 1}": f"{_LEVEL_ZH[i]}级目录" for i in range(KP_LEVELS)},
-        "knowledge_point.err.subject_required": "学科名称不能为空",
-        "knowledge_point.err.subject_not_found": "学科 '{subject}' 不存在，请先创建该学科",
+        "knowledge_point.err.subject_required": "题库名称不能为空",
+        "knowledge_point.err.subject_not_found": "题库 '{subject}' 不存在，请先创建该题库",
         "knowledge_point.err.level_1_required": "一级目录不能为空",
     },
     "en-US": {
@@ -119,10 +119,10 @@ EXCEL_TEXT: Dict[str, Dict[str, str]] = {
         "tag.err.name_required": "Name is required",
         "tag.err.bad_color": "Color '{color}' is invalid; use a hex color such as #4F81BD",
         "knowledge_point.sheet": "Knowledge Point Import",
-        "knowledge_point.col.subject": "Subject Name",
+        "knowledge_point.col.subject": "Question Bank Name",
         **{f"knowledge_point.col.level_{i + 1}": f"Level {i + 1}" for i in range(KP_LEVELS)},
-        "knowledge_point.err.subject_required": "Subject name is required",
-        "knowledge_point.err.subject_not_found": "Subject '{subject}' does not exist; create it first",
+        "knowledge_point.err.subject_required": "Question bank name is required",
+        "knowledge_point.err.subject_not_found": "Question bank '{subject}' does not exist; create it first",
         "knowledge_point.err.level_1_required": "Level 1 is required",
     },
 }
@@ -173,6 +173,14 @@ def header(schema: ImportSchema, key: str, locale: Optional[str] = None) -> str:
     return text(f"{schema.name}.col.{key}", locale)
 
 
+_LEGACY_COLUMN_ALIASES: Dict[str, Dict[str, str]] = {
+    "knowledge_point": {
+        "学科名称": "subject",
+        "subject name": "subject",
+    },
+}
+
+
 def _aliases(schema: ImportSchema) -> Dict[str, str]:
     """Map every locale's header label (casefolded) to its column key."""
     mapping: Dict[str, str] = {}
@@ -213,7 +221,7 @@ def read_rows(
 ) -> pd.DataFrame:
     """Read the .xlsx and rename headers (any locale) to column keys."""
     df = pd.read_excel(io.BytesIO(file_bytes), dtype=str)
-    aliases = _aliases(schema)
+    aliases = {**_LEGACY_COLUMN_ALIASES.get(schema.name, {}), **_aliases(schema)}
     df = df.rename(columns=lambda c: aliases.get(str(c).strip().casefold(), c))
     needed = list(required) if required is not None else schema.required_keys
     missing = [k for k in needed if k not in df.columns]

@@ -87,8 +87,8 @@ async def ctx(db_session, grant_role):
 
 async def _create_composition(client, sid: int, headers: dict, scope="shared") -> dict:
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions?scope={scope}",
-        json={"title": "稿件"}, headers=headers,
+        f"{API}/compositions",
+        json={"title": "稿件", "default_subject_id": sid}, headers=headers,
     )
     assert r.status_code == 201, r.text
     return r.json()
@@ -96,7 +96,7 @@ async def _create_composition(client, sid: int, headers: dict, scope="shared") -
 
 async def _put_nodes(client, sid, comp_id, headers, *, expected_revision, nodes, scope="shared"):
     r = await client.put(
-        f"{API}/subjects/{sid}/compositions/{comp_id}/nodes?scope={scope}",
+        f"{API}/compositions/{comp_id}/nodes",
         json={"expected_revision": expected_revision, "nodes": nodes},
         headers=headers,
     )
@@ -192,7 +192,7 @@ async def test_question_revisions_status(client, ctx, db_session):
     await db_session.commit()
 
     r = await client.get(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/question-revisions?scope=shared", headers=h
+        f"{API}/compositions/{comp['id']}/question-revisions", headers=h
     )
     assert r.status_code == 200, r.text
     by_id = {s["question_id"]: s for s in r.json()}
@@ -205,7 +205,7 @@ async def test_question_revisions_empty_when_no_question_nodes(client, ctx):
     h = _auth(ctx["user"])
     comp = await _create_composition(client, sid, h)
     r = await client.get(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/question-revisions?scope=shared", headers=h
+        f"{API}/compositions/{comp['id']}/question-revisions", headers=h
     )
     assert r.status_code == 200
     assert r.json() == []
@@ -225,7 +225,7 @@ async def test_sync_single_node_refreshes_snapshot(client, ctx, db_session):
     await _bump_question(db_session, q, stem="最新", revision=9)
 
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/question-nodes/sync?scope=shared",
+        f"{API}/compositions/{comp['id']}/sync-question-nodes",
         json={"expected_revision": 2, "node_ids": [qn]}, headers=h,
     )
     assert r.status_code == 200, r.text
@@ -263,7 +263,7 @@ async def test_sync_all_nodes_single_revision_bump(client, ctx, db_session):
     await _bump_question(db_session, q2, stem="B2", revision=3)
 
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/question-nodes/sync?scope=shared",
+        f"{API}/compositions/{comp['id']}/sync-question-nodes",
         json={"expected_revision": 2, "node_ids": [qn1, qn2]}, headers=h,
     )
     assert r.status_code == 200, r.text
@@ -286,13 +286,13 @@ async def test_sync_stale_revision_conflict(client, ctx, db_session):
     await _bump_question(db_session, q, stem="x", revision=2)
 
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/question-nodes/sync?scope=shared",
+        f"{API}/compositions/{comp['id']}/sync-question-nodes",
         json={"expected_revision": 1, "node_ids": [qn]}, headers=h,
     )
     assert r.status_code == 409, r.text
 
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared", headers=h
+        f"{API}/compositions/{comp['id']}", headers=h
     )
     assert _roots(detail.json()["nodes"])[0]["question_revision"] == 1
 
@@ -307,7 +307,7 @@ async def test_sync_non_question_node_rejected(client, ctx):
     rid = _uid()
     await _put_nodes(client, sid, comp["id"], h, expected_revision=1, nodes=[_rich_text("正文", rid)])
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/question-nodes/sync?scope=shared",
+        f"{API}/compositions/{comp['id']}/sync-question-nodes",
         json={"expected_revision": 2, "node_ids": [rid]}, headers=h,
     )
     assert r.status_code == 422, r.text
@@ -322,7 +322,7 @@ async def test_sync_invalid_node_ids_rejected(client, ctx, node_ids):
     h = _auth(ctx["user"])
     comp = await _create_composition(client, sid, h)
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/question-nodes/sync?scope=shared",
+        f"{API}/compositions/{comp['id']}/sync-question-nodes",
         json={"expected_revision": 1, "node_ids": node_ids}, headers=h,
     )
     assert r.status_code == 422, r.text
@@ -344,12 +344,12 @@ async def test_sync_deleted_question_rejected_and_rolls_back(client, ctx, db_ses
     await db_session.commit()
 
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/question-nodes/sync?scope=shared",
+        f"{API}/compositions/{comp['id']}/sync-question-nodes",
         json={"expected_revision": 2, "node_ids": [qn]}, headers=h,
     )
     assert r.status_code == 422, r.text
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}?scope=shared", headers=h
+        f"{API}/compositions/{comp['id']}", headers=h
     )
     assert detail.json()["revision"] == 2  # 未自增
 
@@ -370,7 +370,7 @@ async def test_finalize_uses_node_snapshot_not_live_question(client, ctx, db_ses
     await db_session.commit()
 
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/versions?scope=shared",
+        f"{API}/compositions/{comp['id']}/versions",
         json={"expected_revision": 2}, headers=h,
     )
     assert r.status_code == 201, r.text

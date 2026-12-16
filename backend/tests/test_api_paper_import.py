@@ -157,7 +157,7 @@ async def test_import_with_composition_builds_full_paper(client, ctx, db_session
     assert set(body["temp_id_map"]) == {"t1", "t2"}
 
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{body['composition_id']}?scope=shared",
+        f"{API}/compositions/{body['composition_id']}",
         headers=_auth(ctx["editor"]),
     )
     assert detail.status_code == 200, detail.text
@@ -199,7 +199,7 @@ async def test_renumber_reassigns_sequential_numbers(client, ctx):
     assert response.status_code == 200, response.text
 
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{response.json()['composition_id']}?scope=shared",
+        f"{API}/compositions/{response.json()['composition_id']}",
         headers=_auth(ctx["editor"]),
     )
     numbers = [
@@ -228,7 +228,7 @@ async def test_keeping_original_numbers_allows_gaps(client, ctx):
         headers=_auth(ctx["editor"]),
     )
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{response.json()['composition_id']}?scope=shared",
+        f"{API}/compositions/{response.json()['composition_id']}",
         headers=_auth(ctx["editor"]),
     )
     numbers = [
@@ -346,7 +346,7 @@ async def test_explicit_material_group_persists_and_builds_ordered_composition(
     ]
 
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{body['composition_id']}?scope=shared",
+        f"{API}/compositions/{body['composition_id']}",
         headers=_auth(ctx["editor"]),
     )
     nodes = detail.json()["nodes"]
@@ -452,7 +452,7 @@ async def test_shared_stimulus_is_self_contained_per_group_and_outline_order_is_
     assert response.status_code == 200, response.text
     body = response.json()
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{body['composition_id']}?scope=shared",
+        f"{API}/compositions/{body['composition_id']}",
         headers=_auth(ctx["editor"]),
     )
     nodes = detail.json()["nodes"]
@@ -498,7 +498,7 @@ async def test_fallback_outline_follows_extraction_question_order(client, ctx):
     )
     body = response.json()
     detail = await client.get(
-        f"{API}/subjects/{sid}/compositions/{body['composition_id']}?scope=shared",
+        f"{API}/compositions/{body['composition_id']}",
         headers=_auth(ctx["editor"]),
     )
     nodes = detail.json()["nodes"]
@@ -663,12 +663,20 @@ async def test_preview_reports_duplicate_group_question_reference(client, ctx):
 # 私有题与共享空间
 # --------------------------------------------------------------------------- #
 async def test_private_question_blocked_from_shared_composition(client, ctx, db_session):
+    from app.models.team import Team, TeamMember
+
     sid = ctx["subject"].id
+    team = Team(name="共享教研组")
+    db_session.add(team)
+    await db_session.flush()
+    db_session.add(TeamMember(team_id=team.id, user_id=ctx["editor"].id, role="editor"))
+    await db_session.commit()
 
     response = await client.post(
         f"{API}/subjects/{sid}/paper-imports",
         json={
-            "scope": "shared",
+            "owner_type": "team",
+            "owner_id": team.id,
             "questions": [_question("t1", "私有题", visibility="private")],
             "outline": [{"kind": "question_ref", "temp_id": "t1"}],
             "save_as_composition": True,
@@ -844,7 +852,8 @@ async def test_preview_reports_blocking_and_degraded_without_writing(client, ctx
     response = await client.post(
         f"{API}/subjects/{sid}/paper-imports/preview",
         json={
-            "scope": "shared",
+            "owner_type": "team",
+            "owner_id": 1,
             "questions": [_question("t1", "私有题", visibility="private")],
             "outline": [
                 {"kind": "question_ref", "temp_id": "t1"},

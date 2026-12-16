@@ -63,7 +63,7 @@ async def _seed_question(db_session, *, subject_id: int, stem="原题", revision
 
 async def _create_composition(client, ctx) -> dict:
     r = await client.post(
-        f"{API}/subjects/{ctx['sid']}/compositions?scope=shared", json={"title": "稿件"}, headers=ctx["h"],
+        f"{API}/compositions", json={"title": "稿件", "default_subject_id": ctx["sid"]}, headers=ctx["h"],
     )
     assert r.status_code == 201, r.text
     return r.json()
@@ -71,14 +71,23 @@ async def _create_composition(client, ctx) -> dict:
 
 async def _put_nodes(client, ctx, comp_id, *, revision, nodes):
     return await client.put(
-        f"{API}/subjects/{ctx['sid']}/compositions/{comp_id}/nodes?scope=shared",
+        f"{API}/compositions/{comp_id}/nodes",
         json={"expected_revision": revision, "nodes": nodes}, headers=ctx["h"],
     )
 
 
+_PATH_MAP = {
+    "question-nodes/edit": "edit-question-node",
+    "question-nodes/acknowledge": "acknowledge-question-updates",
+    "question-nodes/sync": "sync-question-nodes",
+    "question-group-nodes/sync": "sync-question-group-nodes",
+}
+
+
 async def _post(client, ctx, comp_id, path, body):
+    mapped = _PATH_MAP.get(path, path)
     return await client.post(
-        f"{API}/subjects/{ctx['sid']}/compositions/{comp_id}/{path}?scope=shared",
+        f"{API}/compositions/{comp_id}/{mapped}",
         json=body, headers=ctx["h"],
     )
 
@@ -181,11 +190,31 @@ async def test_new_node_with_local_copy_keeps_it(client, ctx, db_session):
 
 
 async def test_new_node_with_local_copy_still_checks_question_visibility(client, ctx, db_session):
+    from app.models.team import Team, TeamMember
+    from app.models.subject_member import SubjectMember
+
+    other = User(username="team_peer", full_name="Peer", hashed_password="x", is_active=True)
+    team = Team(name="共享组")
+    db_session.add_all([other, team])
+    await db_session.flush()
+    db_session.add_all([
+        TeamMember(team_id=team.id, user_id=ctx["user"].id, role="editor"),
+        TeamMember(team_id=team.id, user_id=other.id, role="viewer"),
+        SubjectMember(user_id=other.id, subject_id=ctx["sid"], role="viewer"),
+    ])
+    await db_session.commit()
+
     q = await _seed_question(
         db_session, subject_id=ctx["sid"], visibility=QuestionVisibility.PRIVATE.value,
         created_by=ctx["user"].id,
     )
-    comp = await _create_composition(client, ctx)
+    r_comp = await client.post(
+        f"{API}/compositions",
+        json={"title": "团队稿件", "owner_type": "team", "owner_id": team.id, "default_subject_id": ctx["sid"]},
+        headers=ctx["h"],
+    )
+    assert r_comp.status_code == 201, r_comp.text
+    comp = r_comp.json()
     content = {
         "content_schema_version": 0, "q_type": "free_response", "content": _rich_doc("x"),
         "answer": None, "difficulty": 1,
@@ -194,7 +223,7 @@ async def test_new_node_with_local_copy_still_checks_question_visibility(client,
         _question_node(q.id, content=content, content_locally_modified=True),
     ])
     assert r.status_code == 422
-    assert r.json()["code"] == "composition.private_question_in_shared"
+    assert r.json()["code"] == "composition.source_not_readable"
 
 
 async def test_edit_question_node_records_event_and_checks_revision(client, ctx, db_session):
@@ -237,7 +266,7 @@ async def test_acknowledge_keeps_local_copy_until_next_bank_update(client, ctx, 
     assert events[0].payload["nodes"][0]["to_revision"] == 2
 
     status = await client.get(
-        f"{API}/subjects/{ctx['sid']}/compositions/{comp['id']}/question-revisions?scope=shared",
+        f"{API}/compositions/{comp['id']}/question-revisions",
         headers=ctx["h"],
     )
     assert status.json()[0]["current_revision"] == 2  # 与节点确认版本一致 → 不再 stale
@@ -276,7 +305,7 @@ async def test_finalize_and_duplicate_carry_local_copy(client, ctx, db_session):
     r = await _post(client, ctx, comp["id"], "duplicate", {})
     assert r.status_code == 201, r.text
     detail = await client.get(
-        f"{API}/subjects/{ctx['sid']}/compositions/{r.json()['id']}?scope=shared", headers=ctx["h"],
+        f"{API}/compositions/{r.json()['id']}", headers=ctx["h"],
     )
     copied = next(n for n in detail.json()["nodes"] if n["node_type"] == "question")
     assert copied["content_locally_modified"] is True

@@ -11,10 +11,11 @@ from sqlalchemy import select
 from app.ai import tools as ai_tools
 from app.capabilities.context import ExecutionContext, Surface
 from app.crud.crud_user import user as crud_user
-from app.models.composition import Composition, CompositionNode, ScopeType
+from app.models.composition import Composition, CompositionNode, OwnerType
 from app.models.question import Question, QuestionType
 from app.models.subject import Subject
 from app.models.subject_member import SubjectMember
+from app.models.team import Team, TeamMember
 from app.models.user import User
 
 _DOC = json.dumps({"type": "doc", "content": [{"type": "paragraph"}]}, ensure_ascii=False)
@@ -43,6 +44,10 @@ async def ctx(db_session):
     await db_session.refresh(editor)
     await db_session.refresh(outsider)
 
+    team = Team(name="数学教研组")
+    db_session.add(team)
+    await db_session.flush()
+    db_session.add(TeamMember(team_id=team.id, user_id=editor.id, role="editor"))
     db_session.add(SubjectMember(user_id=editor.id, subject_id=subject.id, role="editor"))
     await db_session.commit()
 
@@ -55,7 +60,7 @@ async def ctx(db_session):
     await db_session.refresh(question)
 
     return {
-        "subject": subject, "other_subject": other_subject,
+        "subject": subject, "other_subject": other_subject, "team": team,
         "editor": editor, "outsider": outsider, "question": question,
     }
 
@@ -77,33 +82,36 @@ async def test_create_composition_returns_id_and_revision(db_session, ctx):
 
 
 async def test_create_defaults_to_personal_and_forces_owner(db_session, ctx):
-    """模型不能伪造 owner_id;personal 的 owner 强制是调用者本人。"""
+    """模型不能伪造 owner_id;个人稿的 owner 强制是调用者本人。"""
     result = await _create(db_session, ctx, owner_id=99999)
     comp = await db_session.get(Composition, result.data["composition_id"])
-    assert comp.scope_type == ScopeType.PERSONAL
+    assert comp.owner_type == OwnerType.USER.value
     assert comp.owner_id == ctx["editor"].id
 
 
-async def test_create_shared_has_no_owner(db_session, ctx):
-    result = await _create(db_session, ctx, scope="shared")
+async def test_create_team_composition(db_session, ctx):
+    result = await _create(db_session, ctx, owner=f"team:{ctx['team'].id}")
     comp = await db_session.get(Composition, result.data["composition_id"])
-    assert comp.scope_type == ScopeType.SHARED
-    assert comp.owner_id is None
+    assert comp.owner_type == OwnerType.TEAM.value
+    assert comp.owner_id == ctx["team"].id
 
 
-async def test_non_member_cannot_create(db_session, ctx):
-    """Phase A 的门禁必须在工具通道上同样生效。"""
-    result = await _create(db_session, ctx, actor="outsider")
+async def test_non_member_cannot_create_team_composition(db_session, ctx):
+    """非团队成员不能在团队下建稿。"""
+    result = await _create(db_session, ctx, actor="outsider", owner=f"team:{ctx['team'].id}")
     assert "权限" in result.content
     assert result.data is None
     assert (await db_session.execute(select(Composition))).scalars().all() == []
 
 
-async def test_create_without_subject_is_explained(db_session, ctx):
+async def test_create_without_subject_succeeds(db_session, ctx):
+    """组稿独立于题库,未选定题库时也能建个人稿(default_subject_id=None)。"""
     actor = await crud_user.get_with_memberships(db_session, id=ctx["editor"].id)
     ec = ExecutionContext(db=db_session, actor=actor, surface=Surface.CHAT, subject_id=None)
     result = await ai_tools.dispatch("create_composition", ec, {"title": "x"})
-    assert "没有选定学科" in result.content
+    assert result.data["composition_id"]
+    comp = await db_session.get(Composition, result.data["composition_id"])
+    assert comp.default_subject_id is None
 
 
 # --------------------------------------------------------------------------- #
@@ -180,7 +188,7 @@ async def test_cross_subject_question_is_actionable(db_session, ctx):
     result = await _write(db_session, ctx, cid, [
         {"type": "question", "question_id": other_q.id},
     ])
-    assert "search_questions" in result.content
+    assert "无法写入" in result.content
 
 
 async def test_bad_node_spec_is_explained_not_swallowed(db_session, ctx):

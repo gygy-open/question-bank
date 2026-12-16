@@ -24,6 +24,7 @@ from app.capabilities.errors import (
     NotFound,
     Unprocessable,
 )
+from app.core.api_errors import ApiError
 from app.ai.tools.registry import register
 from app.models.composition import OwnerType
 from app.services.composition_authoring import (
@@ -47,7 +48,20 @@ def _resolve_owner(ctx: ExecutionContext, raw: Optional[str]) -> tuple[OwnerType
     raise ValueError("owner must be 'me' or 'team:<id>'")
 
 
-def _explain(exc: DomainError) -> str:
+def _explain(exc: DomainError | ApiError) -> str:
+    if isinstance(exc, ApiError):
+        if exc.status_code == 403:
+            return f"当前用户没有该组稿或目标团队的编辑权限({exc.detail})。"
+        if exc.status_code == 404:
+            return f"找不到目标({exc.detail})。请确认 composition_id 是否正确。"
+        if exc.status_code == 409:
+            return (
+                f"稿件已被改动,expected_revision 不是最新的({exc.detail})。"
+                "请重新确认当前 revision 后再写入,不要直接重试。"
+            )
+        if exc.status_code == 422:
+            return f"引用的题目无法写入({exc.detail})。"
+        return str(exc.detail)
     if isinstance(exc, Conflict):
         return (
             f"稿件已被改动,expected_revision 不是最新的({exc.detail})。"
@@ -195,7 +209,7 @@ async def create_composition(ctx: ExecutionContext, args: Dict[str, Any]) -> Too
                 folder_id=args.get("folder_id"),
             ),
         )
-    except DomainError as exc:
+    except (DomainError, ApiError) as exc:
         return ToolResult.text(_explain(exc))
 
     return ToolResult(
@@ -237,7 +251,7 @@ async def write_composition_nodes(ctx: ExecutionContext, args: Dict[str, Any]) -
                 nodes=items,
             ),
         )
-    except DomainError as exc:
+    except (DomainError, ApiError) as exc:
         return ToolResult.text(_explain(exc))
 
     return ToolResult(

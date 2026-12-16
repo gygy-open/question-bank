@@ -72,8 +72,8 @@ async def _seed_group(db_session, *, extra: int = 0):
 
 async def _create_composition(client, subject_id: int, headers: dict) -> dict:
     response = await client.post(
-        f"{API}/subjects/{subject_id}/compositions?scope=shared",
-        json={"title": "材料题稿"},
+        f"{API}/compositions",
+        json={"title": "材料题稿", "default_subject_id": subject_id},
         headers=headers,
     )
     assert response.status_code == 201, response.text
@@ -103,7 +103,7 @@ def _child(module_id: str, question_id: int, node_id=None, **extra) -> dict:
 
 async def _put_nodes(client, subject_id, composition_id, headers, *, revision, nodes):
     return await client.put(
-        f"{API}/subjects/{subject_id}/compositions/{composition_id}/nodes?scope=shared",
+        f"{API}/compositions/{composition_id}/nodes",
         json={"expected_revision": revision, "nodes": nodes},
         headers=headers,
     )
@@ -122,8 +122,7 @@ async def _put_group(client, subject_id, composition_id, headers, stimulus_id, q
 
 async def _sync_groups(client, subject_id, composition_id, headers, *, revision, node_ids):
     return await client.post(
-        f"{API}/subjects/{subject_id}/compositions/{composition_id}"
-        "/question-group-nodes/sync?scope=shared",
+        f"{API}/compositions/{composition_id}/sync-question-group-nodes",
         json={"expected_revision": revision, "node_ids": node_ids},
         headers=headers,
     )
@@ -131,8 +130,7 @@ async def _sync_groups(client, subject_id, composition_id, headers, *, revision,
 
 async def _group_status(client, subject_id, composition_id, headers):
     response = await client.get(
-        f"{API}/subjects/{subject_id}/compositions/{composition_id}"
-        "/question-group-revisions?scope=shared",
+        f"{API}/compositions/{composition_id}/question-group-revisions",
         headers=headers,
     )
     assert response.status_code == 200, response.text
@@ -223,7 +221,7 @@ async def test_finalize_question_group_snapshot_v3_is_preorder_and_frozen(
     )
     child_ids = [node["id"] for node in _ordered_children(frozen["nodes"], module_id)]
     response = await client.post(
-        f"{API}/subjects/{subject.id}/compositions/{composition['id']}/versions?scope=shared",
+        f"{API}/compositions/{composition['id']}/versions",
         json={"expected_revision": 2},
         headers=headers,
     )
@@ -323,6 +321,10 @@ async def test_revision_status_hides_inaccessible_stimulus(
         client, subject.id, composition["id"], headers, stimulus.id, [q.id for q in questions]
     )
     if unavailable_kind == "private":
+        other = User(username="private_owner", full_name="Other", hashed_password="x", is_active=True)
+        db_session.add(other)
+        await db_session.flush()
+        stimulus.created_by = other.id
         stimulus.visibility = QuestionVisibility.PRIVATE.value
     else:
         other_subject = Subject(name="历史", slug="group-history")
@@ -474,7 +476,7 @@ async def test_sync_groups_is_atomic_conflicts_and_single_sync_refreshes_child(
     )
     assert rejected.status_code == 422, rejected.text
     detail = await client.get(
-        f"{API}/subjects/{subject.id}/compositions/{composition['id']}?scope=shared",
+        f"{API}/compositions/{composition['id']}",
         headers=headers,
     )
     assert detail.json()["revision"] == 2
@@ -487,8 +489,7 @@ async def test_sync_groups_is_atomic_conflicts_and_single_sync_refreshes_child(
     assert conflict.status_code == 409, conflict.text
 
     single = await client.post(
-        f"{API}/subjects/{subject.id}/compositions/{composition['id']}"
-        "/question-nodes/sync?scope=shared",
+        f"{API}/compositions/{composition['id']}/sync-question-nodes",
         json={"expected_revision": 2, "node_ids": [first_child["id"]]},
         headers=headers,
     )
@@ -586,8 +587,7 @@ async def test_root_question_sync_rejects_question_that_joined_a_material(
     await db_session.commit()
 
     response = await client.post(
-        f"{API}/subjects/{subject.id}/compositions/{composition['id']}"
-        "/question-nodes/sync?scope=shared",
+        f"{API}/compositions/{composition['id']}/sync-question-nodes",
         json={"expected_revision": 2, "node_ids": [node_id]},
         headers=headers,
     )

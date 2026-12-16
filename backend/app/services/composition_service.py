@@ -399,6 +399,34 @@ async def duplicate_composition(
         for f in src_facts
     ]
 
+    # 若 publish_private=True,先对可由本人(或超管)公开的私有来源做预演并校验不变量 I,
+    # 校验全部通过后再落库修改可见性,避免存在他人私有题时产生部分副作用。
+    publish_qids: set[int] = set()
+    publish_sids: set[int] = set()
+    if publish_private:
+        effective_facts = []
+        for f in new_facts:
+            if f.is_restricted and (actor.is_superuser or f.restricted_to_user_id == actor.id):
+                if f.source_type == "question":
+                    publish_qids.add(f.source_id)
+                elif f.source_type == "stimulus":
+                    publish_sids.add(f.source_id)
+                effective_facts.append(
+                    composition_authz.SourceFact(
+                        holder_type=f.holder_type,
+                        holder_id=f.holder_id,
+                        source_type=f.source_type,
+                        source_id=f.source_id,
+                        source_revision=f.source_revision,
+                        subject_id=f.subject_id,
+                        is_restricted=False,
+                        restricted_to_user_id=None,
+                    )
+                )
+            else:
+                effective_facts.append(f)
+        new_facts = effective_facts
+
     # W1/W2: 校验目标受众对继承下来的全部来源满足不变量 I
     target_audience = await composition_authz.compute_audience(
         db, owner_type=owner_type, owner_id=owner_id
@@ -406,6 +434,21 @@ async def duplicate_composition(
     await composition_authz.check_invariant_i(
         db, actor=actor, audience=target_audience, sources=new_facts
     )
+
+    if publish_qids:
+        await db.execute(
+            update(Question)
+            .where(Question.id.in_(publish_qids))
+            .values(visibility=QuestionVisibility.PUBLIC.value)
+        )
+    if publish_sids:
+        await db.execute(
+            update(Stimulus)
+            .where(Stimulus.id.in_(publish_sids))
+            .values(visibility=QuestionVisibility.PUBLIC.value)
+        )
+    if publish_qids or publish_sids:
+        await db.flush()
 
     new_comp = await create_composition(
         db,

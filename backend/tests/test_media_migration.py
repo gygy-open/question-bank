@@ -19,7 +19,7 @@ from app.models.composition import (
     CompositionNode,
     CompositionNodeKind,
     CompositionVersion,
-    ScopeType,
+    OwnerType,
 )
 from app.models.import_task import ImportTask, ImportTaskStatus
 from app.models.media_asset import LegacyMediaPath, MediaAsset, MediaOwnerType, MediaReference
@@ -90,7 +90,7 @@ async def legacy(db_session, data_dir):
         created_by=user.id,
     )
     stimulus = Stimulus(subject_id=subject.id, content=json.dumps(_doc(src)), created_by=user.id, updated_by=user.id)
-    comp = Composition(title="旧稿", scope_type=ScopeType.SHARED, subject_id=subject.id, created_by=user.id, updated_by=user.id)
+    comp = Composition(title="旧稿", owner_type=OwnerType.USER.value, owner_id=user.id, default_subject_id=subject.id, created_by=user.id, updated_by=user.id)
     db_session.add_all([question, stimulus, comp])
     await db_session.flush()
     node = CompositionNode(

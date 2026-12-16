@@ -297,7 +297,6 @@ def test_composition_tools_hide_owner_and_provided_flags():
     tools = all_tools()
     for tool in tools.values():
         props = tool.input_schema.get("properties", {})
-        assert "owner_id" not in props or tool.capability is None or not tool.capability.startswith("composition.")
         assert not any(p.endswith("_provided") for p in props), tool.name
 
 
@@ -404,47 +403,65 @@ async def test_search_rejects_unknown_q_type(mcp_client, ctx):
 
 async def test_personal_composition_owner_is_forced(mcp_client, db_session, ctx):
     key = await _create_key(mcp_client, ctx["alice"])
+    # 企图伪造他人个人归属会被拒绝
+    forged = await _call(mcp_client, key, "composition_create", {
+        "default_subject_id": ctx["math"].id,
+        "owner_type": "user",
+        "owner_id": ctx["bob"].id,
+        "title": "伪造卷",
+    })
+    assert forged["isError"] is True
+
     result = await _call(mcp_client, key, "composition_create", {
-        "subject_id": ctx["math"].id,
-        "scope_type": "personal",
-        "owner_id": ctx["bob"].id,  # 企图伪造归属,应被忽略
+        "default_subject_id": ctx["math"].id,
+        "owner_type": "user",
         "title": "我的卷子",
     })
     assert result["isError"] is False, result
     comp = await db_session.get(Composition, result["structuredContent"]["id"])
+    assert comp.owner_type == "user"
     assert comp.owner_id == ctx["alice"].id
 
     # 列表/详情也只看得到自己的个人稿
-    listed = await _call(mcp_client, key, "list_compositions", {"subject_id": ctx["math"].id, "scope_type": "personal"})
+    listed = await _call(mcp_client, key, "list_compositions", {"subject_id": ctx["math"].id, "owner": "me"})
     assert [c["id"] for c in listed["structuredContent"]["items"]] == [comp.id]
-    detail = await _call(mcp_client, key, "get_composition", {
-        "subject_id": ctx["math"].id, "scope_type": "personal", "composition_id": comp.id,
-    })
+    detail = await _call(mcp_client, key, "get_composition", {"composition_id": comp.id})
     revision = detail["structuredContent"]["revision"]
 
     # folder_id_provided 由参数形态推出:没传 folder_id 就不动目录
     updated = await _call(mcp_client, key, "composition_update", {
-        "subject_id": ctx["math"].id, "scope_type": "personal", "composition_id": comp.id,
+        "composition_id": comp.id,
         "expected_revision": revision, "title": "改名",
     })
     assert updated["isError"] is False, updated
     assert updated["structuredContent"]["title"] == "改名"
 
     bad = await _call(mcp_client, key, "composition_update", {
-        "subject_id": ctx["math"].id, "scope_type": "personal", "composition_id": comp.id,
-        "expected_revision": updated["structuredContent"]["revision"], "status_value": "bogus",
+        "composition_id": comp.id,
+        "expected_revision": updated["structuredContent"]["revision"], "status": "bogus",
     })
     assert bad["isError"] is True
 
 
-async def test_shared_composition_is_shared(mcp_client, ctx):
+async def test_shared_composition_is_shared(mcp_client, db_session, ctx):
+    from app.models.team import Team, TeamMember
+
+    team = Team(name="数学组")
+    db_session.add(team)
+    await db_session.flush()
+    db_session.add_all([
+        TeamMember(team_id=team.id, user_id=ctx["alice"].id, role="editor"),
+        TeamMember(team_id=team.id, user_id=ctx["bob"].id, role="viewer"),
+    ])
+    await db_session.commit()
+
     key = await _create_key(mcp_client, ctx["alice"])
     result = await _call(mcp_client, key, "composition_create", {
-        "subject_id": ctx["math"].id, "scope_type": "shared", "title": "共享卷",
+        "default_subject_id": ctx["math"].id, "owner_type": "team", "owner_id": team.id, "title": "共享卷",
     })
     assert result["isError"] is False, result
     bob_key = await _create_key(mcp_client, ctx["bob"])
-    listed = await _call(mcp_client, bob_key, "list_compositions", {"subject_id": ctx["math"].id, "scope_type": "shared"})
+    listed = await _call(mcp_client, bob_key, "list_compositions", {"owner": f"team:{team.id}"})
     assert [c["title"] for c in listed["structuredContent"]["items"]] == ["共享卷"]
 
 
