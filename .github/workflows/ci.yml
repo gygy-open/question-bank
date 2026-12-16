@@ -1,7 +1,7 @@
 name: CI
 
-# Fast feedback gate: run backend tests on every PR and on pushes to main so
-# broken code is caught before merge (not at release time).
+# Fast feedback gate: run backend and frontend checks on every PR and on pushes to
+# main so broken code is caught before merge (not at release time).
 on:
   pull_request:
   push:
@@ -23,6 +23,36 @@ jobs:
         run: |
           uv sync --group dev
           uv run pytest
+
+  frontend-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      # postinstall runs `nuxt prepare`, which generates .nuxt/tsconfig.app.json for typecheck.
+      - name: Install dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        working-directory: frontend
+        run: pnpm typecheck
+
+      - name: Unit tests
+        working-directory: frontend
+        run: pnpm test
+
+      - name: i18n check
+        working-directory: frontend
+        run: pnpm i18n:check
 
   migrations-mysql:
     runs-on: ubuntu-latest

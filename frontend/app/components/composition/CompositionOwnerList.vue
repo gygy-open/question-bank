@@ -3,6 +3,7 @@ import { computed, onActivated, onMounted, ref, watch } from 'vue'
 import {
   Archive,
   ArchiveRestore,
+  Copy,
   FileText,
   FolderInput,
   FolderPlus,
@@ -19,6 +20,7 @@ import {
 import { toast } from 'vue-sonner'
 import PageHeader from '@/components/PageHeader.vue'
 import CompositionFolderTree from '@/components/manager/CompositionFolderTree.vue'
+import CompositionDuplicateDialog from '@/components/composition/CompositionDuplicateDialog.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -45,7 +47,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { confirmAction } from '@/composables/useConfirm'
 import { CompositionConflictError } from '@/composables/useCompositions'
 import { undoToast } from '@/lib/undoToast'
-import { buildFolderTree, collectDescendantIds, folderBreadcrumb } from '@/lib/compositions'
+import { buildFolderTree, collectDescendantIds, compositionDetailPath, folderBreadcrumb } from '@/lib/compositions'
 import { formatRelativeTime } from '@/lib/utils'
 import { getApiErrorDetail } from '@/lib/apiErrors'
 import type {
@@ -359,7 +361,7 @@ const submitCreate = async () => {
       folder_id: supportsFolders.value ? selectedFolderId.value : null,
     })
     createOpen.value = false
-    router.push(`/compositions/${created.owner_type === 'team' ? 'shared' : 'personal'}/${created.id}`)
+    router.push(compositionDetailPath(created))
   } catch (e: any) {
     toast.error(getApiErrorDetail(e, e.message))
   } finally {
@@ -447,8 +449,23 @@ const handleRestore = async (comp: Composition) => {
 }
 
 const openDetail = (comp: Composition) => {
-  const seg = comp.owner_type === 'team' ? 'shared' : 'personal'
-  router.push(`/compositions/${seg}/${comp.id}`)
+  router.push(compositionDetailPath(comp))
+}
+
+// --- 创建副本 ---
+const duplicateOpen = ref(false)
+const duplicateSource = ref<Composition | null>(null)
+
+function openDuplicate(comp: Composition) {
+  duplicateSource.value = comp
+  duplicateOpen.value = true
+}
+
+async function onDuplicated(result: Composition) {
+  toast.success(t('compositions.duplicate.copied'), {
+    action: { label: t('compositions.duplicate.open'), onClick: () => router.push(compositionDetailPath(result)) },
+  })
+  await load()
 }
 </script>
 
@@ -632,7 +649,7 @@ const openDetail = (comp: Composition) => {
               </div>
             </button>
 
-            <DropdownMenu v-if="canManageComp(comp)">
+            <DropdownMenu>
               <DropdownMenuTrigger as-child>
                 <Button
                   variant="ghost"
@@ -644,20 +661,27 @@ const openDetail = (comp: Composition) => {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem @click="openEditComposition(comp)">
-                  <Pencil class="mr-2 size-4" />{{ t('compositions.actions.editInfo') }}
+                <template v-if="canManageComp(comp)">
+                  <DropdownMenuItem @click="openEditComposition(comp)">
+                    <Pencil class="mr-2 size-4" />{{ t('compositions.actions.editInfo') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem v-if="supportsFolders" @click="openMoveComposition(comp)">
+                    <FolderInput class="mr-2 size-4" />{{ t('compositions.actions.move') }}
+                  </DropdownMenuItem>
+                </template>
+                <DropdownMenuItem @click="openDuplicate(comp)">
+                  <Copy class="mr-2 size-4" />{{ t('compositions.actions.duplicate') }}
                 </DropdownMenuItem>
-                <DropdownMenuItem v-if="supportsFolders" @click="openMoveComposition(comp)">
-                  <FolderInput class="mr-2 size-4" />{{ t('compositions.actions.move') }}
-                </DropdownMenuItem>
-                <DropdownMenuItem @click="toggleArchive(comp)">
-                  <component :is="comp.status === 'archived' ? ArchiveRestore : Archive" class="mr-2 size-4" />
-                  {{ comp.status === 'archived' ? t('compositions.actions.unarchive') : t('compositions.actions.archive') }}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem class="text-destructive" @click="handleDelete(comp)">
-                  <Trash2 class="mr-2 size-4" />{{ t('common.delete') }}
-                </DropdownMenuItem>
+                <template v-if="canManageComp(comp)">
+                  <DropdownMenuItem @click="toggleArchive(comp)">
+                    <component :is="comp.status === 'archived' ? ArchiveRestore : Archive" class="mr-2 size-4" />
+                    {{ comp.status === 'archived' ? t('compositions.actions.unarchive') : t('compositions.actions.archive') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem class="text-destructive" @click="handleDelete(comp)">
+                    <Trash2 class="mr-2 size-4" />{{ t('common.delete') }}
+                  </DropdownMenuItem>
+                </template>
               </DropdownMenuContent>
             </DropdownMenu>
           </li>
@@ -665,6 +689,12 @@ const openDetail = (comp: Composition) => {
       </section>
     </div>
   </div>
+
+  <CompositionDuplicateDialog
+    v-model:open="duplicateOpen"
+    :composition="duplicateSource"
+    @done="onDuplicated"
+  />
 
   <!-- 新建组稿弹窗 -->
   <Dialog v-model:open="createOpen">

@@ -31,6 +31,7 @@ import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import type { CompositionFolder, CompositionScope, KnowledgePoint, Subject } from '@/types'
 import { buildFolderTree } from '@/lib/compositions'
+import { useCompositionTargets } from '@/composables/useCompositionTargets'
 import { hasPaperStructure, insertQuestionRefAfter, type PaperExtraction } from '@/lib/paperOutline'
 import {
   buildImportReviewEntries,
@@ -77,7 +78,13 @@ const editingItemId = ref<string | null>(null)
 
 // 默认关闭：只有用户主动勾选才会建稿。
 const saveAsComposition = ref(false)
-const compositionScope = ref<CompositionScope>('personal')
+// 归属选项：'me' 或 'team:{id}'（仅列出自己可编辑的团队）。
+const compositionOwner = ref<string>('me')
+const { ownerChoices, ensureTeams, choiceFor } = useCompositionTargets()
+const compositionOwnerPayload = computed(() => {
+  const choice = choiceFor(compositionOwner.value)
+  return { owner_type: choice.owner_type, owner_id: choice.owner_id }
+})
 const compositionTitle = ref('')
 const compositionFolderId = ref<number | null>(null)
 const renumber = ref(true)
@@ -148,23 +155,24 @@ const loadResult = async () => {
 onMounted(loadResult)
 
 const loadFolders = async () => {
-  if (!subjectId.value) return
   try {
-    folders.value = await $api<CompositionFolder[]>(`/subjects/${subjectId.value}/folders`, {
-      query: { scope: compositionScope.value },
+    folders.value = await $api<CompositionFolder[]>('/folders', {
+      query: { owner: compositionOwner.value },
     })
   } catch {
     folders.value = []
   }
 }
 
-// 切换空间会换一棵目录树，已选目录必须重置。
-watch(compositionScope, () => {
+// 切换归属会换一棵目录树，已选目录必须重置。
+watch(compositionOwner, () => {
   compositionFolderId.value = null
   loadFolders()
 })
 watch(saveAsComposition, (on) => {
-  if (on) loadFolders()
+  if (!on) return
+  void ensureTeams()
+  loadFolders()
 })
 
 // 逐条应用审核设置；缺答案的题降级为草稿（与后端 adapter 对齐）。
@@ -298,7 +306,7 @@ const handleImport = async (proceedWithPartial = false) => {
       blocking_params?: Record<string, unknown> | null
     }>(`/subjects/${subjectId.value}/paper-imports/preview`, {
       method: 'POST',
-      body: { owner_type: 'user', ...structurePayload },
+      body: { ...compositionOwnerPayload.value, ...structurePayload },
     })
     if (preview.blocking_reason) {
       toast.error(t('importSmart.review.previewFailed'), {
@@ -317,7 +325,7 @@ const handleImport = async (proceedWithPartial = false) => {
     const res = await $api<any>(`/subjects/${subjectId.value}/paper-imports`, {
       method: 'POST',
       body: {
-        owner_type: 'user',
+        ...compositionOwnerPayload.value,
         ...structurePayload,
         save_as_composition: saveAsComposition.value,
         title: compositionTitle.value.trim() || null,
@@ -563,12 +571,13 @@ const duplicateCompositionLink = computed(() => {
             <Input v-model="compositionTitle" :placeholder="t('importSmart.composition.titlePlaceholder')" class="h-9 bg-background" />
           </div>
           <div class="space-y-1.5 xl:col-span-3">
-            <Label class="text-xs text-muted-foreground">{{ t('importSmart.composition.scope') }}</Label>
-            <Select v-model="compositionScope">
+            <Label class="text-xs text-muted-foreground">{{ t('importSmart.composition.owner') }}</Label>
+            <Select v-model="compositionOwner">
               <SelectTrigger class="h-9 bg-background"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="personal">{{ t('importSmart.composition.scopePersonal') }}</SelectItem>
-                <SelectItem value="shared">{{ t('importSmart.composition.scopeShared') }}</SelectItem>
+                <SelectItem v-for="choice in ownerChoices" :key="choice.value" :value="choice.value">
+                  {{ choice.label }}
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>

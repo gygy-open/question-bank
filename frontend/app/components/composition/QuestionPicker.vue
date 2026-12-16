@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Search, SlidersHorizontal, ListTree, ChevronsUpDown, ExternalLink, X } from '@lucide/vue'
 import RichContent from '@/components/rich-editor/RichContent.vue'
 import KnowledgePointTreeSelector from '@/components/KnowledgePointTreeSelector.vue'
@@ -20,6 +21,7 @@ import type { Question, KnowledgePoint, Tag, TagCategory, TagPage } from '@/type
 
 const props = defineProps<{
   open: boolean
+  /** 打开时默认检索的题库（稿件主题库或当前题库）；可在选择器内切换。 */
   subjectId: number | null
   /** 打开时预填的搜索词（如斜杠菜单里没匹配到命令的输入）。 */
   initialKeyword?: string
@@ -32,6 +34,14 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { $api } = useNuxtApp()
+const { subjects } = useSubjectContext()
+
+// 组稿可跨题库：选择器自带题库切换，已选题目跨题库保留。
+const bankId = ref<number | null>(props.subjectId)
+const bankValue = computed({
+  get: () => (bankId.value != null ? String(bankId.value) : ''),
+  set: (v: string) => { bankId.value = v ? Number(v) : null },
+})
 
 const loading = ref(false)
 const keyword = ref('')
@@ -97,7 +107,7 @@ const tagCategories = ref<TagCategory[]>([])
 let loadedForSubjectId: number | null = null
 
 const filteredKnowledgePoints = computed(() =>
-  knowledgePoints.value.filter((kp) => kp.subject_id === props.subjectId),
+  knowledgePoints.value.filter((kp) => kp.subject_id === bankId.value),
 )
 const knowledgePointFilterLabel = computed(() => {
   const names = knowledgePointIds.value
@@ -105,18 +115,19 @@ const knowledgePointFilterLabel = computed(() => {
     .filter((name): name is string => Boolean(name))
   if (names.length === 0) return t('knowledgePoint.all')
   if (names.length === 1) return names[0]
-  return t('questions.filters.selectedCount', { count: names.length })
+  return t('questionPicker.kpSelectedCount', { count: names.length })
 })
 
 async function loadFilterOptions() {
-  if (!props.subjectId || loadedForSubjectId === props.subjectId) return
-  loadedForSubjectId = props.subjectId
+  const subjectId = bankId.value
+  if (!subjectId || loadedForSubjectId === subjectId) return
+  loadedForSubjectId = subjectId
   try {
     const [kpRes, tagRes, catRes] = await Promise.all([
       $api<KnowledgePoint[]>('/knowledge-points', { query: { limit: -1 } }),
       // 标签筛选需要该学科全部标签,size=-1 走仓库既有的"不分页"约定。
-      $api<TagPage>('/tags', { query: { subject_id: props.subjectId, size: -1 } }),
-      $api<TagCategory[]>('/tag-categories', { query: { subject_id: props.subjectId } }),
+      $api<TagPage>('/tags', { query: { subject_id: subjectId, size: -1 } }),
+      $api<TagCategory[]>('/tag-categories', { query: { subject_id: subjectId } }),
     ])
     knowledgePoints.value = kpRes
     tags.value = tagRes.items
@@ -127,7 +138,7 @@ async function loadFilterOptions() {
 }
 
 async function search() {
-  if (!props.subjectId) {
+  if (!bankId.value) {
     results.value = []
     return
   }
@@ -135,7 +146,7 @@ async function search() {
   loading.value = true
   try {
     const query: Record<string, unknown> = {
-      subject_id: props.subjectId,
+      subject_id: bankId.value,
       keyword: keyword.value || undefined,
       size: 20,
       page: 1,
@@ -159,11 +170,20 @@ watch(keyword, () => {
   debounce = setTimeout(search, 250)
 })
 watch([qType, difficulty, knowledgePointIds, tagIds], () => search(), { deep: true })
+// 换题库时题库内筛选（知识点/标签）失效，清掉后重新检索。
+watch(bankId, () => {
+  if (!props.open) return
+  knowledgePointIds.value = []
+  tagIds.value = []
+  loadFilterOptions()
+  search()
+})
 
 watch(
   () => props.open,
   (v) => {
     if (v) {
+      bankId.value = props.subjectId ?? subjects.value[0]?.id ?? null
       keyword.value = props.initialKeyword ?? ''
       results.value = []
       selected.value = new Map()
@@ -197,7 +217,7 @@ function confirmInsert() {
         <DialogTitle class="flex items-center justify-between gap-2 pr-6">
           <span>{{ t('questionPicker.title') }}</span>
           <NuxtLink
-            to="/questions"
+            :to="bankId ? `/questions?bank=${bankId}` : '/questions'"
             target="_blank"
             class="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground hover:text-tint"
           >
@@ -209,6 +229,14 @@ function confirmInsert() {
       </DialogHeader>
 
       <div class="flex items-center gap-2">
+        <Select v-if="subjects.length > 1" v-model="bankValue">
+          <SelectTrigger class="h-9 w-40 shrink-0" :aria-label="t('questionPicker.bank')">
+            <SelectValue :placeholder="t('questionPicker.bank')" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="s in subjects" :key="s.id" :value="String(s.id)">{{ s.name }}</SelectItem>
+          </SelectContent>
+        </Select>
         <div class="relative flex-1">
           <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input v-model="keyword" :placeholder="t('questionPicker.searchPlaceholder')" class="pl-9" />

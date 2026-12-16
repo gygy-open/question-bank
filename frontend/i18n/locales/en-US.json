@@ -22,6 +22,7 @@
     "nextPage": "Next",
     "unknown": "Unknown",
     "cancel": "Cancel",
+    "create": "Create",
     "actions": "Actions",
     "back": "Back",
     "name": "Name",
@@ -889,9 +890,7 @@
       "collapse": "Hide Composition Settings",
       "title": "Composition Name",
       "titlePlaceholder": "e.g. Grade 11 Math Quiz (7)",
-      "scope": "Save To",
-      "scopePersonal": "Personal (only you)",
-      "scopeShared": "Shared (visible in question bank)",
+      "owner": "Save To",
       "folder": "Target Folder",
       "rootFolder": "Root",
       "numbering": "Numbering",
@@ -1139,14 +1138,6 @@
   "compositions": {
     "title": "Compositions",
     "newComposition": "New Composition",
-    "scopeHint": {
-      "shared": "Shared: All members of this question bank can view and edit.",
-      "personal": "Personal: visible only to you; other team members can't access it."
-    },
-    "scope": {
-      "shared": "Shared",
-      "personal": "Personal"
-    },
     "conflict": {
       "revision": "Content was updated by someone else. Refresh and try again.",
       "folderNotEmpty": "Folder isn't empty. Move or delete its contents first.",
@@ -1167,9 +1158,7 @@
       "unarchived": "Unarchived",
       "movedToTrash": "Moved to trash",
       "restored": "Restored",
-      "restoreFailed": "Failed to restore",
-      "duplicated": "Copy created",
-      "duplicateFailed": "Failed to create copy"
+      "restoreFailed": "Failed to restore"
     },
     "confirm": {
       "deleteFolder": "Delete folder “{name}”? It can only be deleted if empty."
@@ -1193,30 +1182,30 @@
       "editInfo": "Rename / Description",
       "move": "Move",
       "duplicate": "Duplicate",
-      "moveToShared": "Move to Shared",
       "archive": "Archive",
       "unarchive": "Unarchive"
     },
-    "transfer": {
-      "copyTitle": "Make a Copy",
-      "copyDescription": "Copies the current content and display settings to the selected space. The original composition stays unchanged. Version history and timeline are not copied.",
-      "moveTitle": "Move to Shared",
-      "moveDescription": "After moving, all members of this question bank will be able to view and edit this composition. Finalized versions and the timeline will be preserved and visible to the team.",
+    "duplicate": {
+      "title": "Duplicate",
+      "description": "Copies the current content and display settings. The original composition stays unchanged. Version history and timeline are not copied.",
       "defaultTitle": "{title} (Copy)",
-      "targetScope": "Target Space",
-      "targetFolder": "Target Folder",
-      "blockedTitle": "Private items that can't be placed in the target space: {count}",
-      "blockedQuestion": "Question #{id}: {preview}",
-      "blockedStimulus": "Material #{id}: {preview}",
-      "deletedSuffix": " (deleted)",
-      "notYoursSuffix": " (created by others)",
-      "publishHint": "You created all of these items. You can set them to public (visible to members of this question bank) to continue.",
-      "cannotPublishHint": "Some private items were created by others, so you can't make them public. Remove them from the composition first, or ask their creators to change the visibility.",
-      "publishAndContinue": "Make Public and Continue",
-      "copiedTo": "Copied to {scope}.",
-      "moved": "Moved to Shared.",
+      "target": "Copy To",
+      "folder": "Destination Folder",
+      "confirm": "Duplicate",
+      "copied": "Copy created.",
       "open": "Open",
-      "moveFailed": "Failed to move."
+      "failed": "Failed to create copy.",
+      "skipRestrictedHint": "This composition contains content you don't have permission to view. It will be skipped in the copy.",
+      "blockedTitle": "Items that can't be added to the destination: {count}",
+      "blockedPrivate": "Private {type} #{id} ({bank})",
+      "blockedNoAccess": "{type} #{id}: Destination members don't have access to the question bank \"{bank}\"",
+      "typeQuestion": "Question",
+      "typeStimulus": "Material",
+      "typeMedia": "Media",
+      "publishHint": "Private content can't be added to a composition visible to multiple people. You can make the private content you created public (visible to question bank members) and continue.",
+      "publishFailedHint": "Some private content was created by others, so you can't make it public. Remove it from the composition first, or ask its creator to change its visibility.",
+      "noAccessHint": "Grant the destination members access to the relevant question banks first, or remove this content from the composition.",
+      "publishAndContinue": "Make Public and Continue"
     },
     "folderDialog": {
       "createTitle": "New Folder",
@@ -1570,7 +1559,8 @@
     "inspectorTitle": "Properties",
     "tabs": {
       "document": "Document",
-      "selection": "Selection"
+      "selection": "Selection",
+      "share": "Sharing"
     },
     "selection": {
       "inherit": "Document default ({state})",
@@ -1581,7 +1571,11 @@
       "name": "Name",
       "description": "Description",
       "descriptionPlaceholder": "Notes on purpose, scope, etc. Shown only in the composition list.",
-      "hint": "The name and description are used in the composition list and the export file name. They are not printed on the paper. To add a paper header, use a heading on the page."
+      "hint": "The name and description are used in the composition list and the export file name. They are not printed on the paper. To add a paper header, use a heading on the page.",
+      "owner": "Owner",
+      "ownerOtherUser": "Other User",
+      "defaultBank": "Primary Question Bank",
+      "defaultBankHint": "Questions are searched from this question bank by default when inserting, and it's also used as AI context. You can still pick questions from other question banks."
     },
     "outline": {
       "title": "Outline",
@@ -1593,11 +1587,13 @@
   "questionPicker": {
     "title": "Insert Questions",
     "openInBank": "Open in Question Bank",
-    "description": "Search and select questions from the current question bank to insert into the canvas. Multiple selection is supported.",
+    "description": "Search the question bank and select questions to insert into the canvas. Multiple selection and switching question banks are supported.",
+    "bank": "Question Bank",
     "searchPlaceholder": "Search stem keywords…",
     "filter": "Filter",
     "noResults": "No matching questions",
     "selectedCount": "{count} selected",
+    "kpSelectedCount": "Knowledge Points Selected: {count}",
     "insert": "Insert",
     "clear": "Clear"
   },

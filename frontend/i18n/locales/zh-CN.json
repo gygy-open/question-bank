@@ -22,6 +22,7 @@
     "nextPage": "下一页",
     "unknown": "未知",
     "cancel": "取消",
+    "create": "创建",
     "actions": "操作",
     "back": "返回",
     "name": "名称",
@@ -889,9 +890,7 @@
       "collapse": "收起稿件设置",
       "title": "稿件名称",
       "titlePlaceholder": "例如：高二数学小测（7）",
-      "scope": "保存空间",
-      "scopePersonal": "个人空间（仅自己可见）",
-      "scopeShared": "共享空间（题库内可见）",
+      "owner": "保存到",
       "folder": "目标目录",
       "rootFolder": "根目录",
       "numbering": "题号处理",
@@ -1139,14 +1138,6 @@
   "compositions": {
     "title": "组稿工作台",
     "newComposition": "新建稿件",
-    "scopeHint": {
-      "shared": "共享空间：本题库团队成员均可查看与编辑。",
-      "personal": "个人空间：仅你自己可见，团队其他成员无法访问。"
-    },
-    "scope": {
-      "shared": "共享",
-      "personal": "个人"
-    },
     "conflict": {
       "revision": "内容已被他人更新，请刷新后重试",
       "folderNotEmpty": "文件夹非空，请先移动或删除其中的内容",
@@ -1167,9 +1158,7 @@
       "unarchived": "已取消归档",
       "movedToTrash": "已移入回收站",
       "restored": "已恢复",
-      "restoreFailed": "恢复失败",
-      "duplicated": "已创建副本",
-      "duplicateFailed": "创建副本失败"
+      "restoreFailed": "恢复失败"
     },
     "confirm": {
       "deleteFolder": "删除文件夹「{name}」？仅当其为空时可删除。"
@@ -1193,30 +1182,30 @@
       "editInfo": "重命名 / 描述",
       "move": "移动",
       "duplicate": "创建副本",
-      "moveToShared": "移动到共享空间",
       "archive": "归档",
       "unarchive": "取消归档"
     },
-    "transfer": {
-      "copyTitle": "创建副本",
-      "copyDescription": "复制当前内容和显示设置到所选空间，原稿件保持不变。版本历史和时间线不会复制。",
-      "moveTitle": "移动到共享空间",
-      "moveDescription": "移动后本题库成员都能查看和编辑这份稿件，已定稿的版本和时间线会一并保留，并对团队可见。",
+    "duplicate": {
+      "title": "创建副本",
+      "description": "复制当前内容和显示设置，原稿件保持不变。版本历史和时间线不会复制。",
       "defaultTitle": "{title} 副本",
-      "targetScope": "目标空间",
-      "targetFolder": "目标文件夹",
-      "blockedTitle": "有 {count} 项私有内容不能放入目标空间",
-      "blockedQuestion": "题目 #{id}：{preview}",
-      "blockedStimulus": "材料 #{id}：{preview}",
-      "deletedSuffix": "（已删除）",
-      "notYoursSuffix": "（他人创建）",
-      "publishHint": "这些内容都是你创建的。可以把它们改为公开（本题库成员可见）后继续。",
-      "cannotPublishHint": "其中有他人创建的私有内容，你无法将其公开。请先从稿件中移除这些内容，或请创建者调整可见性。",
-      "publishAndContinue": "改为公开并继续",
-      "copiedTo": "已复制到{scope}",
-      "moved": "已移动到共享空间",
+      "target": "复制到",
+      "folder": "目标文件夹",
+      "confirm": "创建副本",
+      "copied": "已创建副本",
       "open": "打开",
-      "moveFailed": "移动失败"
+      "failed": "创建副本失败",
+      "skipRestrictedHint": "稿件中有你无权查看的内容，副本会自动跳过这些内容。",
+      "blockedTitle": "有 {count} 项内容不能放入目标位置",
+      "blockedPrivate": "私有{type} #{id}（{bank}）",
+      "blockedNoAccess": "{type} #{id}：目标成员缺少题库「{bank}」的访问权限",
+      "typeQuestion": "题目",
+      "typeStimulus": "材料",
+      "typeMedia": "媒体",
+      "publishHint": "私有内容不能放进多人可见的稿件。可以把你自己创建的私有内容改为公开（题库成员可见）后继续。",
+      "publishFailedHint": "其中有他人创建的私有内容，你无法将其公开。请先从稿件中移除这些内容，或请创建者调整可见性。",
+      "noAccessHint": "请先为目标成员开通对应题库的访问权限，或从稿件中移除这些内容。",
+      "publishAndContinue": "改为公开并继续"
     },
     "folderDialog": {
       "createTitle": "新建文件夹",
@@ -1570,7 +1559,8 @@
     "inspectorTitle": "属性",
     "tabs": {
       "document": "文稿",
-      "selection": "所选"
+      "selection": "所选",
+      "share": "共享"
     },
     "selection": {
       "inherit": "跟随文稿（{state}）",
@@ -1581,7 +1571,11 @@
       "name": "名称",
       "description": "描述",
       "descriptionPlaceholder": "用途、范围等备注，只在稿件列表里显示",
-      "hint": "名称和描述用于稿件列表和导出文件名，不会印在试卷上。卷头请在纸面上用标题写。"
+      "hint": "名称和描述用于稿件列表和导出文件名，不会印在试卷上。卷头请在纸面上用标题写。",
+      "owner": "归属",
+      "ownerOtherUser": "其他用户",
+      "defaultBank": "主题库",
+      "defaultBankHint": "插入题目时默认从这个题库检索，也会作为 AI 的上下文；不限制从其他题库选题。"
     },
     "outline": {
       "title": "大纲",
@@ -1593,11 +1587,13 @@
   "questionPicker": {
     "title": "插入题目",
     "openInBank": "在题库中打开",
-    "description": "从当前题库检索并选择题目插入画布，支持多选。",
+    "description": "从题库检索并选择题目插入画布，支持多选，可切换题库。",
+    "bank": "题库",
     "searchPlaceholder": "搜索题干关键字…",
     "filter": "筛选",
     "noResults": "没有匹配的题目",
     "selectedCount": "已选 {count} 题",
+    "kpSelectedCount": "已选知识点：{count}",
     "insert": "插入",
     "clear": "清空"
   },

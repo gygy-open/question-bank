@@ -41,6 +41,10 @@ OPEN_PAGE_PARAMS = {
             "enum": list(PAGE_KEYS),
             "description": "要打开的页面标识。",
         },
+        "team_id": {
+            "type": "integer",
+            "description": "仅 compositions_team:要打开的团队 id;不填时打开用户的第一个团队。",
+        },
     },
     "required": ["page"],
 }

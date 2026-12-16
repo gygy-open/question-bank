@@ -596,9 +596,7 @@ watch(
     />
     <CompositionPicker
       v-model:open="compositionPickerOpen"
-      :subject-id="props.subjectId ?? null"
       :exclude-composition-id="props.compositionId"
-      :exclude-scope="props.scope"
       @select="onCompositionSelected"
     />
   </div>

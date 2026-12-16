@@ -7,6 +7,8 @@ import { Clock, Plus } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { useCompositions, CompositionConflictError } from '@/composables/useCompositions'
 import { useAddQuestionsToComposition } from '@/composables/useAddQuestionsToComposition'
+import { useCompositionTargets, type CompositionTarget } from '@/composables/useCompositionTargets'
+import { compositionDetailPath } from '@/lib/compositions'
 import { formatDate } from '@/lib/locale'
 import type { Composition } from '~/types'
 
@@ -19,24 +21,18 @@ const open = defineModel<boolean>('open', { default: false })
 watch(open, (value) => { if (value) loadCompositions() }, { flush: 'post' })
 
 const { t } = useI18n()
-const { listCompositions, createComposition } = useCompositions()
+const { createCompositionForOwner } = useCompositions()
 const { addQuestionsToComposition } = useAddQuestionsToComposition()
+const { loadWritableTargets } = useCompositionTargets()
 
 const loading = ref(false)
 const adding = ref(false)
-const compositions = ref<Composition[]>([])
+const targets = ref<CompositionTarget[]>([])
 
 const loadCompositions = async () => {
-  if (!props.subjectId) return
   loading.value = true
   try {
-    const [personal, shared] = await Promise.all([
-      listCompositions(props.subjectId, 'personal'),
-      listCompositions(props.subjectId, 'shared'),
-    ])
-    compositions.value = [...personal, ...shared]
-      .sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1))
-      .slice(0, 3)
+    targets.value = (await loadWritableTargets()).slice(0, 3)
   } catch {
     toast.error(t('compositions.quickAdd.loadFailed'))
   } finally {
@@ -56,19 +52,19 @@ const handleConflict = (err: unknown) => {
 }
 
 // 加入成功后在 toast 里附上快捷跳转，无需再去组稿工作台里找该稿件。
-const jumpAction = (scope: Composition['scope_type'], id: number) => ({
+const jumpAction = (composition: Composition) => ({
   action: {
     label: t('compositions.quickAdd.view'),
-    onClick: () => navigateTo(`/compositions/${scope}/${id}`),
+    onClick: () => navigateTo(compositionDetailPath(composition)),
   },
 })
 
 const addToComposition = async (composition: Composition) => {
-  if (!props.subjectId || adding.value) return
+  if (adding.value) return
   adding.value = true
   try {
-    await addQuestionsToComposition(props.subjectId, composition.scope_type, composition.id, [props.questionId])
-    toast.success(t('compositions.quickAdd.added', { title: composition.title }), jumpAction(composition.scope_type, composition.id))
+    await addQuestionsToComposition(composition.id, [props.questionId])
+    toast.success(t('compositions.quickAdd.added', { title: composition.title }), jumpAction(composition))
     open.value = false
   } catch (err) {
     handleConflict(err)
@@ -78,14 +74,16 @@ const addToComposition = async (composition: Composition) => {
 }
 
 const createAndAdd = async () => {
-  if (!props.subjectId || adding.value) return
+  if (adding.value) return
   adding.value = true
   try {
-    const composition = await createComposition(props.subjectId, 'personal', {
+    const composition = await createCompositionForOwner({
       title: t('compositions.defaultTitle', { date: formatDate(new Date()) }),
+      owner_type: 'user',
+      default_subject_id: props.subjectId,
     })
-    await addQuestionsToComposition(props.subjectId, 'personal', composition.id, [props.questionId])
-    toast.success(t('compositions.quickAdd.createdAndAdded', { title: composition.title }), jumpAction('personal', composition.id))
+    await addQuestionsToComposition(composition.id, [props.questionId])
+    toast.success(t('compositions.quickAdd.createdAndAdded', { title: composition.title }), jumpAction(composition))
     open.value = false
   } catch (err) {
     handleConflict(err)
@@ -96,14 +94,15 @@ const createAndAdd = async () => {
 
 const goToWorkspace = () => {
   open.value = false
-  navigateTo('/compositions/personal')
+  navigateTo('/compositions/me')
 }
 
 const onKey = (e: KeyboardEvent) => {
   const idx = ['1', '2', '3'].indexOf(e.key)
-  if (idx >= 0 && compositions.value[idx]) {
+  const target = targets.value[idx]
+  if (target) {
     e.preventDefault()
-    addToComposition(compositions.value[idx])
+    addToComposition(target.composition)
   }
 }
 </script>
@@ -124,21 +123,21 @@ const onKey = (e: KeyboardEvent) => {
             {{ t('compositions.quickAdd.recent') }}
           </div>
 
-          <div v-if="compositions.length === 0" class="px-2 py-3 text-sm text-muted-foreground text-center">
+          <div v-if="targets.length === 0" class="px-2 py-3 text-sm text-muted-foreground text-center">
             {{ t('compositions.quickAdd.empty') }}
           </div>
 
           <button
-            v-for="(composition, idx) in compositions"
-            :key="`${composition.scope_type}-${composition.id}`"
+            v-for="(target, idx) in targets"
+            :key="target.composition.id"
             class="w-full flex items-center justify-between p-2 rounded hover:bg-accent transition-colors text-left group"
             :disabled="adding"
-            @click="addToComposition(composition)"
+            @click="addToComposition(target.composition)"
           >
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-1.5">
-                <span class="text-sm font-medium truncate">{{ composition.title }}</span>
-                <Badge variant="secondary" class="text-[10px] px-1">{{ composition.scope_type === 'personal' ? t('compositions.scope.personal') : t('compositions.scope.shared') }}</Badge>
+                <span class="text-sm font-medium truncate">{{ target.composition.title }}</span>
+                <Badge variant="secondary" class="max-w-[8rem] shrink-0 truncate text-[10px] px-1">{{ target.ownerLabel }}</Badge>
               </div>
             </div>
             <kbd class="hidden group-hover:inline-flex h-5 px-1.5 items-center rounded border bg-muted text-xs font-mono">

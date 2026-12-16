@@ -12,9 +12,11 @@ import { Search, Check, Plus } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { useCompositions, CompositionConflictError } from '@/composables/useCompositions'
 import { useAddQuestionsToComposition } from '@/composables/useAddQuestionsToComposition'
+import { useCompositionTargets, type CompositionTarget } from '@/composables/useCompositionTargets'
+import { compositionDetailPath } from '@/lib/compositions'
 import { formatRelativeTime } from '@/lib/utils'
 import { formatDate } from '@/lib/locale'
-import type { Composition, CompositionScope } from '~/types'
+import type { Composition } from '~/types'
 
 const props = defineProps<{
   open: boolean
@@ -28,30 +30,26 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { listCompositions, createComposition } = useCompositions()
+const { createCompositionForOwner } = useCompositions()
 const { addQuestionsToComposition } = useAddQuestionsToComposition()
+const { loadWritableTargets } = useCompositionTargets()
 
 const loading = ref(false)
 const submitting = ref(false)
-const compositions = ref<Composition[]>([])
+const targets = ref<CompositionTarget[]>([])
 const searchQuery = ref('')
 const selected = ref<Composition | null>(null)
 
-const filteredCompositions = computed(() => {
-  if (!searchQuery.value) return compositions.value
+const filteredTargets = computed(() => {
+  if (!searchQuery.value) return targets.value
   const q = searchQuery.value.toLowerCase()
-  return compositions.value.filter((c) => c.title.toLowerCase().includes(q))
+  return targets.value.filter((target) => target.composition.title.toLowerCase().includes(q))
 })
 
 const loadCompositions = async () => {
-  if (!props.subjectId) return
   loading.value = true
   try {
-    const [personal, shared] = await Promise.all([
-      listCompositions(props.subjectId, 'personal'),
-      listCompositions(props.subjectId, 'shared'),
-    ])
-    compositions.value = [...personal, ...shared].sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1))
+    targets.value = await loadWritableTargets()
   } catch {
     toast.error(t('compositions.quickAdd.loadFailed'))
   } finally {
@@ -81,26 +79,23 @@ const handleConflict = (err: unknown) => {
 }
 
 // 加入成功后在 toast 里附上快捷跳转，无需再去组稿工作台里找该稿件。
-interface JumpTarget {
-  scope: CompositionScope
-  id: number
-}
-const jumpAction = (target: JumpTarget) => ({
+const jumpAction = (composition: Composition) => ({
   action: {
     label: t('compositions.quickAdd.view'),
-    onClick: () => navigateTo(`/compositions/${target.scope}/${target.id}`),
+    onClick: () => navigateTo(compositionDetailPath(composition)),
   },
 })
 
 const confirmAdd = async () => {
-  if (!selected.value || !props.subjectId) return
+  const target = selected.value
+  if (!target) return
   submitting.value = true
   try {
-    const result = await addQuestionsToComposition(props.subjectId, selected.value.scope_type, selected.value.id, props.questionIds ?? [])
-    toast.success(t('compositions.targetPicker.added', { count: result.addedCount, title: result.compositionTitle }), jumpAction({
-      scope: selected.value.scope_type,
-      id: selected.value.id,
-    }))
+    const result = await addQuestionsToComposition(target.id, props.questionIds ?? [])
+    toast.success(
+      t('compositions.targetPicker.added', { count: result.addedCount, title: result.compositionTitle }),
+      jumpAction(target),
+    )
     emit('added')
     emit('update:open', false)
   } catch (err) {
@@ -111,14 +106,15 @@ const confirmAdd = async () => {
 }
 
 const createAndAdd = async () => {
-  if (!props.subjectId) return
   submitting.value = true
   try {
-    const composition = await createComposition(props.subjectId, 'personal', {
+    const composition = await createCompositionForOwner({
       title: t('compositions.defaultTitle', { date: formatDate(new Date()) }),
+      owner_type: 'user',
+      default_subject_id: props.subjectId,
     })
-    const result = await addQuestionsToComposition(props.subjectId, 'personal', composition.id, props.questionIds ?? [])
-    toast.success(t('compositions.targetPicker.createdAndAdded', { count: result.addedCount }), jumpAction({ scope: 'personal', id: composition.id }))
+    const result = await addQuestionsToComposition(composition.id, props.questionIds ?? [])
+    toast.success(t('compositions.targetPicker.createdAndAdded', { count: result.addedCount }), jumpAction(composition))
     emit('added')
     emit('update:open', false)
   } catch (err) {
@@ -151,41 +147,41 @@ const createAndAdd = async () => {
       <ScrollArea v-else class="h-[360px] pr-3">
         <div class="space-y-2">
           <button
-            v-for="composition in filteredCompositions"
-            :key="`${composition.scope_type}-${composition.id}`"
+            v-for="target in filteredTargets"
+            :key="target.composition.id"
             :class="[
               'w-full flex items-start gap-3 p-3 rounded-lg border-2 transition-all text-left',
-              selected?.id === composition.id && selected?.scope_type === composition.scope_type
+              selected?.id === target.composition.id
                 ? 'border-primary bg-primary/5'
                 : 'border-transparent hover:border-muted hover:bg-muted/50',
             ]"
-            @click="selected = composition"
+            @click="selected = target.composition"
           >
             <div class="flex-shrink-0 mt-1">
               <div
                 :class="[
                   'w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors',
-                  selected?.id === composition.id && selected?.scope_type === composition.scope_type
+                  selected?.id === target.composition.id
                     ? 'border-primary bg-primary'
                     : 'border-muted-foreground',
                 ]"
               >
                 <Check
-                  v-if="selected?.id === composition.id && selected?.scope_type === composition.scope_type"
+                  v-if="selected?.id === target.composition.id"
                   class="h-3 w-3 text-primary-foreground"
                 />
               </div>
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-2">
-                <span class="text-sm font-medium truncate">{{ composition.title }}</span>
-                <Badge variant="secondary" class="text-xs">{{ composition.scope_type === 'personal' ? t('compositions.scope.personal') : t('compositions.scope.shared') }}</Badge>
+                <span class="text-sm font-medium truncate">{{ target.composition.title }}</span>
+                <Badge variant="secondary" class="max-w-[10rem] shrink-0 truncate text-xs">{{ target.ownerLabel }}</Badge>
               </div>
-              <div class="text-xs text-muted-foreground mt-0.5">{{ formatRelativeTime(composition.updated_at) }}</div>
+              <div class="text-xs text-muted-foreground mt-0.5">{{ formatRelativeTime(target.composition.updated_at) }}</div>
             </div>
           </button>
 
-          <div v-if="filteredCompositions.length === 0" class="py-8 text-center text-sm text-muted-foreground">
+          <div v-if="filteredTargets.length === 0" class="py-8 text-center text-sm text-muted-foreground">
             {{ t('compositions.quickAdd.empty') }}
           </div>
         </div>

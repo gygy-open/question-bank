@@ -100,21 +100,25 @@ export interface CompositionGrantUpsertPayload {
   role: GrantRole
 }
 
-// 兼容旧名称类型别名，逐步替换为 CompositionTransferPayload
-export type CompositionMoveToSharedPayload = CompositionTransferPayload
-
-// composition.private_items_in_target 错误的 params：阻止进入目标空间的私有题目/材料。
-export interface CompositionPrivateItem {
-  id: number
-  preview: string
-  deleted: boolean
-  publishable: boolean
+// composition.source_not_readable 错误的 params：目标受众读不到的来源（不变量 I）。
+export interface CompositionBlockedSource {
+  holder_type: string
+  holder_id: string
+  source_type: 'question' | 'stimulus' | 'media' | string
+  source_id: number
+  subject_id: number
+  subject_name?: string
+  /** private：私有来源；no_bank_access：受众缺少来源题库权限。 */
+  reason: 'private' | 'no_bank_access' | string
+  lacking_user_count?: number
 }
 
-export interface CompositionPrivateItems {
-  count: number
-  questions: CompositionPrivateItem[]
-  stimuli: CompositionPrivateItem[]
+export interface CompositionSourceNotReadableParams {
+  composition_id: number | null
+  blocked: CompositionBlockedSource[]
+  missing_subject_ids: number[]
+  missing_subject_names: string[]
+  missing_user_count: number
 }
 
 export interface CompositionMetaUpdatePayload {
@@ -240,6 +244,10 @@ interface CompositionNodeCommon {
   schema_version: number
   stimulus_id: number | null
   stimulus_revision: number | null
+  /** 读时脱敏：当前用户读不到该节点的来源（后端已去掉内容）。 */
+  restricted?: boolean
+  restricted_reason?: string | null
+  restricted_subject_name?: string | null
 }
 
 export interface RichTextNode extends CompositionNodeCommon {

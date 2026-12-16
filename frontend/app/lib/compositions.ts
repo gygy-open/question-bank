@@ -4,7 +4,9 @@
 import type {
   CompositionFolder,
   CompositionFolderNode,
+  CompositionRole,
   CompositionScope,
+  OwnerType,
 } from '@/types/composition'
 
 export const COMPOSITION_SCOPES: readonly CompositionScope[] = ['shared', 'personal']
@@ -43,10 +45,6 @@ export function compositionDuplicatePath(_subjectId: number | null, compositionI
 }
 
 export function compositionTransferPath(compositionId: number): string {
-  return `/compositions/${compositionId}/transfer`
-}
-
-export function compositionMoveToSharedPath(_subjectId: number | null, compositionId: number): string {
   return `/compositions/${compositionId}/transfer`
 }
 
@@ -134,6 +132,21 @@ export function compositionVersionExportPath(
 /** /compositions/{cid}/events 时间线路径。 */
 export function compositionEventsPath(_subjectId: number | null, compositionId: number): string {
   return `/compositions/${compositionId}/events`
+}
+
+/** 稿件编辑器前端路由。路由段沿用 shared/personal，仅用于区分团队稿与个人稿，详情按 id 加载。 */
+export function compositionDetailPath(comp: { id: number; owner_type: OwnerType }): string {
+  return `/compositions/${comp.owner_type === 'team' ? 'shared' : 'personal'}/${comp.id}`
+}
+
+/** 稿件所属归属者的列表页路由（个人 → 我的，团队 → 团队页）。 */
+export function compositionOwnerListPath(comp: { owner_type: OwnerType; owner_id: number }): string {
+  return comp.owner_type === 'team' ? `/compositions/team/${comp.owner_id}` : '/compositions/me'
+}
+
+/** 当前用户能否修改稿件内容（后端 composition_role 为 owner/editor；超管由后端返回 owner）。 */
+export function canWriteComposition(comp: { my_role?: CompositionRole | null } | null | undefined): boolean {
+  return comp?.my_role === 'owner' || comp?.my_role === 'editor'
 }
 
 /** 把顶层过滤器渲染为组稿列表的 query（省略空值）。 */

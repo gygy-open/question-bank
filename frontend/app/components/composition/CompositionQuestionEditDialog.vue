@@ -30,7 +30,8 @@ export type QuestionEditSaveMode = 'local' | 'bank' | 'new'
 
 const props = defineProps<{
   open: boolean
-  subjectId: number
+  /** 题目自身题库未知时的回退（稿件主题库或当前题库）；题库题目加载后以其 subject_id 为准。 */
+  subjectId: number | null
   compositionScope: CompositionScope
   questionId: number
   /** 编辑起点：默认节点当前副本；冲突框“重新编辑”时为题库最新内容。 */
@@ -58,6 +59,8 @@ const confirmDuplicates = ref<DuplicateCandidate[]>([])
 const confirmDuplicatesOpen = ref(false)
 
 function draftFromSnapshot(snapshot: QuestionContentSnapshot, base: Partial<Question> | null): QuestionDraft {
+  // 跨题库组稿：写回或另存必须留在题目原题库，不能被稿件主题库覆盖。
+  const subjectId = base?.subject_id ?? props.subjectId ?? undefined
   return dbQuestionToDraft(
     {
       ...(base ?? {}),
@@ -70,9 +73,9 @@ function draftFromSnapshot(snapshot: QuestionContentSnapshot, base: Partial<Ques
       summary: snapshot.summary,
       difficulty: snapshot.difficulty,
       source: snapshot.source ?? '',
-      subject_id: props.subjectId,
+      subject_id: subjectId,
     } as Partial<Question>,
-    { subjectId: props.subjectId },
+    { subjectId },
   )
 }
 

@@ -11,9 +11,8 @@ import type {
   CompositionGrant,
   CompositionGrantUpsertPayload,
   CompositionMetaUpdatePayload,
-  CompositionMoveToSharedPayload,
   CompositionOwnerFilter,
-  CompositionPrivateItems,
+  CompositionSourceNotReadableParams,
   CompositionQuestionNodesSyncRequest,
   CompositionQuestionNodesSyncResponse,
   CompositionQuestionGroupNodesSyncRequest,
@@ -38,7 +37,6 @@ import {
   compositionNodesPath,
   compositionItemPath,
   compositionListQuery,
-  compositionMoveToSharedPath,
   compositionQuestionNodesSyncPath,
   compositionQuestionNodeEditPath,
   compositionQuestionNodesAcknowledgePath,
@@ -104,19 +102,21 @@ function mapConflict(err: unknown): never {
   throw err
 }
 
-/** 复制/移动被私有题目或材料阻止时返回其清单；其它错误返回 null。 */
-export function extractPrivateItems(err: unknown): CompositionPrivateItems | null {
-  if (extractCode(err) !== 'composition.private_items_in_target') return null
+/** 复制/转移/授权被不变量 I 阻止时返回受阻来源清单；其它错误返回 null。 */
+export function extractBlockedSources(err: unknown): CompositionSourceNotReadableParams | null {
+  if (extractCode(err) !== 'composition.source_not_readable') return null
   const e = err as {
-    data?: { params?: CompositionPrivateItems }
-    response?: { _data?: { params?: CompositionPrivateItems } }
+    data?: { params?: CompositionSourceNotReadableParams }
+    response?: { _data?: { params?: CompositionSourceNotReadableParams } }
   }
   const params = e?.data?.params ?? e?.response?._data?.params
   if (!params) return null
   return {
-    count: params.count ?? 0,
-    questions: params.questions ?? [],
-    stimuli: params.stimuli ?? [],
+    composition_id: params.composition_id ?? null,
+    blocked: params.blocked ?? [],
+    missing_subject_ids: params.missing_subject_ids ?? [],
+    missing_subject_names: params.missing_subject_names ?? [],
+    missing_user_count: params.missing_user_count ?? 0,
   }
 }
 
@@ -251,17 +251,6 @@ export function useCompositions() {
       body: payload,
     }).catch(mapConflict)
 
-  // 个人稿原地移入共享空间（保留版本与时间线）。
-  const moveToShared = (
-    subjectId: number,
-    compositionId: number,
-    payload: CompositionMoveToSharedPayload,
-  ) =>
-    $api<Composition>(compositionMoveToSharedPath(subjectId, compositionId), {
-      method: 'POST',
-      query: { scope: 'personal' },
-      body: payload,
-    }).catch(mapConflict)
 
   // 画布：整棵 AST 节点整体替换。乐观锁经 expected_revision；409 复用冲突映射。
   const replaceNodes = (
@@ -503,7 +492,6 @@ export function useCompositions() {
     deleteComposition,
     restoreComposition,
     duplicateComposition,
-    moveToShared,
     replaceNodes,
     getQuestionRevisions,
     syncQuestionNodes,

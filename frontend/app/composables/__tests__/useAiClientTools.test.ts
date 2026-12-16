@@ -4,6 +4,8 @@ const navigateTo = vi.fn()
 vi.stubGlobal('navigateTo', navigateTo)
 vi.stubGlobal('useCookie', () => ({ value: 'token' }))
 vi.stubGlobal('useNuxtApp', () => ({ runWithContext: (fn: () => unknown) => fn() }))
+const teamsState = { value: [] as { id: number }[] }
+vi.stubGlobal('useState', () => teamsState)
 
 const { useAiClientTools } = await import('../useAiClientTools')
 
@@ -71,5 +73,20 @@ describe('useAiClientTools.open_page', () => {
         const res = await useAiClientTools().run('open_page', { page: '/evil.test' })
         expect(res.ok).toBe(false)
         expect(navigateTo).not.toHaveBeenCalled()
+    })
+
+    it('opens the requested team page from a validated integer id', async () => {
+        const res = await useAiClientTools().run('open_page', { page: 'compositions_team', team_id: 7 })
+        expect(res.ok).toBe(true)
+        expect(navigateTo).toHaveBeenCalledWith('/compositions/team/7')
+    })
+
+    it('falls back to the first team, then to my compositions', async () => {
+        teamsState.value = [{ id: 3 }]
+        await useAiClientTools().run('open_page', { page: 'compositions_team', team_id: '../x' })
+        expect(navigateTo).toHaveBeenLastCalledWith('/compositions/team/3')
+        teamsState.value = []
+        await useAiClientTools().run('open_page', { page: 'compositions_team' })
+        expect(navigateTo).toHaveBeenLastCalledWith('/compositions/me')
     })
 })

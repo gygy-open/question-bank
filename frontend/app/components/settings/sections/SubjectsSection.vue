@@ -230,7 +230,7 @@ const handleRemoveMember = async (member: SubjectMemberItem) => {
     members.value = members.value.filter((m) => m.user_id !== member.user_id)
     undoToast(
       t('subjectMembers.removedWithName', { name: member.full_name || member.username || `#${member.user_id}` }),
-      () => $api(`/subjects/${subjectId}/members/${member.user_id}`, {
+      () => $api<unknown>(`/subjects/${subjectId}/members/${member.user_id}`, {
         method: 'PUT',
         body: { role: previousRole },
       }),

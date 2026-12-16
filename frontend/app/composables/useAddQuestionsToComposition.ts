@@ -6,8 +6,11 @@ import {
   documentToReplaceRequest,
 } from '@/lib/compositionDocument'
 import { translate } from '@/lib/locale'
-import type { CompositionScope } from '@/types/composition'
 import type { QuestionPage } from '@/types'
+
+// 组稿接口按稿件 id 寻址，旧签名里的 subjectId/scope 只是占位。
+const UNUSED_SUBJECT = 0
+const UNUSED_SCOPE = 'personal' as const
 
 /**
  * “把题目写入某份稿件”这条链路被试题篮 / 单题快捷 / 批量直加 / 材料页整组加入共用。
@@ -18,12 +21,10 @@ export function useAddQuestionsToComposition() {
   const api = useCompositions()
 
   const addQuestionsToComposition = async (
-    subjectId: number,
-    scope: CompositionScope,
     compositionId: number,
     questionIds: number[],
   ) => {
-    const detail = await api.getComposition(subjectId, scope, compositionId)
+    const detail = await api.getCompositionById(compositionId)
     const doc = documentFromNodes(detail.nodes)
     // 并入已有材料题节点时需要其小题的实时位置，和新题一次取回。
     const existingGroupQuestionIds = doc.nodes
@@ -57,7 +58,7 @@ export function useAddQuestionsToComposition() {
 
     let revision: number
     try {
-      const resp = await api.replaceNodes(subjectId, scope, compositionId, payload)
+      const resp = await api.replaceNodes(UNUSED_SUBJECT, UNUSED_SCOPE, compositionId, payload)
       revision = resp.revision
     } catch (err) {
       if (err instanceof CompositionConflictError) throw err

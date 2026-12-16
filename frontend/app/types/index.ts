@@ -84,9 +84,8 @@ export type {
   CompositionEvent,
   CompositionEventPage,
   CompositionDuplicatePayload,
-  CompositionMoveToSharedPayload,
-  CompositionPrivateItem,
-  CompositionPrivateItems,
+  CompositionBlockedSource,
+  CompositionSourceNotReadableParams,
 } from './composition'
 export {
   ANSWER_FIELD_KEYS,

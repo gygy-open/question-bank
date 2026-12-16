@@ -25,6 +25,7 @@ const PAGE_ROUTES: Record<string, string> = {
     subjects: '/settings/subjects',
     tags: '/tags',
     compositions_me: '/compositions/me',
+    // Resolved per call (needs a team id); see open_page.
     compositions_team: '/compositions/me',
     compositions_shared_with_me: '/compositions/shared-with-me',
     import_review: '/imports',
@@ -45,9 +46,17 @@ const builtins: Record<string, ClientToolHandler> = {
 
     async open_page(args) {
         const page = String(args?.page ?? '')
-        const path = PAGE_ROUTES[page]
+        let path = PAGE_ROUTES[page]
         if (!path) {
             return { ok: false, content: `未知的页面标识：${page}` }
+        }
+        if (page === 'compositions_team') {
+            // Read synchronously, before any await, while the Nuxt context is still available.
+            const requested = Number(args?.team_id)
+            const teamId = Number.isInteger(requested) && requested > 0
+                ? requested
+                : useState<{ id: number }[]>('teams-list', () => []).value[0]?.id
+            if (teamId) path = `/compositions/team/${teamId}`
         }
         await navigateTo(path)
         return { ok: true, content: '已在浏览器中打开该页面。', data: { page } }

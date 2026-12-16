@@ -11,25 +11,41 @@ import { toast } from 'vue-sonner'
 import SnapshotRenderer from '~/components/composition/SnapshotRenderer.vue'
 import { useCompositionExport } from '~/composables/useCompositionExport'
 import { useCompositions } from '~/composables/useCompositions'
-import { normalizeScope } from '~/lib/compositions'
+import { compositionDetailPath, compositionOwnerListPath, normalizeScope } from '~/lib/compositions'
 import { formatDateTime } from '~/lib/locale'
-import type { CompositionExportFormat, CompositionScope, CompositionVersionDetail } from '~/types'
+import type { Composition, CompositionExportFormat, CompositionScope, CompositionVersionDetail } from '~/types'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const api = useCompositions()
 const exportApi = useCompositionExport()
-const { currentSubjectId } = useSubjectContext()
+const { teams, loaded: teamsLoaded, refreshTeams } = useTeams()
 
-const scope = computed<CompositionScope>(() => normalizeScope(route.params.scope))
+// 组稿接口按稿件 id 寻址，旧签名里的 subjectId 只是占位。
+const API_SUBJECT = 0
+const composition = ref<Composition | null>(null)
+const scope = computed<CompositionScope>(() => {
+  if (composition.value) return composition.value.owner_type === 'team' ? 'shared' : 'personal'
+  return normalizeScope(route.params.scope)
+})
 const compositionId = computed(() => Number(route.params.id))
 const versionNo = computed(() => Number(route.params.versionNo))
 
 const version = ref<CompositionVersionDetail | null>(null)
 const loading = ref(true)
 
-const editorPath = computed(() => `/compositions/${scope.value}/${compositionId.value}`)
+const editorPath = computed(() =>
+  composition.value ? compositionDetailPath(composition.value) : `/compositions/${scope.value}/${compositionId.value}`,
+)
+const ownerCrumb = computed(() => {
+  const comp = composition.value
+  if (!comp) return { label: t('nav.myCompositions'), to: '/compositions/me' }
+  const label = comp.owner_type === 'team'
+    ? (teams.value.find((team) => team.id === comp.owner_id)?.name ?? t('nav.teams'))
+    : t('nav.myCompositions')
+  return { label, to: compositionOwnerListPath(comp) }
+})
 
 function formatTime(iso: string): string {
   const d = new Date(iso)
@@ -37,18 +53,15 @@ function formatTime(iso: string): string {
 }
 
 async function load() {
-  if (!currentSubjectId.value) {
-    loading.value = false
-    return
-  }
   loading.value = true
+  if (!teamsLoaded.value) void refreshTeams().catch(() => {})
   try {
-    version.value = await api.getVersion(
-      currentSubjectId.value,
-      scope.value,
-      compositionId.value,
-      versionNo.value,
-    )
+    const [detail, comp] = await Promise.all([
+      api.getVersion(API_SUBJECT, scope.value, compositionId.value, versionNo.value),
+      api.getCompositionById(compositionId.value).catch(() => null),
+    ])
+    version.value = detail
+    composition.value = comp
   } catch {
     // 不存在/越权：退回编辑页并提示。
     toast.error(t('compositionVersions.toast.notFound'))
@@ -59,16 +72,16 @@ async function load() {
 }
 
 onMounted(load)
-watch([currentSubjectId, scope, compositionId, versionNo], load)
+watch([compositionId, versionNo], load)
 
 function backToEditor() {
   router.push(editorPath.value)
 }
 
 function doExport(format: CompositionExportFormat) {
-  if (!version.value || !currentSubjectId.value) return
+  if (!version.value) return
   exportApi.downloadVersion({
-    subjectId: currentSubjectId.value,
+    subjectId: API_SUBJECT,
     scope: scope.value,
     compositionId: compositionId.value,
     versionNo: versionNo.value,
@@ -83,7 +96,7 @@ function doExport(format: CompositionExportFormat) {
   <PageHeader
     :title="version ? `v${version.version_no}` : t('compositionVersions.previewTitle')"
     :breadcrumbs="[
-      { label: scope === 'shared' ? t('nav.sharedSpace') : t('nav.personalSpace'), to: `/compositions/${scope}` },
+      ownerCrumb,
       { label: version?.title || t('compositionVersions.backToEditor'), to: editorPath },
     ]"
   >

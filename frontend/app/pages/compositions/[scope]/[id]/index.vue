@@ -28,7 +28,10 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
-  Download, AlertTriangle, RefreshCw, History, CheckCircle2, ChevronDown } from '@lucide/vue'
+  Download, AlertTriangle, RefreshCw, History, CheckCircle2, ChevronDown, MoreHorizontal, Copy } from '@lucide/vue'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import CompositionDuplicateDialog from '~/components/composition/CompositionDuplicateDialog.vue'
+import CompositionSharePanel from '~/components/composition/CompositionSharePanel.vue'
 import { ButtonGroup, ButtonGroupSeparator } from '@/components/ui/button-group'
 import { toast } from 'vue-sonner'
 import CompositionTiptapCanvas from '~/components/composition-next/CompositionTiptapCanvas.vue'
@@ -47,8 +50,7 @@ import type { QuestionNodeAction } from '~/components/composition-next/editorCon
 import { useCompositionExport } from '~/composables/useCompositionExport'
 import { useCompositions, CompositionConflictError } from '~/composables/useCompositions'
 import { useCompositionAiTools } from '~/composables/useCompositionAiTools'
-import { Capability, usePermissions } from '~/composables/usePermissions'
-import { folderBreadcrumb, normalizeScope } from '~/lib/compositions'
+import { canWriteComposition, compositionDetailPath, folderBreadcrumb, normalizeScope } from '~/lib/compositions'
 import { getApiErrorDetail } from '~/lib/apiErrors'
 import {
   applyQuestionNumbers, collectDocumentIssues, collectStaleQuestionNodeIds, documentFromNodes,
@@ -74,13 +76,21 @@ const router = useRouter()
 const api = useCompositions()
 const exportApi = useCompositionExport()
 const { $api } = useNuxtApp()
-const { can } = usePermissions()
-const { currentSubjectId } = useSubjectContext()
+const { currentSubjectId, subjects } = useSubjectContext()
 
-const scope = computed<CompositionScope>(() => normalizeScope(route.params.scope))
+// 组稿接口按稿件 id 寻址，旧签名里的 subjectId 只是占位，不再依赖当前题库。
+const API_SUBJECT = 0
+// 路由段只区分团队稿/个人稿；加载后以稿件实际归属为准（转移归属后路由可能滞后）。
+const scope = computed<CompositionScope>(() => {
+  const comp = composition.value
+  if (comp) return comp.owner_type === 'team' ? 'shared' : 'personal'
+  return normalizeScope(route.params.scope)
+})
 const compositionId = computed(() => Number(route.params.id))
 
 const composition = ref<CompositionDetail | null>(null)
+// 题库内资源（选题、答题区规则、媒体、编辑题目）默认用稿件主题库，没有时用当前题库。
+const bankId = computed<number | null>(() => composition.value?.default_subject_id ?? currentSubjectId.value ?? null)
 const loading = ref(true)
 const savingMeta = ref(false)
 const savingNodes = ref(false)
@@ -94,7 +104,7 @@ const editConflict = ref(false)
 // --- 选中块 → Inspector「所选」 ---
 const canvasRef = ref<InstanceType<typeof CompositionTiptapCanvas> | null>(null)
 const selectedBlockId = ref<string | null>(null)
-const inspectorTab = ref<'document' | 'selection'>('document')
+const inspectorTab = ref<'document' | 'selection' | 'share'>('document')
 const rightPane = useRightPane()
 const selectedBlock = computed<EditorNode | null>(() => {
   const id = selectedBlockId.value
@@ -108,7 +118,8 @@ const selectedBlock = computed<EditorNode | null>(() => {
 })
 // 选中块时自动切到“所选”，取消选中回到“文稿”（与 Pages 的格式面板一致）。
 watch(() => selectedBlock.value?.id ?? null, (id) => {
-  inspectorTab.value = id ? 'selection' : 'document'
+  if (id) inspectorTab.value = 'selection'
+  else if (inspectorTab.value === 'selection') inspectorTab.value = 'document'
 })
 function onShowProperties() {
   inspectorTab.value = 'selection'
@@ -154,7 +165,7 @@ useCompositionAiTools({
   getQuestionDisplay: () => questionDisplay.value,
   getNumberingEnabled: () => numberingEnabled.value,
   getScoringEnabled: () => scoringEnabled.value,
-  canEdit: () => can(Capability.EDIT_QUESTION, currentSubjectId.value),
+  canEdit: () => canWriteComposition(composition.value),
   hasPending: () => pendingAiEdit.value != null,
   stagePending: stagePendingAiEdit,
   loadQuestions: async (ids) => {
@@ -192,11 +203,14 @@ async function loadFolders() {
 }
 
 // Toolbar location: Compositions / space / folders… / title (the title is the last crumb).
+const { teams: editorTeams, loaded: editorTeamsLoaded, refreshTeams: refreshEditorTeams } = useTeams()
+if (!editorTeamsLoaded.value) void refreshEditorTeams().catch(() => {})
 const editorCrumbs = computed<ToolbarCrumb[]>(() => {
   const base = ownerListBasePath.value
-  const rootLabel = composition.value?.owner_type === 'team'
-    ? t('compositionEditor.sharedSpace')
-    : t('compositionEditor.personalSpace')
+  const comp = composition.value
+  const rootLabel = comp?.owner_type === 'team'
+    ? (editorTeams.value.find((team) => team.id === comp.owner_id)?.name ?? t('nav.teams'))
+    : t('nav.myCompositions')
   return [
     { label: rootLabel, to: base },
     ...folderBreadcrumbChain.value.map(folder => ({ label: folder.name, to: `${base}?folder=${folder.id}` })),
@@ -299,15 +313,11 @@ watch(document, () => {
 })
 
 async function load() {
-  if (!currentSubjectId.value) {
-    loading.value = false
-    return
-  }
   loading.value = true
   // 重新加载会整份换掉文档，未确认的 AI 改动随之作废。
   pendingAiEdit.value = null
   try {
-    const data = await api.getComposition(currentSubjectId.value, scope.value, compositionId.value)
+    const data = await api.getCompositionById(compositionId.value)
     composition.value = data
     title.value = data.title
     description.value = data.description ?? ''
@@ -317,7 +327,7 @@ async function load() {
     await loadSourceStatus()
   } catch {
     toast.error(t('compositions.toast.loadListFailed'))
-    router.push(`/compositions/${scope.value}`)
+    router.push('/compositions/me')
   } finally {
     loading.value = false
   }
@@ -325,10 +335,10 @@ async function load() {
 
 // 拉取题目版本状态（stale/deleted 标记）；失败静默降级为无状态。
 async function loadQuestionStatus() {
-  if (!currentSubjectId.value || !composition.value) return
+  if (!composition.value) return
   try {
     const list = await api.getQuestionRevisions(
-      currentSubjectId.value,
+      API_SUBJECT,
       scope.value,
       composition.value.id,
     )
@@ -339,10 +349,10 @@ async function loadQuestionStatus() {
 }
 
 async function loadQuestionGroupStatus() {
-  if (!currentSubjectId.value || !composition.value) return
+  if (!composition.value) return
   try {
     questionGroupStatus.value = await api.getQuestionGroupRevisions(
-      currentSubjectId.value,
+      API_SUBJECT,
       scope.value,
       composition.value.id,
     )
@@ -360,13 +370,13 @@ onActivated(() => {
   load()
   loadFolders()
 })
-watch([currentSubjectId, scope, compositionId], load)
+watch(compositionId, load)
 watch(() => [composition.value?.owner_type, composition.value?.owner_id] as const, () => {
   void loadFolders()
 })
 
 async function saveMeta(opts?: { silent?: boolean }) {
-  if (!currentSubjectId.value || !composition.value || saving.value) return
+  if (!composition.value || saving.value) return
   if (!title.value.trim()) {
     toast.error(t('compositionEditor.toast.titleRequired'))
     return
@@ -374,7 +384,7 @@ async function saveMeta(opts?: { silent?: boolean }) {
   savingMeta.value = true
   try {
     const updated = await api.updateComposition(
-      currentSubjectId.value,
+      API_SUBJECT,
       scope.value,
       composition.value.id,
       {
@@ -404,7 +414,7 @@ async function saveMeta(opts?: { silent?: boolean }) {
 }
 
 async function saveNodes(opts?: { silent?: boolean }) {
-  if (!currentSubjectId.value || !composition.value || saving.value) return
+  if (!composition.value || saving.value) return
   const issues = collectDocumentIssues(document.value)
   if (issues.length) {
     if (!opts?.silent) toast.error(t('compositionEditor.toast.blockIssue', { issue: issues[0] }))
@@ -417,7 +427,7 @@ async function saveNodes(opts?: { silent?: boolean }) {
     const batchId = globalThis.crypto?.randomUUID?.()
     const payload = documentToReplaceRequest(document.value, composition.value.revision, batchId)
     const resp = await api.replaceNodes(
-      currentSubjectId.value,
+      API_SUBJECT,
       scope.value,
       composition.value.id,
       payload,
@@ -451,12 +461,12 @@ async function saveNodes(opts?: { silent?: boolean }) {
 
 // 同步 question 节点：刷新冻结快照并立即落库；有未保存修改时先存掉。
 async function syncNodes(nodeIds: string[]) {
-  if (!currentSubjectId.value || !composition.value || syncingNodes.value) return
+  if (!composition.value || syncingNodes.value) return
   if (!nodeIds.length || !(await ensureSaved())) return
   syncingNodes.value = true
   try {
     const resp = await api.syncQuestionNodes(
-      currentSubjectId.value,
+      API_SUBJECT,
       scope.value,
       composition.value.id,
       { expected_revision: composition.value.revision, node_ids: nodeIds },
@@ -489,7 +499,7 @@ function staleGroupsHaveLocalEdits(): boolean {
 }
 
 async function syncQuestionGroups(localEdits?: 'keep' | 'overwrite') {
-  if (!currentSubjectId.value || !composition.value || syncingQuestionGroups.value) return
+  if (!composition.value || syncingQuestionGroups.value) return
   const nodeIds = staleQuestionGroups.value.map((status) => status.node_id)
   if (!nodeIds.length || !(await ensureSaved())) return
   if (!localEdits) {
@@ -503,7 +513,7 @@ async function syncQuestionGroups(localEdits?: 'keep' | 'overwrite') {
   syncingQuestionGroups.value = true
   try {
     const response = await api.syncQuestionGroupNodes(
-      currentSubjectId.value,
+      API_SUBJECT,
       scope.value,
       composition.value.id,
       {
@@ -593,10 +603,10 @@ async function runQuestionOp(
   op: (subjectId: number, revision: number) => Promise<{ revision: number; nodes: CompositionNode[] }>,
   successKey: string,
 ): Promise<boolean> {
-  if (!currentSubjectId.value || !composition.value) return false
+  if (!composition.value) return false
   questionActionBusy.value = true
   try {
-    applyNodesResponse(await op(currentSubjectId.value, composition.value.revision))
+    applyNodesResponse(await op(API_SUBJECT, composition.value.revision))
     toast.success(t(successKey))
     await loadSourceStatus()
     return true
@@ -715,11 +725,11 @@ function onConflictReEdit(latest: QuestionContentSnapshot) {
 // 题号开关：即时持久化（bump revision）；开启且无题号时本地按全局顺序预填，待“保存内容”落库。
 // 关闭题号时若赋分已开启，一并级联关闭（后端同样强制该不变量，此处仅为前端即时反馈）。
 async function toggleNumbering(value: boolean) {
-  if (!currentSubjectId.value || !composition.value || saving.value) return
+  if (!composition.value || saving.value) return
   savingMeta.value = true
   try {
     const updated = await api.updateComposition(
-      currentSubjectId.value,
+      API_SUBJECT,
       scope.value,
       composition.value.id,
       {
@@ -747,7 +757,7 @@ async function toggleNumbering(value: boolean) {
 
 // 赋分开关：即时持久化（bump revision）；要求题号已开启，否则前端直接拦截不发请求。
 async function toggleScoring(value: boolean) {
-  if (!currentSubjectId.value || !composition.value || saving.value) return
+  if (!composition.value || saving.value) return
   if (value && !numberingEnabled.value) {
     toast.error(t('compositionEditor.toast.enableNumberingFirst'))
     return
@@ -755,7 +765,7 @@ async function toggleScoring(value: boolean) {
   savingMeta.value = true
   try {
     const updated = await api.updateComposition(
-      currentSubjectId.value,
+      API_SUBJECT,
       scope.value,
       composition.value.id,
       { expected_revision: composition.value.revision, scoring_enabled: value },
@@ -781,13 +791,65 @@ function updateQuestionScore(nodeId: string, score: number | null, slotId?: stri
   document.value = patchNode(document.value, nodeId, { props })
 }
 
+// 主题库：只影响选题器默认题库与 AI 上下文，不约束跨题库选题；即时持久化。
+const NO_BANK = '__none__'
+const defaultBankValue = computed(() =>
+  composition.value?.default_subject_id != null ? String(composition.value.default_subject_id) : NO_BANK,
+)
+const ownerLabel = computed(() => {
+  const comp = composition.value
+  if (!comp) return ''
+  if (comp.owner_type === 'team') {
+    return editorTeams.value.find((team) => team.id === comp.owner_id)?.name ?? t('nav.teams')
+  }
+  return comp.my_role === 'owner' ? t('nav.myCompositions') : t('compositionPanels.info.ownerOtherUser')
+})
+async function changeDefaultBank(value: unknown) {
+  if (!composition.value || saving.value) return
+  const next = value === NO_BANK || value == null ? null : Number(value)
+  if (next === composition.value.default_subject_id) return
+  savingMeta.value = true
+  try {
+    const updated = await api.updateComposition(API_SUBJECT, scope.value, composition.value.id, {
+      expected_revision: composition.value.revision,
+      default_subject_id: next,
+    })
+    composition.value = { ...composition.value, ...updated }
+  } catch (err) {
+    if (err instanceof CompositionConflictError && err.kind === 'revision') {
+      editConflict.value = true
+      toast.error(t('compositionEditor.toast.conflictUnsaved'))
+    } else {
+      toast.error(getApiErrorDetail(err, t('common.saveFailed')))
+    }
+  } finally {
+    savingMeta.value = false
+  }
+}
+
+// 转移归属后整份重新加载（角色、文件夹、受众都可能变化），并换到新归属的路由段。
+async function onTransferred(updated: CompositionDetail | { id: number; owner_type: 'user' | 'team' }) {
+  await router.replace(compositionDetailPath(updated))
+  await load()
+  void loadFolders()
+}
+
+// --- 创建副本 ---
+const duplicateOpen = ref(false)
+const hasRestrictedNodes = computed(() => (composition.value?.nodes ?? []).some((node) => node.restricted))
+function onDuplicated(result: { id: number; owner_type: 'user' | 'team' }) {
+  toast.success(t('compositions.duplicate.copied'), {
+    action: { label: t('compositions.duplicate.open'), onClick: () => router.push(compositionDetailPath(result)) },
+  })
+}
+
 // 题目显示：全局字段开关即时持久化（bump revision）。
 async function toggleDisplayField(key: AnswerFieldKey, value: boolean) {
-  if (!currentSubjectId.value || !composition.value || saving.value) return
+  if (!composition.value || saving.value) return
   savingMeta.value = true
   try {
     const updated = await api.updateComposition(
-      currentSubjectId.value,
+      API_SUBJECT,
       scope.value,
       composition.value.id,
       {
@@ -884,10 +946,10 @@ const latestVersionLoading = ref(false)
 const latestVersionLoaded = ref(false)
 
 async function loadLatestVersion() {
-  if (!currentSubjectId.value || !composition.value) return
+  if (!composition.value) return
   latestVersionLoading.value = true
   try {
-    const list = await api.listVersions(currentSubjectId.value, scope.value, composition.value.id)
+    const list = await api.listVersions(API_SUBJECT, scope.value, composition.value.id)
     latestVersion.value = list.length ? list[list.length - 1]! : null
     latestVersionLoaded.value = true
   } catch {
@@ -909,9 +971,9 @@ const draftAheadOfLatestVersion = computed(() => {
 })
 
 function quickDownload(format: CompositionExportFormat) {
-  if (!currentSubjectId.value || !latestVersion.value) return
+  if (!composition.value || !latestVersion.value) return
   exportApi.downloadVersion({
-    subjectId: currentSubjectId.value,
+    subjectId: API_SUBJECT,
     scope: scope.value,
     compositionId: latestVersion.value.composition_id,
     versionNo: latestVersion.value.version_no,
@@ -934,11 +996,11 @@ async function openFinalize() {
 }
 
 async function doFinalize(downloadFormat?: 'docx' | 'latex') {
-  if (!currentSubjectId.value || !composition.value || finalizing.value) return
+  if (!composition.value || finalizing.value) return
   finalizing.value = true
   try {
     const version = await api.finalizeVersion(
-      currentSubjectId.value,
+      API_SUBJECT,
       scope.value,
       composition.value.id,
       {
@@ -963,7 +1025,7 @@ async function doFinalize(downloadFormat?: 'docx' | 'latex') {
 
     if (downloadFormat) {
       exportApi.downloadVersion({
-        subjectId: currentSubjectId.value,
+        subjectId: API_SUBJECT,
         scope: scope.value,
         compositionId: composition.value.id,
         versionNo: version.version_no,
@@ -978,9 +1040,9 @@ async function doFinalize(downloadFormat?: 'docx' | 'latex') {
         action: {
           label: quickFormat === 'latex' ? t('compositionEditor.download.latex') : t('compositionEditor.download.word'),
           onClick: () => {
-            if (!currentSubjectId.value || !composition.value) return
+            if (!composition.value) return
             exportApi.downloadVersion({
-              subjectId: currentSubjectId.value,
+              subjectId: API_SUBJECT,
               scope: scope.value,
               compositionId: composition.value.id,
               versionNo: version.version_no,
@@ -1049,6 +1111,18 @@ onBeforeRouteLeave(async () => {
       <History class="h-4 w-4 sm:mr-1.5" />
       <span class="hidden sm:inline">{{ t('compositionEditor.history') }}</span>
     </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger as-child>
+        <Button variant="ghost" size="icon-sm" :disabled="!composition" :aria-label="t('common.moreActions')">
+          <MoreHorizontal class="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem @click="duplicateOpen = true">
+          <Copy class="mr-2 size-4" />{{ t('compositions.actions.duplicate') }}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
     <DropdownMenu v-model:open="downloadMenuOpen">
       <DropdownMenuTrigger as-child>
         <Button size="sm" variant="outline" :disabled="!composition">
@@ -1125,7 +1199,7 @@ onBeforeRouteLeave(async () => {
         ref="canvasRef"
         v-model:document="document"
         v-model:selected-block-id="selectedBlockId"
-        :subject-id="currentSubjectId"
+        :subject-id="bankId"
         :scope="scope"
         :composition-id="compositionId"
         :numbering-enabled="numberingEnabled"
@@ -1185,10 +1259,16 @@ onBeforeRouteLeave(async () => {
         <TabsList class="w-full">
           <TabsTrigger value="document" class="flex-1">{{ t('compositionPanels.tabs.document') }}</TabsTrigger>
           <TabsTrigger value="selection" class="flex-1" :disabled="!selectedBlock">{{ t('compositionPanels.tabs.selection') }}</TabsTrigger>
+          <TabsTrigger value="share" class="flex-1">{{ t('compositionPanels.tabs.share') }}</TabsTrigger>
         </TabsList>
       </Tabs>
+      <CompositionSharePanel
+        v-if="inspectorTab === 'share'"
+        :composition="composition"
+        @transferred="onTransferred"
+      />
       <CompositionBlockInspector
-        v-if="inspectorTab === 'selection' && selectedBlock"
+        v-else-if="inspectorTab === 'selection' && selectedBlock"
         :node="selectedBlock"
         :global-fields="questionDisplay"
         :disabled="!!pendingAiEdit"
@@ -1217,6 +1297,25 @@ onBeforeRouteLeave(async () => {
             />
           </div>
           <p class="text-footnote text-muted-foreground">{{ t('compositionPanels.info.hint') }}</p>
+          <div class="flex items-center justify-between gap-3 text-callout">
+            <span class="font-medium">{{ t('compositionPanels.info.owner') }}</span>
+            <span class="truncate text-muted-foreground">{{ ownerLabel }}</span>
+          </div>
+          <div class="space-y-1.5">
+            <Label class="text-callout font-medium">{{ t('compositionPanels.info.defaultBank') }}</Label>
+            <Select
+              :model-value="defaultBankValue"
+              :disabled="saving || !canWriteComposition(composition)"
+              @update:model-value="changeDefaultBank"
+            >
+              <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem :value="NO_BANK">{{ t('compositions.noDefaultBank') }}</SelectItem>
+                <SelectItem v-for="s in subjects" :key="s.id" :value="String(s.id)">{{ s.name }}</SelectItem>
+              </SelectContent>
+            </Select>
+            <p class="text-footnote text-muted-foreground">{{ t('compositionPanels.info.defaultBankHint') }}</p>
+          </div>
         </section>
         <Separator />
         <CompositionOutline :document="document" @group-by-type="groupByQuestionType" />
@@ -1247,9 +1346,9 @@ onBeforeRouteLeave(async () => {
   </Inspector>
 
   <CompositionQuestionEditDialog
-    v-if="editTarget && currentSubjectId"
+    v-if="editTarget"
     v-model:open="editOpen"
-    :subject-id="currentSubjectId"
+    :subject-id="bankId"
     :composition-scope="scope"
     :question-id="editTarget.questionId"
     :snapshot="editTarget.snapshot"
@@ -1351,13 +1450,20 @@ onBeforeRouteLeave(async () => {
     </DialogContent>
   </Dialog>
 
+  <CompositionDuplicateDialog
+    v-model:open="duplicateOpen"
+    :composition="composition"
+    :has-restricted="hasRestrictedNodes"
+    @done="onDuplicated"
+  />
+
   <!-- 历史：版本 | 活动 -->
   <CompositionHistorySheet
-    v-if="composition && currentSubjectId"
+    v-if="composition"
     ref="historySheet"
     v-model:open="historyOpen"
     v-model:tab="historyTab"
-    :subject-id="currentSubjectId"
+    :subject-id="API_SUBJECT"
     :scope="scope"
     :composition-id="composition.id"
   />
