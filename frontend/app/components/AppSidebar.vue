@@ -101,21 +101,27 @@ const handleLogout = () => {
                   {{ importReviewCount }}
                 </SidebarMenuBadge>
               </SidebarMenuItem>
-              <!-- 在“我的”下方动态插入用户所在的全部团队 -->
-              <template v-if="item.key === 'my-compositions'">
-                <SidebarMenuItem v-for="team in teams" :key="`team-${team.id}`">
-                  <SidebarMenuButton
-                    as-child
-                    :is-active="route.path === `/compositions/team/${team.id}`"
-                    :tooltip="team.name"
-                  >
-                    <NuxtLink :to="`/compositions/team/${team.id}`">
-                      <Users />
-                      <span>{{ team.name }}</span>
-                    </NuxtLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </template>
+            </template>
+            <!-- 组稿工作台末尾分组列出用户所在的全部团队；关联题库团队以题库命名，需标注来源避免误认为题库 -->
+            <template v-if="group.key === 'compositions' && teams.length">
+              <li class="px-2.5 pt-2 pb-1 text-caption text-muted-foreground group-data-[collapsible=icon]:hidden">
+                {{ t('nav.teams') }}
+              </li>
+              <SidebarMenuItem v-for="team in teams" :key="`team-${team.id}`">
+                <SidebarMenuButton
+                  as-child
+                  :is-active="route.path === `/compositions/team/${team.id}`"
+                  :tooltip="team.is_legacy ? `${team.name} · ${t('teams.legacyBadge')}` : team.name"
+                >
+                  <NuxtLink :to="`/compositions/team/${team.id}`">
+                    <Users />
+                    <span :class="team.is_legacy && 'pr-12'">{{ team.name }}</span>
+                  </NuxtLink>
+                </SidebarMenuButton>
+                <SidebarMenuBadge v-if="team.is_legacy" class="bg-transparent font-normal text-muted-foreground">
+                  {{ t('teams.legacyShortBadge') }}
+                </SidebarMenuBadge>
+              </SidebarMenuItem>
             </template>
           </SidebarMenu>
         </SidebarGroupContent>

@@ -303,9 +303,9 @@ const handleRemoveMember = async (member: TeamMemberItem) => {
           class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-info/30 bg-info-soft p-3.5 text-callout"
         >
           <div class="min-w-0 flex-1 space-y-0.5">
-            <p class="font-medium text-foreground">{{ t('teams.legacyNoticeTitle') }}</p>
+            <p class="font-medium text-foreground">{{ t('teams.legacyNoticeTitle', { bank: selectedTeam.legacy_subject_name || selectedTeam.name }) }}</p>
             <p class="text-footnote text-muted-foreground">
-              {{ t('teams.legacyNoticeDescription', { bank: selectedTeam.legacy_subject_name || '' }) }}
+              {{ t('teams.legacyNoticeDescription') }}
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
