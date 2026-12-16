@@ -335,6 +335,149 @@ async def _create_media_upload_url(ctx: ExecutionContext, args: Dict[str, Any]) 
     }
 
 
+async def _create_composition_export_url(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
+    from app.schemas.export import OutputFormat
+
+    from .auth import current_auth
+    from .exports import create_export_token, export_filename
+
+    composition_id = _int_arg(args, "composition_id")
+    version_no = _int_arg(args, "version_no")
+    raw_fmt = (args.get("format") or OutputFormat.DOCX.value).strip().lower()
+    if raw_fmt not in {f.value for f in OutputFormat}:
+        raise ToolError({
+            "status": 422,
+            "detail": f"Unknown format: {raw_fmt}. Allowed: {', '.join(f.value for f in OutputFormat)}",
+        })
+    fmt = OutputFormat(raw_fmt)
+    custom_title = (args.get("title") or "").strip() or None
+
+    comp = await crud_composition.composition.get_by_id(
+        ctx.db, composition_id=composition_id, include_deleted=True
+    )
+    if comp is None:
+        raise NotFound("Composition not found", ErrorCode.COMPOSITION_NOT_FOUND)
+    role = await composition_authz.composition_role(ctx.db, ctx.actor, comp)
+    if role is None:
+        raise NotFound("Composition not found", ErrorCode.COMPOSITION_NOT_FOUND)
+
+    version = await crud_composition.composition.get_version(
+        ctx.db, composition_id=composition_id, version_no=version_no
+    )
+    if version is None:
+        raise NotFound("Version not found", ErrorCode.COMPOSITION_VERSION_NOT_FOUND)
+
+    await composition_authz.ensure_export_allowed(
+        ctx.db, ctx.actor, composition_id, version_id=version.id
+    )
+
+    auth = current_auth.get()
+    if auth is None:
+        raise ToolError({"status": 401, "detail": "Not authenticated"})
+
+    token, expires = create_export_token(
+        user_id=ctx.actor.id,
+        key_id=auth.key_id,
+        composition_id=composition_id,
+        version_no=version_no,
+        fmt=fmt,
+        title=custom_title,
+    )
+    export_url = f"{auth.base_url}/api/mcp/exports/{token}"
+    title = custom_title or (version.snapshot or {}).get("title") or comp.title
+    filename = export_filename(title, version_no, fmt)
+    return {
+        "export_url": export_url,
+        "expires_at": expires.isoformat(),
+        "method": "GET",
+        "format": fmt.value,
+        "filename": filename,
+        "curl": f"curl -fsSL -o '{filename}' '{export_url}'",
+    }
+
+
+async def _list_stimuli(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
+    from app.crud.crud_stimulus import stimulus as crud_stimulus
+    from app.schemas.stimulus import StimulusListItem
+
+    subject_id = await _require_subject(ctx, args)
+    page = max(1, _optional_int(args, "page") or 1)
+    size = _limit(args.get("size"))
+    rows, total = await crud_stimulus.get_page(
+        ctx.db,
+        subject_id=subject_id,
+        viewer_id=ctx.actor.id,
+        is_superuser=ctx.actor.is_superuser,
+        skip=(page - 1) * size,
+        limit=size,
+        keyword=(args.get("keyword") or "").strip() or None,
+        status=args.get("status") or None,
+        visibility=args.get("visibility") or None,
+        has_questions=args.get("has_questions") if isinstance(args.get("has_questions"), bool) else None,
+    )
+    items = [
+        StimulusListItem.model_validate(s)
+        .model_copy(update={"question_count": q_cnt, "composition_count": c_cnt})
+        .model_dump(mode="json")
+        for s, q_cnt, c_cnt in rows
+    ]
+    return {"items": items, "total": total, "page": page, "size": size}
+
+
+async def _get_stimulus(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
+    from app.schemas.stimulus import StimulusDetail
+    from app.services import stimulus_service
+
+    stimulus_id = _int_arg(args, "stimulus_id")
+    stimulus = await stimulus_service.get_stimulus(ctx.db, stimulus_id, ctx.actor)
+    if not permissions.can(ctx.actor, Permission.VIEW_QUESTION, subject_id=stimulus.subject_id):
+        raise NotFound("Stimulus not found", ErrorCode.STIMULUS_NOT_FOUND)
+    detail = await stimulus_service.to_detail(ctx.db, stimulus, ctx.actor)
+    return serialize(StimulusDetail, detail)
+
+
+async def _create_stimulus_bundle(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
+    from app.schemas.stimulus import StimulusBundleCreate, StimulusDetail
+    from app.services import stimulus_service
+
+    subject_id = await _require_subject(ctx, args)
+    if not permissions.can(ctx.actor, Permission.EDIT_QUESTION, subject_id=subject_id):
+        raise Forbidden("The user doesn't have enough privileges", ErrorCode.AUTH_FORBIDDEN)
+
+    raw_questions = args.get("questions") or []
+    if not isinstance(raw_questions, list):
+        raise ToolError({"status": 422, "detail": "questions must be a list"})
+
+    bundle_questions: List[Dict[str, Any]] = []
+    for item in raw_questions:
+        if not isinstance(item, dict):
+            raise ToolError({"status": 422, "detail": "Each item in questions must be an object"})
+        if "id" in item and set(item.keys()) <= {"id", "update"}:
+            bundle_questions.append(item)
+        elif "create" in item and set(item.keys()) == {"create"}:
+            q_data = dict(item["create"])
+            q_data.setdefault("subject_id", subject_id)
+            bundle_questions.append({"create": q_data})
+        else:
+            q_data = dict(item)
+            q_data.setdefault("subject_id", subject_id)
+            bundle_questions.append({"create": q_data})
+
+    payload_dict: Dict[str, Any] = {
+        "content": args.get("content"),
+        "questions": bundle_questions,
+    }
+    for field in ("status", "visibility", "source", "metadata"):
+        if field in args and args[field] is not None:
+            payload_dict[field] = args[field]
+
+    payload = StimulusBundleCreate.model_validate(payload_dict)
+    detail = await stimulus_service.save_bundle(
+        ctx.db, subject_id=subject_id, payload=payload, actor=ctx.actor
+    )
+    return serialize(StimulusDetail, detail)
+
+
 async def _check_duplicates(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
     from app.services import question_dedup
 
@@ -354,6 +497,65 @@ async def _check_duplicates(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict
         ctx.db, viewer=ctx.actor, subject_id=subject_id, key=key, exclude_ids=(exclude,) if exclude else ()
     )
     return {"candidates": question_dedup.candidates_payload(found)}
+
+
+async def _list_skills(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
+    from .skills_loader import all_references, all_skills
+
+    return {
+        "skills": [
+            {
+                "name": s.name,
+                "description": s.description,
+                "uri": s.uri,
+            }
+            for s in all_skills().values()
+        ],
+        "references": [
+            {
+                "name": r.name,
+                "description": r.description,
+                "uri": r.uri,
+            }
+            for r in all_references().values()
+        ],
+    }
+
+
+async def _get_skill(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
+    from .skills_loader import all_references, all_skills
+
+    reference = (args.get("reference") or "").strip()
+    if reference:
+        ref = all_references().get(reference)
+        if ref is None:
+            available = ", ".join(sorted(all_references().keys()))
+            raise ToolError({
+                "status": 404,
+                "detail": f"Unknown reference: {reference}. Available: {available}",
+            })
+        return {
+            "name": ref.name,
+            "uri": ref.uri,
+            "description": ref.description,
+            "content": ref.text,
+        }
+
+    name = (args.get("name") or "").strip()
+    skill = all_skills().get(name)
+    if skill is None:
+        available = ", ".join(sorted(all_skills().keys()))
+        raise ToolError({
+            "status": 404,
+            "detail": f"Unknown skill: {name}. Available: {available}",
+        })
+    return {
+        "name": skill.name,
+        "uri": skill.uri,
+        "description": skill.description,
+        "content": skill.body,
+        "references": list(all_references().keys()),
+    }
 
 
 async def _list_subjects(ctx: ExecutionContext, args: Dict[str, Any]) -> Dict[str, Any]:
@@ -641,6 +843,29 @@ def _schema(properties: Dict[str, Any], required: List[str]) -> Dict[str, Any]:
 def _read_tools() -> List[McpTool]:
     return [
         McpTool(
+            name="list_skills",
+            description=(
+                "List built-in workflow skills and schema references provided by this QuestionBank MCP server. "
+                "Call get_skill before executing multi-step tasks (importing questions, authoring, composing papers, etc.)."
+            ),
+            input_schema=_schema({}, []),
+            handler=_list_skills,
+            read_only=True,
+        ),
+        McpTool(
+            name="get_skill",
+            description=(
+                "Read the step-by-step instructions for a built-in workflow skill (by `name`) or a shared schema "
+                "reference document (by `reference`, e.g. 'richdoc-and-question-schema.md')."
+            ),
+            input_schema=_schema({
+                "name": {"type": "string", "description": "Skill name from list_skills (e.g. 'file-question-import', 'paper-composition')."},
+                "reference": {"type": "string", "description": "Optional shared reference filename (e.g. 'richdoc-and-question-schema.md')."},
+            }, []),
+            handler=_get_skill,
+            read_only=True,
+        ),
+        McpTool(
             name="list_subjects",
             description="List the subjects the current user can access. Almost every other tool needs a subject_id, so call this first.",
             input_schema=_schema({}, []),
@@ -772,6 +997,82 @@ def _read_tools() -> List[McpTool]:
             }, ["composition_id"]),
             handler=_get_composition,
             read_only=True,
+        ),
+        McpTool(
+            name="create_composition_export_url",
+            description=(
+                "Get a short-lived URL (valid for 10 minutes) to download a finalized composition version as "
+                "a Word (.docx) or LaTeX (.zip) file. Download it locally with `curl -fsSL -o '<filename>' '<export_url>'` - "
+                "the binary file never passes through the conversation. Requires a finalized version (see composition_finalize_version)."
+            ),
+            input_schema=_schema({
+                "composition_id": {"type": "integer", "description": "Composition ID."},
+                "version_no": {"type": "integer", "minimum": 1, "description": "Finalized version number to export."},
+                "format": {
+                    "type": "string",
+                    "enum": ["docx", "latex"],
+                    "default": "docx",
+                    "description": "Export format: 'docx' (Word) or 'latex' (LaTeX source ZIP).",
+                },
+                "title": {"type": "string", "description": "Optional custom document title override."},
+            }, ["composition_id", "version_no"]),
+            handler=_create_composition_export_url,
+            read_only=False,
+        ),
+        McpTool(
+            name="list_stimuli",
+            description=(
+                "List shared materials (stimuli) in a question bank (subject), paginated. "
+                "Use this to find stimulus IDs for material questions or composition question_group nodes."
+            ),
+            input_schema=_schema({
+                "subject_id": _SUBJECT_ID,
+                "keyword": {"type": "string", "description": "Keyword matched against the material content."},
+                "status": {"type": "string", "description": "draft / pending / published / rejected"},
+                "visibility": {"type": "string", "description": "public / private"},
+                "has_questions": {"type": "boolean", "description": "Filter by whether the material has sub-questions."},
+                "page": {"type": "integer", "minimum": 1, "default": 1},
+                "size": {"type": "integer", "minimum": 1, "maximum": _LIST_LIMIT_MAX, "default": 20},
+            }, ["subject_id"]),
+            handler=_list_stimuli,
+            read_only=True,
+        ),
+        McpTool(
+            name="get_stimulus",
+            description=(
+                "Get the full content of a material (stimulus) by ID, including its ordered sub-questions."
+            ),
+            input_schema=_schema({
+                "stimulus_id": {"type": "integer", "description": "Material (stimulus) ID."},
+            }, ["stimulus_id"]),
+            handler=_get_stimulus,
+            read_only=True,
+        ),
+        McpTool(
+            name="stimulus_create_bundle",
+            description=(
+                "Create a shared material (stimulus) and its ordered sub-questions in a single atomic transaction. "
+                "Each entry in `questions` is a question object with the same fields as question_create "
+                "(subject_id is inherited automatically from the material). Returns the created material and sub-questions with IDs."
+            ),
+            input_schema=_schema({
+                "subject_id": _SUBJECT_ID,
+                "content": {"type": "object", "description": "Material body as a Tiptap RichDoc ({type: 'doc', content: [...]})."},
+                "questions": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": (
+                        "Ordered sub-questions to create and attach to the material (each item uses the same fields "
+                        "as question_create: q_type, content, options, answer, analysis, difficulty, knowledge_point_ids, tag_ids, etc.)."
+                    ),
+                },
+                "status": {"type": "string", "enum": ["draft", "pending", "published", "rejected"], "default": "draft"},
+                "visibility": {"type": "string", "enum": ["public", "private"], "default": "public"},
+                "source": {"type": "string", "description": "Optional source label (e.g. exam name or book)."},
+                "metadata": {"type": "object", "description": "Optional extra metadata."},
+            }, ["subject_id", "content", "questions"]),
+            handler=_create_stimulus_bundle,
+            read_only=False,
         ),
     ]
 

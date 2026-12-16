@@ -93,17 +93,31 @@ By default the desktop edition only listens on this computer, so the address loo
 
 | Category | Tools |
 |------|------|
-| Query | `list_subjects`, `search_questions`, `get_question`, `check_question_duplicates`, `list_knowledge_points`, `list_tags`, `list_composition_folders`, `list_compositions`, `get_composition` |
-| Media | `create_media_upload_url` |
-| Knowledge points & tags | `knowledge_point_create`, `tag_create` (require editor permission in the subject) |
-| Questions | `question_create`, `question_update`, `question_review`, `question_delete`, `question_batch_create`, `question_batch_update`, `question_batch_confirm`, `question_batch_delete`, `question_derived_create`, `question_relation_create`, `question_relation_delete` |
-| Compositions | `composition_create`, `composition_write_nodes`, `composition_update`, `composition_replace_nodes`, `composition_sync_question_nodes`, `composition_sync_question_group_nodes`, `composition_delete`, `composition_restore`, `composition_duplicate`, `composition_finalize_version`, `composition_create_folder`, `composition_update_folder`, `composition_delete_folder` |
+| Workflow skills | `list_skills`, `get_skill` (also exposed as MCP Prompts and Resources) |
+| Query | `list_subjects`, `search_questions`, `get_question`, `check_question_duplicates`, `list_stimuli`, `get_stimulus`, `list_knowledge_points`, `list_tags`, `list_composition_folders`, `list_compositions`, `get_composition` |
+| Media & export | `create_media_upload_url`, `create_composition_export_url` |
+| Knowledge points & tags | `knowledge_point_create`, `tag_create` (require editor permission in the question bank) |
+| Questions & materials | `question_create`, `question_update`, `question_review`, `question_delete`, `question_batch_create`, `question_batch_update`, `question_batch_confirm`, `question_batch_delete`, `question_batch_restore`, `question_derived_create`, `question_relation_create`, `question_relation_delete`, `stimulus_create_bundle` |
+| Compositions | `composition_create`, `composition_write_nodes`, `composition_update`, `composition_replace_nodes`, `composition_sync_question_nodes`, `composition_sync_question_group_nodes`, `composition_edit_question_node`, `composition_acknowledge_question_updates`, `composition_delete`, `composition_restore`, `composition_duplicate`, `composition_transfer`, `composition_finalize_version`, `composition_delete_version`, `composition_create_folder`, `composition_update_folder`, `composition_delete_folder` |
+
+## Built-in Skills (Workflow Guides)
+
+The MCP server ships 6 built-in end-to-end workflow skills plus a shared `RichDoc` schema reference so external AI clients don't have to guess multi-step flows:
+
+- `file-question-import`: Extract standalone and material questions from local files (PDF / Word / images / Markdown / LaTeX) and batch-import with proper formulas, media, and duplicate handling.
+- `question-authoring`: Create/edit individual questions, derive variants, upload media, and handle duplicate checks.
+- `question-search-and-review`: Search and filter questions, batch-update metadata, review/publish drafts, and safely delete/restore.
+- `paper-composition`: Create and edit papers/handouts, arrange nodes with optimistic locking, finalize versions, and export to DOCX/LaTeX.
+- `composition-question-editing`: Edit questions inside a composition (local copy vs. bank original vs. derived question) and resolve bank update conflicts.
+- `composition-sharing-and-transfer`: Duplicate or transfer compositions across personal/team spaces with private-item confirmation.
+
+Any MCP client can load these on demand via `get_skill`; clients supporting MCP Prompts (such as Claude Code, Cursor, VS Code, and Claude Desktop) can also invoke them directly via slash commands.
 
 Tips:
 
-- Most tools need a `subject_id`; call `list_subjects` first.
-- `scope_type` for composition tools: `shared` is shared with the subject team, `personal` is visible only to you. Personal compositions always belong to the key's owner and can't be assigned to anyone else.
-- Changing a composition requires `expected_revision` (optimistic locking); read the latest value with `get_composition` first.
+- Most tools need a `subject_id` (a question bank in the UI); call `list_subjects` first.
+- Compositions are owned by a user or a team (`owner`: `me`, `team:<id>`, or `shared-with-me`) and can mix questions across any accessible question banks.
+- Changing or finalizing a composition requires `expected_revision` (optimistic locking); read the latest value with `get_composition` first.
 - Recommended flow for building a paper: create it with `composition_create`, then add simple nodes (headings, Markdown text, question IDs, etc.) with `composition_write_nodes`; the server builds the internal structure. It appends by default (`mode: append`); `mode: replace` discards the existing content. `composition_replace_nodes` is a low-level tool that rewrites the node tree directly and is rarely needed.
 - New questions are drafts and still go through the [review workflow](/en/features/review-workflow) before publishing.
 - Creating questions runs the [duplicate check](/en/features/questions#duplicate-check): when a duplicate or highly similar question exists, the tool returns `question.duplicate_suspected` with the candidates, and the AI should ask you before retrying with `allow_duplicate: true`. Use `check_question_duplicates` to check in advance.
@@ -127,6 +141,15 @@ Notes:
 - The upload URL is only a short-lived delegation of the API key: it requires edit permission on the subject, and every upload re-checks that the key has not been revoked, the user is still active and MCP is enabled.
 - Accepted formats: PNG, JPEG, GIF and WebP images (up to 10 MB each) and MP3, M4A, OGG and WAV audio. SVG is not accepted for security reasons; export charts to PNG first.
 - An uploaded asset can only be referenced by questions in the same subject.
+
+## Exporting finalized compositions
+
+Finalized versions (created with `composition_finalize_version`) use the same short-lived presigned URL pattern so binary files never pass through the model context:
+
+1. The AI calls `create_composition_export_url` (`composition_id`, `version_no`, `format: "docx" | "latex"`) and receives a download URL **valid for 10 minutes**.
+2. The AI runs `curl -fsSL -o '<filename>' '<export URL>'` locally to save the Word (`.docx`) or LaTeX archive (`-latex.zip`).
+
+Every download re-checks that MCP is enabled, the key is active, the user is active, and export is allowed (`composition.export_restricted` is returned if the version references unreadable private items).
 
 ## Administration and auditing
 

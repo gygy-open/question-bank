@@ -93,19 +93,33 @@ claude mcp add --transport http questionbank https://qb.example.com/api/mcp --he
 
 | 类别 | 工具 |
 |------|------|
-| 查询 | `list_subjects`、`search_questions`、`get_question`、`check_question_duplicates`、`list_knowledge_points`、`list_tags`、`list_composition_folders`、`list_compositions`、`get_composition` |
-| 媒体 | `create_media_upload_url` |
+| 工作流指引（Skills） | `list_skills`、`get_skill`（同时以 MCP Prompts 与 Resources 暴露） |
+| 查询 | `list_subjects`、`search_questions`、`get_question`、`check_question_duplicates`、`list_stimuli`、`get_stimulus`、`list_knowledge_points`、`list_tags`、`list_composition_folders`、`list_compositions`、`get_composition` |
+| 媒体与导出 | `create_media_upload_url`、`create_composition_export_url` |
 | 知识点与标签 | `knowledge_point_create`、`tag_create`（需该题库的编辑权限） |
-| 题目 | `question_create`、`question_update`、`question_review`、`question_delete`、`question_batch_create`、`question_batch_update`、`question_batch_confirm`、`question_batch_delete`、`question_derived_create`、`question_relation_create`、`question_relation_delete` |
-| 组卷 | `composition_create`、`composition_write_nodes`、`composition_update`、`composition_replace_nodes`、`composition_sync_question_nodes`、`composition_sync_question_group_nodes`、`composition_edit_question_node`、`composition_acknowledge_question_updates`、`composition_delete`、`composition_restore`、`composition_duplicate`、`composition_move_to_shared`、`composition_finalize_version`、`composition_create_folder`、`composition_update_folder`、`composition_delete_folder` |
+| 题目与材料 | `question_create`、`question_update`、`question_review`、`question_delete`、`question_batch_create`、`question_batch_update`、`question_batch_confirm`、`question_batch_delete`、`question_batch_restore`、`question_derived_create`、`question_relation_create`、`question_relation_delete`、`stimulus_create_bundle` |
+| 组卷 | `composition_create`、`composition_write_nodes`、`composition_update`、`composition_replace_nodes`、`composition_sync_question_nodes`、`composition_sync_question_group_nodes`、`composition_edit_question_node`、`composition_acknowledge_question_updates`、`composition_delete`、`composition_restore`、`composition_duplicate`、`composition_transfer`、`composition_finalize_version`、`composition_delete_version`、`composition_create_folder`、`composition_update_folder`、`composition_delete_folder` |
+
+## 内置 Skills（工作流指引）
+
+MCP 服务内置了 6 套端到端工作流指引与 1 份共享的 `RichDoc` 题型格式参考，减少外部 AI 客户端反复试错：
+
+- `file-question-import`：从本地文件（PDF / Word / 图片 / Markdown / LaTeX）提取单题与材料题并批量导入（含公式、配图、查重）。
+- `question-authoring`：单题创建/修改、变式派生题、配图上传与查重确认。
+- `question-search-and-review`：搜题筛选、批量整理打标签、审核发布、删除与恢复。
+- `paper-composition`：新建试卷/讲义、编排节点、乐观锁改稿、定稿与导出。
+- `composition-question-editing`：稿件内改题（本稿副本 / 改原题同步 / 派生新题）与题库更新冲突处理。
+- `composition-sharing-and-transfer`：跨空间复制、归属转移与私有题目公开确认。
+
+所有支持 MCP Tools 的客户端会自动按需调用 `get_skill` 读取指引；支持 MCP Prompts 的客户端（如 Claude Code、Cursor、VS Code、Claude Desktop）也可以直接通过斜杠命令选择对应工作流。
 
 使用要点：
 
-- 多数工具需要 `subject_id`，先调用 `list_subjects` 获取。
-- 组卷工具的 `scope_type`：`shared` 为题库团队共享，`personal` 为仅自己可见。个人稿件的归属由 Key 所属用户决定，无法指定为他人。
-- 修改稿件需要传入 `expected_revision`（乐观锁），先用 `get_composition` 读取最新值。
-- 组卷推荐流程：`composition_create` 新建稿件，再用 `composition_write_nodes` 写入小标题、Markdown 正文和题目 ID 等简单节点，系统自动生成内部结构。默认追加到末尾（`mode: append`），`mode: replace` 会清空原有内容。`composition_replace_nodes` 是直接改写节点树的底层工具，一般不需要使用。
-- 跨空间：`composition_duplicate` 可用 `target_scope`、`target_folder_id`、`title` 把稿件复制到另一空间；`composition_move_to_shared` 把个人稿件连同版本和时间线移入共享空间。遇到私有题目或材料时返回 `composition.private_items_in_target` 并列出这些内容，AI 应先向你确认，再带 `publish_private: true` 重试（只能公开你自己创建的内容）。
+- 多数工具需要 `subject_id`（对应界面中的“题库”），先调用 `list_subjects` 获取。
+- 组卷工具按 `owner` 区分归属（`me` 个人、`team:<id>` 团队、`shared-with-me` 共享给我）；稿件不绑定单一题库，可混用多个有权限的题库中的题目。
+- 修改或定稿稿件需要传入 `expected_revision`（乐观锁），先用 `get_composition` 读取最新值。
+- 组卷推荐流程：`composition_create` 新建稿件，再用 `composition_write_nodes` 写入小标题、Markdown 正文、题目和材料题组（`question_group`）等简单节点，系统自动生成内部结构。默认追加到末尾（`mode: append`），`mode: replace` 会清空原有内容。`composition_replace_nodes` 是直接改写节点树的底层工具，一般不需要使用。
+- 跨空间：`composition_duplicate` 可把稿件复制到另一空间；`composition_transfer` 把稿件连同版本和时间线整体转移归属。遇到私有题目或材料时返回 `composition.private_items_in_target` 并列出这些内容，AI 应先向你确认，再带 `publish_private: true` 重试（只能公开你自己创建的内容）。
 - 在稿件内改题：`composition_edit_question_node` 只修改这篇稿件里的题目副本（题型不能改），题库原题不变，节点标记为 `content_locally_modified`。要改题库原题，先用 `question_update` 再用 `composition_sync_question_nodes` 同步该节点；要另存为新题，用 `question_derived_create` 建派生题，再用 `composition_replace_nodes` 把节点指向新题。题库之后有更新时，`composition_sync_question_nodes` 会用题库内容覆盖本地修改，`composition_acknowledge_question_updates` 则保留本地内容、只确认题库版本；`composition_sync_question_group_nodes` 的 `local_edits`（`keep` / `overwrite`）决定材料题中本地修改过的小题如何处理。
 - 新建的题目默认是草稿，仍需按 [审核工作流](/features/review-workflow) 发布。
 - 录题会自动[查重](/features/questions#录入查重)：命中重复或高度相似的题时工具返回 `question.duplicate_suspected` 和候选题，AI 应先向你确认，再带 `allow_duplicate: true` 重试。也可以先用 `check_question_duplicates` 预检。
@@ -129,6 +143,15 @@ claude mcp add --transport http questionbank https://qb.example.com/api/mcp --he
 - 上传地址只是 API Key 的短时委托：需要对该题库有编辑权限；每次上传都会重新检查 Key 是否已撤销、用户是否已停用以及 MCP 是否开启。
 - 支持 PNG、JPEG、GIF、WebP 图片（单张不超过 10 MB）和 MP3、M4A、OGG、WAV 音频。出于安全考虑不支持 SVG，图表请先导出为 PNG。
 - 上传的资产只能被同一题库的题目引用。
+
+## 导出定稿试卷
+
+定稿版本（通过 `composition_finalize_version` 生成）同样采用短时预签名链接下载，二进制文件不经过模型上下文：
+
+1. AI 调用 `create_composition_export_url`（参数 `composition_id`、`version_no`、`format: "docx" | "latex"`），获得 **10 分钟内有效**的下载链接。
+2. AI 在本地执行 `curl -fsSL -o '<文件名>' '<下载链接>'` 保存为 Word（`.docx`）或 LaTeX 源码包（`-latex.zip`）。
+
+每次下载都会重新校验 MCP 总开关、Key 状态、用户状态与导出权限；若版本包含无权导出的私有依赖会返回 `composition.export_restricted`。
 
 ## 管理与审计
 

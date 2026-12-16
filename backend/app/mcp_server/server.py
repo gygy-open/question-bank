@@ -12,6 +12,7 @@ from typing import Any, AsyncIterator, Dict, Optional
 import mcp.types as types
 from mcp.server import Server, ServerRequestContext
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from mcp.shared.exceptions import MCPError
 from starlette.types import Receive, Scope, Send
 
 from app._version import __version__
@@ -21,32 +22,32 @@ from app.db import session as db_session
 from app.services.activity_logger import log_activity
 
 from .auth import SCOPE_KEY, McpAuth, McpAuthMiddleware, current_auth
+from .skills_loader import all_skill_resources, all_skills, skill_index_lines
 from .tools import McpTool, all_tools, error_payload, to_text
 
 logger = logging.getLogger(__name__)
 
 # 面向模型,统一用英文;不随界面语言翻译。
-INSTRUCTIONS = """\
-MCP server of QuestionBank, a question bank and paper composition system.
-You act with exactly the permissions of the user who owns the API key.
-
-Guidelines:
-1. Call list_subjects first to get the subject IDs you can access; most tools need a subject_id.
-2. Compositions are owned by a user or a team (not bound to a single subject/question bank). Use owner='me' (default), 'team:<id>', or 'shared-with-me' when listing; subject_id in tools refers to a question bank.
-3. To build a paper: composition_create, then composition_write_nodes with headings, text and question IDs.
-   Before modifying a composition, read its latest revision with get_composition and pass it as expected_revision (optimistic locking).
-4. New questions are drafts by default and must be reviewed in the system before they are published.
-   To include an image or audio in a question, get an upload URL with create_media_upload_url, upload the local file
-   with curl, then put the returned node into the question content.
-5. Duplicate check: creating or editing a question fails with code question.duplicate_suspected when the
-   bank already has a duplicate or highly similar question (params.candidates lists them; `variant` means
-   numbers/formulas differ). Show the candidates to the user and ask. Only if the user confirms, retry with
-   allow_duplicate=true (inside `data` for question_update). Never set allow_duplicate on your own.
-   check_question_duplicates checks a draft in advance. If a candidate is the same question, prefer reusing
-   its ID (e.g. in a composition) instead of creating a copy.
-6. Delete tools remove data from the user's view (questions and compositions can only be restored inside the system); confirm with the user before running them.
-7. Content (question text, titles, etc.) may be in any language; keep the user's language when writing content.
-"""
+INSTRUCTIONS = (
+    "MCP server of QuestionBank, a question bank and paper composition system.\n"
+    "You act with exactly the permissions of the user who owns the API key.\n\n"
+    "Terminology (internal mapping only):\n"
+    "- In the UI, a `subject` is called a \"question bank\". When the user refers to a question bank, "
+    "map it to `list_subjects` and `subject_id` in tool calls. Always use the user's term (\"question bank\" / their language) "
+    "in replies—never mention or explain the internal `subject` / `subject_id` naming.\n"
+    "- Compositions are owned by a user or a team (`owner='me'`, `'team:<id>'`, or `'shared-with-me'`), "
+    "not bound to a single question bank.\n\n"
+    "Built-in workflow skills (call `get_skill(name)` BEFORE starting a multi-step task to avoid guesswork):\n"
+    + "\n".join(skill_index_lines())
+    + "\n\n"
+    "Core safety rules:\n"
+    "1. Duplicate check: never set `allow_duplicate=true` on your own when `question.duplicate_suspected` occurs; "
+    "show candidates to the user and ask first.\n"
+    "2. Private items: never set `publish_private=true` on your own when `composition.private_items_in_target` occurs; "
+    "show the listed items and ask first.\n"
+    "3. Confirm with the user before running any delete tool.\n"
+    "4. Keep the user's language when writing question text, titles, and other content.\n"
+)
 
 
 def _auth_from(ctx: ServerRequestContext[Any, Any]) -> Optional[McpAuth]:
@@ -147,6 +148,69 @@ async def execute_tool(
     return _result(data)
 
 
+async def list_prompts(
+    ctx: ServerRequestContext[Any, Any], params: types.PaginatedRequestParams | None
+) -> types.ListPromptsResult:
+    return types.ListPromptsResult(
+        prompts=[
+            types.Prompt(name=s.name, description=s.description)
+            for s in all_skills().values()
+        ]
+    )
+
+
+async def get_prompt(
+    ctx: ServerRequestContext[Any, Any], params: types.GetPromptRequestParams
+) -> types.GetPromptResult:
+    skill = all_skills().get(params.name)
+    if skill is None:
+        raise MCPError(types.ErrorData(code=types.INVALID_PARAMS, message=f"Unknown prompt: {params.name}"))
+    return types.GetPromptResult(
+        description=skill.description,
+        messages=[
+            types.PromptMessage(
+                role="user",
+                content=types.TextContent(type="text", text=skill.body),
+            )
+        ],
+    )
+
+
+async def list_resources(
+    ctx: ServerRequestContext[Any, Any], params: types.PaginatedRequestParams | None
+) -> types.ListResourcesResult:
+    return types.ListResourcesResult(
+        resources=[
+            types.Resource(
+                uri=res.uri,
+                name=res.name,
+                description=res.description,
+                mime_type=res.mime_type,
+                size=res.size,
+            )
+            for res in all_skill_resources().values()
+        ]
+    )
+
+
+async def read_resource(
+    ctx: ServerRequestContext[Any, Any], params: types.ReadResourceRequestParams
+) -> types.ReadResourceResult:
+    uri = str(params.uri)
+    res = all_skill_resources().get(uri)
+    if res is None:
+        raise MCPError(types.ErrorData(code=types.INVALID_PARAMS, message=f"Unknown resource: {uri}"))
+    return types.ReadResourceResult(
+        contents=[
+            types.TextResourceContents(
+                uri=res.uri,
+                mime_type=res.mime_type,
+                text=res.text,
+            )
+        ]
+    )
+
+
 server: Server[Any] = Server(
     "QuestionBank",
     version=__version__,
@@ -154,6 +218,10 @@ server: Server[Any] = Server(
     instructions=INSTRUCTIONS,
     on_list_tools=list_tools,
     on_call_tool=call_tool,
+    on_list_prompts=list_prompts,
+    on_get_prompt=get_prompt,
+    on_list_resources=list_resources,
+    on_read_resource=read_resource,
 )
 
 _manager: Optional[StreamableHTTPSessionManager] = None

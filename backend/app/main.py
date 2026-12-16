@@ -23,6 +23,7 @@ from app.services import setup_state
 from app.services.embedding import reload_embedding_function
 from app.services.media_gc import run_startup_gc
 from app.mcp_server import MCP_PATH, mcp_asgi_app, run_mcp
+from app.mcp_server import exports as mcp_exports
 from app.mcp_server import uploads as mcp_uploads
 from starlette.routing import Route
 
@@ -151,8 +152,9 @@ app.include_router(api_router, prefix="/api/v1")
 
 # 外部 AI 客户端经 MCP 接入(与 API 同端口)。用 Route 而非 Mount:Mount 会把 /api/mcp
 # 307 重定向到 /api/mcp/,部分客户端的 POST 不跟随重定向。
-# 预签名上传(令牌在路径里,不经 MCP 鉴权中间件),见 app/mcp_server/uploads.py
+# 预签名上传/导出(令牌在路径里,不经 MCP 鉴权中间件),见 app/mcp_server/{uploads,exports}.py
 app.include_router(mcp_uploads.router, prefix=MCP_PATH + "/uploads", include_in_schema=False)
+app.include_router(mcp_exports.router, prefix=MCP_PATH + "/exports", include_in_schema=False)
 for _mcp_path in (MCP_PATH, MCP_PATH + "/"):
     app.router.routes.append(
         Route(_mcp_path, endpoint=mcp_asgi_app, methods=["GET", "POST", "DELETE"], include_in_schema=False)

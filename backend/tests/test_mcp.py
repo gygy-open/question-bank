@@ -776,3 +776,217 @@ async def test_mcp_duplicate_flow(mcp_client, ctx):
     assert "question.duplicate_suspected" in text and f'"question_id": {first}' in text
     allowed = await _call(mcp_client, key, "question_create", {**args, "allow_duplicate": True})
     assert allowed["isError"] is False
+
+
+# --------------------------------------------------------------------------- #
+# 内置 Skills (Tools + Prompts + Resources + 防漂移)
+# --------------------------------------------------------------------------- #
+async def test_skills_tools_list_and_get(mcp_client, ctx):
+    key = await _create_key(mcp_client, ctx["alice"])
+    listed = await _call(mcp_client, key, "list_skills", {})
+    assert listed["isError"] is False, listed
+    names = {s["name"] for s in listed["structuredContent"]["skills"]}
+    assert {
+        "file-question-import",
+        "question-authoring",
+        "question-search-and-review",
+        "paper-composition",
+        "composition-question-editing",
+        "composition-sharing-and-transfer",
+    } <= names
+    ref_names = {r["name"] for r in listed["structuredContent"]["references"]}
+    assert "richdoc-and-question-schema.md" in ref_names
+
+    got = await _call(mcp_client, key, "get_skill", {"name": "file-question-import"})
+    assert got["isError"] is False, got
+    assert "stimulus_create_bundle" in got["structuredContent"]["content"]
+
+    ref = await _call(mcp_client, key, "get_skill", {"reference": "richdoc-and-question-schema.md"})
+    assert ref["isError"] is False, ref
+    assert "inlineMath" in ref["structuredContent"]["content"]
+
+    missing = await _call(mcp_client, key, "get_skill", {"name": "nonexistent-skill"})
+    assert missing["isError"] is True and '"status": 404' in missing["content"][0]["text"]
+
+
+async def test_skills_prompts_and_resources_rpc(mcp_client, ctx):
+    key = await _create_key(mcp_client, ctx["alice"])
+
+    prompts_resp = await _rpc(mcp_client, key, "prompts/list")
+    assert prompts_resp.status_code == 200, prompts_resp.text
+    prompt_names = {p["name"] for p in prompts_resp.json()["result"]["prompts"]}
+    assert "paper-composition" in prompt_names and "file-question-import" in prompt_names
+
+    got_prompt = await _rpc(mcp_client, key, "prompts/get", {"name": "paper-composition"})
+    assert got_prompt.status_code == 200, got_prompt.text
+    messages = got_prompt.json()["result"]["messages"]
+    assert len(messages) == 1 and "composition_write_nodes" in messages[0]["content"]["text"]
+
+    bad_prompt = await _rpc(mcp_client, key, "prompts/get", {"name": "no-such-prompt"})
+    assert "error" in bad_prompt.json()
+
+    res_resp = await _rpc(mcp_client, key, "resources/list")
+    assert res_resp.status_code == 200, res_resp.text
+    uris = {r["uri"] for r in res_resp.json()["result"]["resources"]}
+    assert "skill://paper-composition/SKILL.md" in uris
+    assert "skill://_references/richdoc-and-question-schema.md" in uris
+
+    read_resp = await _rpc(
+        mcp_client, key, "resources/read", {"uri": "skill://paper-composition/SKILL.md"}
+    )
+    assert read_resp.status_code == 200, read_resp.text
+    contents = read_resp.json()["result"]["contents"]
+    assert len(contents) == 1 and "create_composition_export_url" in contents[0]["text"]
+
+    bad_res = await _rpc(mcp_client, key, "resources/read", {"uri": "skill://missing/SKILL.md"})
+    assert "error" in bad_res.json()
+
+
+def test_skills_tool_names_no_drift_and_english_only():
+    import re
+
+    from app.mcp_server.skills_loader import all_skill_resources, all_skills
+
+    tool_names = set(all_tools().keys())
+    non_tool_identifiers = {
+        "question_id",
+        "question_ids",
+        "question_group",
+        "question_details",
+        "composition_id",
+        "stimulus_id",
+        "tag_ids",
+        "knowledge_point_ids",
+    }
+    tool_like = re.compile(
+        r"`((?:list|get|search|check|create|question|composition|stimulus|knowledge_point|tag)_[a-z0-9_]+)`"
+    )
+    cjk = re.compile(r"[\u4e00-\u9fff]")
+
+    assert len(all_skills()) == 6
+    for uri, res in all_skill_resources().items():
+        assert not cjk.search(res.text), f"Skill resource {uri} contains Chinese characters"
+        for match in tool_like.findall(res.text):
+            if match in non_tool_identifiers:
+                continue
+            assert match in tool_names, f"Skill resource {uri} references unknown MCP tool `{match}`"
+
+
+# --------------------------------------------------------------------------- #
+# 材料题 (Stimulus) 工具
+# --------------------------------------------------------------------------- #
+async def test_stimulus_bundle_list_and_get(mcp_client, db_session, ctx):
+    alice_key = await _create_key(mcp_client, ctx["alice"])
+    bob_key = await _create_key(mcp_client, ctx["bob"])
+    sid = ctx["math"].id
+
+    doc = lambda t: {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": t}]}]}
+
+    # viewer 无权创建材料题
+    denied = await _call(mcp_client, bob_key, "stimulus_create_bundle", {
+        "subject_id": sid,
+        "content": doc("Shared reading passage"),
+        "questions": [{"q_type": "free_response", "content": doc("Sub-question 1")}],
+    })
+    assert denied["isError"] is True and '"status": 403' in denied["content"][0]["text"]
+
+    # editor 创建材料 + 2 道有序小题
+    created = await _call(mcp_client, alice_key, "stimulus_create_bundle", {
+        "subject_id": sid,
+        "content": doc("Shared physics experiment data"),
+        "source": "2026 Mock Exam",
+        "questions": [
+            {"q_type": "free_response", "content": doc("Sub-question 1: find velocity.")},
+            {"q_type": "true_false", "content": doc("Sub-question 2: energy is conserved."), "answer": {"kind": "true_false", "correct": True}},
+        ],
+    })
+    assert created["isError"] is False, created
+    bundle = created["structuredContent"]
+    assert bundle["subject_id"] == sid
+    assert len(bundle["questions"]) == 2
+
+    # list_stimuli & get_stimulus（viewer 可读公开材料）
+    listed = await _call(mcp_client, bob_key, "list_stimuli", {"subject_id": sid})
+    assert listed["isError"] is False, listed
+    assert any(item["id"] == bundle["id"] and item["question_count"] == 2 for item in listed["structuredContent"]["items"])
+
+    detail = await _call(mcp_client, bob_key, "get_stimulus", {"stimulus_id": bundle["id"]})
+    assert detail["isError"] is False, detail
+    assert [q["id"] for q in detail["structuredContent"]["questions"]] == [q["id"] for q in bundle["questions"]]
+
+    # 写操作已记录审计日志
+    logs = (await db_session.execute(
+        select(ActivityLog).where(ActivityLog.action == "mcp_call")
+    )).scalars().all()
+    assert any((log.details or {}).get("tool") == "stimulus_create_bundle" for log in logs)
+
+
+# --------------------------------------------------------------------------- #
+# 定稿导出 (Export) 预签名下载
+# --------------------------------------------------------------------------- #
+async def test_composition_export_url_and_download(mcp_client, db_session, ctx):
+    key = await _create_key(mcp_client, ctx["alice"])
+    sid = ctx["math"].id
+    q1 = await _new_question(mcp_client, key, sid, "Solve x + 1 = 2.")
+
+    comp = (await _call(mcp_client, key, "composition_create", {
+        "default_subject_id": sid,
+        "title": "Midterm",
+    }))["structuredContent"]
+    written = await _call(mcp_client, key, "composition_write_nodes", {
+        "composition_id": comp["id"],
+        "expected_revision": comp["revision"],
+        "nodes": [
+            {"type": "heading", "text": "Part I", "level": 2},
+            {"type": "question", "question_id": q1, "score": 10},
+        ],
+    })
+    assert written["isError"] is False, written
+
+    finalized = await _call(mcp_client, key, "composition_finalize_version", {
+        "composition_id": comp["id"],
+        "expected_revision": written["structuredContent"]["revision"],
+    })
+    assert finalized["isError"] is False, finalized
+    version_no = finalized["structuredContent"]["version_no"]
+
+    # 签发 DOCX 与 LaTeX 下载链接并实际下载
+    for fmt, suffix in (("docx", ".docx"), ("latex", "-latex.zip")):
+        res = await _call(mcp_client, key, "create_composition_export_url", {
+            "composition_id": comp["id"],
+            "version_no": version_no,
+            "format": fmt,
+        })
+        assert res["isError"] is False, res
+        payload = res["structuredContent"]
+        assert payload["filename"].endswith(suffix)
+        path = payload["export_url"].split("/api/mcp/exports/", 1)[1]
+        dl = await mcp_client.get(f"/api/mcp/exports/{path}")
+        assert dl.status_code == 200, dl.text
+        assert dl.content[:2] == b"PK"  # DOCX 和 LaTeX ZIP 均为 ZIP 容器
+
+    # 伪造令牌被拒绝
+    bad_dl = await mcp_client.get("/api/mcp/exports/not-a-valid-token")
+    assert bad_dl.status_code == 401
+
+    # 关闭 MCP 总开关后，已签发链接立即失效
+    res2 = await _call(mcp_client, key, "create_composition_export_url", {
+        "composition_id": comp["id"],
+        "version_no": version_no,
+        "format": "docx",
+    })
+    token2 = res2["structuredContent"]["export_url"].split("/api/mcp/exports/", 1)[1]
+    await set_mcp_enabled(db_session, False)
+    await db_session.commit()
+    try:
+        disabled_dl = await mcp_client.get(f"/api/mcp/exports/{token2}")
+        assert disabled_dl.status_code == 403
+    finally:
+        await set_mcp_enabled(db_session, True)
+        await db_session.commit()
+
+    # 审计记录包含下载行为
+    logs = (await db_session.execute(
+        select(ActivityLog).where(ActivityLog.action == "mcp_call")
+    )).scalars().all()
+    assert any((log.details or {}).get("tool") == "export_composition_download" for log in logs)

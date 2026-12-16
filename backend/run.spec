@@ -115,6 +115,8 @@ datas += [
     ("../frontend/.output/public", "frontend"),
     # Vendored MathType MTEF→MathML parser loads its XSLT/fontmaps from disk.
     ("app/services/importing/mathtype/xslt", "app/services/importing/mathtype/xslt"),
+    # Built-in MCP workflow skills (SKILL.md + shared references).
+    ("app/mcp_server/skills", "app/mcp_server/skills"),
 ]
 
 # App modules are frequently referenced dynamically (CRUD, models, endpoints).
