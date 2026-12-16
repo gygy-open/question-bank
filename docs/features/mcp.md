@@ -5,7 +5,7 @@
 ## 工作方式
 
 - **同一个地址**：MCP 与网页使用同一个端口，地址固定为 `<访问地址>/api/mcp`。桌面版、Docker 版都一样。
-- **用户级 API Key**：每位用户在「设置 → MCP 接入」里自行创建 Key。Key 的权限**完全等同于**创建者账号，学科成员角色、题目可见性等规则全部照常生效。
+- **用户级 API Key**：每位用户在「设置 → MCP 接入」里自行创建 Key。Key 的权限**完全等同于**创建者账号，题库成员角色、题目可见性等规则全部照常生效。
 - **传输方式**：Streamable HTTP（无状态）。客户端以 `Authorization: Bearer <API Key>` 请求头鉴权。
 
 ## 创建 API Key
@@ -95,14 +95,14 @@ claude mcp add --transport http questionbank https://qb.example.com/api/mcp --he
 |------|------|
 | 查询 | `list_subjects`、`search_questions`、`get_question`、`check_question_duplicates`、`list_knowledge_points`、`list_tags`、`list_composition_folders`、`list_compositions`、`get_composition` |
 | 媒体 | `create_media_upload_url` |
-| 知识点与标签 | `knowledge_point_create`、`tag_create`（需该学科的编辑权限） |
+| 知识点与标签 | `knowledge_point_create`、`tag_create`（需该题库的编辑权限） |
 | 题目 | `question_create`、`question_update`、`question_review`、`question_delete`、`question_batch_create`、`question_batch_update`、`question_batch_confirm`、`question_batch_delete`、`question_derived_create`、`question_relation_create`、`question_relation_delete` |
 | 组卷 | `composition_create`、`composition_write_nodes`、`composition_update`、`composition_replace_nodes`、`composition_sync_question_nodes`、`composition_sync_question_group_nodes`、`composition_edit_question_node`、`composition_acknowledge_question_updates`、`composition_delete`、`composition_restore`、`composition_duplicate`、`composition_move_to_shared`、`composition_finalize_version`、`composition_create_folder`、`composition_update_folder`、`composition_delete_folder` |
 
 使用要点：
 
 - 多数工具需要 `subject_id`，先调用 `list_subjects` 获取。
-- 组卷工具的 `scope_type`：`shared` 为学科团队共享，`personal` 为仅自己可见。个人稿件的归属由 Key 所属用户决定，无法指定为他人。
+- 组卷工具的 `scope_type`：`shared` 为题库团队共享，`personal` 为仅自己可见。个人稿件的归属由 Key 所属用户决定，无法指定为他人。
 - 修改稿件需要传入 `expected_revision`（乐观锁），先用 `get_composition` 读取最新值。
 - 组卷推荐流程：`composition_create` 新建稿件，再用 `composition_write_nodes` 写入小标题、Markdown 正文和题目 ID 等简单节点，系统自动生成内部结构。默认追加到末尾（`mode: append`），`mode: replace` 会清空原有内容。`composition_replace_nodes` 是直接改写节点树的底层工具，一般不需要使用。
 - 跨空间：`composition_duplicate` 可用 `target_scope`、`target_folder_id`、`title` 把稿件复制到另一空间；`composition_move_to_shared` 把个人稿件连同版本和时间线移入共享空间。遇到私有题目或材料时返回 `composition.private_items_in_target` 并列出这些内容，AI 应先向你确认，再带 `publish_private: true` 重试（只能公开你自己创建的内容）。
@@ -114,7 +114,7 @@ claude mcp add --transport http questionbank https://qb.example.com/api/mcp --he
 
 ## 上传图片与音频
 
-题目里的图片必须先上传到所属学科的媒体库，拿到资产 ID（`assetId`）后才能引用。由于工具参数由模型逐字生成，不适合直接传输文件内容，上传分两步：
+题目里的图片必须先上传到所属题库的媒体库，拿到资产 ID（`assetId`）后才能引用。由于工具参数由模型逐字生成，不适合直接传输文件内容，上传分两步：
 
 1. AI 调用 `create_media_upload_url`（参数 `subject_id`），得到一个 **10 分钟内有效**的上传地址。
 2. AI 在本地执行 `curl -sS -F 'file=@plot.png' '<上传地址>'`，返回值里的 `node` 可直接放进题干等富文本内容：
@@ -126,9 +126,9 @@ claude mcp add --transport http questionbank https://qb.example.com/api/mcp --he
 说明：
 
 - 需要客户端能执行本地命令（如 Claude Code、Cursor、WorkBuddy）。只能调用工具的客户端无法上传，可让 AI 先建题，再在网页上补图。
-- 上传地址只是 API Key 的短时委托：需要对该学科有编辑权限；每次上传都会重新检查 Key 是否已撤销、用户是否已停用以及 MCP 是否开启。
+- 上传地址只是 API Key 的短时委托：需要对该题库有编辑权限；每次上传都会重新检查 Key 是否已撤销、用户是否已停用以及 MCP 是否开启。
 - 支持 PNG、JPEG、GIF、WebP 图片（单张不超过 10 MB）和 MP3、M4A、OGG、WAV 音频。出于安全考虑不支持 SVG，图表请先导出为 PNG。
-- 上传的资产只能被同一学科的题目引用。
+- 上传的资产只能被同一题库的题目引用。
 
 ## 管理与审计
 

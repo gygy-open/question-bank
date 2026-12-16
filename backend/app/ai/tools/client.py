@@ -11,19 +11,13 @@ from __future__ import annotations
 from app.ai import client_channel
 from app.ai.contracts import ToolSpec
 from app.ai.tools.registry import register
-from app.models.composition import ScopeType
 
 OPEN_COMPOSITION_PARAMS = {
     "type": "object",
     "properties": {
         "composition_id": {"type": "integer", "description": "要打开的稿件 id。"},
-        "scope": {
-            "type": "string",
-            "enum": [s.value for s in ScopeType],
-            "description": "稿件的范围,必须与建稿时一致。",
-        },
     },
-    "required": ["composition_id", "scope"],
+    "required": ["composition_id"],
 }
 
 # 枚举值,不是路径 —— 前端(useAiClientTools.ts 的 PAGE_ROUTES)据此映射真实路由,两侧手工保持一致。
@@ -32,8 +26,9 @@ PAGE_KEYS = (
     "knowledge_points",
     "subjects",
     "tags",
-    "compositions_shared",
-    "compositions_personal",
+    "compositions_me",
+    "compositions_team",
+    "compositions_shared_with_me",
     "import_review",
     "dashboard",
 )

@@ -2,7 +2,6 @@
 import { Archive, Lock } from '@lucide/vue'
 import { useResizeObserver } from '@vueuse/core'
 import StatusGlyph from '@/components/StatusGlyph.vue'
-import DifficultyBars from '@/components/DifficultyBars.vue'
 import RichContent from '@/components/rich-editor/RichContent.vue'
 import { questionStatusKind } from '@/lib/status'
 import { questionTypeLabelKey } from '@/lib/answerFormat'
@@ -19,7 +18,9 @@ const props = withDefaults(defineProps<{
   allKnowledgePoints?: KnowledgePoint[]
   /** The caller shows difficulty, status and visibility itself (list rows' trailing column). */
   trailingStatus?: boolean
-}>(), { clamp: false, allKnowledgePoints: () => [], trailingStatus: false })
+  /** 隐藏底部元信息行（如在检查器中，属性区已展示题型/难度/状态/知识点/标签，避免重复）。 */
+  hideMeta?: boolean
+}>(), { clamp: false, allKnowledgePoints: () => [], trailingStatus: false, hideMeta: false })
 
 const { t } = useI18n()
 const MAX_CHIPS = 3
@@ -85,11 +86,12 @@ useResizeObserver(stemEl, () => {
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-muted-foreground">
+    <div v-if="!hideMeta" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-muted-foreground">
       <span>{{ typeLabel }}</span>
       <template v-if="!trailingStatus">
         <span aria-hidden="true">·</span>
-        <DifficultyBars :level="item.difficulty" />
+        <!-- 直接展示“难度 N”文字，不叠加信号条图标，减少视觉噪音 -->
+        <span>{{ t('questionItem.difficultyValue', { level: item.difficulty }) }}</span>
       </template>
       <template v-if="saved?.status && !trailingStatus">
         <span aria-hidden="true">·</span>

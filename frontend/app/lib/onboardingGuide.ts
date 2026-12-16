@@ -1,4 +1,4 @@
-import type { DashboardOverview } from '@/types/dashboard'
+import type { HomeOverview } from '@/types/dashboard'
 
 export type OnboardingStepId = 'ai' | 'questions' | 'syllabus' | 'composition'
 
@@ -13,7 +13,7 @@ export interface OnboardingStep {
 
 export interface BuildOnboardingStepsInput {
   isAdmin: boolean
-  overview: Pick<DashboardOverview, 'total_questions' | 'knowledge_points' | 'tags' | 'compositions'>
+  overview: Pick<HomeOverview, 'total_questions' | 'has_any_syllabus' | 'compositions_total'>
   aiConfigured: boolean
 }
 
@@ -57,15 +57,15 @@ export function buildOnboardingSteps({
       descriptionKey: 'onboardingGuide.steps.syllabus.description',
       actionLabelKey: 'onboardingGuide.steps.syllabus.action',
       to: '/knowledge-points',
-      completed: overview.knowledge_points > 0 || overview.tags > 0,
+      completed: overview.has_any_syllabus,
     },
     {
       id: 'composition',
       titleKey: 'onboardingGuide.steps.composition.title',
       descriptionKey: 'onboardingGuide.steps.composition.description',
       actionLabelKey: 'onboardingGuide.steps.composition.action',
-      to: '/compositions/personal',
-      completed: overview.compositions > 0,
+      to: '/compositions/me',
+      completed: overview.compositions_total > 0,
     },
   )
 

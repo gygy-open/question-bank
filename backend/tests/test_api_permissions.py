@@ -163,15 +163,25 @@ async def test_private_question_visibility(client, ctx, db_session):
 # 私有题禁止进共享组稿
 # --------------------------------------------------------------------------- #
 async def test_private_question_rejected_in_shared_composition(client, ctx, db_session):
-    sid = ctx["math"].id
     priv = await _seed_question(
         db_session, subject=ctx["math"], created_by=ctx["admin"],
         visibility=QuestionVisibility.PRIVATE.value,
     )
-    # 建共享组稿。
+    # 建团队并加入 editor，再建团队组稿（受众包含他人，私有题不可进入）。
+    t = await client.post(
+        f"{API}/teams", json={"name": "共享教研组"}, headers=_auth(ctx["admin"]),
+    )
+    assert t.status_code == 201, t.text
+    tid = t.json()["id"]
+    await client.put(
+        f"{API}/teams/{tid}/members/{ctx['editor'].id}",
+        json={"role": "editor"},
+        headers=_auth(ctx["admin"]),
+    )
     r = await client.post(
-        f"{API}/subjects/{sid}/compositions?scope=shared",
-        json={"title": "共享稿"}, headers=_auth(ctx["admin"]),
+        f"{API}/compositions",
+        json={"title": "共享稿", "owner_type": "team", "owner_id": tid},
+        headers=_auth(ctx["admin"]),
     )
     assert r.status_code == 201, r.text
     comp = r.json()
@@ -187,7 +197,7 @@ async def test_private_question_rejected_in_shared_composition(client, ctx, db_s
         "props": {},
     }
     r = await client.put(
-        f"{API}/subjects/{sid}/compositions/{comp['id']}/nodes",
+        f"{API}/compositions/{comp['id']}/nodes",
         json={"expected_revision": comp["revision"], "nodes": [node]},
         headers=_auth(ctx["admin"]),
     )

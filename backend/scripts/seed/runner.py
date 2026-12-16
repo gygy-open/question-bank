@@ -26,7 +26,7 @@ from app.capabilities.errors import DuplicateSuspected
 from app.capabilities.library import KnowledgePointCreateInput
 from app.crud.crud_user import user as crud_user
 from app.models.ai_config import AIModel, AIProvider
-from app.models.composition import Composition, CompositionNodeKind, ScopeType
+from app.models.composition import Composition, CompositionNodeKind, OwnerType
 from app.models.knowledge_point import KnowledgePoint
 from app.models.question import Question, QuestionStatus
 from app.models.stimulus import Stimulus
@@ -352,14 +352,28 @@ class Seeder:
         return ids
 
     async def seed_compositions(self) -> None:
+        from app.models.team import Team
+
+        # 确保已完成管理员初始化，后续创建团队与执行组稿 capability 均依赖 self.actor
+        assert self.actor is not None
         await self._load_subjects()
         for slug, comps in data.COMPOSITIONS.items():
             subject = self.subjects[slug]
+            # 为样例题库准备一个关联题库团队用于承载共享样例组稿
+            team = await self.db.scalar(
+                select(Team).where(Team.legacy_subject_id == subject.id, Team.deleted_at.is_(None))
+            )
+            if team is None:
+                # 使用当前超级管理员作为样例团队的创建人
+                team = Team(name=subject.name, legacy_subject_id=subject.id, created_by=self.actor.id)
+                self.db.add(team)
+                await self.db.flush()
+
             for comp_data in comps:
                 exists = await self.db.scalar(
                     select(Composition.id).where(
-                        Composition.subject_id == subject.id,
-                        Composition.scope_type == ScopeType.SHARED,
+                        Composition.owner_type == OwnerType.TEAM.value,
+                        Composition.owner_id == team.id,
                         Composition.title == comp_data["title"],
                         Composition.deleted_at.is_(None),
                     )
@@ -368,17 +382,22 @@ class Seeder:
                     self.report.add("composition", False)
                     continue
                 items = await self._composition_nodes(subject.id, comp_data)
-                base = {"subject_id": subject.id, "scope_type": ScopeType.SHARED, "owner_id": None}
                 comp = await run(
                     "composition.create",
                     self.ctx(subject.id),
-                    CompositionCreateInput(**base, title=comp_data["title"], description=comp_data["description"]),
+                    CompositionCreateInput(
+                        owner_type=OwnerType.TEAM,
+                        owner_id=team.id,
+                        default_subject_id=subject.id,
+                        title=comp_data["title"],
+                        description=comp_data["description"],
+                    ),
                 )
                 await run(
                     "composition.replace_nodes",
                     self.ctx(subject.id),
                     CompositionReplaceNodesInput(
-                        **base, composition_id=comp.id, expected_revision=comp.revision, items=items
+                        composition_id=comp.id, expected_revision=comp.revision, nodes=items
                     ),
                 )
                 await self.db.refresh(comp)
@@ -386,7 +405,6 @@ class Seeder:
                     "composition.update",
                     self.ctx(subject.id),
                     CompositionUpdateInput(
-                        **base,
                         composition_id=comp.id,
                         expected_revision=comp.revision,
                         numbering_enabled=True,

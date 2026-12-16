@@ -22,9 +22,8 @@ function folder(id: number, parent_id: number | null, name = `f${id}`): Composit
   return {
     id,
     name,
-    scope_type: 'shared',
-    owner_id: null,
-    subject_id: 1,
+    owner_type: 'team',
+    owner_id: 1,
     parent_id,
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
@@ -47,53 +46,53 @@ describe('scope 校验与规整', () => {
 })
 
 describe('URL 构建', () => {
-  it('scoped 基础路径', () => {
-    expect(scopedBasePath(7, 'folders')).toBe('/subjects/7/folders')
-    expect(scopedBasePath(7, 'compositions')).toBe('/subjects/7/compositions')
+  it('顶层基础路径', () => {
+    expect(scopedBasePath(7, 'folders')).toBe('/folders')
+    expect(scopedBasePath(7, 'compositions')).toBe('/compositions')
   })
 
   it('单项与 restore 路径', () => {
-    expect(folderItemPath(7, 3)).toBe('/subjects/7/folders/3')
-    expect(compositionItemPath(7, 9)).toBe('/subjects/7/compositions/9')
-    expect(compositionRestorePath(7, 9)).toBe('/subjects/7/compositions/9/restore')
+    expect(folderItemPath(7, 3)).toBe('/folders/3')
+    expect(compositionItemPath(7, 9)).toBe('/compositions/9')
+    expect(compositionRestorePath(7, 9)).toBe('/compositions/9/restore')
   })
 
   it('版本集合与单版本路径', () => {
-    expect(compositionVersionsPath(7, 9)).toBe('/subjects/7/compositions/9/versions')
-    expect(compositionVersionItemPath(7, 9, 3)).toBe('/subjects/7/compositions/9/versions/3')
+    expect(compositionVersionsPath(7, 9)).toBe('/compositions/9/versions')
+    expect(compositionVersionItemPath(7, 9, 3)).toBe('/compositions/9/versions/3')
   })
 
   it('时间线路径', () => {
-    expect(compositionEventsPath(7, 9)).toBe('/subjects/7/compositions/9/events')
+    expect(compositionEventsPath(7, 9)).toBe('/compositions/9/events')
   })
 
   it('题组状态与同步路径', () => {
-    expect(compositionQuestionGroupRevisionsPath(7, 9)).toBe('/subjects/7/compositions/9/question-group-revisions')
-    expect(compositionQuestionGroupNodesSyncPath(7, 9)).toBe('/subjects/7/compositions/9/question-group-nodes/sync')
+    expect(compositionQuestionGroupRevisionsPath(7, 9)).toBe('/compositions/9/question-group-revisions')
+    expect(compositionQuestionGroupNodesSyncPath(7, 9)).toBe('/compositions/9/sync-question-group-nodes')
   })
 })
 
 describe('列表 query 构建', () => {
-  it('仅 scope 时省略其它键', () => {
-    expect(compositionListQuery({ scope: 'shared' })).toEqual({ scope: 'shared' })
+  it('默认 owner=me 时省略其它键', () => {
+    expect(compositionListQuery({ owner: 'me' })).toEqual({ owner: 'me' })
   })
 
   it('folderId=null 不下发 folder_id', () => {
-    expect(compositionListQuery({ scope: 'personal', folderId: null })).toEqual({
-      scope: 'personal',
+    expect(compositionListQuery({ owner: 'team:2', folderId: null })).toEqual({
+      owner: 'team:2',
     })
   })
 
   it('根目录视图下发 root_only', () => {
-    expect(compositionListQuery({ scope: 'shared', rootOnly: true })).toEqual({
-      scope: 'shared',
+    expect(compositionListQuery({ owner: 'me', rootOnly: true })).toEqual({
+      owner: 'me',
       root_only: true,
     })
   })
 
   it('携带 folder_id 与 only_deleted', () => {
-    expect(compositionListQuery({ scope: 'shared', folderId: 4, onlyDeleted: true })).toEqual({
-      scope: 'shared',
+    expect(compositionListQuery({ owner: 'team:3', folderId: 4, onlyDeleted: true })).toEqual({
+      owner: 'team:3',
       folder_id: 4,
       only_deleted: true,
     })

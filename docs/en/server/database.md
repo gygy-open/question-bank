@@ -39,35 +39,37 @@ The repository currently uses a "dual-database baseline" migration (shared by SQ
 
 ## Backup and Restore (Server / MySQL) {#backup-and-restore-mysql}
 
+### Automatic pre-upgrade backup
+
+When upgrading with Docker Compose, the `migrate` service automatically runs `mysqldump` before applying new migrations and saves a gzipped backup to `/data/backups/` on the `app_data` volume (keeping the latest 5 snapshots, also visible and downloadable under **Settings → Backup & Restore**). Set `AUTO_BACKUP_BEFORE_MIGRATE=0` in `.env` to disable this behavior.
+
+### Manual full backup and restore
+
 **Backup:**
 
 ```bash
 # Export MySQL data
-docker compose exec mysql mysqldump -u root -p question_bank > backup.sql
+docker compose exec mysql mysqldump --single-transaction -u root -p question_bank | gzip > backup.sql.gz
 
-# Also back up the vector store and uploaded files
-tar czf data-backup.tgz chromadb_data backend/uploads backend/static
+# Also back up the media & uploads volume (storage/objects, static/media, uploads)
+docker compose run --rm --no-deps -v "$(pwd):/backup" backend \
+  tar czf /backup/app-data-backup.tgz -C /data storage static uploads
 ```
 
 **Restore:**
 
 ```bash
-# Restore MySQL
-docker compose exec -T mysql mysql -u root -p question_bank < backup.sql
+# Restore MySQL (for an automatic pre-upgrade backup, point directly to its .sql.gz file)
+gunzip -c backup.sql.gz | docker compose exec -T mysql mysql -u root -p question_bank
 
-# Restore data files (extract and overwrite)
-tar xzf data-backup.tgz
+# Restore media and uploaded files
+docker compose run --rm --no-deps -v "$(pwd):/backup" backend \
+  tar xzf /backup/app-data-backup.tgz -C /data
 ```
 
 ## Backup (Desktop / SQLite)
 
-Close the desktop app, then copy the data directory:
-
-```
-%APPDATA%\QuestionBank
-```
-
-See [Personal Use · Backup and Restore](/en/desktop/personal#backup-and-restore) for details.
+The desktop edition automatically backs up the database on upgrade with automatic rollback on failure. For moving to a new computer or keeping an offline copy, export a full `.zip` archive in **Settings → Backup & Restore**; see [Personal Use · Backup and Restore](/en/desktop/personal#backup-and-restore).
 
 ## Migrating from Desktop to Server
 

@@ -18,16 +18,15 @@ interface ClientToolResult {
 
 type ClientToolHandler = (args: Record<string, any>) => Promise<ClientToolResult>
 
-const COMPOSITION_SCOPES = new Set(['shared', 'personal'])
-
 // Keys must match PAGE_KEYS in backend/app/ai/tools/client.py exactly.
 const PAGE_ROUTES: Record<string, string> = {
     question_library: '/questions',
     knowledge_points: '/knowledge-points',
     subjects: '/settings/subjects',
     tags: '/tags',
-    compositions_shared: '/compositions/shared',
-    compositions_personal: '/compositions/personal',
+    compositions_me: '/compositions/me',
+    compositions_team: '/compositions/me',
+    compositions_shared_with_me: '/compositions/shared-with-me',
     import_review: '/imports',
     dashboard: '/',
 }
@@ -36,15 +35,11 @@ const PAGE_ROUTES: Record<string, string> = {
 const builtins: Record<string, ClientToolHandler> = {
     async open_composition(args) {
         const id = Number(args?.composition_id)
-        const scope = String(args?.scope ?? '')
         if (!Number.isInteger(id) || id <= 0) {
             return { ok: false, content: 'composition_id 不是有效的稿件 id。' }
         }
-        if (!COMPOSITION_SCOPES.has(scope)) {
-            return { ok: false, content: 'scope 只能是 shared 或 personal。' }
-        }
         // URL is built here from validated parts; the model never supplies a path.
-        await navigateTo(`/compositions/${scope}/${id}`)
+        await navigateTo(`/compositions/${id}`)
         return { ok: true, content: '已在浏览器中打开该稿件。', data: { composition_id: id } }
     },
 

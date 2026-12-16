@@ -43,7 +43,8 @@ async def _check_assets(db: AsyncSession, asset_ids: set[int], subject_id: Optio
     valid = {
         row.id
         for row in rows
-        if row.purpose == MediaPurpose.CONTENT.value and row.subject_id == subject_id
+        if row.purpose == MediaPurpose.CONTENT.value
+        and (subject_id is None or row.subject_id == subject_id)
     }
     invalid = sorted(asset_ids - valid)
     if invalid:
@@ -117,12 +118,13 @@ async def sync_stimulus_refs(db: AsyncSession, stimulus_id: int, content: Any, s
     await sync_refs(db, MediaOwnerType.STIMULUS, stimulus_id, [content], subject_id=subject_id)
 
 
-async def sync_composition_refs(db: AsyncSession, composition_id: int, subject_id: int) -> None:
+async def sync_composition_refs(db: AsyncSession, composition_id: int) -> None:
+    """登记组稿节点中的媒体引用(支持跨题库内容资产;可读性由不变量 I 约束)。"""
     contents = await db.scalars(
         select(CompositionNode.content).where(CompositionNode.composition_id == composition_id)
     )
     await sync_refs(
-        db, MediaOwnerType.COMPOSITION, composition_id, list(contents), subject_id=subject_id
+        db, MediaOwnerType.COMPOSITION, composition_id, list(contents), subject_id=None
     )
 
 

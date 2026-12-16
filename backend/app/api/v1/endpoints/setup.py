@@ -13,18 +13,19 @@ These are the only API routes reachable until both stages are complete.
 import logging
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from starlette.concurrency import run_in_threadpool
 
 from app.api import deps
+from app.api.v1.endpoints.backups import _safe_unlink, save_upload_to_tmp
 from app.core.api_errors import ApiError, ErrorCode
 from app.core.config import default_sqlite_url, is_configured, save_runtime_config
 from app.db.migrations import run_migrations
 from app.db.session import reset_engine
-from app.services import setup_state
+from app.services import backup_service, setup_state
 
 logger = logging.getLogger(__name__)
 
@@ -138,3 +139,38 @@ async def create_first_admin(payload: AdminCreate, db: deps.SessionDep) -> dict:
     # 学科不再预置：首次登录后由前端引导页 (/onboarding) 让用户创建第一个学科。
     logger.info("First superuser created via setup wizard")
     return {"ok": True}
+
+
+@router.post("/inspect-backup")
+async def inspect_setup_backup(file: UploadFile = File(...)) -> dict:
+    """Validate a backup ZIP during first-run setup (unconfigured state only)."""
+    if is_configured():
+        raise ApiError(400, ErrorCode.SETUP_DB_ALREADY_CONFIGURED, "Database is already configured")
+    tmp_path = await save_upload_to_tmp(file)
+    try:
+        return await run_in_threadpool(backup_service.inspect_backup_archive, tmp_path)
+    except backup_service.BackupError as exc:
+        raise ApiError(400, ErrorCode.BACKUP_INVALID_ARCHIVE, str(exc)) from exc
+    finally:
+        _safe_unlink(tmp_path)
+
+
+@router.post("/restore-backup")
+async def restore_setup_backup(file: UploadFile = File(...)) -> dict:
+    """Restore a full backup ZIP on a fresh install, skipping new admin creation."""
+    if is_configured():
+        raise ApiError(400, ErrorCode.SETUP_DB_ALREADY_CONFIGURED, "Database is already configured")
+    tmp_path = await save_upload_to_tmp(file)
+    try:
+        result = await backup_service.restore_full_backup_zip(tmp_path, allow_unconfigured=True)
+        logger.info("Restored full backup via setup wizard")
+        return result
+    except backup_service.BackupError as exc:
+        msg = str(exc)
+        code = ErrorCode.BACKUP_INCOMPATIBLE if "newer" in msg.lower() else ErrorCode.BACKUP_INVALID_ARCHIVE
+        raise ApiError(400, code, msg) from exc
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Setup backup restore failed")
+        raise ApiError(500, ErrorCode.BACKUP_RESTORE_FAILED, f"Restore failed: {exc}") from exc
+    finally:
+        _safe_unlink(tmp_path)

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Download, RefreshCw, Bug, ExternalLink, Heart, Package } from '@lucide/vue'
+import { Archive, Download, RefreshCw, Bug, ExternalLink, Heart, Package } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { onMounted, ref, computed } from 'vue'
 
@@ -96,6 +96,11 @@ onMounted(async () => {
           <Download v-if="updateState.hasUpdate" class="mr-2 h-4 w-4" />
           <RefreshCw v-else class="mr-2 h-4 w-4" :class="updateState.checking ? 'animate-spin' : ''" />
           {{ updateState.hasUpdate ? t('about.downloadNew', { version: updateState.latest }) : t('about.checkUpdate') }}
+        </Button>
+        <Button v-if="isSuperuser && updateState.hasUpdate" variant="outline" class="px-5" as-child>
+          <NuxtLink to="/settings/backup">
+            <Archive class="mr-2 h-4 w-4" /> {{ t('about.backupFirst') }}
+          </NuxtLink>
         </Button>
         <Button v-else variant="secondary" disabled class="px-6 opacity-80">
           <Download v-if="updateState.hasUpdate" class="mr-2 h-4 w-4" />

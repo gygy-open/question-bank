@@ -202,8 +202,13 @@ def _show_migration_failed(exc: BaseException) -> None:
     reason = " ".join(str(exc).split())
     if len(reason) > 300:
         reason = reason[:300] + "…"
+    key = (
+        "error.migration_failed_rolled_back"
+        if getattr(exc, "auto_rolled_back", False)
+        else "error.migration_failed"
+    )
     message = tr(
-        "error.migration_failed",
+        key,
         error=reason,
         log=settings.DATA_DIR / "logs" / "app.log",
     )
@@ -212,6 +217,41 @@ def _show_migration_failed(exc: BaseException) -> None:
         args=(message, channel.MB_ICONERROR),
         daemon=True,
     ).start()
+
+
+def open_data_folder(subdir: "str | None" = None) -> bool:
+    """在系统文件管理器中打开数据目录（或其子目录）。"""
+    import subprocess
+    from app.core.config import settings
+
+    target = settings.DATA_DIR / subdir if subdir else settings.DATA_DIR
+    target.mkdir(parents=True, exist_ok=True)
+    try:
+        if os.name == "nt":
+            os.startfile(str(target))  # type: ignore[attr-defined]
+            return True
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", str(target)])
+            return True
+        subprocess.Popen(["xdg-open", str(target)])
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+_ACTIVE_SERVER: "_Server | None" = None
+
+
+def pause_worker_for_restore() -> None:
+    """恢复 SQLite 数据库前暂时停止后台 worker，避免并发持锁（Windows 尤其敏感）。"""
+    if _ACTIVE_SERVER is not None:
+        _ACTIVE_SERVER.stop_worker()
+
+
+def resume_worker_after_restore() -> None:
+    """恢复完成后重新拉起后台 worker。"""
+    if _ACTIVE_SERVER is not None:
+        _ACTIVE_SERVER.ensure_worker()
 
 
 def _lan_ip() -> str:
@@ -323,6 +363,17 @@ class _Server:
         self.stop()
         self.start(lan)
 
+    def stop_worker(self) -> None:
+        worker, self._worker = self._worker, None
+        if worker is not None and worker.is_alive():
+            worker.terminate()
+            worker.join(timeout=5)
+
+    def ensure_worker(self) -> None:
+        if self._worker is None or not self._worker.is_alive():
+            self._worker = multiprocessing.Process(target=_start_worker, daemon=True)
+            self._worker.start()
+
     def shutdown(self) -> None:
         """Stop the server AND the worker, for exits that skip Python's atexit hooks.
 
@@ -330,10 +381,7 @@ class _Server:
         process with C ``exit()``, so multiprocessing never reaps daemon children.
         """
         self.stop()
-        worker, self._worker = self._worker, None
-        if worker is not None and worker.is_alive():
-            worker.terminate()
-            worker.join(timeout=5)
+        self.stop_worker()
 
 
 def _toggle_login_item(icon, notify: Callable[[str], None]) -> None:
@@ -403,7 +451,9 @@ def run_tray() -> None:
         channel.message_box(tr("info.port_fallback", default=DEFAULT_PORT, port=port))
     PORT = port
 
+    global _ACTIVE_SERVER
     server = _Server()
+    _ACTIVE_SERVER = server
     # 迁移、导入应用和启动 uvicorn 都很慢(首次启动尤甚),放到后台线程,先让托盘图标和提示出现。
     ready = threading.Event()
     quitting = threading.Event()
@@ -475,6 +525,9 @@ def run_tray() -> None:
         else:
             _notify(tr("notify.lan_off"))
 
+    def on_open_data_dir(_icon, _item) -> None:
+        open_data_folder()
+
     def on_restart(_icon, _item) -> None:
         if not ready.is_set():
             _notify(tr("notify.still_starting"))
@@ -491,6 +544,7 @@ def run_tray() -> None:
     # 文字用 callable:网页端切换语言后 update_menu() 即可刷新,无需重启托盘。
     items = [
         MenuItem(lambda _i: tr("menu.open"), on_open, default=True),
+        MenuItem(lambda _i: tr("menu.open_data_dir"), on_open_data_dir),
         MenuItem(lambda _i: tr("menu.lan_share"), on_toggle_lan, checked=lambda _i: get_lan_share()),
     ]
     if macos_login_item.is_supported():

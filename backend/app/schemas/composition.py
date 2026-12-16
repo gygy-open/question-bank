@@ -26,8 +26,9 @@ from app.models.composition import (
     NODE_TYPE_QUESTION_DETAILS,
     NODE_TYPE_QUESTION_GROUP,
     NODE_TYPE_RICH_TEXT,
+    GrantRole,
+    OwnerType,
     REFERENCE_NODE_TYPES,
-    ScopeType,
 )
 from app.schemas.export import OutputFormat
 from app.schemas.user import User
@@ -42,28 +43,14 @@ ANSWER_SPACE_STYLES = ("blank", "lined")
 ANSWER_SPACE_MAX_LINES = 50
 
 
-def _validate_scope_owner(scope_type: ScopeType, owner_id: Optional[int]) -> None:
-    """镜像数据库 CheckConstraint:shared→owner 必须为空,personal→owner 必填。"""
-    if scope_type == ScopeType.SHARED and owner_id is not None:
-        raise ValueError("shared scope must not carry an owner_id")
-    if scope_type == ScopeType.PERSONAL and owner_id is None:
-        raise ValueError("personal scope requires an owner_id")
-
-
 # --------------------------------------------------------------------------- #
 # Folder
 # --------------------------------------------------------------------------- #
 class FolderCreate(BaseModel):
     name: str
-    scope_type: ScopeType
-    subject_id: int
-    owner_id: Optional[int] = None
+    owner_type: OwnerType
+    owner_id: int
     parent_id: Optional[int] = None
-
-    @model_validator(mode="after")
-    def _check_scope(self) -> "FolderCreate":
-        _validate_scope_owner(self.scope_type, self.owner_id)
-        return self
 
 
 class FolderUpdate(BaseModel):
@@ -72,8 +59,10 @@ class FolderUpdate(BaseModel):
 
 
 class FolderCreateRequest(BaseModel):
-    """API 请求体:scope/subject/owner 均由路径与鉴权强制,客户端不可指定。"""
+    """创建文件夹请求体:默认归属当前用户,传 owner_type='team' 时需指定团队 ID。"""
     name: str
+    owner_type: OwnerType = OwnerType.USER
+    owner_id: Optional[int] = None
     parent_id: Optional[int] = None
 
 
@@ -88,9 +77,8 @@ class FolderRead(BaseModel):
 
     id: int
     name: str
-    scope_type: ScopeType
-    owner_id: Optional[int] = None
-    subject_id: int
+    owner_type: OwnerType
+    owner_id: int
     parent_id: Optional[int] = None
     created_at: datetime
     updated_at: datetime
@@ -415,6 +403,10 @@ class CompositionNodeRead(BaseModel):
     stimulus_revision: Optional[int] = None
     source_question_node_id: Optional[str] = None
     anchor_before_node_id: Optional[str] = None
+    # 读时脱敏占位标记(无权查看来源题/材料时由服务端置 True 并清空内容)。
+    restricted: bool = False
+    restricted_reason: Optional[str] = None
+    restricted_subject_name: Optional[str] = None
 
 
 class CompositionNodesReplaceResponse(BaseModel):
@@ -527,38 +519,38 @@ class CompositionQuestionUpdatesAcknowledgeRequest(BaseModel):
 # --------------------------------------------------------------------------- #
 class CompositionCreate(BaseModel):
     title: str
-    scope_type: ScopeType
-    subject_id: int
-    owner_id: Optional[int] = None
+    owner_type: OwnerType
+    owner_id: int
+    default_subject_id: Optional[int] = None
     description: Optional[str] = None
     folder_id: Optional[int] = None
-
-    @model_validator(mode="after")
-    def _check_scope(self) -> "CompositionCreate":
-        _validate_scope_owner(self.scope_type, self.owner_id)
-        return self
 
 
 class CompositionUpdate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
     status: Optional[CompositionStatus] = None
+    default_subject_id: Optional[int] = None
     folder_id: Optional[int] = None
 
 
 class CompositionCreateRequest(BaseModel):
-    """API 请求体:scope/subject/owner 均由路径与鉴权强制,客户端不可指定。"""
+    """创建组稿请求体:默认归属当前用户,default_subject_id 可选(主题库,非约束)。"""
     title: str
+    owner_type: OwnerType = OwnerType.USER
+    owner_id: Optional[int] = None
+    default_subject_id: Optional[int] = None
     description: Optional[str] = None
     folder_id: Optional[int] = None
 
 
 class CompositionMetaUpdateRequest(BaseModel):
-    """元数据更新;expected_revision 用于乐观锁。folder_id 可显式置空(移出目录)。"""
+    """元数据更新;expected_revision 用于乐观锁。folder_id/default_subject_id 可显式置空。"""
     expected_revision: int
     title: Optional[str] = None
     description: Optional[str] = None
     status: Optional[CompositionStatus] = None
+    default_subject_id: Optional[int] = None
     folder_id: Optional[int] = None
     numbering_enabled: Optional[bool] = None
     scoring_enabled: Optional[bool] = None
@@ -576,10 +568,11 @@ class CompositionRead(BaseModel):
     numbering_enabled: bool = False
     scoring_enabled: bool = False
     question_display: Dict[str, bool] = Field(default_factory=lambda: {k: False for k in ANSWER_FIELD_KEYS})
-    scope_type: ScopeType
-    owner_id: Optional[int] = None
-    subject_id: int
+    owner_type: OwnerType
+    owner_id: int
+    default_subject_id: Optional[int] = None
     folder_id: Optional[int] = None
+    my_role: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     deleted_at: Optional[datetime] = None
@@ -645,17 +638,42 @@ class CompositionVersionCreateRequest(BaseModel):
 
 
 class CompositionDuplicateRequest(BaseModel):
-    """复制请求体(可选):不传 target_scope 即复制到源空间;target_folder_id 显式传 null 表示根目录。"""
-    target_scope: Optional[ScopeType] = None
+    """复制请求体(可选):不传目标归属即复制到源归属;skip_restricted=True 时跳过不可读节点(恢复路径)。"""
+    target_owner_type: Optional[OwnerType] = None
+    target_owner_id: Optional[int] = None
     target_folder_id: Optional[int] = None
     title: Optional[str] = Field(default=None, min_length=1, max_length=255)
     publish_private: bool = False
+    skip_restricted: bool = False
 
 
-class CompositionMoveToSharedRequest(BaseModel):
+class CompositionTransferRequest(BaseModel):
+    """转移组稿归属请求体(个人↔团队、团队↔团队、移交他人)。"""
     expected_revision: int
+    owner_type: OwnerType
+    owner_id: int
     target_folder_id: Optional[int] = None
     publish_private: bool = False
+
+
+class CompositionGrantUpsertRequest(BaseModel):
+    """添加或更新单份组稿协作者授权。"""
+    principal_type: OwnerType
+    principal_id: int
+    role: GrantRole
+
+
+class CompositionGrantRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    composition_id: int
+    principal_type: OwnerType
+    principal_id: int
+    principal_name: Optional[str] = None
+    role: GrantRole
+    created_by: Optional[int] = None
+    created_at: datetime
 
 
 class CompositionExportRequest(BaseModel):
@@ -676,7 +694,7 @@ class CompositionVersionSummary(BaseModel):
     version_no: int
     source_revision: int
     title: str
-    subject_id: int
+    subject_id: Optional[int] = None
     label: Optional[str] = None
     finalized_at: datetime
     finalized_by: int
@@ -688,7 +706,7 @@ class _CompositionSnapshotBase(BaseModel):
     composition_id: int
     source_revision: int
     title: str
-    subject_id: int
+    subject_id: Optional[int] = None
     finalized_at: str
     numbering_enabled: bool
     scoring_enabled: bool
@@ -715,7 +733,7 @@ class CompositionVersionRead(BaseModel):
     version_no: int
     source_revision: int
     title: str
-    subject_id: int
+    subject_id: Optional[int] = None
     snapshot: CompositionSnapshot = Field(discriminator="schema_version")
     label: Optional[str] = None
     finalized_at: datetime

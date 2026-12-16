@@ -18,9 +18,9 @@
 ## 审核次数与阈值
 
 - 每个题目有 `review_count`（审核次数），每次审核操作递增。
-- 每个学科可设置 `required_review_count`（默认 1），作为发布前的最低审核门槛。
+- 每个题库可设置 `required_review_count`（默认 1），作为发布前的最低审核门槛。
 
-在 [学科与标签](/features/subjects-and-tags) 中可配置学科的审核阈值。
+在 [题库与标签](/features/subjects-and-tags) 中可配置题库的审核阈值。
 
 ## 审核日志
 

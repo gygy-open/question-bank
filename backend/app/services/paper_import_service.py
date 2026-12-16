@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import schemas
 from app.core.api_errors import ErrorCode
 from app.core.file_paths import VIRTUAL_SOURCE
-from app.models.composition import ScopeType
+from app.models.composition import OwnerType
 from app.models.import_task import (
     CompositionImportState,
     ImportTask,
@@ -360,7 +360,7 @@ async def preview_paper_import(
     outline: Sequence[Mapping[str, Any]],
     stimuli: Sequence[Mapping[str, Any]],
     question_groups: Sequence[Mapping[str, Any]],
-    scope_type: ScopeType,
+    owner_type: OwnerType = OwnerType.USER,
 ) -> PaperImportPreview:
     """纯内存预检:校验题目可建、私有题与共享空间的冲突、结构降级项。"""
     preview = PaperImportPreview(degraded=_collect_degraded(outline))
@@ -386,7 +386,7 @@ async def preview_paper_import(
         preview.importable_count += 1
         importable_questions.append(raw)
 
-    if scope_type is ScopeType.SHARED and _has_private_question(questions):
+    if owner_type is OwnerType.TEAM and _has_private_question(questions):
         preview.block(
             "本次导入包含私有题，私有题不能加入共享稿件；请改存到个人空间，或先调整题目可见性。",
             ErrorCode.PAPER_IMPORT_PRIVATE_IN_SHARED,
@@ -588,7 +588,7 @@ async def _result_from_task(db: AsyncSession, task: ImportTask) -> PaperImportRe
         if comp is not None:
             result.composition_id = comp.id
             result.composition_title = comp.title
-            result.composition_scope = comp.scope_type.value
+            result.composition_scope = "shared" if comp.owner_type == OwnerType.TEAM.value else "personal"
     return result
 
 
@@ -690,8 +690,8 @@ async def commit_paper_import(
     *,
     actor,
     subject_id: int,
-    scope_type: ScopeType,
-    owner_id: Optional[int],
+    owner_type: OwnerType,
+    owner_id: int,
     questions: Sequence[Mapping[str, Any]],
     outline: Sequence[Mapping[str, Any]],
     stimuli: Sequence[Mapping[str, Any]],
@@ -731,7 +731,7 @@ async def commit_paper_import(
     if existing is not None:
         return await _result_from_task(db, existing)
 
-    if save_as_composition and scope_type is ScopeType.SHARED and _has_private_question(questions):
+    if save_as_composition and owner_type is OwnerType.TEAM and _has_private_question(questions):
         raise PaperImportError(
             "本次导入包含私有题，私有题不能加入共享稿件；请改存到个人空间，或先调整题目可见性。",
             ErrorCode.PAPER_IMPORT_PRIVATE_IN_SHARED,
@@ -951,9 +951,9 @@ async def commit_paper_import(
 
     comp = await composition_service.create_composition(
         db,
-        subject_id=subject_id,
-        scope_type=scope_type,
+        owner_type=owner_type.value,
         owner_id=owner_id,
+        default_subject_id=subject_id,
         actor=actor,
         title=(title or "").strip() or (filename or "未命名试卷"),
         description=None,
@@ -984,7 +984,7 @@ async def commit_paper_import(
     import_task.composition_state = CompositionImportState.CREATED
     result.composition_id = comp.id
     result.composition_title = comp.title
-    result.composition_scope = comp.scope_type.value
+    result.composition_scope = "shared" if comp.owner_type == OwnerType.TEAM.value else "personal"
     _store_result_summary(import_task, result)
     return result
 
@@ -1011,7 +1011,7 @@ async def commit_extracted_paper_import(
         db,
         actor=actor,
         subject_id=subject_id,
-        scope_type=ScopeType.PERSONAL,
+        owner_type=OwnerType.USER,
         owner_id=actor.id,
         questions=questions,
         outline=paper.get("outline") or [],

@@ -25,16 +25,20 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.capabilities.errors import Conflict, Invalid, NotFound, Unprocessable
+from app.core import permissions
 from app.core.api_errors import ErrorCode
 from app.crud import crud_composition
 from app.models.composition import (
     BODY_SLOT,
     Composition,
     CompositionEvent,
+    CompositionGrant,
     CompositionNode,
     CompositionNodeKind,
+    CompositionSource,
     CompositionVersion,
     Folder,
+    GrantRole,
     NODE_TYPE_ANSWER_ITEM,
     NODE_TYPE_ANSWER_SPACE,
     NODE_TYPE_HEADING,
@@ -42,10 +46,11 @@ from app.models.composition import (
     NODE_TYPE_QUESTION_DETAILS,
     NODE_TYPE_QUESTION_GROUP,
     NODE_TYPE_RICH_TEXT,
-    ScopeType,
+    OwnerType,
 )
 from app.models.question import Question, QuestionStatus, QuestionType, QuestionVisibility
 from app.models.stimulus import Stimulus
+from app.models.team import Team
 from app.models.user import User
 from app.schemas.composition import (
     ANSWER_FIELD_KEYS,
@@ -54,7 +59,8 @@ from app.schemas.composition import (
     QuestionSnapshot,
 )
 from app.schemas.question import QuestionCreate
-from app.services import media_refs
+from app.services import composition_authz, media_refs
+from app.services.activity_logger import log_activity
 from app.services.question_content import parse_json_field
 
 SNAPSHOT_SCHEMA_VERSION = 3
@@ -89,16 +95,14 @@ async def _resolve_scoped_parent(
     db: AsyncSession,
     *,
     parent_id: int,
-    subject_id: int,
-    scope_type: ScopeType,
-    owner_id: Optional[int],
+    owner_type: str,
+    owner_id: int,
 ) -> Folder:
-    """父目录必须与目标在同一 subject/scope/owner,且未删除。否则 404(防枚举)。"""
+    """父目录必须与目标在同一 (owner_type, owner_id),且未删除。否则 404(防枚举)。"""
     parent = await crud_composition.folder.get_scoped(
         db,
         folder_id=parent_id,
-        subject_id=subject_id,
-        scope_type=scope_type,
+        owner_type=owner_type,
         owner_id=owner_id,
     )
     if parent is None:
@@ -111,13 +115,11 @@ async def _would_create_cycle(
     *,
     folder_id: int,
     new_parent_id: int,
-    subject_id: int,
-    scope_type: ScopeType,
-    owner_id: Optional[int],
+    owner_type: str,
+    owner_id: int,
 ) -> bool:
     """从 new_parent 沿 parent_id 向上遍历;若遇到 folder_id 则会成环。"""
     cursor: Optional[int] = new_parent_id
-    # 上限步数与遍历过的节点集合共同防御脏数据造成的死循环。
     seen: set[int] = set()
     while cursor is not None:
         if cursor == folder_id:
@@ -128,8 +130,7 @@ async def _would_create_cycle(
         node = await crud_composition.folder.get_scoped(
             db,
             folder_id=cursor,
-            subject_id=subject_id,
-            scope_type=scope_type,
+            owner_type=owner_type,
             owner_id=owner_id,
         )
         if node is None:
@@ -173,26 +174,24 @@ async def _add_event(
 async def create_folder(
     db: AsyncSession,
     *,
-    subject_id: int,
-    scope_type: ScopeType,
-    owner_id: Optional[int],
+    owner_type: str,
+    owner_id: int,
     actor: User,
     name: str,
     parent_id: Optional[int],
 ) -> Folder:
+    await composition_authz.require_target_owner_write(db, actor, owner_type, owner_id)
     if parent_id is not None:
         await _resolve_scoped_parent(
             db,
             parent_id=parent_id,
-            subject_id=subject_id,
-            scope_type=scope_type,
+            owner_type=owner_type,
             owner_id=owner_id,
         )
     folder = Folder(
         name=name,
-        scope_type=scope_type,
+        owner_type=owner_type,
         owner_id=owner_id,
-        subject_id=subject_id,
         parent_id=parent_id,
         created_by=actor.id,
         updated_by=actor.id,
@@ -222,16 +221,14 @@ async def update_folder(
             await _resolve_scoped_parent(
                 db,
                 parent_id=parent_id,
-                subject_id=folder.subject_id,
-                scope_type=folder.scope_type,
+                owner_type=folder.owner_type,
                 owner_id=folder.owner_id,
             )
             if await _would_create_cycle(
                 db,
                 folder_id=folder.id,
                 new_parent_id=parent_id,
-                subject_id=folder.subject_id,
-                scope_type=folder.scope_type,
+                owner_type=folder.owner_type,
                 owner_id=folder.owner_id,
             ):
                 raise _bad_request("Moving folder would create a cycle", ErrorCode.COMPOSITION_FOLDER_CYCLE)
@@ -269,27 +266,18 @@ async def _validate_folder_ref(
     db: AsyncSession,
     *,
     folder_id: int,
-    subject_id: int,
-    scope_type: ScopeType,
-    owner_id: Optional[int],
+    owner_type: str,
+    owner_id: int,
 ) -> None:
-    ref = await crud_composition.folder.get_scoped(
-        db,
-        folder_id=folder_id,
-        subject_id=subject_id,
-        scope_type=scope_type,
-        owner_id=owner_id,
-    )
-    if ref is None:
-        raise _not_found("Folder", ErrorCode.COMPOSITION_FOLDER_NOT_FOUND)
+    await composition_authz.validate_folder_ownership(db, folder_id, owner_type, owner_id)
 
 
 async def create_composition(
     db: AsyncSession,
     *,
-    subject_id: int,
-    scope_type: ScopeType,
-    owner_id: Optional[int],
+    owner_type: str,
+    owner_id: int,
+    default_subject_id: Optional[int],
     actor: User,
     title: str,
     description: Optional[str],
@@ -297,20 +285,20 @@ async def create_composition(
     numbering_enabled: bool = False,
     commit: bool = True,
 ) -> Composition:
+    await composition_authz.require_target_owner_write(db, actor, owner_type, owner_id)
     if folder_id is not None:
         await _validate_folder_ref(
             db,
             folder_id=folder_id,
-            subject_id=subject_id,
-            scope_type=scope_type,
+            owner_type=owner_type,
             owner_id=owner_id,
         )
     comp = Composition(
         title=title,
         description=description,
-        scope_type=scope_type,
+        owner_type=owner_type,
         owner_id=owner_id,
-        subject_id=subject_id,
+        default_subject_id=default_subject_id,
         folder_id=folder_id,
         numbering_enabled=numbering_enabled,
         revision=1,
@@ -338,55 +326,97 @@ async def duplicate_composition(
     *,
     source: Composition,
     actor: User,
-    target_scope: Optional[ScopeType] = None,
+    target_owner_type: Optional[str] = None,
     target_owner_id: Optional[int] = None,
     target_folder_id: Optional[int] = None,
     target_folder_provided: bool = False,
     title: Optional[str] = None,
     publish_private: bool = False,
+    skip_restricted: bool = False,
 ) -> Composition:
-    """整份克隆:新建稿件,原样复制全部节点(id 重生成,question 快照原样保留、不重新冻结)。
+    """整份克隆:新建稿件,原样复制可读节点并继承捕获时授权事实(不含历史版本)。
 
-    与 replace_nodes 不同,此处直接搬运源节点的 content/question_revision,不去读实时题目,
-    避免"复制"时静默把过期题目一并同步成最新版本。
-
-    target_scope 为空时复制到源空间;否则复制到目标空间(owner 由调用方按 scope 解析)。
-    跨空间时先校验目标目录与私有内容,任何写入发生前即失败。
+    skip_restricted=True 时自动跳过当前用户不可读的节点(用于脱敏后的恢复路径)。
     """
-    scope_type = target_scope if target_scope is not None else source.scope_type
-    owner_id = target_owner_id if target_scope is not None else source.owner_id
-    same_space = scope_type == source.scope_type and owner_id == source.owner_id
+    owner_type = target_owner_type if target_owner_type is not None else source.owner_type
+    owner_id = target_owner_id if target_owner_id is not None else source.owner_id
+    await composition_authz.require_target_owner_write(db, actor, owner_type, owner_id)
+
+    same_owner = owner_type == source.owner_type and owner_id == source.owner_id
     if target_folder_provided:
         folder_id = target_folder_id
     else:
-        folder_id = source.folder_id if same_space else None
+        folder_id = source.folder_id if same_owner else None
     if folder_id is not None:
         await _validate_folder_ref(
             db,
             folder_id=folder_id,
-            subject_id=source.subject_id,
-            scope_type=scope_type,
+            owner_type=owner_type,
             owner_id=owner_id,
         )
-    if not same_space:
-        await ensure_private_items_allowed(
-            db,
-            comp=source,
-            target_scope=scope_type,
-            actor=actor,
-            include_versions=False,
-            publish_private=publish_private,
+
+    source_nodes = await crud_composition.composition.list_nodes(db, composition_id=source.id)
+    restricted_ids, _ = await composition_authz.restricted_node_ids_for_viewer(
+        db, actor, source.id
+    )
+    # 题组材料受限时整组跳过
+    if restricted_ids:
+        group_ids = {
+            n.id for n in source_nodes
+            if n.node_type == NODE_TYPE_QUESTION_GROUP and n.id in restricted_ids
+        }
+        for n in source_nodes:
+            if n.parent_id in group_ids or n.source_question_node_id in restricted_ids:
+                restricted_ids.add(n.id)
+
+    if skip_restricted and restricted_ids:
+        kept_nodes = [n for n in source_nodes if n.id not in restricted_ids]
+    else:
+        kept_nodes = list(source_nodes)
+
+    kept_ids = {n.id for n in kept_nodes}
+    id_map = {n.id: str(uuid.uuid4()) for n in kept_nodes}
+
+    # 继承源草稿节点的捕获时授权事实
+    src_facts = [
+        f
+        for f in await composition_authz.load_composition_source_facts(
+            db, source.id, exclude_holder_type="version"
         )
+        if f.holder_id in kept_ids
+    ]
+    new_facts = [
+        composition_authz.SourceFact(
+            holder_type="node",
+            holder_id=id_map[f.holder_id],
+            source_type=f.source_type,
+            source_id=f.source_id,
+            source_revision=f.source_revision,
+            subject_id=f.subject_id,
+            is_restricted=f.is_restricted,
+            restricted_to_user_id=f.restricted_to_user_id,
+        )
+        for f in src_facts
+    ]
+
+    # W1/W2: 校验目标受众对继承下来的全部来源满足不变量 I
+    target_audience = await composition_authz.compute_audience(
+        db, owner_type=owner_type, owner_id=owner_id
+    )
+    await composition_authz.check_invariant_i(
+        db, actor=actor, audience=target_audience, sources=new_facts
+    )
 
     new_comp = await create_composition(
         db,
-        subject_id=source.subject_id,
-        scope_type=scope_type,
+        owner_type=owner_type,
         owner_id=owner_id,
+        default_subject_id=source.default_subject_id,
         actor=actor,
         title=title or f"{source.title} 副本",
         description=source.description,
         folder_id=folder_id,
+        numbering_enabled=bool(source.numbering_enabled),
     )
 
     if source.numbering_enabled or source.scoring_enabled or source.question_display:
@@ -400,10 +430,7 @@ async def duplicate_composition(
             question_display=source.question_display,
         )
 
-    source_nodes = await crud_composition.composition.list_nodes(db, composition_id=source.id)
-    if source_nodes:
-        id_map = {n.id: str(uuid.uuid4()) for n in source_nodes}
-
+    if kept_nodes:
         def _clone(n: CompositionNode) -> CompositionNode:
             return CompositionNode(
                 id=id_map[n.id],
@@ -427,14 +454,14 @@ async def duplicate_composition(
                 updated_by=actor.id,
             )
 
-        # root 先、module 子后插入,满足自引用 FK(与 replace_nodes 的删旧建新顺序一致)。
-        roots = [n for n in source_nodes if n.parent_id is None]
-        children = [n for n in source_nodes if n.parent_id is not None]
+        roots = [n for n in kept_nodes if n.parent_id is None]
+        children = [n for n in kept_nodes if n.parent_id is not None]
         db.add_all(_clone(n) for n in roots)
         await db.flush()
         db.add_all(_clone(n) for n in children)
         await db.flush()
-        await media_refs.sync_composition_refs(db, new_comp.id, new_comp.subject_id)
+        await composition_authz.replace_node_sources(db, new_comp.id, new_facts)
+        await media_refs.sync_composition_refs(db, new_comp.id)
 
     await _add_event(
         db,
@@ -445,17 +472,12 @@ async def duplicate_composition(
         actor_id=actor.id,
         payload={
             "source_composition_id": source.id,
-            "source_scope": ScopeType(source.scope_type).value,
+            "source_owner_type": source.owner_type,
+            "source_owner_id": source.owner_id,
         },
     )
     await db.commit()
-    refreshed = await crud_composition.composition.get_scoped(
-        db,
-        composition_id=new_comp.id,
-        subject_id=new_comp.subject_id,
-        scope_type=new_comp.scope_type,
-        owner_id=new_comp.owner_id,
-    )
+    refreshed = await crud_composition.composition.get_by_id(db, composition_id=new_comp.id)
     assert refreshed is not None
     return refreshed
 
@@ -499,6 +521,8 @@ async def update_composition(
     title: Optional[str] = None,
     description: Optional[str] = None,
     status_value: Optional[str] = None,
+    default_subject_id: Optional[int] = None,
+    default_subject_id_provided: bool = False,
     folder_id: Optional[int] = None,
     folder_id_provided: bool = False,
     numbering_enabled: Optional[bool] = None,
@@ -513,6 +537,8 @@ async def update_composition(
         values["description"] = description
     if status_value is not None:
         values["status"] = status_value
+    if default_subject_id_provided:
+        values["default_subject_id"] = default_subject_id
     if numbering_enabled is not None:
         values["numbering_enabled"] = numbering_enabled
     # 赋分依赖题号:开启赋分要求(生效后的)题号为真;题号被关闭时级联关闭赋分。
@@ -536,8 +562,7 @@ async def update_composition(
             await _validate_folder_ref(
                 db,
                 folder_id=folder_id,
-                subject_id=comp.subject_id,
-                scope_type=comp.scope_type,
+                owner_type=comp.owner_type,
                 owner_id=comp.owner_id,
             )
         moved = folder_id != comp.folder_id
@@ -561,13 +586,7 @@ async def update_composition(
         actor_id=actor.id,
     )
     await db.commit()
-    refreshed = await crud_composition.composition.get_scoped(
-        db,
-        composition_id=comp.id,
-        subject_id=comp.subject_id,
-        scope_type=comp.scope_type,
-        owner_id=comp.owner_id,
-    )
+    refreshed = await crud_composition.composition.get_by_id(db, composition_id=comp.id)
     assert refreshed is not None
     return refreshed
 
@@ -608,6 +627,15 @@ async def restore_composition(
     actor: User,
     expected_revision: int,
 ) -> Composition:
+    # W1: 恢复软删除组稿前重新校验不变量 I
+    audience = await composition_authz.compute_audience(
+        db, owner_type=comp.owner_type, owner_id=comp.owner_id, composition_id=comp.id
+    )
+    facts = await composition_authz.load_composition_source_facts(db, comp.id)
+    await composition_authz.check_invariant_i(
+        db, actor=actor, audience=audience, sources=facts, composition_id=comp.id
+    )
+
     new_revision = await _guarded_write(
         db,
         composition_id=comp.id,
@@ -628,13 +656,7 @@ async def restore_composition(
         actor_id=actor.id,
     )
     await db.commit()
-    refreshed = await crud_composition.composition.get_scoped(
-        db,
-        composition_id=comp.id,
-        subject_id=comp.subject_id,
-        scope_type=comp.scope_type,
-        owner_id=comp.owner_id,
-    )
+    refreshed = await crud_composition.composition.get_by_id(db, composition_id=comp.id)
     assert refreshed is not None
     return refreshed
 
@@ -679,190 +701,364 @@ async def _referenced_source_ids(
     return question_ids, stimulus_ids
 
 
-async def ensure_private_items_allowed(
-    db: AsyncSession,
-    *,
-    comp: Composition,
-    target_scope: ScopeType,
-    actor: User,
-    include_versions: bool,
-    publish_private: bool,
-) -> None:
-    """校验稿件内容能否进入目标空间;否则 422 并列出受阻的题目/材料。
-
-    规则与写入节点时一致:共享空间不收私有题;私有材料仅能进入其创建者的个人空间。
-    已软删除的题目/材料同样检查 —— 冻结快照仍会暴露其内容。
-    publish_private=True 时把全部受阻项改为公开后继续(只 flush 不 commit,由调用方提交);
-    只要有一项不属于当前用户(超管除外),整体拒绝且不做任何修改。
-    """
-    question_ids, stimulus_ids = await _referenced_source_ids(
-        db, comp=comp, include_versions=include_versions
-    )
-    blocked_questions: List[Question] = []
-    if target_scope == ScopeType.SHARED and question_ids:
-        blocked_questions = list(
-            (
-                await db.scalars(
-                    select(Question)
-                    .where(
-                        Question.id.in_(question_ids),
-                        Question.visibility == QuestionVisibility.PRIVATE.value,
-                    )
-                    .order_by(Question.id)
-                )
-            ).all()
-        )
-    blocked_stimuli: List[Stimulus] = []
-    if stimulus_ids:
-        stimuli = (
-            await db.scalars(
-                select(Stimulus).where(Stimulus.id.in_(stimulus_ids)).order_by(Stimulus.id)
-            )
-        ).all()
-        blocked_stimuli = [
-            s for s in stimuli if not _stimulus_accessible(s, scope_type=target_scope, actor=actor)
-        ]
-    if not blocked_questions and not blocked_stimuli:
-        return
-
-    def _publishable(created_by: Optional[int]) -> bool:
-        return bool(actor.is_superuser or created_by == actor.id)
-
-    all_publishable = all(_publishable(q.created_by) for q in blocked_questions) and all(
-        _publishable(s.created_by) for s in blocked_stimuli
-    )
-    if not publish_private or not all_publishable:
-        raise _unprocessable(
-            "The composition contains private questions or materials that are not allowed "
-            "in the target space",
-            ErrorCode.COMPOSITION_PRIVATE_ITEMS_IN_TARGET,
-            {
-                "count": len(blocked_questions) + len(blocked_stimuli),
-                "questions": [
-                    {
-                        "id": q.id,
-                        "preview": _plain_preview(q.content),
-                        "deleted": q.deleted_at is not None,
-                        "publishable": _publishable(q.created_by),
-                    }
-                    for q in blocked_questions
-                ],
-                "stimuli": [
-                    {
-                        "id": s.id,
-                        "preview": _plain_preview(s.content),
-                        "deleted": s.deleted_at is not None,
-                        "publishable": _publishable(s.created_by),
-                    }
-                    for s in blocked_stimuli
-                ],
-            },
-        )
-
-    from app.services.activity_logger import log_activity
-
-    now = datetime.utcnow()
-    # 先材料后小题:公开题不能挂在私有材料下。
-    for stimulus in blocked_stimuli:
-        await db.execute(
-            update(Stimulus)
-            .where(Stimulus.id == stimulus.id)
-            .values(
-                visibility=QuestionVisibility.PUBLIC.value,
-                updated_by=actor.id,
-                updated_at=now,
-                revision=Stimulus.revision + 1,
-            )
-        )
-    for question in blocked_questions:
-        question.visibility = QuestionVisibility.PUBLIC.value
-        question.updated_by = actor.id
-        db.add(question)
-    await db.flush()
-    for question in blocked_questions:
-        await log_activity(
-            db,
-            actor.id,
-            action="update",
-            resource_type="question",
-            resource_id=question.id,
-            details={"message": f"Made question {question.id} public for composition #{comp.id}"},
-        )
-
-
-async def move_composition_to_shared(
+async def transfer_composition(
     db: AsyncSession,
     *,
     comp: Composition,
     actor: User,
     expected_revision: int,
+    target_owner_type: str,
+    target_owner_id: int,
     target_folder_id: Optional[int] = None,
     publish_private: bool = False,
 ) -> Composition:
-    """把个人稿件原地移入共享空间,保留节点、版本与时间线。
+    """转移组稿归属(个人↔团队、团队↔团队、移交他人),受 W2 与不变量 I 约束。
 
-    版本快照随稿件一起对团队可见,所以私有内容检查覆盖全部版本。
+    - 要求操作人是原组稿 owner 且对目标归属有写权限;
+    - 校验/重置 folder_id 确保与目标归属一致;
+    - publish_private=True 时,仅对草稿节点中由本人创建的私有题/材料一键公开并同步新依赖记录;
+      若历史定稿版本中含私有来源,仍按严格策略拒绝(422),由用户删除版本或复制为新稿。
     """
-    if comp.scope_type != ScopeType.PERSONAL:
-        raise _bad_request(
-            "Only personal compositions can be moved to the shared space",
-            ErrorCode.COMPOSITION_MOVE_NOT_PERSONAL,
-        )
     if comp.deleted_at is not None:
-        raise _conflict("Cannot move a deleted composition", ErrorCode.COMPOSITION_MOVE_DELETED)
+        raise _conflict("Cannot transfer a deleted composition", ErrorCode.COMPOSITION_MOVE_DELETED)
     if comp.revision != expected_revision:
         raise _conflict("Composition revision mismatch", ErrorCode.COMPOSITION_REVISION_MISMATCH)
-    if target_folder_id is not None:
-        await _validate_folder_ref(
+
+    async with composition_authz.write_transaction(db):
+        lock_tids = []
+        if comp.owner_type == OwnerType.TEAM.value:
+            lock_tids.append(comp.owner_id)
+        if target_owner_type == OwnerType.TEAM.value:
+            lock_tids.append(target_owner_id)
+        await composition_authz.lock_teams_for_update(db, lock_tids)
+
+        await composition_authz.require_target_owner_write(db, actor, target_owner_type, target_owner_id)
+        if target_folder_id is not None:
+            await _validate_folder_ref(
+                db,
+                folder_id=target_folder_id,
+                owner_type=target_owner_type,
+                owner_id=target_owner_id,
+            )
+
+        # 若 publish_private=True,将草稿中本人创建的私有题/材料一键公开并刷新草稿依赖记录
+        if publish_private:
+            node_facts = await composition_authz.load_composition_source_facts(
+                db, comp.id, exclude_holder_type="version"
+            )
+            qids = {
+                f.source_id for f in node_facts
+                if f.source_type == "question" and f.is_restricted
+                and (actor.is_superuser or f.restricted_to_user_id == actor.id)
+            }
+            sids = {
+                f.source_id for f in node_facts
+                if f.source_type == "stimulus" and f.is_restricted
+                and (actor.is_superuser or f.restricted_to_user_id == actor.id)
+            }
+            if qids:
+                await db.execute(
+                    update(Question)
+                    .where(Question.id.in_(qids))
+                    .values(visibility=QuestionVisibility.PUBLIC.value)
+                )
+            if sids:
+                await db.execute(
+                    update(Stimulus)
+                    .where(Stimulus.id.in_(sids))
+                    .values(visibility=QuestionVisibility.PUBLIC.value)
+                )
+            if qids or sids:
+                await db.flush()
+                nodes = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
+                refreshed_facts = await composition_authz.build_node_source_facts(db, nodes)
+                await composition_authz.replace_node_sources(db, comp.id, refreshed_facts)
+                await db.flush()
+
+        # W2: 用新归属受众校验全部依赖(含历史定稿版本)
+        target_audience = await composition_authz.compute_audience(
             db,
-            folder_id=target_folder_id,
-            subject_id=comp.subject_id,
-            scope_type=ScopeType.SHARED,
-            owner_id=None,
+            owner_type=target_owner_type,
+            owner_id=target_owner_id,
+            composition_id=comp.id,
         )
-    await ensure_private_items_allowed(
-        db,
-        comp=comp,
-        target_scope=ScopeType.SHARED,
-        actor=actor,
-        include_versions=True,
-        publish_private=publish_private,
+        all_facts = await composition_authz.load_composition_source_facts(db, comp.id)
+        await composition_authz.check_invariant_i(
+            db,
+            actor=actor,
+            audience=target_audience,
+            sources=all_facts,
+            composition_id=comp.id,
+        )
+
+        from_owner = {"owner_type": comp.owner_type, "owner_id": comp.owner_id}
+        new_revision = await _guarded_write(
+            db,
+            composition_id=comp.id,
+            expected_revision=expected_revision,
+            values={
+                "owner_type": target_owner_type,
+                "owner_id": target_owner_id,
+                "folder_id": target_folder_id,
+                "updated_by": actor.id,
+                "updated_at": datetime.utcnow(),
+            },
+            require_deleted=False,
+        )
+        await _add_event(
+            db,
+            composition_id=comp.id,
+            composition_revision=new_revision,
+            event_type="transferred",
+            summary=f"Transferred composition to {target_owner_type}:{target_owner_id}",
+            actor_id=actor.id,
+            payload={
+                "from": from_owner,
+                "to": {"owner_type": target_owner_type, "owner_id": target_owner_id},
+                "folder_id": target_folder_id,
+            },
+        )
+        await log_activity(
+            db,
+            user_id=actor.id,
+            action="composition.transfer",
+            resource_type="composition",
+            resource_id=comp.id,
+            details={
+                "from": from_owner,
+                "to": {"owner_type": target_owner_type, "owner_id": target_owner_id},
+            },
+        )
+        await db.commit()
+        refreshed = await crud_composition.composition.get_by_id(db, composition_id=comp.id)
+        assert refreshed is not None
+        return refreshed
+
+
+async def delete_version(
+    db: AsyncSession,
+    *,
+    comp: Composition,
+    version_no: int,
+    actor: User,
+) -> None:
+    """删除指定定稿版本(仅 owner 可操作,连带清理版本依赖记录与媒体引用)。"""
+    version = await crud_composition.composition.get_version(
+        db, composition_id=comp.id, version_no=version_no
     )
-    from_owner_id = comp.owner_id
-    new_revision = await _guarded_write(
-        db,
-        composition_id=comp.id,
-        expected_revision=expected_revision,
-        values={
-            "scope_type": ScopeType.SHARED,
-            "owner_id": None,
-            "folder_id": target_folder_id,
-            "updated_by": actor.id,
-            "updated_at": datetime.utcnow(),
-        },
-        require_deleted=False,
+    if version is None:
+        raise _not_found("Version", ErrorCode.COMPOSITION_VERSION_NOT_FOUND)
+
+    await db.execute(
+        delete(CompositionSource).where(
+            CompositionSource.composition_id == comp.id,
+            CompositionSource.holder_type == "version",
+            CompositionSource.holder_id == str(version.id),
+        )
     )
+    await media_refs.sync_version_refs(db, version.id, {})
+    await db.delete(version)
     await _add_event(
         db,
         composition_id=comp.id,
-        composition_revision=new_revision,
-        event_type="moved_to_shared",
-        summary="Moved composition to the shared space",
+        composition_revision=comp.revision,
+        event_type="version_deleted",
+        summary=f"Deleted version {version_no}",
         actor_id=actor.id,
-        payload={"from_owner_id": from_owner_id, "folder_id": target_folder_id},
+        target_type="version",
+        target_id=str(version_no),
     )
-    comp_id = comp.id
-    subject_id = comp.subject_id
     await db.commit()
-    refreshed = await crud_composition.composition.get_scoped(
+
+
+async def list_grants(db: AsyncSession, *, comp: Composition) -> List[Dict[str, Any]]:
+    """列出单份组稿的全部协作者授权(附带用户名或团队名)。"""
+    grants = (
+        await db.execute(
+            select(CompositionGrant)
+            .where(CompositionGrant.composition_id == comp.id)
+            .order_by(CompositionGrant.id.asc())
+        )
+    ).scalars().all()
+    if not grants:
+        return []
+
+    user_ids = [g.principal_id for g in grants if g.principal_type == OwnerType.USER.value]
+    team_ids = [g.principal_id for g in grants if g.principal_type == OwnerType.TEAM.value]
+    user_names: Dict[int, str] = {}
+    if user_ids:
+        urows = (
+            await db.execute(select(User.id, User.full_name, User.username).where(User.id.in_(user_ids)))
+        ).all()
+        user_names = {int(uid): (fn or un) for uid, fn, un in urows}
+    team_names: Dict[int, str] = {}
+    if team_ids:
+        trows = (
+            await db.execute(select(Team.id, Team.name).where(Team.id.in_(team_ids)))
+        ).all()
+        team_names = {int(tid): name for tid, name in trows}
+
+    return [
+        {
+            "id": g.id,
+            "composition_id": g.composition_id,
+            "principal_type": g.principal_type,
+            "principal_id": g.principal_id,
+            "principal_name": (
+                user_names.get(g.principal_id)
+                if g.principal_type == OwnerType.USER.value
+                else team_names.get(g.principal_id)
+            ),
+            "role": g.role,
+            "created_by": g.created_by,
+            "created_at": g.created_at,
+        }
+        for g in grants
+    ]
+
+
+async def upsert_grant(
+    db: AsyncSession,
+    *,
+    comp: Composition,
+    actor: User,
+    principal_type: str,
+    principal_id: int,
+    role: str,
+) -> Dict[str, Any]:
+    """添加或更新单份组稿协作者授权(仅 owner,禁止向停用用户/软删除团队授权,受 W2 约束)。"""
+    async with composition_authz.write_transaction(db):
+        lock_tids = []
+        if comp.owner_type == OwnerType.TEAM.value:
+            lock_tids.append(comp.owner_id)
+        if principal_type == OwnerType.TEAM.value:
+            lock_tids.append(principal_id)
+        await composition_authz.lock_teams_for_update(db, lock_tids)
+
+        principal_name = ""
+        if principal_type == OwnerType.USER.value:
+            target_user = await db.get(User, principal_id)
+            if target_user is None or not target_user.is_active:
+                raise _bad_request(
+                    "Target user not found or inactive",
+                    ErrorCode.COMPOSITION_GRANT_PRINCIPAL_INVALID,
+                )
+            principal_name = target_user.full_name or target_user.username
+        elif principal_type == OwnerType.TEAM.value:
+            target_team = (
+                await db.execute(
+                    select(Team).where(Team.id == principal_id, Team.deleted_at.is_(None))
+                )
+            ).scalar_one_or_none()
+            if target_team is None:
+                raise _bad_request(
+                    "Target team not found or deleted",
+                    ErrorCode.COMPOSITION_GRANT_PRINCIPAL_INVALID,
+                )
+            principal_name = target_team.name
+        else:
+            raise _bad_request("Invalid principal_type", ErrorCode.COMPOSITION_GRANT_PRINCIPAL_INVALID)
+
+        # W2: 计算加入该协作者后的受众并校验不变量 I
+        new_audience = await composition_authz.compute_audience(
+            db,
+            owner_type=comp.owner_type,
+            owner_id=comp.owner_id,
+            composition_id=comp.id,
+            extra_user_ids=[principal_id] if principal_type == OwnerType.USER.value else (),
+            extra_team_ids=[principal_id] if principal_type == OwnerType.TEAM.value else (),
+        )
+        facts = await composition_authz.load_composition_source_facts(db, comp.id)
+        await composition_authz.check_invariant_i(
+            db, actor=actor, audience=new_audience, sources=facts, composition_id=comp.id
+        )
+
+        existing = (
+            await db.execute(
+                select(CompositionGrant).where(
+                    CompositionGrant.composition_id == comp.id,
+                    CompositionGrant.principal_type == principal_type,
+                    CompositionGrant.principal_id == principal_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            existing.role = role
+            grant = existing
+        else:
+            grant = CompositionGrant(
+                composition_id=comp.id,
+                principal_type=principal_type,
+                principal_id=principal_id,
+                role=role,
+                created_by=actor.id,
+                created_at=datetime.utcnow(),
+            )
+            db.add(grant)
+
+        # 授权变更同步递增组稿 revision
+        comp.revision = (comp.revision or 1) + 1
+        comp.updated_at = datetime.utcnow()
+        comp.updated_by = actor.id
+        await db.flush()
+        await log_activity(
+            db,
+            user_id=actor.id,
+            action="composition.grant_upsert",
+            resource_type="composition",
+            resource_id=comp.id,
+            details={
+                "principal_type": principal_type,
+                "principal_id": principal_id,
+                "role": role,
+            },
+        )
+        await db.commit()
+        await db.refresh(grant)
+        return {
+            "id": grant.id,
+            "composition_id": grant.composition_id,
+            "principal_type": grant.principal_type,
+            "principal_id": grant.principal_id,
+            "principal_name": principal_name,
+            "role": grant.role,
+            "created_by": grant.created_by,
+            "created_at": grant.created_at,
+        }
+
+
+async def delete_grant(
+    db: AsyncSession, *, comp: Composition, grant_id: int, actor: User
+) -> None:
+    """撤销单份组稿的协作者授权。"""
+    grant = (
+        await db.execute(
+            select(CompositionGrant).where(
+                CompositionGrant.id == grant_id,
+                CompositionGrant.composition_id == comp.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if grant is None:
+        raise _not_found("Grant", ErrorCode.COMPOSITION_GRANT_NOT_FOUND)
+    details = {
+        "principal_type": grant.principal_type,
+        "principal_id": grant.principal_id,
+        "role": grant.role,
+    }
+    await db.delete(grant)
+    comp.revision = (comp.revision or 1) + 1
+    comp.updated_at = datetime.utcnow()
+    comp.updated_by = actor.id
+    await log_activity(
         db,
-        composition_id=comp_id,
-        subject_id=subject_id,
-        scope_type=ScopeType.SHARED,
-        owner_id=None,
+        user_id=actor.id,
+        action="composition.grant_delete",
+        resource_type="composition",
+        resource_id=comp.id,
+        details=details,
     )
-    assert refreshed is not None
-    return refreshed
+    await db.commit()
 
 
 # --------------------------------------------------------------------------- #
@@ -1014,18 +1210,36 @@ def _validate_local_question_content(
     ).model_dump()
 
 
+def _actor_can_read_question(question: Question, actor: User) -> bool:
+    """校验操作人本人当前能否读取该题(跨题库不限,但必须有该题库成员身份且公开或本人创建)。"""
+    if actor.is_superuser:
+        return True
+    sids = permissions.accessible_subject_ids(actor)
+    if sids is not None and question.subject_id not in sids:
+        return False
+    if question.visibility == QuestionVisibility.PRIVATE.value and question.created_by != actor.id:
+        return False
+    return True
+
+
+def _actor_can_read_stimulus(stimulus: Stimulus, actor: User) -> bool:
+    if actor.is_superuser:
+        return True
+    sids = permissions.accessible_subject_ids(actor)
+    if sids is not None and stimulus.subject_id not in sids:
+        return False
+    if stimulus.visibility == QuestionVisibility.PRIVATE.value and stimulus.created_by != actor.id:
+        return False
+    return True
+
+
 async def _load_scoped_question(
     db: AsyncSession,
     *,
     question_id: int,
-    subject_id: int,
-    scope_type: ScopeType,
+    actor: User,
 ) -> Question:
-    """校验 question 节点引用并返回实时题目。
-
-    缺失 / 软删除 / 跨学科统一 422(不信任客户端传入的 revision/快照)。
-    私有题禁止进入共享(shared)组稿:快照会冻结题面,泄漏私有内容。
-    """
+    """校验 question 节点引用并返回实时题目(支持跨题库,受操作人可读性与后续 W1 约束)。"""
     result = await db.execute(
         select(Question).where(
             Question.id == question_id,
@@ -1033,22 +1247,10 @@ async def _load_scoped_question(
         )
     )
     question = result.scalars().first()
-    if question is None:
+    if question is None or not _actor_can_read_question(question, actor):
         raise _unprocessable(
-            f"question {question_id} not found or deleted",
+            f"question {question_id} not found or not readable",
             ErrorCode.COMPOSITION_QUESTION_UNAVAILABLE,
-            {"question": question_id},
-        )
-    if question.subject_id != subject_id:
-        raise _unprocessable(
-            f"question {question_id} belongs to a different subject",
-            ErrorCode.COMPOSITION_QUESTION_OTHER_SUBJECT,
-            {"question": question_id},
-        )
-    if scope_type == ScopeType.SHARED and question.visibility == QuestionVisibility.PRIVATE.value:
-        raise _unprocessable(
-            f"private question {question_id} cannot be added to a shared composition",
-            ErrorCode.COMPOSITION_PRIVATE_QUESTION_IN_SHARED,
             {"question": question_id},
         )
     if question.stimulus_id is not None:
@@ -1061,35 +1263,19 @@ async def _load_scoped_question(
     return question
 
 
-def _stimulus_accessible(stimulus: Stimulus, *, scope_type: ScopeType, actor: User) -> bool:
-    if stimulus.visibility != QuestionVisibility.PRIVATE.value:
-        return True
-    return scope_type == ScopeType.PERSONAL and (
-        actor.is_superuser or stimulus.created_by == actor.id
-    )
-
-
 async def _load_scoped_stimulus(
     db: AsyncSession,
     *,
     stimulus_id: int,
-    subject_id: int,
-    scope_type: ScopeType,
     actor: User,
 ) -> Stimulus:
     stimulus = await db.scalar(
         select(Stimulus).where(Stimulus.id == stimulus_id, Stimulus.deleted_at.is_(None))
     )
-    if stimulus is None or stimulus.subject_id != subject_id:
+    if stimulus is None or not _actor_can_read_stimulus(stimulus, actor):
         raise _unprocessable(
-            f"stimulus {stimulus_id} not found or belongs to a different subject",
+            f"stimulus {stimulus_id} not found or not readable",
             ErrorCode.COMPOSITION_STIMULUS_UNAVAILABLE,
-            {"stimulus": stimulus_id},
-        )
-    if not _stimulus_accessible(stimulus, scope_type=scope_type, actor=actor):
-        raise _unprocessable(
-            f"private stimulus {stimulus_id} cannot be added to this composition",
-            ErrorCode.COMPOSITION_PRIVATE_STIMULUS,
             {"stimulus": stimulus_id},
         )
     return stimulus
@@ -1100,10 +1286,9 @@ async def _load_stimulus_members(
     *,
     stimulus_id: int,
     question_ids: List[int],
-    subject_id: int,
-    scope_type: ScopeType,
+    actor: User,
 ) -> Dict[int, Question]:
-    """校验并返回要新冻结进材料题节点的实时小题(必须当前属于该材料)。"""
+    """校验并返回要新冻结进材料题节点的实时小题(必须当前属于该材料且操作人可读)。"""
     if not question_ids:
         return {}
     result = await db.execute(
@@ -1115,24 +1300,15 @@ async def _load_stimulus_members(
     questions = {question.id: question for question in result.scalars().all()}
     for question_id in question_ids:
         question = questions.get(question_id)
-        if question is None or question.subject_id != subject_id:
+        if question is None or not _actor_can_read_question(question, actor):
             raise _unprocessable(
-            f"question {question_id} not found or deleted",
-            ErrorCode.COMPOSITION_QUESTION_UNAVAILABLE,
-            {"question": question_id},
-        )
+                f"question {question_id} not found or deleted",
+                ErrorCode.COMPOSITION_QUESTION_UNAVAILABLE,
+                {"question": question_id},
+            )
         if question.stimulus_id != stimulus_id:
             raise _unprocessable(
                 f"question {question_id} does not belong to stimulus {stimulus_id}"
-            )
-        if (
-            scope_type == ScopeType.SHARED
-            and question.visibility == QuestionVisibility.PRIVATE.value
-        ):
-            raise _unprocessable(
-                f"private question {question_id} cannot be added to a shared composition",
-                ErrorCode.COMPOSITION_PRIVATE_QUESTION_IN_SHARED,
-                {"question": question_id},
             )
     return questions
 
@@ -1446,16 +1622,13 @@ async def replace_nodes(
             stimulus = await _load_scoped_stimulus(
                 db,
                 stimulus_id=it.stimulus_id,
-                subject_id=comp.subject_id,
-                scope_type=comp.scope_type,
                 actor=actor,
             )
         fresh = await _load_stimulus_members(
             db,
             stimulus_id=it.stimulus_id,
             question_ids=[node.question_id for node in requested_questions if node.id not in pinned],
-            subject_id=comp.subject_id,
-            scope_type=comp.scope_type,
+            actor=actor,
         )
         ordered_questions = (
             requested_questions
@@ -1505,8 +1678,7 @@ async def replace_nodes(
                 )
             else:
                 question = await _load_scoped_question(
-                    db, question_id=it.question_id, subject_id=comp.subject_id,
-                    scope_type=comp.scope_type,
+                    db, question_id=it.question_id, actor=actor,
                 )
                 question_plan[it.id] = _apply_local(
                     it, int(question.content_revision or 1),
@@ -1749,11 +1921,43 @@ async def replace_nodes(
             CompositionNode.parent_id.is_(None),
         )
     )
+    # 5b) 计算并校验 W1 不变量 I,然后同步持久化 composition_sources 与媒体引用。
+    all_new_nodes = root_nodes + child_nodes
+    existing_facts = await composition_authz.load_composition_source_facts(
+        db, comp.id, exclude_holder_type="version"
+    )
+    existing_by_holder = {
+        (f.holder_id, f.source_type, f.source_id): f for f in existing_facts
+    }
+    # 沿用原节点的捕获时事实(未更换题目/材料且未新冻结内容的节点)
+    preserved_ids = {
+        n.id
+        for n in all_new_nodes
+        if n.id in existing_by_id
+        and existing_by_id[n.id].question_id == n.question_id
+        and existing_by_id[n.id].stimulus_id == n.stimulus_id
+        and not n.content_locally_modified
+        and existing_by_id[n.id].content == n.content
+    }
+    new_node_facts = await composition_authz.build_node_source_facts(
+        db,
+        all_new_nodes,
+        existing_by_holder=existing_by_holder,
+        preserve_unchanged_nodes=preserved_ids,
+    )
+    audience = await composition_authz.compute_audience(
+        db, owner_type=comp.owner_type, owner_id=comp.owner_id, composition_id=comp.id
+    )
+    await composition_authz.check_invariant_i(
+        db, actor=actor, audience=audience, sources=new_node_facts, composition_id=comp.id
+    )
+
     db.add_all(root_nodes)
     await db.flush()
     db.add_all(child_nodes)
     await db.flush()
-    await media_refs.sync_composition_refs(db, comp.id, comp.subject_id)
+    await composition_authz.replace_node_sources(db, comp.id, new_node_facts)
+    await media_refs.sync_composition_refs(db, comp.id)
 
     # 6) 与业务变更同事务写一条时间线事件。
     resolved_batch_id = batch_id or uuid.uuid4().hex
@@ -1781,15 +1985,22 @@ async def question_revision_status(
     db: AsyncSession,
     *,
     comp: Composition,
+    actor: Optional[User] = None,
 ) -> List[Dict[str, Any]]:
-    """基于稿件 question 节点批量查实时题目,只返回每 question_id 的当前 revision 与可用性。
+    """基于稿件 question 节点批量查实时题目,只返回查看者可读题目的当前 revision 与可用性。
 
-    软删除 / 缺失题目视为 unavailable(current_revision 为 None);不返回任何题目内容。
+    对查看者不可读的来源进行子接口脱敏(不返回其来源 ID 与修订信息)。
     """
     nodes = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
+    restricted_ids: set[str] = set()
+    if actor is not None:
+        restricted_ids, _ = await composition_authz.restricted_node_ids_for_viewer(db, actor, comp.id)
+
     unique_ids: List[int] = []
     seen: set[int] = set()
     for node in nodes:
+        if node.id in restricted_ids:
+            continue
         if node.node_type == NODE_TYPE_QUESTION and node.question_id is not None:
             if node.question_id not in seen:
                 seen.add(node.question_id)
@@ -1798,33 +2009,23 @@ async def question_revision_status(
         return []
 
     result = await db.execute(
-        select(
-            Question.id,
-            Question.content_revision,
-            Question.deleted_at,
-            Question.subject_id,
-            Question.visibility,
-        ).where(Question.id.in_(unique_ids))
+        select(Question).where(Question.id.in_(unique_ids))
     )
-    rows = {row[0]: row for row in result.all()}
+    rows = {q.id: q for q in result.scalars().all()}
 
     statuses: List[Dict[str, Any]] = []
     for qid in unique_ids:
-        row = rows.get(qid)
+        q = rows.get(qid)
         unavailable = (
-            row is None
-            or row[2] is not None
-            or row[3] != comp.subject_id
-            or (
-                comp.scope_type == ScopeType.SHARED
-                and row[4] == QuestionVisibility.PRIVATE.value
-            )
+            q is None
+            or q.deleted_at is not None
+            or (actor is not None and not _actor_can_read_question(q, actor))
         )
         if unavailable:
             statuses.append({"question_id": qid, "current_revision": None, "available": False})
         else:
             statuses.append(
-                {"question_id": qid, "current_revision": int(row[1] or 1), "available": True}
+                {"question_id": qid, "current_revision": int(q.content_revision or 1), "available": True}
             )
     return statuses
 
@@ -1835,13 +2036,13 @@ async def question_group_revision_status(
     comp: Composition,
     actor: User,
 ) -> List[Dict[str, Any]]:
-    """返回材料题节点的实时来源状态;不可见来源统一收敛为 unavailable。
-
-    stale 只由材料正文、已选小题内容/可用性/归属与小题相对顺序决定;
-    材料下新增的小题仅通过 new_question_ids 提示,不算过期。
-    """
+    """返回材料题节点的实时来源状态;不可见来源统一脱敏过滤。"""
     nodes = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
-    group_nodes = [node for node in nodes if node.node_type == NODE_TYPE_QUESTION_GROUP]
+    restricted_ids, _ = await composition_authz.restricted_node_ids_for_viewer(db, actor, comp.id)
+    group_nodes = [
+        node for node in nodes
+        if node.node_type == NODE_TYPE_QUESTION_GROUP and node.id not in restricted_ids
+    ]
     if not group_nodes:
         return []
 
@@ -1854,7 +2055,7 @@ async def question_group_revision_status(
     }
     children_by_parent: Dict[str, List[CompositionNode]] = defaultdict(list)
     for child in nodes:
-        if child.parent_id is not None:
+        if child.parent_id is not None and child.id not in restricted_ids:
             children_by_parent[child.parent_id].append(child)
     pinned_question_ids = {
         child.question_id
@@ -1880,12 +2081,8 @@ async def question_group_revision_status(
         return bool(
             question is not None
             and question.deleted_at is None
-            and question.subject_id == comp.subject_id
             and question.stimulus_id == stimulus_id
-            and not (
-                comp.scope_type == ScopeType.SHARED
-                and question.visibility == QuestionVisibility.PRIVATE.value
-            )
+            and _actor_can_read_question(question, actor)
         )
 
     statuses: List[Dict[str, Any]] = []
@@ -1899,8 +2096,7 @@ async def question_group_revision_status(
         stimulus_available = bool(
             stimulus is not None
             and stimulus.deleted_at is None
-            and stimulus.subject_id == comp.subject_id
-            and _stimulus_accessible(stimulus, scope_type=comp.scope_type, actor=actor)
+            and _actor_can_read_stimulus(stimulus, actor)
         )
         member_statuses: List[Dict[str, Any]] = []
         for child in pinned_members:
@@ -1996,16 +2192,10 @@ async def sync_question_nodes(
     questions_by_id = {q.id: q for q in result.scalars().all()}
     for node in targets:
         question = questions_by_id.get(node.question_id) if node.question_id else None
-        if question is None:
+        if question is None or not _actor_can_read_question(question, actor):
             raise _unprocessable(
                 f"question {node.question_id} not found or deleted",
                 ErrorCode.COMPOSITION_QUESTION_UNAVAILABLE,
-                {"question": node.question_id},
-            )
-        if question.subject_id != comp.subject_id:
-            raise _unprocessable(
-                f"question {node.question_id} belongs to a different subject",
-                ErrorCode.COMPOSITION_QUESTION_OTHER_SUBJECT,
                 {"question": node.question_id},
             )
         if node.parent_id is None and question.stimulus_id is not None:
@@ -2053,11 +2243,19 @@ async def sync_question_nodes(
         payload=payload,
     )
     await db.flush()
-    await media_refs.sync_composition_refs(db, comp.id, comp.subject_id)
+    refreshed_nodes = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
+    new_facts = await composition_authz.build_node_source_facts(db, refreshed_nodes)
+    audience = await composition_authz.compute_audience(
+        db, owner_type=comp.owner_type, owner_id=comp.owner_id, composition_id=comp.id
+    )
+    await composition_authz.check_invariant_i(
+        db, actor=actor, audience=audience, sources=new_facts, composition_id=comp.id
+    )
+    await composition_authz.replace_node_sources(db, comp.id, new_facts)
+    await media_refs.sync_composition_refs(db, comp.id)
 
     await db.commit()
-    refreshed = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
-    return new_revision, refreshed
+    return new_revision, refreshed_nodes
 
 
 def _find_question_node(
@@ -2111,10 +2309,18 @@ async def edit_question_node(
         payload={"node_id": node.id, "question_id": node.question_id},
     )
     await db.flush()
-    await media_refs.sync_composition_refs(db, comp.id, comp.subject_id)
+    refreshed_nodes = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
+    new_facts = await composition_authz.build_node_source_facts(db, refreshed_nodes)
+    audience = await composition_authz.compute_audience(
+        db, owner_type=comp.owner_type, owner_id=comp.owner_id, composition_id=comp.id
+    )
+    await composition_authz.check_invariant_i(
+        db, actor=actor, audience=audience, sources=new_facts, composition_id=comp.id
+    )
+    await composition_authz.replace_node_sources(db, comp.id, new_facts)
+    await media_refs.sync_composition_refs(db, comp.id)
     await db.commit()
-    refreshed = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
-    return new_revision, refreshed
+    return new_revision, refreshed_nodes
 
 
 async def acknowledge_question_updates(
@@ -2125,22 +2331,36 @@ async def acknowledge_question_updates(
     expected_revision: int,
     node_ids: List[str],
 ) -> tuple[int, List[CompositionNode]]:
-    """忽略题库更新:把 question 节点的确认版本推进到题库当前版本,内容(含本地修改)不变。"""
+    """忽略题库更新:把 question 节点的确认版本推进到题库当前版本,内容(含本地修改)与依赖记录不变。
+
+    存在 is_restricted=True 的依赖记录时返回 422 composition.sync_required,必须执行真正的同步。
+    """
     existing = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
     existing_by_id = {n.id: n for n in existing}
     targets = [_find_question_node(existing_by_id, nid) for nid in node_ids]
 
+    # 若目标节点存在私有捕获限制,禁止仅通过 acknowledge 跳过同步
+    existing_facts = await composition_authz.load_composition_source_facts(
+        db, comp.id, exclude_holder_type="version"
+    )
+    target_id_set = {n.id for n in targets}
+    if any(f.holder_id in target_id_set and f.is_restricted for f in existing_facts):
+        raise _unprocessable(
+            "Restricted question nodes must be synced rather than acknowledged",
+            ErrorCode.COMPOSITION_SYNC_REQUIRED,
+        )
+
     question_ids = {n.question_id for n in targets if n.question_id is not None}
     result = await db.execute(
-        select(Question.id, Question.content_revision, Question.subject_id).where(
+        select(Question).where(
             Question.id.in_(question_ids),
             Question.deleted_at.is_(None),
         )
     )
-    live = {row[0]: row for row in result.all()}
+    live = {q.id: q for q in result.scalars().all()}
     for node in targets:
-        row = live.get(node.question_id)
-        if row is None or row[2] != comp.subject_id:
+        q = live.get(node.question_id)
+        if q is None or not _actor_can_read_question(q, actor):
             raise _unprocessable(
                 f"question {node.question_id} not found or deleted",
                 ErrorCode.COMPOSITION_QUESTION_UNAVAILABLE,
@@ -2156,7 +2376,7 @@ async def acknowledge_question_updates(
     )
     acknowledged: List[Dict[str, Any]] = []
     for node in targets:
-        current = int(live[node.question_id][1] or 1)
+        current = int(live[node.question_id].content_revision or 1)
         acknowledged.append({
             "node_id": node.id,
             "question_id": node.question_id,
@@ -2213,8 +2433,6 @@ async def sync_question_group_nodes(
         stimulus = await _load_scoped_stimulus(
             db,
             stimulus_id=node.stimulus_id,
-            subject_id=comp.subject_id,
-            scope_type=comp.scope_type,
             actor=actor,
         )
         old_children = sorted(children_by_parent[node.id], key=lambda child: child.position)
@@ -2243,17 +2461,10 @@ async def sync_question_group_nodes(
                 Question.id.in_(old_question_ids),
                 Question.deleted_at.is_(None),
                 Question.stimulus_id == stimulus.id,
-                Question.subject_id == comp.subject_id,
             )
         )
         members = sorted(
-            (
-                question for question in live_result.all()
-                if not (
-                    comp.scope_type == ScopeType.SHARED
-                    and question.visibility == QuestionVisibility.PRIVATE.value
-                )
-            ),
+            (question for question in live_result.all() if _actor_can_read_question(question, actor)),
             key=lambda question: (question.stimulus_position or 0, question.id),
         )
         if not members:
@@ -2441,7 +2652,16 @@ async def sync_question_group_nodes(
 
     db.add_all(new_children)
     await db.flush()
-    await media_refs.sync_composition_refs(db, comp.id, comp.subject_id)
+    refreshed_nodes = await crud_composition.composition.list_nodes(db, composition_id=comp.id)
+    new_facts = await composition_authz.build_node_source_facts(db, refreshed_nodes)
+    audience = await composition_authz.compute_audience(
+        db, owner_type=comp.owner_type, owner_id=comp.owner_id, composition_id=comp.id
+    )
+    await composition_authz.check_invariant_i(
+        db, actor=actor, audience=audience, sources=new_facts, composition_id=comp.id
+    )
+    await composition_authz.replace_node_sources(db, comp.id, new_facts)
+    await media_refs.sync_composition_refs(db, comp.id)
     await _add_event(
         db,
         composition_id=comp.id,
@@ -2559,7 +2779,7 @@ def _build_snapshot(
         "composition_id": comp.id,
         "source_revision": comp.revision,
         "title": comp.title,
-        "subject_id": comp.subject_id,
+        "subject_id": comp.default_subject_id,
         "finalized_at": finalized_at.isoformat(),
         # 冻结定稿时刻的显示默认值,供导出/预览解析题目级 show 覆盖的继承基准。
         "numbering_enabled": bool(comp.numbering_enabled),
@@ -2598,7 +2818,7 @@ async def finalize_version(
     comp_id = comp.id
     comp_revision = comp.revision
     comp_title = comp.title
-    comp_subject_id = comp.subject_id
+    comp_subject_id = comp.default_subject_id
 
     for attempt in range(2):
         version_no = await crud_composition.composition.max_version_no(
@@ -2623,6 +2843,7 @@ async def finalize_version(
             if attempt == 0:
                 continue
             raise _conflict("Version number conflict", ErrorCode.COMPOSITION_VERSION_CONFLICT)
+        await composition_authz.inherit_sources_for_version(db, comp_id, version.id)
         await media_refs.sync_version_refs(db, version.id, snapshot)
         await _add_event(
             db,

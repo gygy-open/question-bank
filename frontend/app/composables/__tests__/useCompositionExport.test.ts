@@ -35,7 +35,7 @@ describe('useCompositionExport.downloadVersion', () => {
     })
 
     expect(ok).toBe(true)
-    expect(calls[0]!.url).toBe('/subjects/3/compositions/9/versions/2/export')
+    expect(calls[0]!.url).toBe('/compositions/9/versions/2/export')
     expect(calls[0]!.opts.method).toBe('POST')
     expect(calls[0]!.opts.query).toEqual({ scope: 'shared' })
     expect(calls[0]!.opts.body).toEqual({ format: 'docx' })

@@ -6,7 +6,6 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -27,7 +26,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useColorMode, useIntervalFn } from '@vueuse/core'
-import { ChevronsUpDown, LogOut, Settings, UserRound, Moon, Sun, Languages, Check, BookOpen } from '@lucide/vue'
+import { ChevronsUpDown, LogOut, Settings, UserRound, Moon, Sun, Languages, Check, BookOpen, Users } from '@lucide/vue'
 import { APP_NAV, isNavItemActive } from '@/lib/appNav'
 
 const props = withDefaults(defineProps<SidebarProps>(), {
@@ -46,8 +45,23 @@ const toggleColorMode = () => {
 
 // 待审核的导入数;识别在后台完成,用户不在导入页时也要看得到。
 const { reviewCount: importReviewCount, refreshSummary: refreshImportSummary } = useImportQueue()
+const { teams, refreshTeams } = useTeams()
+const { listCompositionsByOwner } = useCompositions()
+const hasSharedWithMe = ref(false)
+const showCollabNav = computed(() => teams.value.length > 0 || hasSharedWithMe.value)
+
 useIntervalFn(() => { if (user.value) refreshImportSummary() }, 30_000)
-watch(user, (current) => { if (current) refreshImportSummary() }, { immediate: true })
+watch(user, async (current) => {
+  if (!current) return
+  refreshImportSummary()
+  try {
+    await refreshTeams()
+    const shared = await listCompositionsByOwner('shared-with-me')
+    hasSharedWithMe.value = shared.length > 0
+  } catch {
+    // 非阻塞降级
+  }
+}, { immediate: true })
 
 const handleLogout = () => {
   logout()
@@ -57,32 +71,58 @@ const handleLogout = () => {
 
 <template>
   <Sidebar v-bind="props">
-    <SidebarHeader class="gap-0 pt-13">
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <SubjectSelector />
-        </SidebarMenuItem>
-      </SidebarMenu>
-    </SidebarHeader>
-    <SidebarContent class="qb-scroll gap-5 pb-3">
+    <SidebarContent class="qb-scroll gap-5 pt-13 pb-3">
       <SidebarGroup v-for="group in APP_NAV" :key="group.key" class="py-0">
-        <SidebarGroupLabel v-if="group.labelKey">{{ t(group.labelKey) }}</SidebarGroupLabel>
+        <!-- 题库导航组头：内嵌题库选择器（仅作用于该组页面），替代原顶部全局选择器 -->
+        <SidebarMenu v-if="group.header === 'subject-selector'" class="mb-1">
+          <SidebarMenuItem>
+            <SubjectSelector
+              variant="group-header"
+              :group-label="group.labelKey ? t(group.labelKey) : undefined"
+            />
+          </SidebarMenuItem>
+        </SidebarMenu>
+        <SidebarGroupLabel v-else-if="group.labelKey">{{ t(group.labelKey) }}</SidebarGroupLabel>
         <SidebarGroupContent>
           <SidebarMenu>
-            <SidebarMenuItem v-for="item in group.items" :key="item.key">
-              <SidebarMenuButton as-child :is-active="isNavItemActive(item, route.path)" :tooltip="t(item.labelKey)">
-                <NuxtLink :to="item.to">
-                  <component :is="item.icon" />
-                  <span>{{ t(item.labelKey) }}</span>
-                </NuxtLink>
-              </SidebarMenuButton>
-              <SidebarMenuBadge
-                v-if="item.key === 'imports' && importReviewCount"
-                :title="t('nav.importReviewBadge', { count: importReviewCount })"
-              >
-                {{ importReviewCount }}
-              </SidebarMenuBadge>
-            </SidebarMenuItem>
+            <template v-for="item in group.items" :key="item.key">
+              <!-- 单人模式降噪：无团队且无“与我共享”稿件时隐藏“与我共享”入口 -->
+              <SidebarMenuItem v-if="!(item.key === 'shared-with-me' && !showCollabNav)">
+                <SidebarMenuButton as-child :is-active="isNavItemActive(item, route.path)" :tooltip="t(item.labelKey)">
+                  <NuxtLink :to="item.to">
+                    <component :is="item.icon" />
+                    <span>{{ t(item.labelKey) }}</span>
+                  </NuxtLink>
+                </SidebarMenuButton>
+                <SidebarMenuBadge
+                  v-if="item.key === 'imports' && importReviewCount"
+                  :title="t('nav.importReviewBadge', { count: importReviewCount })"
+                >
+                  {{ importReviewCount }}
+                </SidebarMenuBadge>
+              </SidebarMenuItem>
+            </template>
+            <!-- 组稿工作台末尾分组列出用户所在的全部团队；关联题库团队以题库命名，需标注来源避免误认为题库 -->
+            <template v-if="group.key === 'compositions' && teams.length">
+              <li class="px-2.5 pt-2 pb-1 text-caption text-muted-foreground group-data-[collapsible=icon]:hidden">
+                {{ t('nav.teams') }}
+              </li>
+              <SidebarMenuItem v-for="team in teams" :key="`team-${team.id}`">
+                <SidebarMenuButton
+                  as-child
+                  :is-active="route.path === `/compositions/team/${team.id}`"
+                  :tooltip="team.is_legacy ? `${team.name} · ${t('teams.legacyBadge')}` : team.name"
+                >
+                  <NuxtLink :to="`/compositions/team/${team.id}`">
+                    <Users />
+                    <span :class="team.is_legacy && 'pr-12'">{{ team.name }}</span>
+                  </NuxtLink>
+                </SidebarMenuButton>
+                <SidebarMenuBadge v-if="team.is_legacy" class="bg-transparent font-normal text-muted-foreground">
+                  {{ t('teams.legacyShortBadge') }}
+                </SidebarMenuBadge>
+              </SidebarMenuItem>
+            </template>
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>

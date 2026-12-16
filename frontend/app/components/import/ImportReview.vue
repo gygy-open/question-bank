@@ -237,7 +237,7 @@ const refreshDuplicates = useDebounceFn(async (signature: string | null) => {
       intra_batch_duplicates: Record<string, IntraBatchDuplicate[]>
     }>(`/subjects/${subjectId.value}/paper-imports/preview`, {
       method: 'POST',
-      body: { scope: compositionScope.value, ...structurePayload },
+      body: { owner_type: 'user', ...structurePayload },
     })
     if (signature !== dedupSignature.value) return
     duplicates.value = res.duplicates ?? {}
@@ -298,7 +298,7 @@ const handleImport = async (proceedWithPartial = false) => {
       blocking_params?: Record<string, unknown> | null
     }>(`/subjects/${subjectId.value}/paper-imports/preview`, {
       method: 'POST',
-      body: { scope: compositionScope.value, ...structurePayload },
+      body: { owner_type: 'user', ...structurePayload },
     })
     if (preview.blocking_reason) {
       toast.error(t('importSmart.review.previewFailed'), {
@@ -317,7 +317,7 @@ const handleImport = async (proceedWithPartial = false) => {
     const res = await $api<any>(`/subjects/${subjectId.value}/paper-imports`, {
       method: 'POST',
       body: {
-        scope: compositionScope.value,
+        owner_type: 'user',
         ...structurePayload,
         save_as_composition: saveAsComposition.value,
         title: compositionTitle.value.trim() || null,

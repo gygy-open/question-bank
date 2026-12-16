@@ -17,7 +17,7 @@ from app import crud
 from app.core import storage
 from app.core.permissions import Permission
 from app.core.api_errors import ErrorCode
-from app.models.composition import ScopeType
+from app.models.composition import OwnerType
 from app.models.question import QuestionStatus
 from app.schemas.paper_import import (
     PaperImportCommitResponse,
@@ -32,7 +32,7 @@ from .registry import register
 
 class PaperImportScopeInput(BaseModel):
     subject_id: int
-    scope_type: ScopeType
+    owner_type: OwnerType = OwnerType.USER
     owner_id: Optional[int] = None
 
 
@@ -112,7 +112,7 @@ class PreviewPaperImport(Capability[PaperImportPreviewInput, PaperImportPreviewR
             outline=inp.outline,
             stimuli=inp.stimuli,
             question_groups=inp.question_groups,
-            scope_type=inp.scope_type,
+            owner_type=inp.owner_type,
         )
         duplicates, intra = await paper_import_service.preview_duplicates(
             ctx.db,
@@ -168,8 +168,8 @@ class CommitPaperImport(Capability[PaperImportCommitInput, PaperImportCommitResp
                 ctx.db,
                 actor=ctx.actor,
                 subject_id=inp.subject_id,
-                scope_type=inp.scope_type,
-                owner_id=inp.owner_id,
+                owner_type=inp.owner_type,
+                owner_id=inp.owner_id if inp.owner_id is not None else ctx.actor.id,
                 questions=inp.questions,
                 outline=inp.outline,
                 stimuli=inp.stimuli,

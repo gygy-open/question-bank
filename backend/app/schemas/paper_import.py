@@ -82,7 +82,8 @@ class PaperImportQuestionGroup(BaseModel):
 
 
 class PaperImportPreviewRequest(BaseModel):
-    scope: str
+    owner_type: str = "user"
+    owner_id: Optional[int] = None
     questions: List[PaperImportQuestion] = Field(default_factory=list)
     outline: List[PaperOutlineItemInput] = Field(default_factory=list)
     stimuli: List[PaperImportStimulus] = Field(default_factory=list)
@@ -113,7 +114,8 @@ class PaperImportPreviewResponse(BaseModel):
 
 
 class PaperImportCommitRequest(BaseModel):
-    scope: str
+    owner_type: str = "user"
+    owner_id: Optional[int] = None
     questions: List[PaperImportQuestion] = Field(default_factory=list)
     outline: List[PaperOutlineItemInput] = Field(default_factory=list)
     stimuli: List[PaperImportStimulus] = Field(default_factory=list)

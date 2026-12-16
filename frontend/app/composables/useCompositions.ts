@@ -8,8 +8,11 @@ import type {
   CompositionDetail,
   CompositionDuplicatePayload,
   CompositionFolder,
+  CompositionGrant,
+  CompositionGrantUpsertPayload,
   CompositionMetaUpdatePayload,
   CompositionMoveToSharedPayload,
+  CompositionOwnerFilter,
   CompositionPrivateItems,
   CompositionQuestionNodesSyncRequest,
   CompositionQuestionNodesSyncResponse,
@@ -18,6 +21,7 @@ import type {
   CompositionQuestionNodeEditRequest,
   CompositionQuestionUpdatesAcknowledgeRequest,
   CompositionScope,
+  CompositionTransferPayload,
   CompositionVersionCreatePayload,
   CompositionVersionDetail,
   CompositionVersionSummary,
@@ -29,6 +33,8 @@ import type {
 import {
   compositionDuplicatePath,
   compositionEventsPath,
+  compositionGrantItemPath,
+  compositionGrantsPath,
   compositionNodesPath,
   compositionItemPath,
   compositionListQuery,
@@ -40,6 +46,7 @@ import {
   compositionQuestionGroupRevisionsPath,
   compositionQuestionRevisionsPath,
   compositionRestorePath,
+  compositionTransferPath,
   compositionVersionExportPath,
   compositionVersionItemPath,
   compositionVersionsPath,
@@ -415,12 +422,81 @@ export function useCompositions() {
       },
     )
 
+  // ------------------------------------------------ New Polymorphic APIs //
+  const listFoldersByOwner = (owner: CompositionOwnerFilter) =>
+    $api<CompositionFolder[]>('/folders', { query: { owner } })
+
+  const createFolderForOwner = (payload: FolderCreatePayload) =>
+    $api<CompositionFolder>('/folders', { method: 'POST', body: payload }).catch(mapConflict)
+
+  const listCompositionsByOwner = (
+    owner: CompositionOwnerFilter,
+    params?: {
+      folderId?: number | null
+      rootOnly?: boolean
+      onlyDeleted?: boolean
+      defaultSubjectId?: number | null
+      keyword?: string
+    },
+  ) =>
+    $api<Composition[]>('/compositions', {
+      query: compositionListQuery({
+        owner,
+        folderId: params?.folderId,
+        rootOnly: params?.rootOnly,
+        onlyDeleted: params?.onlyDeleted,
+        defaultSubjectId: params?.defaultSubjectId,
+        keyword: params?.keyword,
+      }),
+    })
+
+  const createCompositionForOwner = (payload: CompositionCreatePayload) =>
+    $api<Composition>('/compositions', { method: 'POST', body: payload }).catch(mapConflict)
+
+  const getCompositionById = (compositionId: number) =>
+    $api<CompositionDetail>(`/compositions/${compositionId}`)
+
+  const transferComposition = (compositionId: number, payload: CompositionTransferPayload) =>
+    $api<Composition>(compositionTransferPath(compositionId), {
+      method: 'POST',
+      body: payload,
+    }).catch(mapConflict)
+
+  const deleteVersion = (compositionId: number, versionNo: number) =>
+    $api<void>(compositionVersionItemPath(null, compositionId, versionNo), {
+      method: 'DELETE',
+    }).catch(mapConflict)
+
+  const listGrants = (compositionId: number) =>
+    $api<CompositionGrant[]>(compositionGrantsPath(compositionId))
+
+  const upsertGrant = (compositionId: number, payload: CompositionGrantUpsertPayload) =>
+    $api<CompositionGrant>(compositionGrantsPath(compositionId), {
+      method: 'PUT',
+      body: payload,
+    }).catch(mapConflict)
+
+  const deleteGrant = (compositionId: number, grantId: number) =>
+    $api<void>(compositionGrantItemPath(compositionId, grantId), {
+      method: 'DELETE',
+    }).catch(mapConflict)
+
   return {
     listFolders,
+    listFoldersByOwner,
     createFolder,
+    createFolderForOwner,
     updateFolder,
     deleteFolder,
     listCompositions,
+    listCompositionsByOwner,
+    createCompositionForOwner,
+    getCompositionById,
+    transferComposition,
+    deleteVersion,
+    listGrants,
+    upsertGrant,
+    deleteGrant,
     getComposition,
     createComposition,
     updateComposition,

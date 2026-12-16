@@ -61,6 +61,7 @@ Right-click the tray icon to see the menu:
 | Menu item | Description |
 |--------|------|
 | Open QuestionBank | Opens the question bank in your default browser |
+| Open Data Folder | Opens the local data directory in your file manager (useful for logs and backups) |
 | LAN sharing | When checked, opens access to devices on the same subnet (**off by default**); see [LAN Sharing](/en/desktop/lan-sharing) |
 | Open at Login | macOS only: when checked, starts automatically when you sign in to your Mac (**off by default**) |
 | Restart | Restarts the built-in service |
@@ -72,9 +73,11 @@ The installer picks Simplified Chinese or English automatically based on the Win
 
 The first time you click **Open QuestionBank**, you enter the **setup wizard**:
 
-1. Choose a database: the desktop edition uses the built-in **SQLite** by default, with no extra configuration.
-2. Create an administrator account (username + password).
-3. Once done, sign in and start using it.
+1. Choose how to start:
+   - **SQLite** (desktop default): zero-configuration local storage, then create an administrator account in Step 2.
+   - **MySQL**: connect to an external MySQL database, then create an administrator account.
+   - **Restore from backup (new device / reinstall)**: upload a full `.zip` backup exported from your previous computer to restore all questions, images, and your original account in one step.
+2. Once done, sign in and start using it.
 
 ::: tip What if the port is in use?
 The desktop edition listens on `8000` by default (`8001` for the Preview version). If another program on your computer is already using that port, the app automatically switches to the next free port and tells you in a pop-up; **Open QuestionBank** in both the tray menu and the Start menu opens the correct address. If LAN sharing is on, give your colleagues the new address.

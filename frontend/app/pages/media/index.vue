@@ -26,6 +26,7 @@ const PAGE_SIZE = 40
 const { t } = useI18n()
 
 const { currentSubjectId } = useSubjectContext()
+useBankDeepLink()
 const { can } = usePermissions()
 const canEdit = computed(() => can(Capability.EDIT_QUESTION, currentSubjectId.value))
 const { listSubjectMedia, uploadContentImage } = useMedia()

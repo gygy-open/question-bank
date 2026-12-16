@@ -17,11 +17,13 @@ const SECTION_COMPONENTS: Record<string, Component> = {
   'mcp': defineAsyncComponent(() => import('~/components/mcp/McpSettings.vue')),
   'subjects': defineAsyncComponent(() => import('~/components/settings/sections/SubjectsSection.vue')),
   'prompts': defineAsyncComponent(() => import('~/components/AiPromptsConfig.vue')),
+  'teams': defineAsyncComponent(() => import('~/components/settings/sections/TeamsSection.vue')),
   'general': GeneralSection,
   'global-ai': defineAsyncComponent(() => import('~/components/AiSettings.vue')),
   'registration': RegistrationSection,
   'users': defineAsyncComponent(() => import('~/components/manager/UserManager.vue')),
   'activity-logs': defineAsyncComponent(() => import('~/components/settings/sections/ActivityLogsSection.vue')),
+  'backup': defineAsyncComponent(() => import('~/components/settings/sections/BackupSection.vue')),
   'lan-share': LanShareSection,
   'about': defineAsyncComponent(() => import('~/components/settings/sections/AboutSection.vue')),
 }
@@ -43,7 +45,11 @@ watch(section, (current) => {
 
 <template>
   <template v-if="section">
-    <PageHeader :title="t(section.labelKey)" :description="t(section.descriptionKey)" />
+    <PageHeader :title="t(section.labelKey)" :description="t(section.descriptionKey)">
+      <template v-if="section.group === 'subject'" #actions>
+        <SubjectSelector variant="inline" />
+      </template>
+    </PageHeader>
     <div class="flex flex-1 flex-col px-6 py-6">
       <div class="mx-auto w-full" :class="section.wide ? 'max-w-5xl' : 'max-w-[560px]'">
         <AiDataNotice v-if="section.key === 'global-ai' || section.key === 'my-ai'" class="mb-4" :message="t('aiData.providers')" />

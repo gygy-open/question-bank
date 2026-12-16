@@ -106,14 +106,18 @@ export interface Subject {
   name: string
   slug: string
   description?: string
+  icon?: string | null
+  color?: string | null
   required_review_count: number
   created_at: string
 }
 
 export interface SubjectCreate {
   name: string
-  slug: string
+  slug?: string
   description?: string
+  icon?: string | null
+  color?: string | null
   required_review_count?: number
 }
 

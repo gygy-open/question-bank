@@ -244,9 +244,45 @@ async def delete_user(
     """
     Delete a user.
     """
+    from sqlalchemy import func, select
+    from app.models.composition import Composition, CompositionGrant, Folder, OwnerType
+
     user = await crud_user.user.get(session, id=user_id)
     if not user:
         raise ApiError(404, ErrorCode.AUTH_USER_NOT_FOUND, "The user with this username does not exist in the system")
     await _ensure_not_last_active_superuser(session, user, removing=True)
+
+    # 多态归属与授权无 DB 外键，硬删除前显式检查，避免留下无主组稿或悬空授权。
+    owned_comp = (
+        await session.execute(
+            select(func.count(Composition.id)).where(
+                Composition.owner_type == OwnerType.USER.value,
+                Composition.owner_id == user_id,
+            )
+        )
+    ).scalar_one()
+    owned_folder = (
+        await session.execute(
+            select(func.count(Folder.id)).where(
+                Folder.owner_type == OwnerType.USER.value,
+                Folder.owner_id == user_id,
+            )
+        )
+    ).scalar_one()
+    grant_cnt = (
+        await session.execute(
+            select(func.count(CompositionGrant.id)).where(
+                CompositionGrant.principal_type == OwnerType.USER.value,
+                CompositionGrant.principal_id == user_id,
+            )
+        )
+    ).scalar_one()
+    if owned_comp > 0 or owned_folder > 0 or grant_cnt > 0:
+        raise ApiError(
+            409,
+            ErrorCode.USER_HAS_OWNED_COMPOSITIONS,
+            "User still owns compositions/folders or holds collaborator grants; transfer or deactivate instead",
+        )
+
     user = await crud_user.user.remove(session, id=user_id)
     return user

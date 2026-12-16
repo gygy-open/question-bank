@@ -17,6 +17,7 @@ import type { StimulusListItem, StimulusPage } from '@/types'
 
 const { t } = useI18n()
 const { currentSubjectId } = useSubjectContext()
+useBankDeepLink()
 const { can } = usePermissions()
 const canEdit = computed(() => can(Capability.EDIT_QUESTION, currentSubjectId.value))
 const { deleteStimulus, restoreStimulus, getStimulus } = useStimuli()

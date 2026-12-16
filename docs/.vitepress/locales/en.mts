@@ -91,7 +91,7 @@ export const en: LocaleEntry = {
             { text: 'Knowledge Points', link: '/en/features/knowledge-points' },
             { text: 'Review Workflow', link: '/en/features/review-workflow' },
             { text: 'AI Assistant', link: '/en/features/chat' },
-            { text: 'Subjects & Tags', link: '/en/features/subjects-and-tags' },
+            { text: 'Question Banks & Tags', link: '/en/features/subjects-and-tags' },
             { text: 'File Preview', link: '/en/features/preview' },
             { text: 'Activity Logs', link: '/en/features/activity-logs' },
             { text: 'MCP Access', link: '/en/features/mcp' }

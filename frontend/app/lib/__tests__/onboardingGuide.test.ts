@@ -4,9 +4,8 @@ import { buildOnboardingSteps, shouldShowOnboardingChecklist } from '../onboardi
 describe('buildOnboardingSteps', () => {
   const emptyOverview = {
     total_questions: 0,
-    knowledge_points: 0,
-    tags: 0,
-    compositions: 0,
+    has_any_syllabus: false,
+    compositions_total: 0,
   }
 
   it('includes AI setup step for admins and omits it for non-admins', () => {
@@ -30,9 +29,8 @@ describe('buildOnboardingSteps', () => {
       isAdmin: true,
       overview: {
         total_questions: 5,
-        knowledge_points: 0,
-        tags: 2,
-        compositions: 1,
+        has_any_syllabus: true,
+        compositions_total: 1,
       },
       aiConfigured: true,
     })
@@ -45,12 +43,12 @@ describe('shouldShowOnboardingChecklist', () => {
   it('hides when dismissed or when all steps are completed', () => {
     const incomplete = buildOnboardingSteps({
       isAdmin: false,
-      overview: { total_questions: 1, knowledge_points: 0, tags: 0, compositions: 0 },
+      overview: { total_questions: 1, has_any_syllabus: false, compositions_total: 0 },
       aiConfigured: true,
     })
     const complete = buildOnboardingSteps({
       isAdmin: false,
-      overview: { total_questions: 1, knowledge_points: 1, tags: 0, compositions: 1 },
+      overview: { total_questions: 1, has_any_syllabus: true, compositions_total: 1 },
       aiConfigured: true,
     })
 

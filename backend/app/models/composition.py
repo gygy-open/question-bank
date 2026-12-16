@@ -50,10 +50,16 @@ NODE_ID_LEN = 36
 BODY_SLOT = "body"
 
 
-class ScopeType(str, enum.Enum):
-    """归属范围:共享(团队可见)或个人私有。"""
-    SHARED = "shared"
-    PERSONAL = "personal"
+class OwnerType(str, enum.Enum):
+    """归属主体类型:个人用户或团队(前向兼容,未来可扩展机构/班级)。"""
+    USER = "user"
+    TEAM = "team"
+
+
+class GrantRole(str, enum.Enum):
+    """单份组稿协作者授权角色。"""
+    VIEWER = "viewer"
+    EDITOR = "editor"
 
 
 class CompositionStatus(str, enum.Enum):
@@ -98,17 +104,15 @@ def _enum_col(enum_cls: type[enum.Enum]) -> Enum:
 
 
 class Folder(Base):
-    """组稿文件夹:支持父子层级,承载 scope/owner/subject 上下文。"""
+    """组稿文件夹:支持父子层级,归属于个人用户或团队(多态 owner_type + owner_id)。"""
     __tablename__ = "folders"
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(255), nullable=False)
 
-    scope_type = Column(_enum_col(ScopeType), nullable=False)
-    # shared → NULL;personal → 非 NULL(由 ck_folders_scope_owner 保证)。
-    owner_id = Column(Integer, ForeignKey("user.id"), nullable=True, index=True)
-    # Subject 为强上下文。
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
+    # 多态归属:owner_type 为 user 或 team;owner_id 无 DB 外键,由服务层保证存在性。
+    owner_type = Column(String(20), nullable=False)
+    owner_id = Column(Integer, nullable=False, index=True)
 
     parent_id = Column(Integer, ForeignKey("folders.id"), nullable=True, index=True)
 
@@ -118,27 +122,27 @@ class Folder(Base):
     updated_by = Column(Integer, ForeignKey("user.id"), nullable=True)
     deleted_at = Column(DateTime, nullable=True, index=True)
 
-    owner = relationship("User", foreign_keys=[owner_id])
+    owner_user = relationship(
+        "User",
+        primaryjoin="and_(Folder.owner_type == 'user', foreign(Folder.owner_id) == User.id)",
+        viewonly=True,
+    )
+    owner_team = relationship(
+        "Team",
+        primaryjoin="and_(Folder.owner_type == 'team', foreign(Folder.owner_id) == Team.id)",
+        viewonly=True,
+    )
     creator = relationship("User", foreign_keys=[created_by])
     updater = relationship("User", foreign_keys=[updated_by])
-    subject = relationship("Subject")
     children = relationship(
         "Folder",
         backref="parent",
         remote_side=[id],
-        # 单向:此处仅声明父子导航,子->父由 backref 提供。
     )
     compositions = relationship("Composition", back_populates="folder")
 
     __table_args__ = (
-        CheckConstraint(
-            "(scope_type = 'shared' AND owner_id IS NULL) OR "
-            "(scope_type = 'personal' AND owner_id IS NOT NULL)",
-            name="scope_owner",
-        ),
-        Index("ix_folders_subject_scope_owner", "subject_id", "scope_type", "owner_id"),
-        # 注意:父子文件夹之间 subject/scope/owner 必须一致,但该不变量跨行、无法用简单
-        # 行级 CheckConstraint 表达。此处不伪造数据库保证,改由服务层强制。
+        Index("ix_folders_owner_type_owner_id", "owner_type", "owner_id"),
     )
 
 
@@ -158,9 +162,13 @@ class Composition(Base):
     # 画布题目全局显示字段(answer/thinking/analysis/summary);NULL 视为全部隐藏。
     question_display = Column(JSON, nullable=True)
 
-    scope_type = Column(_enum_col(ScopeType), nullable=False)
-    owner_id = Column(Integer, ForeignKey("user.id"), nullable=True, index=True)
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
+    # 多态归属:归属于个人用户或团队,无 DB 外键,服务层保证存在性与删除约束。
+    owner_type = Column(String(20), nullable=False)
+    owner_id = Column(Integer, nullable=False, index=True)
+    # 主题库:仅作为选题器默认值与 AI 上下文,不做跨题库约束,允许为空。
+    default_subject_id = Column(
+        Integer, ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     folder_id = Column(Integer, ForeignKey("folders.id"), nullable=True, index=True)
 
     # 整卷导入来源。FK 仅建在稿件侧,导入历史反查走本列索引,避免与 import_tasks 形成循环外键。
@@ -176,10 +184,19 @@ class Composition(Base):
     updated_by = Column(Integer, ForeignKey("user.id"), nullable=True)
     deleted_at = Column(DateTime, nullable=True, index=True)
 
-    owner = relationship("User", foreign_keys=[owner_id])
+    owner_user = relationship(
+        "User",
+        primaryjoin="and_(Composition.owner_type == 'user', foreign(Composition.owner_id) == User.id)",
+        viewonly=True,
+    )
+    owner_team = relationship(
+        "Team",
+        primaryjoin="and_(Composition.owner_type == 'team', foreign(Composition.owner_id) == Team.id)",
+        viewonly=True,
+    )
     creator = relationship("User", foreign_keys=[created_by])
     updater = relationship("User", foreign_keys=[updated_by])
-    subject = relationship("Subject")
+    default_subject = relationship("Subject", foreign_keys=[default_subject_id])
     folder = relationship("Folder", back_populates="compositions")
     source_import_task = relationship(
         "ImportTask",
@@ -208,14 +225,21 @@ class Composition(Base):
         cascade="all, delete-orphan",
         order_by="CompositionEvent.created_at",
     )
+    grants = relationship(
+        "CompositionGrant",
+        back_populates="composition",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    sources = relationship(
+        "CompositionSource",
+        back_populates="composition",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
     __table_args__ = (
-        CheckConstraint(
-            "(scope_type = 'shared' AND owner_id IS NULL) OR "
-            "(scope_type = 'personal' AND owner_id IS NOT NULL)",
-            name="scope_owner",
-        ),
-        Index("ix_compositions_subject_scope_owner", "subject_id", "scope_type", "owner_id"),
+        Index("ix_compositions_owner_type_owner_id", "owner_type", "owner_id"),
     )
 
 
@@ -334,7 +358,7 @@ class CompositionVersion(Base):
     version_no = Column(Integer, nullable=False)  # 每个 composition 内单调递增
     source_revision = Column(Integer, nullable=False)
     title = Column(String(255), nullable=False)
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
+    subject_id = Column(Integer, ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True)
     snapshot = Column(JSON, nullable=False)  # 不可变的完整快照
     label = Column(String(255), nullable=True)
 
@@ -375,4 +399,57 @@ class CompositionEvent(Base):
     __table_args__ = (
         Index("ix_composition_events_comp_id", "composition_id", "id"),
         Index("ix_composition_events_actor_created", "actor_id", "created_at"),
+    )
+
+
+class CompositionGrant(Base):
+    """单份组稿的协作者授权(支持授权给个人或团队)。"""
+    __tablename__ = "composition_grants"
+
+    id = Column(Integer, primary_key=True, index=True)
+    composition_id = Column(
+        Integer, ForeignKey("compositions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    principal_type = Column(String(20), nullable=False)  # user / team
+    principal_id = Column(Integer, nullable=False)       # 多态,无 DB 外键
+    role = Column(String(20), nullable=False)            # viewer / editor
+    created_by = Column(Integer, ForeignKey("user.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    composition = relationship("Composition", back_populates="grants")
+    creator = relationship("User", foreign_keys=[created_by])
+
+    __table_args__ = (
+        UniqueConstraint(
+            "composition_id",
+            "principal_type",
+            "principal_id",
+            name="uq_composition_grants_comp_principal",
+        ),
+        Index("ix_composition_grants_principal", "principal_type", "principal_id"),
+    )
+
+
+class CompositionSource(Base):
+    """持久授权事实表:记录草稿节点与定稿版本在捕获瞬间的来源题库与私有状态。"""
+    __tablename__ = "composition_sources"
+
+    id = Column(Integer, primary_key=True, index=True)
+    composition_id = Column(
+        Integer, ForeignKey("compositions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    holder_type = Column(String(20), nullable=False)  # node / version
+    holder_id = Column(String(64), nullable=False)    # 节点 UUID 或版本 ID 字符串
+    source_type = Column(String(20), nullable=False)  # question / stimulus / media
+    source_id = Column(Integer, nullable=False)
+    source_revision = Column(Integer, nullable=True)  # media 为 NULL
+    subject_id = Column(Integer, nullable=False, index=True)
+    # 显式标记捕获时是否为私有,避免 created_by 为 NULL 时误判为公开。
+    is_restricted = Column(Boolean, default=False, server_default=false(), nullable=False)
+    restricted_to_user_id = Column(Integer, nullable=True)
+
+    composition = relationship("Composition", back_populates="sources")
+
+    __table_args__ = (
+        Index("ix_composition_sources_source", "source_type", "source_id"),
     )
