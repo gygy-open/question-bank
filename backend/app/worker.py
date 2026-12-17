@@ -2,7 +2,7 @@ import asyncio
 import logging
 import sys
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Optional
 from sqlalchemy import select, update, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,9 +63,14 @@ class _TaskStopped(Exception):
     """任务已不在处理中(被取消、删除或重置),放弃本次结果。"""
 
 
+def _utcnow() -> datetime:
+    """无时区 UTC 时间，兼容 SQLAlchemy DateTime 列并避免 utcnow() 弃用警告。"""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 async def _update_processing(db: AsyncSession, task_id: int, **values: Any) -> bool:
     """只在任务仍处于处理中时写入;返回是否写入成功。不提交。"""
-    values.setdefault("updated_at", datetime.utcnow())
+    values.setdefault("updated_at", _utcnow())
     result = await db.execute(
         update(ImportTask)
         .where(ImportTask.id == task_id, ImportTask.status == ImportTaskStatus.PROCESSING)
@@ -278,7 +283,7 @@ async def _commit_directly(db: AsyncSession, task: ImportTask, extraction: Any, 
         await _fail(db, task_id, str(exc) or exc.__class__.__name__, method=method)
         return
     task.progress = tasks_svc.dump_progress(stage="done", method=method, count=count)
-    task.updated_at = datetime.utcnow()
+    task.updated_at = _utcnow()
     await db.commit()
     logger.info(
         "Import task %s completed. Saved %d questions, %d skipped.",
@@ -322,7 +327,7 @@ async def process_task(
     task.error_message = None
     task.paused_reason = None
     task.progress = tasks_svc.dump_progress(stage="parsing")
-    task.updated_at = datetime.utcnow()
+    task.updated_at = _utcnow()
     if task.subject_id is None and task.user_id:
         # 早期任务没有记录学科,沿用用户当前学科。
         user = await db.get(User, task.user_id)
@@ -464,7 +469,7 @@ async def _requeue_interrupted_tasks() -> None:
                 ImportTask.status == ImportTaskStatus.PROCESSING,
                 ImportTask.source.in_(tasks_svc.QUEUE_SOURCES),
             )
-            .values(status=ImportTaskStatus.PENDING, progress=None, updated_at=datetime.utcnow())
+            .values(status=ImportTaskStatus.PENDING, progress=None, updated_at=_utcnow())
         )
         await db.commit()
         if result.rowcount:
