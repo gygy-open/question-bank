@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isListKeyTarget, matchHelpShortcut, matchListKey, matchShortcut } from '../shortcuts'
+import { hasOpenModal, isListKeyTarget, matchHelpShortcut, matchListKey, matchShortcut } from '../shortcuts'
 
 const key = (code: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) => ({
   code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods,
@@ -69,5 +69,21 @@ describe('help shortcut', () => {
     expect(matchHelpShortcut(helpEvent, input)).toBe(false)
     expect(matchHelpShortcut(helpEvent, editor)).toBe(false)
     expect(matchHelpShortcut({ ...helpEvent, metaKey: true }, document.body)).toBe(false)
+  })
+})
+
+describe('hasOpenModal', () => {
+  it('detects open dialog/sheet and alertdialog layers while ignoring closed dialogs and popovers', () => {
+    document.body.innerHTML = ''
+    expect(hasOpenModal()).toBe(false)
+
+    document.body.innerHTML = '<div role="dialog" data-state="closed"></div><div data-state="open"></div>'
+    expect(hasOpenModal()).toBe(false)
+
+    document.body.innerHTML = '<div role="dialog" data-state="open"></div>'
+    expect(hasOpenModal()).toBe(true)
+
+    document.body.innerHTML = '<div role="alertdialog" data-state="open"></div>'
+    expect(hasOpenModal()).toBe(true)
   })
 })

@@ -5,6 +5,7 @@ import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
 } from '@/components/ui/command'
 import { APP_NAV } from '@/lib/appNav'
+import { hasOpenModal } from '@/lib/shortcuts'
 
 const open = useState('command-palette-open', () => false)
 const { t } = useI18n()
@@ -17,6 +18,8 @@ useEventListener('keydown', (e: KeyboardEvent) => {
   // Let editors keep their own ⌘K (e.g. insert link).
   const target = e.target as HTMLElement | null
   if (target?.closest('[contenteditable="true"], .ProseMirror, math-field')) return
+  // Avoid stacking CommandPalette behind an already-open modal; still allow ⌘K to close itself.
+  if (!open.value && hasOpenModal()) return
   e.preventDefault()
   open.value = !open.value
 })

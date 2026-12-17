@@ -1,6 +1,6 @@
 import { useEventListener } from '@vueuse/core'
 import { isMacPlatform } from '@/lib/platform'
-import { matchHelpShortcut, matchShortcut, shortcutAllowedIn } from '@/lib/shortcuts'
+import { hasOpenModal, matchHelpShortcut, matchShortcut, shortcutAllowedIn } from '@/lib/shortcuts'
 import { useGlobalChat } from '@/composables/useGlobalChat'
 
 type NewHandler = () => unknown
@@ -43,6 +43,9 @@ export function useGlobalShortcuts() {
 
   useEventListener('keydown', (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.repeat) return
+    // Yield global shortcuts while a modal Dialog/Sheet/AlertDialog is open so
+    // layout-level modals cannot stack behind a page modal.
+    if (hasOpenModal()) return
     if (matchHelpShortcut(e, e.target)) {
       e.preventDefault()
       quickGuideOpen.value = !quickGuideOpen.value

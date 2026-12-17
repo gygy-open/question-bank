@@ -48,6 +48,18 @@ export function matchHelpShortcut(
   return !isTextInputTarget(target)
 }
 
+/**
+ * Whether any modal Dialog / Sheet / AlertDialog is currently open.
+ * Global shortcuts yield while a modal is active so layout-level modals
+ * (e.g. CommandPalette, QuickGuideDialog, mobile ChatSidePanel) cannot stack
+ * behind an already-open page-level modal of the same z-index.
+ */
+export function hasOpenModal(
+  root: Pick<Document, 'querySelector'> | null = typeof document !== 'undefined' ? document : null,
+): boolean {
+  return !!root?.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')
+}
+
 /** List keys (Space, arrows…) apply only when nothing else has focus or a list row itself is focused. */
 export function isListKeyTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
