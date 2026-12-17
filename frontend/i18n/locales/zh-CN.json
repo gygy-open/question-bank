@@ -352,6 +352,22 @@
       "has_content": "团队下仍有稿件或文件夹，请先转移或清理后再删除",
       "member_lacks_source_access": "该成员缺少部分来源题库的访问权限，无法加入团队",
       "invalid_role": "无效的团队角色"
+    },
+    "update": {
+      "local_only": "仅允许在运行题库的这台电脑上执行更新",
+      "unsupported": "当前运行环境不支持应用内自动更新，请前往发布页手动下载",
+      "invalid_target": "目标版本不属于当前发布通道（正式版 / 测试版），请前往发布页手动下载",
+      "not_newer": "目标版本不比当前版本新，无需更新",
+      "asset_not_found": "该版本没有适用于当前系统的安装包，请前往发布页手动下载",
+      "checksum_missing": "该版本缺少 SHA-256 校验信息，为保障安全请前往发布页手动下载",
+      "checksum_mismatch": "安装包校验失败（文件可能已损坏），请重试下载",
+      "untrusted_url": "安装包下载地址不受信任，已中止下载",
+      "network_failed": "网络连接失败，请检查网络后重试",
+      "download_failed": "下载更新失败，请重试或前往发布页手动下载",
+      "not_ready": "没有已下载就绪的安装包，请先下载更新",
+      "launch_failed": "无法启动安装程序，请重试或前往发布页手动下载",
+      "install_not_completed": "上次安装没有完成（可能取消了系统授权），可以再次点击安装",
+      "active_import_tasks": "当前有 {count} 个导入任务正在进行"
     }
   },
   "validation": {
@@ -560,13 +576,12 @@
       "verifyingDesc": "正在核对 SHA-256 校验值以确保文件完整安全，请稍候…",
       "readyTitle": "v{version} 已下载就绪",
       "readyDescWindows": "安装包已校验通过。点击下方按钮将静默完成覆盖安装并自动重启，题库数据不会丢失。",
-      "readyDescMacos": "安装包已校验通过。点击下方按钮打开 DMG 镜像，将 QuestionBank 拖入“应用程序”即可完成更新。",
+      "readyDescMacos": "安装包已校验通过。点击下方按钮会打开安装包并自动退出题库，请把 QuestionBank 拖入“应用程序”覆盖旧版，完成后重新打开。",
       "restartAndInstall": "立即重启并安装",
       "openInstaller": "打开安装包",
       "errorTitle": "下载更新失败",
       "downloadFailed": "下载安装包失败，请重试或前往发布页手动下载。",
       "applyFailed": "启动安装程序失败",
-      "uacCancelled": "已取消系统授权，你可以稍后随时再次点击安装。",
       "macosInstallerOpened": "已打开新版安装包，请拖入“应用程序”完成覆盖更新。",
       "retry": "重试",
       "manualDownload": "手动下载",
@@ -579,7 +594,12 @@
       "updatedSuccess": "已成功更新至 v{version}",
       "userTitle": "发现系统新版本 v{version}",
       "userDescription": "当前 v{current} · 为了获得更好的体验，请联系管理员进行升级，或忽略此版本。",
-      "acknowledge": "我知道了"
+      "acknowledge": "我知道了",
+      "restartTimeoutTitle": "新版服务暂未恢复",
+      "restartTimeoutDesc": "安装可能仍在进行或已失败。请稍候后点击重新加载；若仍无法打开，请从桌面图标重新启动题库。",
+      "reload": "重新加载",
+      "macQuitTitle": "已打开 v{version} 安装包",
+      "macQuitDesc": "题库已自动退出。请把 QuestionBank 拖入“应用程序”文件夹覆盖旧版，完成后重新打开题库即可。"
     }
   },
   "auth": {

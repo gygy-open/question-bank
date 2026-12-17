@@ -1,12 +1,14 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import channel
 from app._version import __version__
 from app.api import deps
+from app.core.api_errors import ApiError, ErrorCode
 from app.models.import_task import ImportTask, ImportTaskStatus
 from app.services import desktop_updater
 
@@ -36,6 +38,8 @@ async def get_version(request: Request) -> dict:
         "repo": GITHUB_REPO,
         "releases_url": f"https://github.com/{GITHUB_REPO}/releases/latest",
         "platform": desktop_updater.current_platform(),
+        # 发布通道：桌面测试版与正式版是并存的两个应用，前端据此只提示本通道的新版本。
+        "channel": "preview" if channel.PREVIEW else "stable",
         "desktop_updater_supported": desktop_updater.is_supported() and _is_loopback(request),
     }
 
@@ -109,9 +113,14 @@ async def set_desktop_locale(body: DesktopLocaleIn, request: Request) -> dict:
 def _require_local_desktop_updater(request: Request) -> None:
     """校验桌面端自动更新权限边界：必须是本机回环请求且处于 Windows/macOS 打包桌面版。"""
     if not _is_loopback(request):
-        raise HTTPException(status_code=403, detail="Desktop updates can only be triggered from localhost")
+        raise ApiError(403, ErrorCode.UPDATE_LOCAL_ONLY, "Desktop updates can only be triggered from localhost")
     if not desktop_updater.is_supported():
-        raise HTTPException(status_code=400, detail="Desktop auto-update is only available in packaged desktop builds")
+        raise ApiError(400, ErrorCode.UPDATE_UNSUPPORTED, "Desktop auto-update is only available in packaged desktop builds")
+
+
+def _update_error(exc: desktop_updater.UpdateError) -> ApiError:
+    """把服务层的 UpdateError 转成带错误码的 400 响应，由前端按 apiErrors.<code> 翻译。"""
+    return ApiError(400, exc.code, exc.detail)
 
 
 async def _count_active_import_tasks(db: AsyncSession) -> int:
@@ -150,9 +159,15 @@ async def start_desktop_update_download(
     db: AsyncSession = Depends(deps.get_db),
     current_user=Depends(deps.get_current_active_superuser),
 ) -> dict:
-    """开始后台下载对应平台的最新安装包并执行 SHA-256 校验。"""
+    """开始后台下载对应平台的最新安装包并执行 SHA-256 校验。
+
+    ``version`` 必须属于当前发布通道且新于当前版本，否则返回 400（防止降级与跨通道安装）。
+    """
     _require_local_desktop_updater(request)
-    status = desktop_updater.updater.start_download(target_version=body.version)
+    try:
+        status = desktop_updater.updater.start_download(target_version=body.version)
+    except desktop_updater.UpdateError as exc:
+        raise _update_error(exc) from exc
     status["active_import_tasks"] = await _count_active_import_tasks(db)
     return status
 
@@ -174,21 +189,21 @@ async def apply_desktop_update(
     db: AsyncSession = Depends(deps.get_db),
     current_user=Depends(deps.get_current_active_superuser),
 ) -> dict:
-    """拉起已校验通过的安装包执行静默更新（或打开 macOS DMG）。
+    """启动已校验通过的安装包执行静默更新（或打开 macOS DMG 并退出本程序）。
 
-    若当前有正在进行的 AI 导入任务且未传 ``force=True``，返回 409 提醒前端二次确认。
+    若当前有正在进行的 AI 导入任务且未传 ``force=True``，返回 409（``update.active_import_tasks``，
+    ``params.count`` 为任务数）提醒前端二次确认。
     """
     _require_local_desktop_updater(request)
     active_tasks = await _count_active_import_tasks(db)
     if active_tasks > 0 and not body.force:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "code": "active_import_tasks",
-                "active_import_tasks": active_tasks,
-            },
+        raise ApiError(
+            409,
+            ErrorCode.UPDATE_ACTIVE_IMPORT_TASKS,
+            f"{active_tasks} import task(s) are still running",
+            params={"count": active_tasks},
         )
     try:
         return desktop_updater.updater.apply_update()
-    except RuntimeError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except desktop_updater.UpdateError as exc:
+        raise _update_error(exc) from exc

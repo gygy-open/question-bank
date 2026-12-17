@@ -135,6 +135,14 @@ def run_tray(silent: bool = False) -> None:
 def main() -> None:
     multiprocessing.freeze_support()  # required for frozen Windows builds
 
+    # --silent（或 QB_SILENT=1）供开机自启 / 静默更新后重启使用：仅静默驻留托盘，不自动弹出主界面窗口。
+    silent = "--silent" in sys.argv or os.getenv("QB_SILENT", "").strip().lower() in {"1", "true", "yes"}
+    if silent:
+        # 启动卡片由 bootloader 在 Python 之前显示，静默启动时尽早关掉，缩短登录时的闪现。
+        from app.channel import close_splash
+
+        close_splash()
+
     _offer_preview_seed()
 
     from app.tray import ensure_std_streams
@@ -142,8 +150,6 @@ def main() -> None:
     ensure_std_streams()
 
     role = os.getenv("QB_ROLE", "").strip().lower()
-    # --silent（或 QB_SILENT=1）供开机自启使用：仅静默驻留托盘，不自动弹出主界面窗口。
-    silent = "--silent" in sys.argv or os.getenv("QB_SILENT", "").strip().lower() in {"1", "true", "yes"}
     if "--server" in sys.argv or role == "server":
         run_server()
     elif "--tray" in sys.argv or role == "tray":

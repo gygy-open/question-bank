@@ -128,10 +128,11 @@ def open_ui(url: str, *, prefer_app_mode: bool = True) -> str:
 def copy_to_clipboard(text: str) -> bool:
     """将文本复制到系统剪贴板（零第三方依赖），成功返回 True。"""
     if sys.platform == "win32":
-        # Windows 内置 clip.exe 读取 UTF-16LE 时能正确处理任意字符，ASCII URL 用 UTF-8 也安全。
+        # 带 BOM 的 UTF-16（Python "utf-16" 编码会自动写入 BOM），clip.exe 据此可靠地识别为 Unicode，
+        # 不依赖它对无 BOM 文本的启发式猜测。
         cmd = ["clip"]
         kwargs: dict = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
-        data = text.encode("utf-16le")
+        data = text.encode("utf-16")
     elif sys.platform == "darwin":
         cmd = ["pbcopy"]
         kwargs = {}

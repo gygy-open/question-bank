@@ -652,6 +652,29 @@ def run_tray(silent: bool = False) -> None:
 
     desktop_i18n.on_change(_on_locale_change)
 
+    def _quit_for_update() -> None:
+        """macOS 自动更新：打开 DMG 后退出整个应用（含 worker 子进程），运行中的 .app 无法被覆盖。
+
+        由更新服务在后台线程触发；AppKit 只能在主线程操作，所以 macOS 上转到主线程执行。
+        """
+
+        def _do_quit() -> None:
+            quitting.set()
+            import_notifier.stop()
+            server.shutdown()
+            icon.stop()
+
+        if sys.platform == "darwin":
+            from PyObjCTools import AppHelper  # type: ignore
+
+            AppHelper.callAfter(_do_quit)
+        else:
+            _do_quit()
+
+    from app.services import desktop_updater
+
+    desktop_updater.set_quit_handler(_quit_for_update)
+
     if sys.platform == "darwin":
         from app import macos_dock
 

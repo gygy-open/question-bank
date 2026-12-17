@@ -18,6 +18,8 @@ interface VersionInfo {
   repo: string
   releases_url: string
   platform?: 'windows' | 'macos' | 'unsupported'
+  /** 桌面测试版与正式版是并存的两个应用：测试版只应提示预发布版本。 */
+  channel?: 'stable' | 'preview'
   desktop_updater_supported?: boolean
 }
 
@@ -32,11 +34,22 @@ export interface DesktopUpdateStatus {
   percent: number
   speed_bps: number
   sha256_verified: boolean
-  error: string | null
+  /** 失败原因错误码（按 `apiErrors.<code>` 翻译）；`ready` 时有值表示上次安装没有完成。 */
+  error_code: string | null
+  /** 英文技术细节，仅用于排查。 */
+  error_detail: string | null
   release_url: string | null
   platform: 'windows' | 'macos' | 'unsupported'
   active_import_tasks?: number
 }
+
+/**
+ * 安装阶段的全屏遮罩状态：
+ * - `restarting`：Windows 安装器已启动（等待 UAC / 正在安装 / 新版服务启动中）；
+ * - `timeout`：服务断开后迟迟没有恢复，提示用户手动重新打开；
+ * - `macQuit`：macOS 已打开安装包并退出应用，提示用户拖入覆盖。
+ */
+export type RestartPhase = 'idle' | 'restarting' | 'timeout' | 'macQuit'
 
 interface UpdateState {
   current: string
@@ -123,14 +136,21 @@ interface GithubRelease {
  * `/releases/latest` silently ignores pre-releases, so a user tracking a pre-release
  * channel would never be told about a newer alpha/beta/rc. When the installed version
  * is itself a pre-release, fall back to the full releases list instead.
+ *
+ * `prereleaseOnly`: the desktop preview build is a separate side-by-side app, so a
+ * stable release is not an update for it (its installer would upgrade the stable app).
  */
-async function fetchLatestRelease(repo: string, includePrerelease: boolean): Promise<GithubRelease | null> {
+async function fetchLatestRelease(
+  repo: string,
+  includePrerelease: boolean,
+  prereleaseOnly = false,
+): Promise<GithubRelease | null> {
   const headers = { Accept: 'application/vnd.github+json' }
   if (!includePrerelease) {
     return $fetch<GithubRelease>(`https://api.github.com/repos/${repo}/releases/latest`, { headers })
   }
   const releases = await $fetch<GithubRelease[]>(`https://api.github.com/repos/${repo}/releases`, { headers })
-  return releases.find((r) => !r.draft) ?? null
+  return releases.find((r) => !r.draft && (!prereleaseOnly || parseVersion(r.tag_name).prerelease !== null)) ?? null
 }
 
 const SIX_HOURS = 6 * 60 * 60 * 1000
@@ -156,6 +176,8 @@ const runtimePlatform = ref<'windows' | 'macos' | 'unsupported'>('unsupported')
 let inflight: Promise<void> | null = null
 
 const JUST_UPDATED_KEY = 'desktop-just-updated-version'
+// 服务断开（旧进程已被安装器结束）后最多等待新版恢复的时间；首次迁移可能较慢，给足余量。
+const RESTART_RECOVER_TIMEOUT = 5 * 60 * 1000
 
 const updaterStatus = ref<DesktopUpdateStatus>({
   state: 'idle',
@@ -166,14 +188,15 @@ const updaterStatus = ref<DesktopUpdateStatus>({
   percent: 0,
   speed_bps: 0,
   sha256_verified: false,
-  error: null,
+  error_code: null,
+  error_detail: null,
   release_url: null,
   platform: 'unsupported',
   active_import_tasks: 0,
 })
 const overlayDismissed = ref(false)
 const releaseNotesDialogOpen = ref(false)
-const restarting = ref(false)
+const restartPhase = ref<RestartPhase>('idle')
 const pendingActiveTasksCount = ref(0)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let restartTimer: ReturnType<typeof setInterval> | null = null
@@ -234,9 +257,10 @@ export function useUpdateCheck() {
       const fresh = cache.value.checkedFor === info.version && Date.now() - cache.value.checkedAt < SIX_HOURS
       if (!force && fresh) return
 
-      // Pre-release installs also consider pre-releases (see fetchLatestRelease).
+      // Pre-release installs also consider pre-releases (see fetchLatestRelease);
+      // the desktop preview app only considers pre-releases.
       const isCurrentPrerelease = parseVersion(info.version).prerelease !== null
-      const release = await fetchLatestRelease(info.repo, isCurrentPrerelease)
+      const release = await fetchLatestRelease(info.repo, isCurrentPrerelease, info.channel === 'preview')
       cache.value = {
         checkedFor: info.version,
         latest: release?.tag_name?.replace(/^v/, '') ?? '',
@@ -314,11 +338,19 @@ export function useUpdateCheck() {
     }
   }
 
-  /** 静默更新重启期间轮询后端版本号，一旦新版服务就绪立即刷新页面无缝恢复。 */
-  function startRestartPolling(previousVersion: string, targetVersion: string) {
+  /**
+   * 安装器启动后的重启等待（仅 Windows 静默安装）。
+   *
+   * 不再用固定的 20 秒超时：用户在 UAC 弹窗上停留多久都可以。
+   * - 服务仍在且后端报告 `ready`：安装器已退出但没完成（取消 UAC / 安装失败），退出遮罩，
+   *   进度卡片会显示 `error_code` 并允许再次安装；
+   * - 服务断开：旧进程已被安装器结束，持续探活；
+   * - 版本号变化：新版已就绪，刷新页面；
+   * - 断开后超过 RESTART_RECOVER_TIMEOUT 仍未恢复：切到 `timeout`，提示手动重新打开。
+   */
+  function startRestartPolling(previousVersion: string) {
     stopRestartPolling()
-    const startedAt = Date.now()
-    let sawDisconnect = false
+    let disconnectedAt: number | null = null
 
     restartTimer = setInterval(async () => {
       try {
@@ -331,33 +363,35 @@ export function useUpdateCheck() {
           window.location.reload()
           return
         }
-        // 若超过 20 秒仍一直是旧版本且从未断连（例如安装器被外部取消），平滑退出遮罩。
-        if (!sawDisconnect && Date.now() - startedAt > 20_000) {
+        // 仍是旧版本且服务在线：看看安装器是否已经（未完成地）退出。
+        const status = await $api<DesktopUpdateStatus>('/system/update/status')
+        if (status.state !== 'applying') {
           stopRestartPolling()
-          restarting.value = false
-          await fetchUpdaterStatus()
+          restartPhase.value = 'idle'
+          overlayDismissed.value = false
+          updaterStatus.value = status
         }
       } catch {
-        // 旧进程已被安装器关闭，新进程启动中：静默等待下一次探活。
-        sawDisconnect = true
-        if (Date.now() - startedAt > 120_000) {
+        // 旧进程已被安装器结束、新进程启动中：继续等待，直到超时。
+        disconnectedAt ??= Date.now()
+        if (Date.now() - disconnectedAt > RESTART_RECOVER_TIMEOUT) {
           stopRestartPolling()
-          restarting.value = false
+          restartPhase.value = 'timeout'
         }
       }
     }, 1000)
   }
 
-  /** 执行安装更新：处理活跃导入任务 409 拦截、UAC 取消与无缝重启等待。 */
+  /** 执行安装更新：处理活跃导入任务 409 拦截，并进入对应的重启/退出等待状态。 */
   async function applyUpdate(force = false): Promise<{
     accepted: boolean
-    cancelled?: boolean
     mode?: 'auto_restart' | 'open_installer'
+    quitting?: boolean
     blockedByImports?: boolean
   }> {
     pendingActiveTasksCount.value = 0
     try {
-      const res = await $api<{ accepted: boolean; cancelled?: boolean; mode?: 'auto_restart' | 'open_installer' }>(
+      const res = await $api<{ accepted: boolean; mode: 'auto_restart' | 'open_installer'; quitting: boolean }>(
         '/system/update/apply',
         {
           method: 'POST',
@@ -365,15 +399,18 @@ export function useUpdateCheck() {
         },
       )
       if (res.accepted && res.mode === 'auto_restart') {
-        restarting.value = true
+        restartPhase.value = 'restarting'
         stopStatusPolling()
-        startRestartPolling(current.value, updaterStatus.value.version || state.value.latest)
+        startRestartPolling(current.value)
+      } else if (res.accepted && res.mode === 'open_installer' && res.quitting) {
+        restartPhase.value = 'macQuit'
+        stopStatusPolling()
       }
       return res
     } catch (e: unknown) {
-      const data = (e as { data?: { detail?: { code?: string; active_import_tasks?: number } } })?.data
-      if (data?.detail?.code === 'active_import_tasks') {
-        pendingActiveTasksCount.value = data.detail.active_import_tasks ?? 1
+      const data = (e as { data?: { code?: string; params?: { count?: number } } })?.data
+      if (data?.code === 'update.active_import_tasks') {
+        pendingActiveTasksCount.value = data.params?.count ?? 1
         return { accepted: false, blockedByImports: true }
       }
       throw e
@@ -409,7 +446,7 @@ export function useUpdateCheck() {
     updaterStatus,
     overlayDismissed,
     releaseNotesDialogOpen,
-    restarting,
+    restartPhase,
     pendingActiveTasksCount,
     fetchUpdaterStatus,
     startDownload,

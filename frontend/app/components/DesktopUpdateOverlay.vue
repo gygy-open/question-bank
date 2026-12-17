@@ -33,7 +33,7 @@ const {
   updaterStatus,
   overlayDismissed,
   releaseNotesDialogOpen,
-  restarting,
+  restartPhase,
   pendingActiveTasksCount,
   startDownload,
   cancelDownload,
@@ -135,9 +135,22 @@ function handleIgnoreFromDialog() {
 }
 
 const showCard = computed(() => {
-  if (!state.value.desktopUpdaterSupported || restarting.value || overlayDismissed.value) return false
+  if (!state.value.desktopUpdaterSupported || restartPhase.value !== 'idle' || overlayDismissed.value) return false
   return ['downloading', 'verifying', 'ready', 'error'].includes(updaterStatus.value.state)
 })
+
+/** 后端失败原因都是错误码，按 apiErrors.<code> 翻译成当前界面语言。 */
+const errorCodeText = computed(() => {
+  const code = updaterStatus.value.error_code
+  return code ? t(`apiErrors.${code}`) : ''
+})
+
+/** API 错误经 api 插件处理后 data.detail 已是当前语言文案；没有时退回原始异常信息。 */
+function apiErrorMessage(e: unknown): string {
+  const detail = (e as { data?: { detail?: unknown } })?.data?.detail
+  if (typeof detail === 'string' && detail) return detail
+  return e instanceof Error ? e.message : String(e)
+}
 
 const targetVersion = computed(() => updaterStatus.value.version || state.value.latest || '')
 
@@ -158,14 +171,12 @@ const activeTasksDialogOpen = computed({
 async function handleApply(force = false) {
   try {
     const res = await applyUpdate(force)
-    if (res.cancelled) {
-      toast.info(t('layout.update.uacCancelled'))
-    } else if (res.accepted && res.mode === 'open_installer') {
+    // macOS 无托盘可退出时（理论上不会发生）只提示已打开安装包。
+    if (res.accepted && res.mode === 'open_installer' && !res.quitting) {
       toast.success(t('layout.update.macosInstallerOpened'))
     }
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e)
-    toast.error(t('layout.update.applyFailed'), { description: msg })
+    toast.error(t('layout.update.applyFailed'), { description: apiErrorMessage(e) })
   }
 }
 
@@ -173,9 +184,12 @@ async function handleRetry() {
   try {
     await startDownload(targetVersion.value)
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e)
-    toast.error(t('layout.update.downloadFailed'), { description: msg })
+    toast.error(t('layout.update.downloadFailed'), { description: apiErrorMessage(e) })
   }
+}
+
+function reloadPage() {
+  window.location.reload()
 }
 
 function openManualRelease() {
@@ -310,6 +324,10 @@ function openManualRelease() {
         <p class="text-xs leading-relaxed text-muted-foreground">
           {{ state.platform === 'macos' ? t('layout.update.readyDescMacos') : t('layout.update.readyDescWindows') }}
         </p>
+        <!-- 上一次安装没有完成（如取消了 UAC 授权）时的提示，安装包仍在，可直接再次安装 -->
+        <p v-if="errorCodeText" class="text-xs leading-relaxed text-warning-soft-foreground">
+          {{ errorCodeText }}
+        </p>
         <div class="flex flex-wrap items-center gap-2">
           <Button size="sm" class="h-8 text-xs" @click="handleApply(false)">
             <RefreshCw class="mr-1.5 size-3.5" />
@@ -327,7 +345,7 @@ function openManualRelease() {
       <!-- 失败兜底 -->
       <div v-else-if="updaterStatus.state === 'error'" class="mt-2 space-y-3">
         <p class="text-xs leading-relaxed text-destructive">
-          {{ updaterStatus.error || t('layout.update.downloadFailed') }}
+          {{ errorCodeText || t('layout.update.downloadFailed') }}
         </p>
         <div class="flex items-center gap-2">
           <Button size="sm" class="h-8 text-xs" @click="handleRetry">
@@ -360,22 +378,49 @@ function openManualRelease() {
     </AlertDialogContent>
   </AlertDialog>
 
-  <!-- Windows 静默更新与自动重启期间的全屏无缝等待遮罩 -->
+  <!-- 安装阶段全屏遮罩：Windows 静默安装重启 / 重启超时 / macOS 已打开安装包并退出 -->
   <div
-    v-if="restarting"
+    v-if="restartPhase !== 'idle'"
     class="fixed inset-0 z-[100] flex items-center justify-center bg-background/90 backdrop-blur-sm"
   >
     <div class="flex max-w-sm flex-col items-center gap-4 rounded-2xl border bg-card p-8 text-center shadow-xl">
       <div class="rounded-2xl bg-background p-3 shadow-sm ring-1 ring-border">
         <img src="/logo.svg" :alt="t('app.name')" class="size-12" />
       </div>
-      <div class="flex items-center gap-2 text-base font-semibold">
-        <Loader2 class="size-4 animate-spin text-primary" />
-        <span>{{ t('layout.update.restartingTitle', { version: targetVersion }) }}</span>
-      </div>
-      <p class="text-xs leading-relaxed text-muted-foreground">
-        {{ t('layout.update.restartingDesc') }}
-      </p>
+
+      <template v-if="restartPhase === 'restarting'">
+        <div class="flex items-center gap-2 text-base font-semibold">
+          <Loader2 class="size-4 animate-spin text-primary" />
+          <span>{{ t('layout.update.restartingTitle', { version: targetVersion }) }}</span>
+        </div>
+        <p class="text-xs leading-relaxed text-muted-foreground">
+          {{ t('layout.update.restartingDesc') }}
+        </p>
+      </template>
+
+      <template v-else-if="restartPhase === 'timeout'">
+        <div class="flex items-center gap-2 text-base font-semibold">
+          <AlertCircle class="size-4 text-warning" />
+          <span>{{ t('layout.update.restartTimeoutTitle') }}</span>
+        </div>
+        <p class="text-xs leading-relaxed text-muted-foreground">
+          {{ t('layout.update.restartTimeoutDesc') }}
+        </p>
+        <Button size="sm" class="text-xs" @click="reloadPage">
+          <RefreshCw class="mr-1.5 size-3.5" />
+          {{ t('layout.update.reload') }}
+        </Button>
+      </template>
+
+      <template v-else-if="restartPhase === 'macQuit'">
+        <div class="flex items-center gap-2 text-base font-semibold">
+          <CheckCircle2 class="size-4 text-primary" />
+          <span>{{ t('layout.update.macQuitTitle', { version: targetVersion }) }}</span>
+        </div>
+        <p class="text-xs leading-relaxed text-muted-foreground">
+          {{ t('layout.update.macQuitDesc') }}
+        </p>
+      </template>
     </div>
   </div>
 </template>

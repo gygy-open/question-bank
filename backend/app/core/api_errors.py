@@ -235,6 +235,21 @@ class ErrorCode(StrEnum):
     BACKUP_SNAPSHOT_NOT_FOUND = "backup.snapshot_not_found"
     BACKUP_RESTORE_FAILED = "backup.restore_failed"
     BACKUP_LOCAL_ONLY = "backup.local_only"
+    # desktop update(桌面端自动更新;下载/安装后台状态里的 error_code 也使用这些码)
+    UPDATE_LOCAL_ONLY = "update.local_only"
+    UPDATE_UNSUPPORTED = "update.unsupported"
+    UPDATE_INVALID_TARGET = "update.invalid_target"
+    UPDATE_NOT_NEWER = "update.not_newer"
+    UPDATE_ASSET_NOT_FOUND = "update.asset_not_found"
+    UPDATE_CHECKSUM_MISSING = "update.checksum_missing"
+    UPDATE_CHECKSUM_MISMATCH = "update.checksum_mismatch"
+    UPDATE_UNTRUSTED_URL = "update.untrusted_url"
+    UPDATE_NETWORK_FAILED = "update.network_failed"
+    UPDATE_DOWNLOAD_FAILED = "update.download_failed"
+    UPDATE_NOT_READY = "update.not_ready"
+    UPDATE_LAUNCH_FAILED = "update.launch_failed"
+    UPDATE_INSTALL_NOT_COMPLETED = "update.install_not_completed"
+    UPDATE_ACTIVE_IMPORT_TASKS = "update.active_import_tasks"
 
 
 class ApiError(HTTPException):
