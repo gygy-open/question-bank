@@ -270,6 +270,17 @@ jobs:
         with:
           pattern: question-bank-*
           path: artifacts
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          (
+            cd artifacts
+            find . -type f \( -name '*.exe' -o -name '*.dmg' \) | sort | while read -r f; do
+              hash="$(sha256sum "$f" | awk '{print $1}')"
+              printf '%s  %s\n' "$hash" "$(basename "$f")"
+            done > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          )
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:

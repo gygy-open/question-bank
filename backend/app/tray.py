@@ -467,6 +467,7 @@ def run_tray(silent: bool = False) -> None:
     # 迁移、导入应用和启动 uvicorn 都很慢(首次启动尤甚),放到后台线程,先让托盘图标和提示出现。
     ready = threading.Event()
     quitting = threading.Event()
+    available_update: dict[str, "str | None"] = {"version": None}
 
     def _title() -> str:
         return display_name() if ready.is_set() else tr("tray.starting", name=display_name())
@@ -497,6 +498,29 @@ def run_tray(silent: bool = False) -> None:
 
     import_notifier = ImportNotifier(_notify, tr)
 
+    def _update_check_loop() -> None:
+        """桌面托盘后台定时检查新版本（启动 20 秒后首次检查，之后每 6 小时检查一次）。
+
+        即使管理员长期未打开网页界面，也能通过托盘通知与菜单项及时感知新版本。
+        """
+        from app.services import desktop_updater
+
+        notified_version: "str | None" = None
+        if quitting.wait(20):
+            return
+        while not quitting.is_set():
+            info = desktop_updater.check_latest_release()
+            if info and info.get("has_update"):
+                ver = str(info["version"])
+                if ver != available_update["version"]:
+                    available_update["version"] = ver
+                    icon.update_menu()
+                if ver != notified_version:
+                    notified_version = ver
+                    _notify(tr("notify.update_available", version=ver))
+            if quitting.wait(6 * 3600):
+                return
+
     def _boot() -> None:
         try:
             server.start(lan)
@@ -518,6 +542,7 @@ def run_tray(silent: bool = False) -> None:
         if not silent:
             desktop_browser.open_ui(_url())
         import_notifier.start()
+        threading.Thread(target=_update_check_loop, daemon=True).start()
 
     def _setup(_icon) -> None:
         icon.visible = True
@@ -531,6 +556,13 @@ def run_tray(silent: bool = False) -> None:
             _notify(tr("notify.still_starting"))
             return
         desktop_browser.open_ui(_url())
+
+    def on_open_update(_icon, _item) -> None:
+        """点击托盘「发现新版本」菜单：直接打开关于页并弹出更新说明弹窗。"""
+        if not ready.is_set():
+            _notify(tr("notify.still_starting"))
+            return
+        desktop_browser.open_ui(f"{_url()}settings/about?update=1")
 
     def on_open_in_browser(_icon, _item) -> None:
         if not ready.is_set():
@@ -588,6 +620,11 @@ def run_tray(silent: bool = False) -> None:
         MenuItem(lambda _i: _status_text(), None, enabled=False),
         Menu.SEPARATOR,
         MenuItem(lambda _i: tr("menu.open"), on_open, default=True),
+        MenuItem(
+            lambda _i: tr("menu.update_available", version=available_update["version"] or ""),
+            on_open_update,
+            visible=lambda _i: bool(available_update["version"]),
+        ),
         MenuItem(lambda _i: tr("menu.open_in_browser"), on_open_in_browser),
         MenuItem(lambda _i: tr("menu.copy_url"), on_copy_url),
         Menu.SEPARATOR,

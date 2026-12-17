@@ -154,8 +154,10 @@ Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKLM; Subkey: "Software\{#MyAppDir}"; ValueType: string; ValueName: "InstallerLanguage"; ValueData: "{language}"; Flags: uninsdeletekey
 
 [Run]
-; Launch the tray now (as the signed-in user, not the elevated installer).
+; Interactive install: let the user launch the app window immediately.
 Filename: "{app}\{#MyAppExe}"; Description: "{cm:QBLaunchNow}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; Silent auto-update (/VERYSILENT): restart the backend silently so the existing app window auto-reloads without spawning a duplicate window.
+Filename: "{app}\{#MyAppExe}"; Parameters: "--silent"; Flags: nowait skipifnotsilent runasoriginaluser
 
 [UninstallRun]
 ; Close the running tray so its files can be removed, and drop any firewall rule.

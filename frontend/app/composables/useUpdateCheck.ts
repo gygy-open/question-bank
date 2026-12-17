@@ -17,6 +17,25 @@ interface VersionInfo {
   version: string
   repo: string
   releases_url: string
+  platform?: 'windows' | 'macos' | 'unsupported'
+  desktop_updater_supported?: boolean
+}
+
+export type DesktopUpdatePhase = 'idle' | 'downloading' | 'verifying' | 'ready' | 'applying' | 'error'
+
+export interface DesktopUpdateStatus {
+  state: DesktopUpdatePhase
+  version: string | null
+  asset_name: string | null
+  downloaded_bytes: number
+  total_bytes: number
+  percent: number
+  speed_bps: number
+  sha256_verified: boolean
+  error: string | null
+  release_url: string | null
+  platform: 'windows' | 'macos' | 'unsupported'
+  active_import_tasks?: number
 }
 
 interface UpdateState {
@@ -24,9 +43,13 @@ interface UpdateState {
   latest: string
   hasUpdate: boolean
   releaseUrl: string
+  releaseNotes: string
+  publishedAt: string
   checkedAt: number
   checking: boolean
   error: string | null
+  desktopUpdaterSupported: boolean
+  platform: 'windows' | 'macos' | 'unsupported'
 }
 
 interface ParsedVersion {
@@ -90,6 +113,8 @@ function isNewer(latest: string, current: string): boolean {
 interface GithubRelease {
   tag_name: string
   html_url: string
+  body?: string
+  published_at?: string
   draft: boolean
   prerelease: boolean
 }
@@ -118,17 +143,65 @@ interface ReleaseCache {
   checkedFor: string
   latest: string
   releaseUrl: string
+  releaseNotes?: string
+  publishedAt?: string
   checkedAt: number
 }
 
 const current = ref('')
 const checking = ref(false)
 const error = ref<string | null>(null)
+const desktopUpdaterSupported = ref(false)
+const runtimePlatform = ref<'windows' | 'macos' | 'unsupported'>('unsupported')
 let inflight: Promise<void> | null = null
+
+const JUST_UPDATED_KEY = 'desktop-just-updated-version'
+
+const updaterStatus = ref<DesktopUpdateStatus>({
+  state: 'idle',
+  version: null,
+  asset_name: null,
+  downloaded_bytes: 0,
+  total_bytes: 0,
+  percent: 0,
+  speed_bps: 0,
+  sha256_verified: false,
+  error: null,
+  release_url: null,
+  platform: 'unsupported',
+  active_import_tasks: 0,
+})
+const overlayDismissed = ref(false)
+const releaseNotesDialogOpen = ref(false)
+const restarting = ref(false)
+const pendingActiveTasksCount = ref(0)
+let pollTimer: ReturnType<typeof setInterval> | null = null
+let restartTimer: ReturnType<typeof setInterval> | null = null
+
+function stopStatusPolling() {
+  if (pollTimer !== null) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+function stopRestartPolling() {
+  if (restartTimer !== null) {
+    clearInterval(restartTimer)
+    restartTimer = null
+  }
+}
 
 function useReleaseCache() {
   if (typeof localStorage !== 'undefined') localStorage.removeItem(LEGACY_CACHE_KEY)
-  return useLocalStorage<ReleaseCache>(CACHE_KEY, { checkedFor: '', latest: '', releaseUrl: '', checkedAt: 0 })
+  return useLocalStorage<ReleaseCache>(CACHE_KEY, {
+    checkedFor: '',
+    latest: '',
+    releaseUrl: '',
+    releaseNotes: '',
+    publishedAt: '',
+    checkedAt: 0,
+  })
 }
 
 export function useUpdateCheck() {
@@ -140,9 +213,13 @@ export function useUpdateCheck() {
     latest: cache.value.latest,
     hasUpdate: current.value !== '' && cache.value.latest !== '' && isNewer(cache.value.latest, current.value),
     releaseUrl: cache.value.releaseUrl,
+    releaseNotes: cache.value.releaseNotes ?? '',
+    publishedAt: cache.value.publishedAt ?? '',
     checkedAt: cache.value.checkedAt,
     checking: checking.value,
     error: error.value,
+    desktopUpdaterSupported: desktopUpdaterSupported.value,
+    platform: runtimePlatform.value,
   }))
 
   async function run(force: boolean): Promise<void> {
@@ -151,6 +228,8 @@ export function useUpdateCheck() {
     try {
       const info = await $api<VersionInfo>('/system/version')
       current.value = info.version
+      desktopUpdaterSupported.value = Boolean(info.desktop_updater_supported)
+      runtimePlatform.value = info.platform ?? 'unsupported'
 
       const fresh = cache.value.checkedFor === info.version && Date.now() - cache.value.checkedAt < SIX_HOURS
       if (!force && fresh) return
@@ -162,6 +241,8 @@ export function useUpdateCheck() {
         checkedFor: info.version,
         latest: release?.tag_name?.replace(/^v/, '') ?? '',
         releaseUrl: release?.html_url || info.releases_url,
+        releaseNotes: release?.body?.trim() ?? '',
+        publishedAt: release?.published_at ?? '',
         checkedAt: Date.now(),
       }
     } catch (e: unknown) {
@@ -183,5 +264,161 @@ export function useUpdateCheck() {
     await inflight
   }
 
-  return { state, check }
+  /** 拉取桌面后端当前的更新下载/校验状态，支持刷新页面后无缝续接进度。 */
+  async function fetchUpdaterStatus(): Promise<DesktopUpdateStatus | null> {
+    if (!desktopUpdaterSupported.value) return null
+    try {
+      const status = await $api<DesktopUpdateStatus>('/system/update/status')
+      updaterStatus.value = status
+      if (status.state === 'downloading' || status.state === 'verifying') {
+        ensureStatusPolling()
+      } else {
+        stopStatusPolling()
+      }
+      return status
+    } catch {
+      return null
+    }
+  }
+
+  function ensureStatusPolling() {
+    if (pollTimer !== null) return
+    pollTimer = setInterval(() => {
+      void fetchUpdaterStatus()
+    }, 1000)
+  }
+
+  /** 点击「立即更新」后触发后端流式下载与 SHA-256 校验。 */
+  async function startDownload(version?: string): Promise<void> {
+    if (!desktopUpdaterSupported.value) return
+    overlayDismissed.value = false
+    const target = version || state.value.latest || undefined
+    const status = await $api<DesktopUpdateStatus>('/system/update/download', {
+      method: 'POST',
+      body: { version: target },
+    })
+    updaterStatus.value = status
+    if (status.state === 'downloading' || status.state === 'verifying') {
+      ensureStatusPolling()
+    }
+  }
+
+  /** 取消进行中的下载并隐藏进度卡片。 */
+  async function cancelDownload(): Promise<void> {
+    stopStatusPolling()
+    try {
+      const status = await $api<DesktopUpdateStatus>('/system/update/cancel', { method: 'POST' })
+      updaterStatus.value = status
+    } catch {
+      updaterStatus.value = { ...updaterStatus.value, state: 'idle' }
+    }
+  }
+
+  /** 静默更新重启期间轮询后端版本号，一旦新版服务就绪立即刷新页面无缝恢复。 */
+  function startRestartPolling(previousVersion: string, targetVersion: string) {
+    stopRestartPolling()
+    const startedAt = Date.now()
+    let sawDisconnect = false
+
+    restartTimer = setInterval(async () => {
+      try {
+        const info = await $api<VersionInfo>('/system/version')
+        if (info.version && info.version !== previousVersion) {
+          stopRestartPolling()
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.setItem(JUST_UPDATED_KEY, info.version)
+          }
+          window.location.reload()
+          return
+        }
+        // 若超过 20 秒仍一直是旧版本且从未断连（例如安装器被外部取消），平滑退出遮罩。
+        if (!sawDisconnect && Date.now() - startedAt > 20_000) {
+          stopRestartPolling()
+          restarting.value = false
+          await fetchUpdaterStatus()
+        }
+      } catch {
+        // 旧进程已被安装器关闭，新进程启动中：静默等待下一次探活。
+        sawDisconnect = true
+        if (Date.now() - startedAt > 120_000) {
+          stopRestartPolling()
+          restarting.value = false
+        }
+      }
+    }, 1000)
+  }
+
+  /** 执行安装更新：处理活跃导入任务 409 拦截、UAC 取消与无缝重启等待。 */
+  async function applyUpdate(force = false): Promise<{
+    accepted: boolean
+    cancelled?: boolean
+    mode?: 'auto_restart' | 'open_installer'
+    blockedByImports?: boolean
+  }> {
+    pendingActiveTasksCount.value = 0
+    try {
+      const res = await $api<{ accepted: boolean; cancelled?: boolean; mode?: 'auto_restart' | 'open_installer' }>(
+        '/system/update/apply',
+        {
+          method: 'POST',
+          body: { force },
+        },
+      )
+      if (res.accepted && res.mode === 'auto_restart') {
+        restarting.value = true
+        stopStatusPolling()
+        startRestartPolling(current.value, updaterStatus.value.version || state.value.latest)
+      }
+      return res
+    } catch (e: unknown) {
+      const data = (e as { data?: { detail?: { code?: string; active_import_tasks?: number } } })?.data
+      if (data?.detail?.code === 'active_import_tasks') {
+        pendingActiveTasksCount.value = data.detail.active_import_tasks ?? 1
+        return { accepted: false, blockedByImports: true }
+      }
+      throw e
+    }
+  }
+
+  function consumeJustUpdatedVersion(): string | null {
+    if (typeof sessionStorage === 'undefined') return null
+    const ver = sessionStorage.getItem(JUST_UPDATED_KEY)
+    if (ver) sessionStorage.removeItem(JUST_UPDATED_KEY)
+    return ver
+  }
+
+  function dismissOverlay() {
+    overlayDismissed.value = true
+  }
+
+  function reopenOverlay() {
+    overlayDismissed.value = false
+  }
+
+  function openReleaseNotesDialog() {
+    releaseNotesDialogOpen.value = true
+  }
+
+  function closeReleaseNotesDialog() {
+    releaseNotesDialogOpen.value = false
+  }
+
+  return {
+    state,
+    check,
+    updaterStatus,
+    overlayDismissed,
+    releaseNotesDialogOpen,
+    restarting,
+    pendingActiveTasksCount,
+    fetchUpdaterStatus,
+    startDownload,
+    cancelDownload,
+    applyUpdate,
+    consumeJustUpdatedVersion,
+    dismissOverlay,
+    reopenOverlay,
+    openReleaseNotesDialog,
+    closeReleaseNotesDialog,
+  }
 }

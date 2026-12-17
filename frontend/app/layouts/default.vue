@@ -5,6 +5,7 @@ import ChatSidePanel from '~/components/chat/ChatSidePanel.vue'
 import SidebarToggle from '~/components/SidebarToggle.vue'
 import CommandPalette from '~/components/CommandPalette.vue'
 import QuickGuideDialog from '~/components/QuickGuideDialog.vue'
+import DesktopUpdateOverlay from '~/components/DesktopUpdateOverlay.vue'
 import { INSPECTOR_TARGET_ID, PAGE_TOOLBAR_KEY, TOOLBAR_TARGET_ID } from '@/composables/useRightPane'
 import { toast } from 'vue-sonner'
 import { useLocalStorage, useSessionStorage, useWindowSize } from '@vueuse/core'
@@ -12,7 +13,13 @@ import { useLocalStorage, useSessionStorage, useWindowSize } from '@vueuse/core'
 const { t } = useI18n()
 const { fetchUser, token, user } = useAuth()
 const { hasSubjects } = useSubjectContext()
-const { state: updateState, check: checkUpdate } = useUpdateCheck()
+const {
+  state: updateState,
+  check: checkUpdate,
+  fetchUpdaterStatus,
+  openReleaseNotesDialog,
+  consumeJustUpdatedVersion,
+} = useUpdateCheck()
 const ignoredVersion = useLocalStorage('ignored-update-version', '')
 const hasPrompted = useSessionStorage('update-prompted', false)
 
@@ -37,18 +44,31 @@ onMounted(async () => {
   }
   // 让所有登录用户都能检查更新，以便进行对应权限的弹窗提示
   await checkUpdate()
-  
+
+  // 刚完成桌面端自动更新重启时给出明确成功提示。
+  const justUpdated = consumeJustUpdatedVersion()
+  if (justUpdated) {
+    toast.success(t('layout.update.updatedSuccess', { version: justUpdated }))
+  }
+
+  // 若本机桌面端有进行中或已就绪的更新下载，自动续接状态卡片。
+  if (user.value?.is_superuser && updateState.value.desktopUpdaterSupported) {
+    await fetchUpdaterStatus()
+  }
+
   const latest = updateState.value.latest
   if (updateState.value.hasUpdate && latest !== ignoredVersion.value && !hasPrompted.value) {
     hasPrompted.value = true
-    
+
     if (user.value?.is_superuser) {
-      // 管理员提示更新步骤与下载
+      // 管理员提示更新步骤与更新内容弹窗
       toast.info(t('layout.update.adminTitle', { version: latest }), {
         description: t('layout.update.adminDescription', { current: updateState.value.current }),
         action: {
-          label: t('layout.update.download'),
-          onClick: () => window.open(updateState.value.releaseUrl, '_blank'),
+          label: t('layout.update.viewNotes'),
+          onClick: () => {
+            openReleaseNotesDialog()
+          },
         },
         cancel: {
           label: t('layout.update.ignore'),
@@ -96,6 +116,7 @@ onBeforeUnmount(() => { removeBefore(); removeAfter() })
     <SidebarToggle />
     <CommandPalette />
     <QuickGuideDialog />
+    <DesktopUpdateOverlay />
     <AppSidebar />
     <SidebarInset class="h-svh min-w-0 overflow-hidden">
       <!-- Page area: the page toolbar spans the content and its inspector; global surfaces (sidebar, AI) run full height. -->

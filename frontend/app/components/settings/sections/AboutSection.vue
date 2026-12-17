@@ -7,10 +7,18 @@ import { onMounted, ref, computed } from 'vue'
 
 
 const { t } = useI18n()
+const route = useRoute()
 const { user } = useAuth()
 const isSuperuser = computed(() => !!user.value?.is_superuser)
 
-const { state: updateState, check: checkUpdate } = useUpdateCheck()
+const {
+  state: updateState,
+  check: checkUpdate,
+  updaterStatus,
+  fetchUpdaterStatus,
+  openReleaseNotesDialog,
+  reopenOverlay,
+} = useUpdateCheck()
 const localVersion = ref<string>('-')
 
 const REPO_URL = 'https://github.com/gygy-open/question-bank'
@@ -51,7 +59,11 @@ const handleCheckUpdate = async () => {
   if (updateState.value.error) {
     toast.error(t('about.toast.checkFailed'), { description: updateState.value.error })
   } else if (updateState.value.hasUpdate) {
-    window.open(updateState.value.releaseUrl, '_blank')
+    if (updateState.value.desktopUpdaterSupported && ['downloading', 'verifying', 'ready'].includes(updaterStatus.value.state)) {
+      reopenOverlay()
+    } else {
+      openReleaseNotesDialog()
+    }
   } else {
     toast.success(t('about.upToDate'), { description: t('about.currentVersion', { version: updateState.value.current }) })
   }
@@ -59,8 +71,15 @@ const handleCheckUpdate = async () => {
 
 onMounted(async () => {
   // 不论是否是管理员，都检查版本，以便界面上能提示是否发现了“最新版本”
-  await checkUpdate()
+  await checkUpdate(route.query.update === '1')
   localVersion.value = updateState.value.current || '-'
+  if (isSuperuser.value && updateState.value.desktopUpdaterSupported) {
+    await fetchUpdaterStatus()
+  }
+  // 从桌面托盘「发现新版本」菜单跳转进来时，自动弹出更新说明弹窗。
+  if (route.query.update === '1' && updateState.value.hasUpdate) {
+    openReleaseNotesDialog()
+  }
 })
 </script>
 
