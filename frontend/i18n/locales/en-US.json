@@ -225,7 +225,7 @@
     "import_task": {
       "no_files": "Select files to import.",
       "subject_required": "Please select a question bank first.",
-      "no_valid_files": "No files to import. Supported formats: .docx, .md, .zip, and images.",
+      "no_valid_files": "No valid files to import (supports .docx, .pdf, .md, .zip, and images).",
       "not_found": "Import task not found.",
       "forbidden": "You don't have permission to manage this import task.",
       "already_finished": "The task has already finished.",
@@ -1025,11 +1025,14 @@
     },
     "review": {
       "empty": "No questions to import",
-      "noSubject": "This import is not assigned to a question bank and cannot be committed."
+      "noSubject": "This import is not assigned to a question bank and cannot be committed.",
+      "pdfTextModeHint": "Extracted from the PDF text layer. If formulas are garbled or two-column layouts are out of order, retry page-by-page with a vision model.",
+      "retryWithVision": "Retry with Vision",
+      "retryWithVisionConfirm": "This will discard the current review results and re-recognize each page using a vision model (consuming vision model quota). Continue?"
     },
     "newDialog": {
       "title": "New Import",
-      "description": "Import into {subject}. Supports Word, Markdown, archives, and images. You can select multiple files at once.",
+      "description": "Import into \"{subject}\". Supports Word, PDF, Markdown, archives, and images. You can select multiple files at once.",
       "tabs": {
         "file": "File",
         "text": "Paste Text"
@@ -1054,6 +1057,11 @@
       "viewTagGuide": "View Tag Format",
       "autoCommit": "Save Automatically After Recognition",
       "autoCommitHint": "Skips review. Best for well-formatted documents from reliable sources.",
+      "pdfForceVision": "Recognize PDF as Images",
+      "pdfForceVisionHint": "Renders each page for vision model recognition. Better suited for scanned, two-column, or formula-heavy papers; slower and consumes vision quota (up to 30 pages).",
+      "pdfNoticeDefault": "PDFs lack native layout and formula structure, so two-column layouts, math and science formulas, or scans may be out of order or inaccurate (scans automatically fall back to vision recognition). Upload Word or Markdown source files if available, or verify the results on the pending review page after import.",
+      "pdfNoticeVision": "PDF will be recognized page by page as images (up to 30 pages; consumes vision model quota). Images within questions are not automatically cropped and saved—add them manually on the pending review page as needed.",
+      "pdfNoticeStructured": "Tag-based parsing only supports digital PDFs with selectable text and [Question] tags; scanned files will fail. Please verify the results carefully if the file contains formulas or two-column layouts.",
       "submit": "Start Import",
       "submitting": "Uploading…",
       "created": "Imports created: {count}",

@@ -16,6 +16,7 @@ export type ImportMode = 'extract' | 'solve'
 export interface ImportProgress {
   stage?: 'parsing' | 'extracting' | 'matching' | 'ready' | 'done' | 'failed'
   method?: 'ai' | 'structured'
+  pdf_mode?: 'text' | 'vision'
   count?: number
   error_code?: string
 }
@@ -29,6 +30,7 @@ export interface ImportTaskItem {
   status: ImportStatus
   method: ImportMethod | null
   mode: ImportMode | null
+  force_vision?: boolean
   auto_commit: boolean
   subject_id: number | null
   progress: ImportProgress

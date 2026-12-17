@@ -42,6 +42,7 @@ _FILE_TYPES = {
     ".markdown": "markdown",
     ".txt": "markdown",
     ".zip": "archive",
+    ".pdf": "pdf",
 }
 
 # 失败原因码(前端据此翻译);原始错误文本另存 error_message。
@@ -81,8 +82,14 @@ def needs_ai(task: ImportTask) -> Optional[bool]:
     return True
 
 
-def purpose_of(task: ImportTask) -> str:
-    return "vision" if task.file_type == "image" else "text"
+def purpose_of(task: ImportTask, source: Optional["IngestedSource"] = None) -> str:
+    if task.file_type == "image":
+        return "vision"
+    if source is not None and (source.image_data or source.page_images):
+        return "vision"
+    if task.file_type == "pdf" and bool(task.force_vision):
+        return "vision"
+    return "text"
 
 
 def progress_of(task: ImportTask) -> Dict[str, Any]:
@@ -156,16 +163,19 @@ async def find_duplicate_of(
 class IngestedSource:
     markdown: str = ""
     image_data: Optional[bytes] = None
+    page_images: List[bytes] = field(default_factory=list)
+    pdf_mode: Optional[str] = None
     filename: Optional[str] = None
     warnings: List[str] = field(default_factory=list)
 
 
 async def ingest_task_source(db: AsyncSession, task: ImportTask) -> IngestedSource:
-    """读取任务源文件并转成 markdown(图片任务则为图像字节),文档内图片入库为学科资产。"""
+    """读取任务源文件并转成 markdown(图片/视觉 PDF 任务则为图像字节),文档内图片入库为学科资产。"""
     from app.services.importing.ingest import (
         DocxIngestor,
         MarkdownArchiveIngestor,
         MarkdownIngestor,
+        PdfIngestor,
         decode_markdown_bytes,
     )
     from app.services.importing.media import ImportImageSink
@@ -179,6 +189,21 @@ async def ingest_task_source(db: AsyncSession, task: ImportTask) -> IngestedSour
     if task.file_type == "image":
         data = await asyncio.to_thread(source.read_bytes)
         return IngestedSource(image_data=data, filename=filename)
+    if task.file_type == "pdf":
+        doc = await PdfIngestor().ingest(
+            source,
+            store=sink.store,
+            method=method_of(task),
+            force_vision=bool(task.force_vision),
+            filename=filename,
+        )
+        return IngestedSource(
+            markdown=doc.markdown,
+            page_images=list(doc.page_images),
+            pdf_mode=doc.pdf_mode,
+            filename=doc.filename,
+            warnings=list(doc.warnings),
+        )
     if task.file_type == "docx":
         doc = await DocxIngestor().ingest(source, store=sink.store, filename=filename)
     elif task.file_type == "archive":
@@ -198,7 +223,7 @@ def review_payload(
     """与旧同步上传接口相同的审核数据形态,前端审核界面直接使用。"""
     from app.services.importing.review import extracted_stimuli_to_review, extracted_to_v2_review
 
-    return {
+    payload: Dict[str, Any] = {
         "questions": extracted_to_v2_review(list(extraction.questions or []), subject_id=task.subject_id),
         "stimuli": extracted_stimuli_to_review(list(extraction.stimuli or [])),
         "question_groups": list(extraction.question_groups or []),
@@ -206,6 +231,9 @@ def review_payload(
         "warnings": source.warnings,
         "method": method,
     }
+    if source.pdf_mode:
+        payload["pdf_mode"] = source.pdf_mode
+    return payload
 
 
 # --------------------------------------------------------------------------- #
@@ -379,6 +407,7 @@ def serialize(task: ImportTask, *, queue_ahead: Optional[int] = None) -> Dict[st
         "status": task.status.value if isinstance(task.status, ImportTaskStatus) else task.status,
         "method": task.method,
         "mode": task.mode,
+        "force_vision": bool(task.force_vision),
         "auto_commit": bool(task.auto_commit),
         "subject_id": task.subject_id,
         "progress": progress_of(task),

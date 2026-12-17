@@ -276,6 +276,7 @@ const { aiSettingsPath } = useSettingsSections()
         :task="task"
         @committed="onReviewDone"
         @discarded="onReviewDone"
+        @retried="onReviewDone"
       />
 
       <!-- 已完成 -->

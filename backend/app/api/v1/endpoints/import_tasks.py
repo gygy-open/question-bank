@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, List, Literal, Optional
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
@@ -70,6 +70,11 @@ class ResumeRequest(BaseModel):
     ids: List[int] = Field(default_factory=list)
 
 
+class RetryImportRequest(BaseModel):
+    force_vision: Optional[bool] = None
+    method: Optional[MethodParam] = None
+
+
 async def _resolve_subject(db, user: models.User, subject_id: Optional[int]) -> int:
     """抽取出的图片与题目都归属该学科,创建任务时即确定,不受之后切换学科影响。"""
     subject_id = subject_id if subject_id is not None else user.last_active_subject_id
@@ -92,7 +97,12 @@ def _new_task(
     method: str,
     mode: str,
     auto_commit: bool,
+    force_vision: bool = False,
 ) -> ImportTask:
+    effective_method = ImportMethod.AI.value if file_type == "image" else method
+    effective_force_vision = bool(
+        force_vision and file_type == "pdf" and effective_method != ImportMethod.STRUCTURED.value
+    )
     return ImportTask(
         user_id=user.id,
         subject_id=subject_id,
@@ -104,8 +114,9 @@ def _new_task(
         status=ImportTaskStatus.PENDING,
         source=tasks_svc.SOURCE_IMPORT,
         description=f"Import {filename}",
-        method=ImportMethod.AI.value if file_type == "image" else method,
+        method=effective_method,
         mode=mode,
+        force_vision=effective_force_vision,
         auto_commit=auto_commit,
         locale=get_locale(),
     )
@@ -242,6 +253,7 @@ async def create_import_tasks(
     mode: ModeParam = Query("extract", description="extract: keep the document's answers; solve: let AI answer"),
     method: MethodParam = Query("auto", description="auto: tag parsing when the document has 【题目】 tags, else AI"),
     auto_commit: bool = Query(False, description="Save questions right after recognition, skipping review"),
+    force_vision: bool = Query(False, description="PDF only: render pages as images for vision AI recognition"),
     subject_id: Optional[int] = Query(None),
     current_user: models.User = Depends(deps.get_current_active_user),
 ) -> Any:
@@ -273,6 +285,7 @@ async def create_import_tasks(
             method=method,
             mode=mode,
             auto_commit=auto_commit,
+            force_vision=force_vision,
         )
         db.add(task)
         created.append(task)
@@ -281,7 +294,7 @@ async def create_import_tasks(
         raise ApiError(
             400,
             ErrorCode.IMPORT_TASK_NO_VALID_FILES,
-            "No valid files found (supported: .docx, .md, .zip, images)",
+            "No valid files found (supported: .docx, .pdf, .md, .zip, images)",
         )
     await db.commit()
     for task in created:
@@ -432,21 +445,30 @@ async def retry_import_task(
     *,
     db: deps.SessionDep,
     task_id: int,
+    payload: Optional[RetryImportRequest] = Body(default=None),
     current_user: models.User = Depends(deps.get_current_active_user),
 ) -> Any:
-    """重新识别失败、已取消、已暂停或结果为空的任务。"""
+    """重新识别失败、已取消、已暂停、待审核或结果为空的任务;可按需切换解析方式或 PDF 视觉模式。"""
     task = await _get_owned_task(db, task_id, current_user)
     retryable = task.status in (
         ImportTaskStatus.FAILED,
         ImportTaskStatus.CANCELLED,
         ImportTaskStatus.PAUSED,
+        ImportTaskStatus.REVIEW_READY,
     ) or _is_empty_completed(task)
     if not retryable:
         raise ApiError(
             400,
             ErrorCode.IMPORT_TASK_NOT_RETRYABLE,
-            "Only failed, cancelled, paused, or empty completed tasks can be retried",
+            "Only failed, cancelled, paused, review_ready, or empty completed tasks can be retried",
         )
+    if payload is not None:
+        if payload.method is not None and task.file_type != "image":
+            task.method = payload.method
+        if payload.force_vision is not None and task.file_type == "pdf":
+            task.force_vision = bool(
+                payload.force_vision and task.method != ImportMethod.STRUCTURED.value
+            )
     task.status = ImportTaskStatus.PENDING
     task.error_message = None
     task.result_summary = None

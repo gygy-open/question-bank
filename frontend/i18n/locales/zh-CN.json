@@ -225,7 +225,7 @@
     "import_task": {
       "no_files": "请选择要导入的文件",
       "subject_required": "请先选择所属题库",
-      "no_valid_files": "没有可导入的文件（支持 .docx、.md、.zip 和图片）",
+      "no_valid_files": "没有可导入的文件（支持 .docx、.pdf、.md、.zip 和图片）",
       "not_found": "导入任务不存在",
       "forbidden": "您没有权限操作该导入任务",
       "already_finished": "任务已结束",
@@ -1025,11 +1025,14 @@
     },
     "review": {
       "empty": "没有可导入的题目",
-      "noSubject": "这条导入没有所属题库，无法入库"
+      "noSubject": "这条导入没有所属题库，无法入库",
+      "pdfTextModeHint": "本次按 PDF 文字层提取。如果出现公式错误或双栏错序，可改用视觉模型按页重新识别。",
+      "retryWithVision": "改用视觉重新识别",
+      "retryWithVisionConfirm": "将放弃当前审核结果并改用视觉模型逐页重新识别（会消耗视觉模型额度），确定继续吗？"
     },
     "newDialog": {
       "title": "新建导入",
-      "description": "导入到「{subject}」。支持 Word、Markdown、压缩包和图片，可以一次选择多个文件。",
+      "description": "导入到「{subject}」。支持 Word、PDF、Markdown、压缩包和图片，可以一次选择多个文件。",
       "tabs": {
         "file": "文件",
         "text": "粘贴文本"
@@ -1054,6 +1057,11 @@
       "viewTagGuide": "查看标签格式",
       "autoCommit": "识别后直接入库",
       "autoCommitHint": "跳过审核，适合格式规范、来源可靠的文档。",
+      "pdfForceVision": "以图像方式识别 PDF",
+      "pdfForceVisionHint": "逐页渲染后交给视觉模型识别，更适合扫描件、双栏或含复杂公式的试卷；速度较慢且消耗视觉额度，单次上限 30 页。",
+      "pdfNoticeDefault": "PDF 缺少原生排版与公式结构，双栏、数理化公式或扫描件可能出现错序或偏差（扫描件会自动改用视觉识别）。如有 Word/Markdown 源文件建议优先上传，或导入后在待审核页核对。",
+      "pdfNoticeVision": "将按图像逐页识别 PDF（上限 30 页，消耗视觉模型额度）。题目中的配图不会自动裁切入库，请在待审核页按需手动补图。",
+      "pdfNoticeStructured": "按标签解析仅支持含可复制文字且带【题目】标签的电子版 PDF，扫描件将直接失败；含公式或双栏排版时请留意核对结果。",
       "submit": "开始导入",
       "submitting": "正在上传…",
       "created": "已创建 {count} 条导入",

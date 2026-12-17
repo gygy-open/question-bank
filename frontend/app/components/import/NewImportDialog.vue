@@ -43,16 +43,17 @@ const { user } = useAuth()
 // 导入队列跨题库：对话框内允许选择目标题库，默认当前题库。
 const { currentSubjectId, subjects } = useSubjectContext()
 
-const ACCEPT = '.docx,.md,.markdown,.txt,.zip,image/*'
+const ACCEPT = '.docx,.pdf,.md,.markdown,.txt,.zip,image/*'
 // 与后端 structured_parser 的宽松匹配规则保持一致（全角/半角括号 + 别名）。
 const STRUCTURED_TAG_PATTERN = /[【\[]\s*(题目|题干|question|title)\s*[】\]]/i
 
-// 记住解析方式与是否直接入库;「由 AI 补全答案」会消耗额度,不记忆,每次默认使用文档中的答案。
+// 记住解析方式与是否直接入库;「由 AI 补全答案」和「PDF 图像识别」会消耗更多额度,不记忆。
 const prefs = useLocalStorage('qb-import-prefs', {
   method: 'auto' as ImportMethod,
   autoCommit: false,
 })
 const mode = ref<ImportMode>('extract')
+const forceVision = ref(false)
 
 const source = ref<'file' | 'text'>('file')
 const files = ref<File[]>([])
@@ -117,6 +118,7 @@ watch(() => props.open, (open) => {
   reset()
   subjectId.value = currentSubjectId.value ?? subjects.value[0]?.id ?? null
   mode.value = 'extract'
+  forceVision.value = false
   if (props.initialFiles?.length) addFiles(props.initialFiles)
   if (props.initialText) {
     text.value = props.initialText
@@ -164,6 +166,7 @@ const onPaste = (e: ClipboardEvent) => {
 }
 
 const canSubmit = computed(() => source.value === 'file' ? files.value.length > 0 : text.value.trim().length > 0)
+const hasPdf = computed(() => source.value === 'file' && files.value.some((f) => f.name.toLowerCase().endsWith('.pdf')))
 const mayUseAi = computed(() => prefs.value.method !== 'structured'
   || (source.value === 'file' && files.value.some((f) => f.type.startsWith('image/'))))
 
@@ -197,7 +200,8 @@ watch([() => props.open, subjectId], async ([open]) => {
 
 const fileIcon = (file: File) => {
   if (file.type.startsWith('image/')) return ImageIcon
-  if (file.name.toLowerCase().endsWith('.docx')) return FileText
+  const lower = file.name.toLowerCase()
+  if (lower.endsWith('.docx') || lower.endsWith('.pdf')) return FileText
   return FileCode
 }
 
@@ -216,6 +220,7 @@ const submit = async () => {
     mode: mayUseAi.value ? mode.value : 'extract',
     method: prefs.value.method,
     auto_commit: prefs.value.autoCommit,
+    force_vision: hasPdf.value && prefs.value.method !== 'structured' ? forceVision.value : false,
     subject_id: subjectId.value,
   }
   try {
@@ -258,7 +263,7 @@ const submit = async () => {
       </DialogHeader>
 
       <!-- 内容超出窗口高度时只滚动中间部分,标题和按钮保持可见 -->
-      <div class="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-1">
+      <div class="qb-scroll -mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-1">
       <div v-if="subjects.length > 0" class="space-y-1.5">
         <Label>{{ t('imports.newDialog.targetBank') }}</Label>
         <Select v-model="subjectSelectModel">
@@ -362,6 +367,14 @@ const submit = async () => {
           <p v-if="prefs.method === 'auto'" class="text-xs text-muted-foreground">{{ t('imports.newDialog.answersAutoHint') }}</p>
         </div>
 
+        <label v-if="hasPdf && prefs.method !== 'structured'" class="flex cursor-pointer items-start justify-between gap-4">
+          <span class="grid gap-0.5">
+            <span class="text-callout font-medium">{{ t('imports.newDialog.pdfForceVision') }}</span>
+            <span class="text-footnote text-muted-foreground">{{ t('imports.newDialog.pdfForceVisionHint') }}</span>
+          </span>
+          <Switch :model-value="forceVision" @update:model-value="(v: boolean) => forceVision = v" />
+        </label>
+
         <label class="flex cursor-pointer items-start justify-between gap-4">
           <span class="grid gap-0.5">
             <span class="text-sm font-medium">{{ t('imports.newDialog.autoCommit') }}</span>
@@ -375,6 +388,16 @@ const submit = async () => {
           <AlertDescription>
             {{ t('importSmart.alerts.tagMissing', { tag: '【题目】' }) }}
             <button type="button" class="ml-1 font-medium underline" @click="showGuide = true">{{ t('imports.newDialog.viewTagGuide') }}</button>
+          </AlertDescription>
+        </Alert>
+        <Alert v-else-if="hasPdf">
+          <AlertCircle class="h-4 w-4" />
+          <AlertDescription class="text-footnote">
+            {{ prefs.method === 'structured'
+              ? t('imports.newDialog.pdfNoticeStructured')
+              : forceVision
+                ? t('imports.newDialog.pdfNoticeVision')
+                : t('imports.newDialog.pdfNoticeDefault') }}
           </AlertDescription>
         </Alert>
         <Alert v-else-if="mayUseAi && !embeddingConfigured">

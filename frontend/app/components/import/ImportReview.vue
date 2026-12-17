@@ -4,7 +4,7 @@ import { confirmAction } from '@/composables/useConfirm'
 import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorCodeMessage, getApiErrorDetail } from '@/lib/apiErrors'
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import { FileText, AlertCircle, Save, ChevronDown, Trash2 } from '@lucide/vue'
+import { FileText, AlertCircle, Save, ChevronDown, Trash2, RefreshCw } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -51,7 +51,7 @@ import type { ImportTaskItem } from '@/composables/useImportQueue'
 
 const props = defineProps<{ task: ImportTaskItem }>()
 const moments = useMoments()
-const emit = defineEmits<{ committed: []; discarded: [] }>()
+const emit = defineEmits<{ committed: []; discarded: []; retried: [] }>()
 
 const { t } = useI18n()
 const { $api } = useNuxtApp()
@@ -72,6 +72,8 @@ const stimuli = ref<ImportStimulus[]>([])
 const questionGroups = ref<ImportQuestionGroup[]>([])
 const paper = ref<PaperExtraction | null>(null)
 const warnings = ref<string[]>([])
+const pdfMode = ref<'text' | 'vision' | null>(null)
+const retryingVision = ref(false)
 const contentSha256 = ref<string | null>(null)
 const duplicateOf = ref<DuplicateOf | null>(null)
 const editingItemId = ref<string | null>(null)
@@ -141,6 +143,7 @@ const loadResult = async () => {
     }
     paper.value = data.paper ?? null
     warnings.value = data.warnings ?? []
+    pdfMode.value = (data.pdf_mode ?? props.task.progress?.pdf_mode ?? null) as 'text' | 'vision' | null
     contentSha256.value = data.content_sha256 ?? null
     duplicateOf.value = data.duplicate_of ?? null
     compositionTitle.value = (paper.value?.suggested_title || props.task.original_filename || '').replace(/\.[^.]+$/, '')
@@ -152,6 +155,30 @@ const loadResult = async () => {
     step.value = 'unavailable'
   }
 }
+const canRetryWithVision = computed(
+  () => props.task.file_type === 'pdf' && pdfMode.value !== 'vision' && !props.task.force_vision,
+)
+
+const retryWithVision = async () => {
+  if (!await confirmAction({
+    title: t('imports.review.retryWithVisionConfirm'),
+    confirmLabel: t('imports.review.retryWithVision'),
+  })) return
+  retryingVision.value = true
+  try {
+    await $api<unknown>(`/imports/${props.task.id}/retry`, {
+      method: 'POST',
+      body: { force_vision: true, method: 'ai' },
+    })
+    toast.success(t('imports.detail.retried'))
+    emit('retried')
+  } catch (e: any) {
+    toast.error(getApiErrorDetail(e, e.message))
+  } finally {
+    retryingVision.value = false
+  }
+}
+
 onMounted(loadResult)
 
 const loadFolders = async () => {
@@ -485,12 +512,20 @@ const duplicateCompositionLink = computed(() => {
       </AlertDescription>
     </Alert>
 
-    <Alert v-if="warnings.length">
+    <Alert v-if="warnings.length || canRetryWithVision">
       <AlertCircle class="h-4 w-4" />
-      <AlertDescription>
-        <ul class="list-disc space-y-1 pl-4">
+      <AlertDescription class="space-y-2">
+        <ul v-if="warnings.length" class="list-disc space-y-1 pl-4">
           <li v-for="(w, i) in warnings" :key="i">{{ w }}</li>
         </ul>
+        <p v-else class="text-footnote">{{ t('imports.review.pdfTextModeHint') }}</p>
+        <div v-if="canRetryWithVision">
+          <Button variant="outline" size="sm" :disabled="retryingVision" @click="retryWithVision">
+            <Spinner v-if="retryingVision" class="mr-1.5 h-3.5 w-3.5" />
+            <RefreshCw v-else class="mr-1.5 h-3.5 w-3.5" />
+            {{ t('imports.review.retryWithVision') }}
+          </Button>
+        </div>
       </AlertDescription>
     </Alert>
 

@@ -50,10 +50,12 @@ class ImportTask(Base):
     
     file_path = Column(String(512), nullable=False)
     original_filename = Column(String(255), nullable=False)
-    file_type = Column(String(20), nullable=False) # docx, markdown, archive, image, text
+    file_type = Column(String(20), nullable=False) # docx, markdown, archive, image, text, pdf
     mode = Column(String(20), default="extract") # extract, solve
     # 解析方式:auto / ai / structured;旧任务为空,按 ai 处理。
     method = Column(String(20), nullable=True)
+    # 仅对 PDF 生效:强制按页转图走视觉模型识别,跳过本地文本层提取。
+    force_vision = Column(Boolean, nullable=False, default=False, server_default=false())
     # 抽取后直接入库(跳过审核),即旧的批量导入行为。
     auto_commit = Column(Boolean, nullable=False, default=False, server_default=false())
     # 待审核的抽取结果(JSON)在内容寻址存储中的键。

@@ -75,8 +75,16 @@ async def _update_processing(db: AsyncSession, task_id: int, **values: Any) -> b
     return bool(result.rowcount)
 
 
-async def _set_stage(db: AsyncSession, task_id: int, stage: str, method: Optional[str] = None) -> None:
-    if not await _update_processing(db, task_id, progress=tasks_svc.dump_progress(stage=stage, method=method)):
+async def _set_stage(
+    db: AsyncSession,
+    task_id: int,
+    stage: str,
+    method: Optional[str] = None,
+    pdf_mode: Optional[str] = None,
+) -> None:
+    if not await _update_processing(
+        db, task_id, progress=tasks_svc.dump_progress(stage=stage, method=method, pdf_mode=pdf_mode)
+    ):
         await db.rollback()
         raise _TaskStopped()
     await db.commit()
@@ -115,6 +123,8 @@ async def _pause(
 
 
 def _decide_method(task: ImportTask, source: tasks_svc.IngestedSource) -> str:
+    if source.image_data or source.page_images:
+        return ImportMethod.AI.value
     method = tasks_svc.method_of(task)
     if method != ImportMethod.AUTO.value:
         return method
@@ -167,21 +177,22 @@ async def _run_task(db: AsyncSession, task: ImportTask, breaker: ProviderBreaker
     provider_id: Optional[int] = None
     if method == ImportMethod.AI.value:
         provider_id = await resolve_provider_id(
-            db, user_id=user_id, purpose=tasks_svc.purpose_of(task)  # type: ignore[arg-type]
+            db, user_id=user_id, purpose=tasks_svc.purpose_of(task, source)  # type: ignore[arg-type]
         )
         if provider_id is None:
             await _pause(db, task_id, ImportPauseReason.MODEL, None, "No AI model is configured")
             return
-    await _set_stage(db, task_id, "extracting", method)
+    await _set_stage(db, task_id, "extracting", method, source.pdf_mode)
 
     async def on_stage(stage: str) -> None:
-        await _set_stage(db, task_id, stage, method)
+        await _set_stage(db, task_id, stage, method, source.pdf_mode)
 
     try:
         extraction = await doc_processor.extractor_for(method).extract(
             source.markdown,
             db,
             image_data=source.image_data,
+            page_images=source.page_images or None,
             filename=source.filename,
             mode=task.mode or "extract",
             subject_id=subject_id,
@@ -226,7 +237,9 @@ async def _run_task(db: AsyncSession, task: ImportTask, breaker: ProviderBreaker
         result_sha256=result_sha256,
         provider_id=provider_id,
         error_message=None,
-        progress=tasks_svc.dump_progress(stage="ready", method=method, count=count),
+        progress=tasks_svc.dump_progress(
+            stage="ready", method=method, count=count, pdf_mode=source.pdf_mode
+        ),
     )
     if not written:
         await db.rollback()

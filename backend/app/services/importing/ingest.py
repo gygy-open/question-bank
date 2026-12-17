@@ -42,7 +42,9 @@ class CanonicalDoc:
     task_id: str
     markdown: str = ""                       # 文本源内容;图像源为空
     filename: Optional[str] = None           # 传给 AI 抽取的文件名上下文
-    image_data: Optional[bytes] = None       # 视觉抽取用
+    image_data: Optional[bytes] = None       # 单图视觉抽取用
+    page_images: List[bytes] = field(default_factory=list)  # 多页 PDF 视觉抽取用
+    pdf_mode: Optional[str] = None           # PDF 实际解析路径: "text" | "vision"
     warnings: List[str] = field(default_factory=list)  # 摄取阶段的非致命问题(如公式未能转换)
 
 
@@ -363,3 +365,32 @@ class ImageIngestor:
         """识别用图片只送给视觉模型,不落盘。"""
         image_data = await asyncio.to_thread(image_file.read)
         return CanonicalDoc(task_id=_ensure_task_id(task_id), image_data=image_data)
+
+
+class PdfIngestor:
+    async def ingest(
+        self,
+        file_path: Path,
+        *,
+        store: Optional[ImageStore] = None,
+        method: str = "auto",
+        force_vision: bool = False,
+        task_id: Optional[str] = None,
+        filename: Optional[str] = None,
+    ) -> CanonicalDoc:
+        from .pdf_ingest import ingest_pdf
+
+        result = await ingest_pdf(
+            file_path,
+            store=store,
+            method=method,
+            force_vision=force_vision,
+        )
+        return CanonicalDoc(
+            task_id=_ensure_task_id(task_id),
+            markdown=result.markdown,
+            filename=filename or file_path.name,
+            page_images=result.page_images,
+            pdf_mode=result.pdf_mode,
+            warnings=result.warnings,
+        )

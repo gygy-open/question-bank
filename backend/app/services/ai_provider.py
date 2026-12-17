@@ -38,6 +38,18 @@ def _guard_truncated(choice) -> None:
     )
 
 
+def _detect_image_mime(image_data: bytes) -> str:
+    if image_data.startswith(b'\xff\xd8'):
+        return "image/jpeg"
+    if image_data.startswith(b'\x89PNG\r\n\x1a\n'):
+        return "image/png"
+    if image_data.startswith(b'GIF87a') or image_data.startswith(b'GIF89a'):
+        return "image/gif"
+    if image_data.startswith(b'RIFF') and image_data[8:12] == b'WEBP':
+        return "image/webp"
+    return "image/png"
+
+
 class AIProvider(ABC):
     @abstractmethod
     async def chat_stream(
@@ -60,14 +72,21 @@ class AIProvider(ABC):
         pass
 
     @abstractmethod
-    async def extract_questions(self, content: str, image_data: bytes = None, config: Dict[str, str] = None) -> Union[QuestionList, List[AIQuestion]]:
+    async def extract_questions(
+        self,
+        content: str,
+        image_data: bytes = None,
+        config: Dict[str, str] = None,
+        images: Optional[List[bytes]] = None,
+    ) -> Union[QuestionList, List[AIQuestion]]:
         """
-        Extract questions from text content or image.
+        Extract questions from text content or image(s).
         
         Args:
             content: Text content to process
-            image_data: Optional image bytes
+            image_data: Optional single image bytes
             config: Dictionary containing provider-specific configuration (API keys, models, etc.)
+            images: Optional list of image bytes (e.g. multi-page PDF vision batch)
             
         Returns:
             List of AIQuestion objects
@@ -321,7 +340,13 @@ class GeminiProvider(AIProvider):
             logger.error(f"Gemini chat error: {e}")
             yield f"Error: {str(e)}"
 
-    async def extract_questions(self, content: str, image_data: bytes = None, config: Dict[str, str] = None) -> Union[QuestionList, List[AIQuestion]]:
+    async def extract_questions(
+        self,
+        content: str,
+        image_data: bytes = None,
+        config: Dict[str, str] = None,
+        images: Optional[List[bytes]] = None,
+    ) -> Union[QuestionList, List[AIQuestion]]:
         try:
             from google import genai
             from google.genai import types
@@ -355,13 +380,17 @@ class GeminiProvider(AIProvider):
 
 {content}"""
         prompt_template = config.get("AI_EXTRACT_PROMPT", default_prompt)
+        image_list = list(images) if images else ([image_data] if image_data else [])
         
-        if image_data:
+        if image_list:
             model_name = config.get("MODEL_NAME", "gemini-2.0-flash-exp") # Updated default or keep existing
-            prompt_text = prompt_template.replace("{content}", "")
+            prompt_text = prompt_template.replace("{content}", content or "")
             contents = [
                 prompt_text,
-                types.Part.from_bytes(data=image_data, mime_type="image/png")
+                *[
+                    types.Part.from_bytes(data=img, mime_type=_detect_image_mime(img))
+                    for img in image_list
+                ],
             ]
         else:
             model_name = config.get("MODEL_NAME", "gemini-2.0-flash-exp")
@@ -674,7 +703,13 @@ class OpenAIProvider(AIProvider):
             logger.error(f"OpenAI chat error: {e}")
             yield f"Error: {str(e)}"
 
-    async def extract_questions(self, content: str, image_data: bytes = None, config: Dict[str, str] = None) -> Union[QuestionList, List[AIQuestion]]:
+    async def extract_questions(
+        self,
+        content: str,
+        image_data: bytes = None,
+        config: Dict[str, str] = None,
+        images: Optional[List[bytes]] = None,
+    ) -> Union[QuestionList, List[AIQuestion]]:
         try:
             from openai import AsyncOpenAI
         except ImportError:
@@ -712,41 +747,33 @@ class OpenAIProvider(AIProvider):
 请只输出符合上述 Schema 的实际数据 JSON。"""
             messages.append({"role": "system", "content": system_prompt})
 
-            if image_data:
-                logger.debug(f"Preparing OpenAI request with image ({len(image_data)} bytes)")
+            image_list = list(images) if images else ([image_data] if image_data else [])
+            if image_list:
+                logger.debug(
+                    "Preparing OpenAI request with %d image(s) (%d bytes total)",
+                    len(image_list),
+                    sum(len(img) for img in image_list),
+                )
                 import base64
-                
-                # Simple mime type detection
-                mime_type = "image/png"
-                if image_data.startswith(b'\xff\xd8'):
-                    mime_type = "image/jpeg"
-                elif image_data.startswith(b'\x89PNG\r\n\x1a\n'):
-                    mime_type = "image/png"
-                elif image_data.startswith(b'GIF87a') or image_data.startswith(b'GIF89a'):
-                    mime_type = "image/gif"
-                elif image_data.startswith(b'RIFF') and image_data[8:12] == b'WEBP':
-                    mime_type = "image/webp"
 
-                base64_image = base64.b64encode(image_data).decode('utf-8')
-                
-                # Improve prompt for image context
                 if "{content}" in prompt_template:
-                    prompt_text = prompt_template.replace("{content}", "这张图片")
+                    placeholder = content if content else ("以下图片" if len(image_list) > 1 else "这张图片")
+                    prompt_text = prompt_template.replace("{content}", placeholder)
                 else:
                     prompt_text = prompt_template
-                
-                messages.append({
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": prompt_text},
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": f"data:{mime_type};base64,{base64_image}"
-                            }
-                        }
-                    ]
-                })
+
+                user_content: List[Dict[str, Any]] = [{"type": "text", "text": prompt_text}]
+                for img in image_list:
+                    mime_type = _detect_image_mime(img)
+                    base64_image = base64.b64encode(img).decode('utf-8')
+                    user_content.append({
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:{mime_type};base64,{base64_image}"
+                        },
+                    })
+
+                messages.append({"role": "user", "content": user_content})
             else:
                 logger.debug("Preparing OpenAI request with text only")
                 prompt = prompt_template.replace("{content}", content)
