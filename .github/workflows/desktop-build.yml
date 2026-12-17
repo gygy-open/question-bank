@@ -100,14 +100,14 @@ jobs:
           name: frontend-spa
           path: frontend/.output/public
 
-      # --- Backend: PyInstaller single-file build ---
+      # --- Backend: PyInstaller onedir build (fast startup, bundled by Inno Setup) ---
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
           python-version: '3.13'
       - name: Package backend
         working-directory: backend
-        run: uv run --with pyinstaller pyinstaller run.spec --clean
+        run: uv run --with pyinstaller pyinstaller run.spec --clean --noconfirm
 
       # --- Stage payload + build the GUI installer (Inno Setup) ---
       - name: Build installer
@@ -119,10 +119,13 @@ jobs:
           $preview = $ver.Contains('-')
           $exe = if ($preview) { "question-bank-preview.exe" } else { "question-bank.exe" }
 
-          # Stage everything the installer bundles into Program Files.
+          # Stage everything the installer bundles into Program Files (onedir: exe + _internal/).
           $payload = "installer_payload"
           New-Item -ItemType Directory -Force -Path $payload | Out-Null
-          Copy-Item backend/dist/question-bank.exe "$payload/$exe"
+          Copy-Item backend/dist/question-bank/* "$payload/" -Recurse -Force
+          if ($preview) {
+            Rename-Item "$payload/question-bank.exe" $exe
+          }
           Copy-Item backend/deploy/windows/README.txt "$payload/"
 
           # Compile with Inno Setup (preinstalled on GitHub windows runners).

@@ -4,7 +4,7 @@
 #
 # Produces a windowed app that shows a system-tray (menu-bar) icon, runs
 # migrations, the API, the background worker and serves the bundled Nuxt SPA:
-#   - Windows: a single-file dist/question-bank.exe (wrapped by deploy/windows/installer.iss)
+#   - Windows: an onedir dist/question-bank/ folder (wrapped by deploy/windows/installer.iss)
 #   - macOS:   a dist/QuestionBank.app bundle (onedir; see deploy/macos/package.sh)
 #
 # Prerequisites:
@@ -45,34 +45,6 @@ try:
         save_ico(_ICON, preview=_PREVIEW)
 except Exception:
     _ICON = None  # fall back to the default PyInstaller icon
-
-# Startup splash: the onefile bootloader unpacks hundreds of MB before Python even starts (minutes on
-# a first launch with antivirus scanning), during which nothing else is visible. The splash is shown
-# by the bootloader and closed from app.tray once the server is ready. Needs Tcl/Tk at build time.
-# Windows only: PyInstaller rejects Splash on macOS (SystemExit, not catchable below), and the
-# onedir .app starts quickly anyway because nothing has to be unpacked.
-_SPLASH = None
-try:
-    if IS_MAC:
-        raise ImportError("splash is not supported on macOS")
-    import tkinter  # noqa: F401
-
-    from app.branding import save_splash
-
-    _splash_img = os.path.abspath(os.path.join("build", "splash.png"))
-    save_splash(_splash_img, preview=_PREVIEW)
-    _SPLASH = Splash(
-        _splash_img,
-        binaries=[],
-        datas=[],
-        text_pos=(30, 150),
-        text_size=11,
-        text_color="#374151",
-        text_default="QuestionBank 正在启动（首次较慢，请稍候）· Starting…",
-        always_on_top=False,
-    )
-except Exception:
-    _SPLASH = None  # build without a splash rather than failing
 
 datas, binaries, hiddenimports = [], [], []
 
@@ -148,6 +120,28 @@ a = Analysis(
 
 pyz = PYZ(a.pure)
 
+# 静态启动卡片（仅 Windows；macOS 不支持 PyInstaller Splash）：
+# 设 text_pos=None 彻底关闭 PyInstaller 默认的文件路径刷屏，所有标题/引导文案由 save_splash() 直接绘制在图片上。
+_SPLASH = None
+if not IS_MAC:
+    try:
+        import tkinter  # noqa: F401
+
+        from app.branding import save_splash
+
+        _splash_img = os.path.abspath(os.path.join("build", "splash.png"))
+        save_splash(_splash_img, preview=_PREVIEW)
+        _SPLASH = Splash(
+            _splash_img,
+            binaries=a.binaries,
+            datas=a.datas,
+            text_pos=None,
+            minify_script=True,
+            always_on_top=False,
+        )
+    except Exception:
+        _SPLASH = None  # build without a splash rather than failing
+
 if IS_MAC:
     from app._version import __version__
 
@@ -205,20 +199,30 @@ if IS_MAC:
         },
     )
 else:
+    # Windows 与 macOS 保持一致采用 onedir 目录模式，由 Inno Setup 统一封装压缩：
+    # 避免每次启动与二次双击快捷方式都要重新解压数百 MB，显著提升冷/热启动速度并减少杀软误报。
     exe = EXE(
         pyz,
         a.scripts,
-        *([_SPLASH, _SPLASH.binaries] if _SPLASH else []),
-        a.binaries,
-        a.datas,
+        *([_SPLASH] if _SPLASH else []),
         [],
+        exclude_binaries=True,
         name="question-bank",
         debug=False,
         bootloader_ignore_signals=False,
         strip=False,
-        upx=True,
+        upx=False,
         console=False,  # tray app: no console window
         disable_windowed_traceback=False,
         argv_emulation=False,
         icon=_ICON,
+    )
+    coll = COLLECT(
+        exe,
+        a.binaries,
+        a.datas,
+        *([_SPLASH.binaries] if _SPLASH else []),
+        strip=False,
+        upx=False,
+        name="question-bank",
     )

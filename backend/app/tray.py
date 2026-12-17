@@ -22,10 +22,9 @@ import threading
 import time
 import traceback
 import urllib.request
-import webbrowser
 from typing import Callable
 
-from app import channel, macos_login_item
+from app import channel, desktop_browser, macos_login_item
 from app.desktop_i18n import display_name, tr
 
 DEFAULT_PORT = int(os.getenv("PORT", str(channel.DEFAULT_PORT)))
@@ -414,7 +413,12 @@ def _make_image():
     return make_icon(64)
 
 
-def run_tray() -> None:
+def run_tray(silent: bool = False) -> None:
+    """启动系统托盘与本地服务。
+
+    ``silent=True`` 用于开机自启场景：立即关闭启动画面、不发“正在启动”通知、
+    也不自动弹出应用窗口，只在右下角托盘静默驻留待命。
+    """
     global PORT
 
     import pystray
@@ -426,17 +430,23 @@ def run_tray() -> None:
     ensure_std_streams()
     desktop_i18n.load_saved_preference()
 
+    if silent:
+        channel.close_splash()
+
     # Bring the existing instance's UI forward instead of starting a second one.
     # 端口是机器级的唯一资源,互斥量只到会话级(快速用户切换/多用户登录各有一份)。
     running = _running_instance_port()
     if running is not None:
-        webbrowser.open(f"http://127.0.0.1:{running}/")
+        channel.close_splash()
+        if not silent:
+            desktop_browser.open_ui(f"http://127.0.0.1:{running}/")
         return
     if not _acquire_single_instance():
         # 另一实例刚启动还没监听,等它起来后按它实际的端口打开
+        channel.close_splash()
         running = _wait_for_instance()
-        if running is not None:
-            webbrowser.open(f"http://127.0.0.1:{running}/")
+        if running is not None and not silent:
+            desktop_browser.open_ui(f"http://127.0.0.1:{running}/")
         return
 
     lan = get_lan_share()
@@ -461,6 +471,20 @@ def run_tray() -> None:
     def _title() -> str:
         return display_name() if ready.is_set() else tr("tray.starting", name=display_name())
 
+    def _status_text() -> str:
+        """托盘菜单顶部只读状态行文案，让用户一眼看清当前服务状态与共享地址。"""
+        if not ready.is_set():
+            return tr("status.starting")
+        if get_lan_share():
+            return tr("status.running_lan", url=f"http://{_lan_ip()}:{PORT}")
+        return tr("status.running_local")
+
+    def _access_url() -> str:
+        """当前最适合分享/访问的地址：开启局域网时返回局域网 IP，否则返回本机地址。"""
+        if get_lan_share():
+            return f"http://{_lan_ip()}:{PORT}/"
+        return _url()
+
     icon = pystray.Icon("question-bank", _make_image(), _title())
 
     def _notify(message: str) -> None:
@@ -476,7 +500,7 @@ def run_tray() -> None:
     def _boot() -> None:
         try:
             server.start(lan)
-            # 首次启动(解压、杀毒扫描、全量迁移)可能很慢,所以给足时间;服务线程崩溃则立刻放弃。
+            # 首次启动(杀毒扫描、全量迁移)可能较慢,所以给足时间;服务线程崩溃则立刻放弃。
             started = _wait_for_port("127.0.0.1", PORT, timeout=300, alive=server.is_alive)
         except Exception:  # noqa: BLE001
             traceback.print_exc()
@@ -489,20 +513,38 @@ def run_tray() -> None:
             return
         ready.set()
         icon.title = _title()
+        icon.update_menu()
         channel.close_splash()
-        webbrowser.open(_url())
+        if not silent:
+            desktop_browser.open_ui(_url())
         import_notifier.start()
 
     def _setup(_icon) -> None:
         icon.visible = True
-        _notify(tr("notify.starting"))
+        # 已经有静态 Splash 卡片或处于开机静默启动时，不再重复弹出“正在启动”系统通知。
+        if not silent and not channel.has_splash():
+            _notify(tr("notify.starting"))
         threading.Thread(target=_boot, daemon=True).start()
 
     def on_open(_icon, _item) -> None:
         if not ready.is_set():
             _notify(tr("notify.still_starting"))
             return
-        webbrowser.open(_url())
+        desktop_browser.open_ui(_url())
+
+    def on_open_in_browser(_icon, _item) -> None:
+        if not ready.is_set():
+            _notify(tr("notify.still_starting"))
+            return
+        desktop_browser.open_in_browser(_url())
+
+    def on_copy_url(_icon, _item) -> None:
+        if not ready.is_set():
+            _notify(tr("notify.still_starting"))
+            return
+        url = _access_url()
+        if desktop_browser.copy_to_clipboard(url):
+            _notify(tr("notify.url_copied", url=url))
 
     def on_toggle_lan(_icon, _item) -> None:
         from app.services import mdns
@@ -543,9 +585,14 @@ def run_tray() -> None:
 
     # 文字用 callable:网页端切换语言后 update_menu() 即可刷新,无需重启托盘。
     items = [
+        MenuItem(lambda _i: _status_text(), None, enabled=False),
+        Menu.SEPARATOR,
         MenuItem(lambda _i: tr("menu.open"), on_open, default=True),
-        MenuItem(lambda _i: tr("menu.open_data_dir"), on_open_data_dir),
+        MenuItem(lambda _i: tr("menu.open_in_browser"), on_open_in_browser),
+        MenuItem(lambda _i: tr("menu.copy_url"), on_copy_url),
+        Menu.SEPARATOR,
         MenuItem(lambda _i: tr("menu.lan_share"), on_toggle_lan, checked=lambda _i: get_lan_share()),
+        MenuItem(lambda _i: tr("menu.open_data_dir"), on_open_data_dir),
     ]
     if macos_login_item.is_supported():
         items.append(
@@ -556,6 +603,7 @@ def run_tray() -> None:
             )
         )
     items += [
+        Menu.SEPARATOR,
         MenuItem(lambda _i: tr("menu.restart"), on_restart),
         MenuItem(lambda _i: tr("menu.quit"), on_quit),
     ]

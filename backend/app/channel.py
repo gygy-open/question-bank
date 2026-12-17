@@ -51,9 +51,14 @@ IDOK = 1
 IDYES = 6
 
 
+def has_splash() -> bool:
+    """当前进程是否由带 PyInstaller Splash 的 bootloader 启动。"""
+    return "_PYI_SPLASH_IPC" in os.environ
+
+
 def close_splash() -> None:
     """关闭 PyInstaller 启动画面;未打包或构建时没启用 Splash(如 macOS)时什么都不做。"""
-    if "_PYI_SPLASH_IPC" not in os.environ:
+    if not has_splash():
         return  # 没有启动画面时 import pyi_splash 会往日志里打一段 traceback
     try:
         import pyi_splash  # type: ignore

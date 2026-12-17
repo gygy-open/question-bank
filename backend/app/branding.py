@@ -108,9 +108,80 @@ def save_icns(path: str, preview: Optional[bool] = None) -> None:
     make_app_icon(1024, _resolve(preview)).save(path, format="ICNS")
 
 
-def save_splash(path: str, width: int = 460, height: int = 200, preview: Optional[bool] = None) -> None:
-    """Write the startup splash background (logo on white); the text is drawn by the bootloader."""
+def _load_splash_font(size: int, *, bold: bool = False) -> Tuple["ImageFont.ImageFont", bool]:
+    """加载启动图字体，并返回 ``(font, supports_cjk)``。
+
+    优先选用各平台清晰的无衬线中文字体（Windows 微软雅黑、macOS 苹方、Linux Noto CJK）；
+    若构建环境缺少中文字体，则退回到英文无衬线字体或 Pillow 默认字体，并标记不支持 CJK，
+    避免启动图渲染出方块乱码。
+    """
+    from pathlib import Path
+    from PIL import ImageFont
+
+    # 支持中英文的字体候选（含 Windows 打包机必装的微软雅黑）。
+    cjk_candidates = (
+        r"C:\Windows\Fonts\msyhbd.ttc" if bold else r"C:\Windows\Fonts\msyh.ttc",
+        r"C:\Windows\Fonts\simhei.ttf",
+        "/System/Library/Fonts/PingFang.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+        if bold
+        else "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+    )
+    for font_path in cjk_candidates:
+        if Path(font_path).is_file():
+            try:
+                return ImageFont.truetype(font_path, size), True
+            except OSError:
+                continue
+
+    # 仅支持拉丁字符的清晰回退字体（如无头 Linux 测试环境）。
+    latin_candidates = (
+        r"C:\Windows\Fonts\segoeuib.ttf" if bold else r"C:\Windows\Fonts\segoeui.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+        if bold
+        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    )
+    for font_path in latin_candidates:
+        if Path(font_path).is_file():
+            try:
+                return ImageFont.truetype(font_path, size), False
+            except OSError:
+                continue
+
+    return ImageFont.load_default(), False
+
+
+def save_splash(path: str, width: int = 460, height: int = 220, preview: Optional[bool] = None) -> None:
+    """生成简洁的静态启动卡片 PNG（Logo + 品牌名 + 引导文案，无动态文件名刷屏）。
+
+    配合 ``run.spec`` 中 ``Splash(..., text_pos=None)`` 使用，彻底隐藏 PyInstaller 解压路径。
+    """
+    preview = _resolve(preview)
+    solid, _ = _palette(preview)
+    brand_rgb = solid[:3]
+
     img = Image.new("RGB", (width, height), (255, 255, 255))
-    logo = make_icon(96, preview)
-    img.paste(logo, ((width - 96) // 2, 28), logo)
+    draw = ImageDraw.Draw(img)
+
+    # 外圈 1px 浅灰描边，防止白底启动卡与浅色桌面/窗口融为一体。
+    draw.rectangle([0, 0, width - 1, height - 1], outline=(229, 231, 235), width=1)
+    # 顶部 3px 品牌色强调条（正式版青绿 / 测试版琥珀色）。
+    draw.rectangle([0, 0, width - 1, 2], fill=brand_rgb)
+
+    # 居中品牌图标。
+    logo_size = 76
+    logo = make_icon(logo_size, preview)
+    img.paste(logo, ((width - logo_size) // 2, 28), logo)
+
+    # 标题与副标题（均水平居中；根据字体能力自动选择中英双语或纯英文，避免乱码）。
+    title_font, _ = _load_splash_font(20, bold=True)
+    sub_font, has_cjk = _load_splash_font(13, bold=False)
+
+    title = "QuestionBank Preview" if preview else "QuestionBank"
+    subtitle = "正在启动本地服务，稍后将自动打开界面…" if has_cjk else "Starting local service, opening shortly…"
+
+    draw.text((width / 2, 128), title, fill=(17, 24, 39), font=title_font, anchor="mm")
+    draw.text((width / 2, 162), subtitle, fill=(107, 114, 128), font=sub_font, anchor="mm")
+
     img.save(path, format="PNG")
