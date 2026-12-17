@@ -373,6 +373,9 @@
     "materials": "Material Questions",
     "questionBank": "Question Bank",
     "compositionWorkbench": "Compositions",
+    "teachingLoop": "Teaching Loop",
+    "rosters": "Classes & Students",
+    "assessments": "Assignments & Grading",
     "sharedSpace": "Shared",
     "personalSpace": "Personal",
     "import": "Import Queue",
@@ -1484,6 +1487,7 @@
       "notFound": "Version not found or access denied"
     },
     "previewTitle": "Version Preview",
+    "createAssessment": "Assign Assessment",
     "export": {
       "word": "Export Word",
       "latex": "Export LaTeX",
@@ -3379,6 +3383,235 @@
       "memberAdded": "Member added.",
       "roleUpdated": "Member role updated.",
       "memberRemoved": "Removed member {name}."
+    }
+  },
+  "rosters": {
+    "title": "Classes & Students",
+    "createClassroom": "Create Class",
+    "createStudent": "Create Student",
+    "selectSubjectFirst": "Please select a question bank first.",
+    "loadFailed": "Failed to load roster.",
+    "retry": "Retry",
+    "classrooms": "Classes",
+    "classroomCount": "Total: {count}",
+    "noClassrooms": "No classes yet.",
+    "goCreate": "Create",
+    "unsaved": "Unsaved",
+    "selectClassroomPrompt": "Select a class to view members.",
+    "classroomMembersTitle": "{name} · Members",
+    "selectedStudentsCount": "Selected: {selected} / {total}",
+    "membersCount": "Members: {count}",
+    "reset": "Reset",
+    "saveMembers": "Save Members",
+    "loadMembersFailed": "Failed to load class members.",
+    "searchStudentPlaceholder": "Search students by ID or name",
+    "noStudentsCreateFirst": "No students in this question bank yet. Create a student first.",
+    "noMatchingStudents": "No matching students.",
+    "membersTruncatedHint": "Selection is limited to the first {shown} of {total} students.",
+    "noMembersInClassroom": "No members in this class yet.",
+    "studentRoster": "Student Roster",
+    "totalStudentsCount": "Total: {count}",
+    "noStudentsInSubject": "No students in this question bank yet.",
+    "table": {
+      "studentNo": "Student ID",
+      "name": "Name",
+      "selectedClassroom": "Selected Class"
+    },
+    "studentsTruncatedHint": "Showing the first {shown} of {total} students.",
+    "switchConfirm": {
+      "title": "Switch Class",
+      "description": "You have unsaved changes to class members. Switching classes will discard them. Continue?",
+      "confirm": "Switch Anyway"
+    },
+    "studentDialog": {
+      "title": "Create Student",
+      "description": "You can keep adding students after creation. Student IDs must be unique within this question bank.",
+      "studentNoLabel": "Student ID",
+      "studentNoPlaceholder": "e.g., 20240001",
+      "nameLabel": "Name",
+      "namePlaceholder": "Student name",
+      "done": "Done",
+      "createAndContinue": "Create & Continue"
+    },
+    "classroomDialog": {
+      "title": "Create Class",
+      "description": "The new class will be selected automatically so you can manage its members.",
+      "nameLabel": "Class Name",
+      "namePlaceholder": "e.g., Grade 12 Class 1",
+      "cancel": "Cancel",
+      "create": "Create"
+    },
+    "toast": {
+      "membersSaved": "Class members saved.",
+      "saveFailed": "Failed to save.",
+      "studentNoRequired": "Please enter a student ID.",
+      "studentNameRequired": "Please enter a student name.",
+      "studentCreated": "Student created.",
+      "classroomNameRequired": "Please enter a class name.",
+      "classroomCreated": "Class created.",
+      "createFailed": "Failed to create."
+    }
+  },
+  "assessments": {
+    "title": "Assessments & Grading",
+    "create": "Create Assessment",
+    "selectSubjectFirst": "Please select a question bank first.",
+    "gradingStatus": {
+      "not_started": "Not Started",
+      "in_progress": "In Progress",
+      "finalized": "Finalized"
+    },
+    "deliveryStatus": {
+      "draft": "Draft",
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "filters": {
+      "gradingStatusPlaceholder": "Grading Status",
+      "allGradingStatus": "All Grading Statuses",
+      "assessmentPlaceholder": "Assessment",
+      "allAssessments": "All Assessments",
+      "searchPlaceholder": "Search sessions by name"
+    },
+    "loadFailed": "Failed to load assessments.",
+    "retry": "Retry",
+    "emptyNoSessions": "No assessment sessions yet.",
+    "emptyNoMatches": "No matching sessions.",
+    "table": {
+      "name": "Name",
+      "assessment": "Assessment",
+      "gradingStatus": "Grading Status",
+      "deliveryStatus": "Delivery Status",
+      "createdAt": "Created At",
+      "updatedAt": "Updated At",
+      "actions": "Actions",
+      "enter": "Open"
+    },
+    "createDialog": {
+      "title": "Create Assessment",
+      "description": "Create an assessment for a class from a finalized composition version.",
+      "titleLabel": "Assessment Name",
+      "titlePlaceholder": "e.g., Monthly Exam 1",
+      "classroomLabel": "Class",
+      "classroomPlaceholder": "Select a class",
+      "noClassroomsHint": "No classes in this question bank yet. ",
+      "goCreateClassroom": "Create a class in Roster",
+      "versionIdLabel": "Finalized Composition Version ID",
+      "versionIdPlaceholder": "ID of the finalized composition version",
+      "versionIdHint": "Click \"Assign Assessment\" on a composition version preview page to fill this ID automatically.",
+      "sessionNameLabel": "Session Name (Optional)",
+      "sessionNamePlaceholder": "Leave blank to use the default session name",
+      "cancel": "Cancel",
+      "submit": "Create"
+    },
+    "toast": {
+      "titleRequired": "Please enter an assessment name.",
+      "classroomRequired": "Please select a class.",
+      "versionIdInvalid": "Please enter a valid finalized composition version ID.",
+      "created": "Assessment created.",
+      "createFailed": "Failed to create."
+    }
+  },
+  "assessmentSession": {
+    "defaultTitle": "Assessment Details",
+    "metaLine": "Version v{version} · Total Score: {totalScore} · Questions: {itemCount}",
+    "attendance": {
+      "present": "Present",
+      "absent": "Absent",
+      "excused": "Excused",
+      "withdrawn": "Withdrawn"
+    },
+    "actions": {
+      "exportTitle": "Export Excel Gradebook",
+      "export": "Export",
+      "importTitle": "Import Excel Grades",
+      "import": "Import",
+      "startGrading": "Start Grading",
+      "finalize": "Finalize"
+    },
+    "loadFailed": "Failed to load assessment.",
+    "retry": "Retry",
+    "tabs": {
+      "overview": "Overview",
+      "gradebook": "Gradebook",
+      "statistics": "Question Statistics"
+    },
+    "overview": {
+      "participants": "Participants",
+      "items": "Questions",
+      "totalScore": "Total Score",
+      "createdAt": "Created At",
+      "identifier": "Identifier",
+      "name": "Name",
+      "attendance": "Attendance",
+      "graded": "Graded",
+      "emptyParticipants": "No participants in this session yet."
+    },
+    "gradebook": {
+      "loadFailed": "Failed to load gradebook.",
+      "notStartedHint": "Grading has not started yet. Click \"Start Grading\" before entering scores.",
+      "finalizedHint": "This assessment is finalized. Scores are read-only.",
+      "identifier": "Identifier",
+      "name": "Name",
+      "questionHeader": "Q{index}",
+      "totalScore": "Total Score",
+      "actions": "Actions",
+      "maxScoreTitle": "Max Score: {score}",
+      "emptyParticipants": "No participants in this session yet.",
+      "pagination": "Page {page} / {totalPages} · Total: {total}",
+      "prevPage": "Previous",
+      "nextPage": "Next"
+    },
+    "statistics": {
+      "loadFailed": "Failed to load question statistics.",
+      "summaryHint": "Participants: {count} · Statistics are calculated using \"Graded / Participated\" as the denominator.",
+      "index": "#",
+      "question": "Question",
+      "maxScore": "Max Score",
+      "gradedRatio": "Graded / Participated",
+      "averageScore": "Average Score",
+      "incorrectCount": "Incorrect",
+      "errorRate": "Error Rate",
+      "fullMarksCount": "Full Marks",
+      "empty": "No question statistics available."
+    },
+    "finalizeDialog": {
+      "title": "Finalize Assessment Scores?",
+      "description": "Once finalized, scores become read-only and can no longer be edited or imported. Make sure all scores have been entered.",
+      "cancel": "Cancel",
+      "confirm": "Finalize"
+    },
+    "importDialog": {
+      "title": "Import Preview",
+      "validating": "Validating grade file...",
+      "changedRows": "Updated Participants",
+      "changedScores": "Updated Scores",
+      "unchangedRows": "Unchanged",
+      "errorLine": "Row {row} · {field}: {message}",
+      "cancel": "Cancel",
+      "confirm": "Confirm Import"
+    },
+    "toast": {
+      "gradingStarted": "Grading started.",
+      "finalized": "Assessment finalized.",
+      "conflict": "Action conflict: {detail}",
+      "statusChanged": "Status has changed.",
+      "actionFailed": "Action failed.",
+      "invalidScores": "Some scores are invalid. Please review before saving.",
+      "rowSaved": "Saved scores for {name}.",
+      "saveConflict": "Save conflict: {detail}. Refreshing...",
+      "dataChanged": "Data has changed.",
+      "saveFailed": "Failed to save.",
+      "defaultFilename": "Assessment Grades",
+      "exported": "Gradebook exported.",
+      "exportFailed": "Failed to export gradebook.",
+      "selectXlsx": "Please select a .xlsx grade file.",
+      "fileTooLarge": "File is too large. Please keep it under 5MB.",
+      "previewFailed": "Failed to validate grade file.",
+      "importReplayed": "This file was already imported. No duplicate changes were applied.",
+      "imported": "Import complete (Participants: {rows}, Scores: {scores}).",
+      "importConflict": "Import conflict: {detail}",
+      "importFailed": "Failed to import grades."
     }
   }
 }

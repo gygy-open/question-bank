@@ -91,6 +91,7 @@ export {
   ANSWER_FIELD_KEYS,
   BODY_SLOT,
 } from './composition'
+export type * from './assessment'
 
 import type { RichDoc } from './richContent'
 import type {

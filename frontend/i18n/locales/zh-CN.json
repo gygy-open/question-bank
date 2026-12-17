@@ -373,6 +373,9 @@
     "materials": "材料题",
     "questionBank": "题库",
     "compositionWorkbench": "组稿工作台",
+    "teachingLoop": "教学闭环",
+    "rosters": "班级与学生",
+    "assessments": "任务与批改",
     "sharedSpace": "共享空间",
     "personalSpace": "个人空间",
     "import": "导入队列",
@@ -1484,6 +1487,7 @@
       "notFound": "版本不存在或无权访问"
     },
     "previewTitle": "版本预览",
+    "createAssessment": "布置评测",
     "export": {
       "word": "导出 Word",
       "latex": "导出 LaTeX",
@@ -3379,6 +3383,235 @@
       "memberAdded": "成员已添加",
       "roleUpdated": "成员角色已更新",
       "memberRemoved": "已移除成员 {name}"
+    }
+  },
+  "rosters": {
+    "title": "班级与学生",
+    "createClassroom": "创建班级",
+    "createStudent": "创建学生",
+    "selectSubjectFirst": "请先选择一个题库",
+    "loadFailed": "加载名册失败",
+    "retry": "重试",
+    "classrooms": "班级",
+    "classroomCount": "{count} 个",
+    "noClassrooms": "还没有班级",
+    "goCreate": "去创建",
+    "unsaved": "未保存",
+    "selectClassroomPrompt": "请选择一个班级查看成员",
+    "classroomMembersTitle": "{name} · 成员",
+    "selectedStudentsCount": "已选 {selected} / {total} 名学生",
+    "membersCount": "{count} 名成员",
+    "reset": "重置",
+    "saveMembers": "保存成员",
+    "loadMembersFailed": "加载班级成员失败",
+    "searchStudentPlaceholder": "搜索学生（学号或姓名）",
+    "noStudentsCreateFirst": "当前题库还没有学生，请先创建学生。",
+    "noMatchingStudents": "没有匹配的学生",
+    "membersTruncatedHint": "当前仅支持从前 {shown} 名学生中选择成员（共 {total} 名）。",
+    "noMembersInClassroom": "该班级还没有成员",
+    "studentRoster": "学生名册",
+    "totalStudentsCount": "共 {count} 名学生",
+    "noStudentsInSubject": "当前题库还没有学生",
+    "table": {
+      "studentNo": "学号",
+      "name": "姓名",
+      "selectedClassroom": "当前选中班级"
+    },
+    "studentsTruncatedHint": "当前仅显示前 {shown} 名学生（共 {total} 名）。",
+    "switchConfirm": {
+      "title": "切换班级",
+      "description": "当前班级成员有未保存的更改，切换将丢失。是否继续？",
+      "confirm": "继续切换"
+    },
+    "studentDialog": {
+      "title": "创建学生",
+      "description": "创建后可继续添加，学号在当前题库内需唯一。",
+      "studentNoLabel": "学号",
+      "studentNoPlaceholder": "例如：20240001",
+      "nameLabel": "姓名",
+      "namePlaceholder": "学生姓名",
+      "done": "完成",
+      "createAndContinue": "创建并继续"
+    },
+    "classroomDialog": {
+      "title": "创建班级",
+      "description": "创建后将自动选中该班级以便编辑成员。",
+      "nameLabel": "班级名称",
+      "namePlaceholder": "例如：高三（1）班",
+      "cancel": "取消",
+      "create": "创建"
+    },
+    "toast": {
+      "membersSaved": "班级成员已保存",
+      "saveFailed": "保存失败",
+      "studentNoRequired": "请填写学号",
+      "studentNameRequired": "请填写姓名",
+      "studentCreated": "学生已创建",
+      "classroomNameRequired": "请填写班级名称",
+      "classroomCreated": "班级已创建",
+      "createFailed": "创建失败"
+    }
+  },
+  "assessments": {
+    "title": "任务与批改",
+    "create": "创建评测",
+    "selectSubjectFirst": "请先选择一个题库",
+    "gradingStatus": {
+      "not_started": "未开始",
+      "in_progress": "评分中",
+      "finalized": "已定稿"
+    },
+    "deliveryStatus": {
+      "draft": "草稿",
+      "open": "开放",
+      "closed": "关闭"
+    },
+    "filters": {
+      "gradingStatusPlaceholder": "评分状态",
+      "allGradingStatus": "全部评分状态",
+      "assessmentPlaceholder": "评测来源",
+      "allAssessments": "全部评测来源",
+      "searchPlaceholder": "按名称搜索场次"
+    },
+    "loadFailed": "加载评测列表失败",
+    "retry": "重试",
+    "emptyNoSessions": "还没有评测场次",
+    "emptyNoMatches": "没有匹配的场次",
+    "table": {
+      "name": "名称",
+      "assessment": "评测",
+      "gradingStatus": "评分状态",
+      "deliveryStatus": "投放状态",
+      "createdAt": "创建时间",
+      "updatedAt": "更新时间",
+      "actions": "操作",
+      "enter": "进入"
+    },
+    "createDialog": {
+      "title": "创建评测",
+      "description": "基于一个已定稿的组稿版本，为某个班级创建一场评测。",
+      "titleLabel": "评测名称",
+      "titlePlaceholder": "例如：第一次月考",
+      "classroomLabel": "班级",
+      "classroomPlaceholder": "选择班级",
+      "noClassroomsHint": "当前题库还没有班级，",
+      "goCreateClassroom": "去名册中创建班级",
+      "versionIdLabel": "组稿定稿版本 ID",
+      "versionIdPlaceholder": "组稿定稿版本的 ID",
+      "versionIdHint": "从组稿版本预览页点击“布置评测”可自动带入此 ID。",
+      "sessionNameLabel": "场次名称（可选）",
+      "sessionNamePlaceholder": "留空则使用默认场次名",
+      "cancel": "取消",
+      "submit": "创建"
+    },
+    "toast": {
+      "titleRequired": "请填写评测名称",
+      "classroomRequired": "请选择班级",
+      "versionIdInvalid": "请填写有效的组稿定稿版本 ID",
+      "created": "评测已创建",
+      "createFailed": "创建失败"
+    }
+  },
+  "assessmentSession": {
+    "defaultTitle": "评测详情",
+    "metaLine": "版本 v{version} · 总分 {totalScore} · {itemCount} 题",
+    "attendance": {
+      "present": "出席",
+      "absent": "缺席",
+      "excused": "请假",
+      "withdrawn": "已退出"
+    },
+    "actions": {
+      "exportTitle": "导出 Excel 成绩表",
+      "export": "导出",
+      "importTitle": "导入 Excel 成绩",
+      "import": "导入",
+      "startGrading": "开始评分",
+      "finalize": "定稿"
+    },
+    "loadFailed": "加载评测失败",
+    "retry": "重试",
+    "tabs": {
+      "overview": "概览",
+      "gradebook": "成绩册",
+      "statistics": "题目统计"
+    },
+    "overview": {
+      "participants": "参与人数",
+      "items": "题目数",
+      "totalScore": "总分",
+      "createdAt": "创建时间",
+      "identifier": "标识",
+      "name": "姓名",
+      "attendance": "出勤",
+      "graded": "已评分",
+      "emptyParticipants": "该场次暂无参与者。"
+    },
+    "gradebook": {
+      "loadFailed": "加载成绩册失败",
+      "notStartedHint": "评测尚未开始评分，请先“开始评分”后再录入成绩。",
+      "finalizedHint": "评测已定稿，成绩为只读。",
+      "identifier": "标识",
+      "name": "姓名",
+      "questionHeader": "第 {index} 题",
+      "totalScore": "总分",
+      "actions": "操作",
+      "maxScoreTitle": "满分 {score}",
+      "emptyParticipants": "该场次暂无参与者。",
+      "pagination": "第 {page} / {totalPages} 页 · 共 {total} 人",
+      "prevPage": "上一页",
+      "nextPage": "下一页"
+    },
+    "statistics": {
+      "loadFailed": "加载题目统计失败",
+      "summaryHint": "参与人数 {count} · 各题“已评/参与”为统计分母。",
+      "index": "序号",
+      "question": "题目",
+      "maxScore": "满分",
+      "gradedRatio": "已评/参与",
+      "averageScore": "平均分",
+      "incorrectCount": "失分人数",
+      "errorRate": "失分率",
+      "fullMarksCount": "满分人数",
+      "empty": "暂无题目统计。"
+    },
+    "finalizeDialog": {
+      "title": "定稿评测成绩？",
+      "description": "定稿后成绩将变为只读，无法继续录入或导入。请确认所有成绩均已录入完毕。",
+      "cancel": "取消",
+      "confirm": "确认定稿"
+    },
+    "importDialog": {
+      "title": "导入成绩预检",
+      "validating": "正在校验成绩文件",
+      "changedRows": "变更参与者",
+      "changedScores": "变更分数",
+      "unchangedRows": "无变化",
+      "errorLine": "第 {row} 行 · {field}：{message}",
+      "cancel": "取消",
+      "confirm": "确认导入"
+    },
+    "toast": {
+      "gradingStarted": "已开始评分",
+      "finalized": "评测已定稿",
+      "conflict": "操作冲突：{detail}",
+      "statusChanged": "状态已变更",
+      "actionFailed": "操作失败",
+      "invalidScores": "存在无效分值，请检查后再保存",
+      "rowSaved": "已保存 {name} 的成绩",
+      "saveConflict": "保存冲突：{detail}，正在刷新",
+      "dataChanged": "数据已变更",
+      "saveFailed": "保存失败",
+      "defaultFilename": "评测成绩",
+      "exported": "成绩表已导出",
+      "exportFailed": "导出成绩表失败",
+      "selectXlsx": "请选择 .xlsx 成绩文件",
+      "fileTooLarge": "文件过大，请确保文件小于 5MB",
+      "previewFailed": "预检成绩文件失败",
+      "importReplayed": "该文件已导入过，未重复写入",
+      "imported": "已导入 {rows} 名参与者的 {scores} 项成绩",
+      "importConflict": "导入冲突：{detail}",
+      "importFailed": "导入成绩失败"
     }
   }
 }

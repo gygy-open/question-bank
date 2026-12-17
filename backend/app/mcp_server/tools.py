@@ -51,10 +51,29 @@ from app.schemas.composition import (
 
 logger = logging.getLogger(__name__)
 
-# 依赖前置的文件抽取流程,外部客户端无法独立构造合法输入,第一期不暴露。
+# 依赖前置的文件抽取流程或教学闭环内部编排能力,第一期不直接暴露为 MCP 工具。
 EXCLUDED_CAPABILITIES: frozenset[str] = frozenset({
     "paper_import.preview",
     "paper_import.commit",
+    "assessment.create_student",
+    "assessment.list_students",
+    "assessment.create_classroom",
+    "assessment.list_classrooms",
+    "assessment.list_classroom_students",
+    "assessment.replace_classroom_members",
+    "assessment.create_assessment",
+    "assessment.list_assessments",
+    "assessment.get_assessment",
+    "assessment.list_sessions",
+    "assessment.get_session",
+    "assessment.start_grading",
+    "assessment.finalize_grading",
+    "assessment.get_gradebook",
+    "assessment.item_statistics",
+    "assessment.append_grades",
+    "assessment.export_gradebook",
+    "assessment.preview_grade_import",
+    "assessment.apply_grade_import",
 })
 
 # capability → 输出类型,与对应 REST 端点的 response_model 一致;None 表示无返回体。

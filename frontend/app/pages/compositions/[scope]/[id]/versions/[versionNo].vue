@@ -6,7 +6,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
-import { Download, AlertTriangle } from '@lucide/vue'
+import { Download, AlertTriangle, ClipboardCheck } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import SnapshotRenderer from '~/components/composition/SnapshotRenderer.vue'
 import { useCompositionExport } from '~/composables/useCompositionExport'
@@ -90,6 +90,17 @@ function doExport(format: CompositionExportFormat) {
     onNotFound: () => router.push(editorPath.value),
   })
 }
+
+function goCreateAssessment() {
+  if (!version.value) return
+  router.push({
+    path: '/assessments',
+    query: {
+      compositionVersionId: String(version.value.id),
+      title: version.value.title,
+    },
+  })
+}
 </script>
 
 <template>
@@ -101,6 +112,14 @@ function doExport(format: CompositionExportFormat) {
     ]"
   >
     <template #actions>
+      <Button
+        v-if="version && version.snapshot?.scoring_enabled"
+        size="sm"
+        @click="goCreateAssessment"
+      >
+        <ClipboardCheck class="mr-2 h-4 w-4" />
+        {{ t('compositionVersions.createAssessment') }}
+      </Button>
       <Button
         v-if="version" size="sm" variant="outline"
         :disabled="exportApi.isExporting(compositionId, versionNo, 'docx') || exportApi.isExporting(compositionId, versionNo, 'latex')"
