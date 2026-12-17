@@ -43,6 +43,7 @@ import {
   CheckCircle2,
   Download,
   Upload,
+  Sparkles,
 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { useAssessments, AssessmentConflictError } from '~/composables/useAssessments'
@@ -54,6 +55,7 @@ import type {
   Gradebook,
   GradebookRow,
   ItemStatistics,
+  KnowledgePointStatistics,
   ScoreImportPreview,
   SessionDetail,
 } from '~/types/assessment'
@@ -137,8 +139,10 @@ watch([currentSubjectId, sessionId], () => {
   session.value = null
   gradebook.value = null
   statistics.value = null
+  kpStatistics.value = null
   gradebookLoaded.value = false
   statisticsLoaded.value = false
+  kpStatisticsLoaded.value = false
   page.value = 1
   loadSession()
 })
@@ -390,10 +394,65 @@ function formatRate(v: string | null): string {
   return `${(num * 100).toFixed(1)}%`
 }
 
+// -------------------------------------------------------------- 知识点诊断 //
+const kpStatistics = ref<KnowledgePointStatistics | null>(null)
+const kpStatisticsLoading = ref(false)
+const kpStatisticsError = ref(false)
+const kpStatisticsLoaded = ref(false)
+const generatingRemedial = ref(false)
+
+async function generateClassRemedial() {
+  if (!currentSubjectId.value || generatingRemedial.value) return
+  generatingRemedial.value = true
+  try {
+    const result = await api.generateSessionRemedialComposition(
+      currentSubjectId.value,
+      sessionId.value,
+      { max_questions: 10 },
+    )
+    toast.success(t('assessmentSession.kpStats.remedialGenerated', { count: result.question_count }))
+    router.push(result.edit_path)
+  } catch (err) {
+    toast.error((err as { data?: { detail?: string } })?.data?.detail || t('assessmentSession.kpStats.remedialFailed'))
+  } finally {
+    generatingRemedial.value = false
+  }
+}
+
+async function loadKpStatistics() {
+  if (!currentSubjectId.value || !Number.isFinite(sessionId.value)) return
+  kpStatisticsLoading.value = true
+  kpStatisticsError.value = false
+  try {
+    kpStatistics.value = await api.getKnowledgePointStatistics(currentSubjectId.value, sessionId.value)
+    kpStatisticsLoaded.value = true
+  } catch {
+    kpStatisticsError.value = true
+  } finally {
+    kpStatisticsLoading.value = false
+  }
+}
+
+function scoreRatePercent(v: string | null): number {
+  if (v == null) return 0
+  const num = Number(v)
+  if (Number.isNaN(num)) return 0
+  return Math.max(0, Math.min(100, Math.round(num * 100)))
+}
+
+function scoreRateBarClass(v: string | null): string {
+  if (v == null) return 'bg-muted-foreground/30'
+  const num = Number(v)
+  if (num < 0.6) return 'bg-destructive'
+  if (num < 0.8) return 'bg-warning'
+  return 'bg-success'
+}
+
 // 按需加载:进入对应 tab 时首次拉取。
 watch(activeTab, (tab) => {
   if (tab === 'gradebook' && !gradebookLoaded.value && !gradebookLoading.value) loadGradebook()
   if (tab === 'statistics' && !statisticsLoaded.value && !statisticsLoading.value) loadStatistics()
+  if (tab === 'knowledge-points' && !kpStatisticsLoaded.value && !kpStatisticsLoading.value) loadKpStatistics()
 })
 
 // 数据变更(状态流转 / 导入)后刷新已加载的分页与统计。
@@ -401,6 +460,7 @@ async function refreshData() {
   await loadSession()
   if (gradebookLoaded.value) await loadGradebook()
   if (statisticsLoaded.value) await loadStatistics()
+  if (kpStatisticsLoaded.value) await loadKpStatistics()
 }
 
 // -------------------------------------------------------------- Excel //
@@ -585,6 +645,7 @@ async function applyImport() {
           <TabsTrigger value="overview">{{ t('assessmentSession.tabs.overview') }}</TabsTrigger>
           <TabsTrigger value="gradebook">{{ t('assessmentSession.tabs.gradebook') }}</TabsTrigger>
           <TabsTrigger value="statistics">{{ t('assessmentSession.tabs.statistics') }}</TabsTrigger>
+          <TabsTrigger value="knowledge-points">{{ t('assessmentSession.tabs.knowledgePoints') }}</TabsTrigger>
         </TabsList>
 
         <!-- 概览 -->
@@ -803,6 +864,79 @@ async function applyImport() {
               </Table>
               <p v-if="statistics.items.length === 0" class="py-10 text-center text-sm text-muted-foreground">
                 {{ t('assessmentSession.statistics.empty') }}
+              </p>
+            </div>
+          </template>
+        </TabsContent>
+
+        <!-- 知识点诊断 -->
+        <TabsContent value="knowledge-points" class="flex-1">
+          <div v-if="kpStatisticsLoading" class="flex justify-center py-16">
+            <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+          </div>
+
+          <div v-else-if="kpStatisticsError" class="flex flex-col items-center gap-3 py-16 text-center text-sm text-muted-foreground">
+            <AlertTriangle class="h-5 w-5 text-warning" />
+            <span>{{ t('assessmentSession.kpStats.loadFailed') }}</span>
+            <Button size="sm" variant="outline" @click="loadKpStatistics">{{ t('assessmentSession.retry') }}</Button>
+          </div>
+
+          <template v-else-if="kpStatistics">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <div class="flex flex-wrap items-center gap-2">
+                <p>{{ t('assessmentSession.kpStats.summaryHint', { count: kpStatistics.participation_count }) }}</p>
+                <Badge v-if="kpStatistics.untagged_item_count > 0" variant="outline">
+                  {{ t('assessmentSession.kpStats.untaggedNotice', { count: kpStatistics.untagged_item_count }) }}
+                </Badge>
+              </div>
+              <Button
+                size="sm"
+                :disabled="generatingRemedial"
+                @click="generateClassRemedial"
+              >
+                <Loader2 v-if="generatingRemedial" class="mr-2 h-4 w-4 animate-spin" />
+                <Sparkles v-else class="mr-2 h-4 w-4" />
+                {{ t('assessmentSession.kpStats.generateRemedial') }}
+              </Button>
+            </div>
+            <div class="overflow-x-auto rounded-md border">
+              <Table class="min-w-max">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{{ t('assessmentSession.kpStats.name') }}</TableHead>
+                    <TableHead class="w-24 text-center">{{ t('assessmentSession.kpStats.questionCount') }}</TableHead>
+                    <TableHead class="w-48">{{ t('assessmentSession.kpStats.scoreRate') }}</TableHead>
+                    <TableHead class="w-36 text-center">{{ t('assessmentSession.kpStats.earnedPossible') }}</TableHead>
+                    <TableHead class="w-24 text-center">{{ t('assessmentSession.kpStats.errorRate') }}</TableHead>
+                    <TableHead class="w-24 text-center">{{ t('assessmentSession.kpStats.gradedInstances') }}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow v-for="kp in kpStatistics.knowledge_points" :key="kp.knowledge_point_id">
+                    <TableCell class="font-medium">{{ kp.name }}</TableCell>
+                    <TableCell class="text-center">{{ kp.question_count }}</TableCell>
+                    <TableCell>
+                      <div class="flex items-center gap-2">
+                        <div class="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                          <div
+                            class="h-full rounded-full transition-all"
+                            :class="scoreRateBarClass(kp.score_rate)"
+                            :style="{ width: `${scoreRatePercent(kp.score_rate)}%` }"
+                          />
+                        </div>
+                        <span class="w-12 text-right font-mono text-xs">{{ formatRate(kp.score_rate) }}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell class="text-center font-mono text-xs">
+                      {{ kp.earned_score }} / {{ kp.possible_score }}
+                    </TableCell>
+                    <TableCell class="text-center">{{ formatRate(kp.error_rate) }}</TableCell>
+                    <TableCell class="text-center">{{ kp.graded_instances }}</TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+              <p v-if="kpStatistics.knowledge_points.length === 0" class="py-10 text-center text-sm text-muted-foreground">
+                {{ t('assessmentSession.kpStats.empty') }}
               </p>
             </div>
           </template>

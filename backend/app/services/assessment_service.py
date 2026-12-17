@@ -20,15 +20,17 @@
 
 from datetime import datetime
 from decimal import Decimal
+import hashlib
+import json
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-import hashlib
-
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.capabilities.errors import Conflict, Invalid, NotFound, Unprocessable
 from app.crud import crud_assessment
+from app.models.knowledge_point import KnowledgePoint
+from app.models.question import Question, question_knowledge_points
 from app.models.assessment import (
     SCORE_SCALE,
     Assessment,
@@ -50,10 +52,12 @@ from app.models.assessment import (
     GradeStatus,
     GradingMethod,
     GradingStatus,
+    MistakeStatus,
     ParticipationStatus,
     ResponseGrade,
     ResponseStatus,
     Student,
+    StudentMistake,
 )
 from app.models.user import User
 from app.services import assessment_excel, composition_authz
@@ -839,6 +843,27 @@ async def _apply_grades_to_attempt(
         )
         db.add(grade)
         new_grade_by_item[item_id] = grade
+
+        # 同步维护学生个人错题本(仅当参与者绑定了名册学生且条目可追溯原题时)
+        participation = attempt.participation
+        if (
+            participation is not None
+            and participation.student_id is not None
+            and item.source_question_id is not None
+            and score is not None
+        ):
+            session_obj = participation.session
+            if session_obj is not None:
+                await _sync_student_mistake(
+                    db,
+                    subject_id=session_obj.subject_id,
+                    student_id=participation.student_id,
+                    question_id=item.source_question_id,
+                    session_id=session_obj.id,
+                    score=score,
+                    max_score=item.max_score,
+                )
+
         changes.append(
             {
                 "item_id": item_id,
@@ -1077,19 +1102,15 @@ async def get_gradebook(
     }
 
 
-async def get_item_statistics(
-    db: AsyncSession, *, subject_id: int, session_id: int
-) -> Dict[str, Any]:
-    """按条目聚合:分母为该条目已评分(有分)的作答数。"""
-    session = await crud_assessment.assessment.get_gradebook_session(
-        db, session_id=session_id, subject_id=subject_id
-    )
-    if session is None:
-        raise NotFound("Assessment session not found")
+def _collect_session_item_scores(
+    session: AssessmentSession,
+) -> Tuple[List[AssessmentItem], Dict[int, List[Decimal]], int]:
+    """收集场次内各条目的有效最新评分列表与应评参与人数。
 
+    口径:排除缺考/请假/已退出参与者,且只计状态为 GRADED 且有分的最新评分。
+    """
     items = list(session.version.items)
     graded_by_item: Dict[int, List[Decimal]] = {item.id: [] for item in items}
-    # 分母:排除缺考/请假与已退出参与者,且只计有分的最新评分(未评分不进分母)。
     counted = 0
     for participation in session.participations:
         if participation.attendance_status in _UNGRADED_ATTENDANCE:
@@ -1110,6 +1131,20 @@ async def get_item_statistics(
                 and latest.score is not None
             ):
                 graded_by_item[response.item_id].append(latest.score)
+    return items, graded_by_item, counted
+
+
+async def get_item_statistics(
+    db: AsyncSession, *, subject_id: int, session_id: int
+) -> Dict[str, Any]:
+    """按条目聚合:分母为该条目已评分(有分)的作答数。"""
+    session = await crud_assessment.assessment.get_gradebook_session(
+        db, session_id=session_id, subject_id=subject_id
+    )
+    if session is None:
+        raise NotFound("Assessment session not found")
+
+    items, graded_by_item, counted = _collect_session_item_scores(session)
 
     stats: List[Dict[str, Any]] = []
     for item in items:
@@ -1162,6 +1197,632 @@ async def get_item_statistics(
         "grading_status": session.grading_status,
         "participation_count": counted,
         "items": stats,
+    }
+
+
+async def get_knowledge_point_statistics(
+    db: AsyncSession, *, subject_id: int, session_id: int
+) -> Dict[str, Any]:
+    """按知识点聚合场次学情:通过 item.source_question_id 关联知识点,按得分率升序返回。"""
+    session = await crud_assessment.assessment.get_gradebook_session(
+        db, session_id=session_id, subject_id=subject_id
+    )
+    if session is None:
+        raise NotFound("Assessment session not found")
+
+    items, graded_by_item, counted = _collect_session_item_scores(session)
+
+    # 批量加载题目 -> 知识点映射,避免逐题 N+1 查询
+    question_ids = sorted(
+        {item.source_question_id for item in items if item.source_question_id is not None}
+    )
+    kps_by_question: Dict[int, List[KnowledgePoint]] = {}
+    if question_ids:
+        rows = await db.execute(
+            select(question_knowledge_points.c.question_id, KnowledgePoint)
+            .join(
+                KnowledgePoint,
+                KnowledgePoint.id == question_knowledge_points.c.knowledge_point_id,
+            )
+            .where(question_knowledge_points.c.question_id.in_(question_ids))
+            .order_by(KnowledgePoint.id)
+        )
+        for qid, kp in rows.all():
+            kps_by_question.setdefault(int(qid), []).append(kp)
+
+    # 按知识点累加各关联条目的得分与满分
+    buckets: Dict[int, Dict[str, Any]] = {}
+    untagged_item_count = 0
+
+    for item in items:
+        kps = (
+            kps_by_question.get(item.source_question_id, [])
+            if item.source_question_id is not None
+            else []
+        )
+        if not kps:
+            untagged_item_count += 1
+            continue
+
+        scores = graded_by_item[item.id]
+        graded_n = len(scores)
+        earned = sum(scores, Decimal("0"))
+        possible = item.max_score * Decimal(graded_n)
+        full_marks = sum(1 for s in scores if s >= item.max_score)
+        incorrect = sum(1 for s in scores if s <= 0)
+
+        for kp in kps:
+            bucket = buckets.get(kp.id)
+            if bucket is None:
+                bucket = {
+                    "kp": kp,
+                    "item_ids": [],
+                    "source_question_ids": set(),
+                    "graded_instances": 0,
+                    "earned_score": Decimal("0"),
+                    "possible_score": Decimal("0"),
+                    "full_marks_instances": 0,
+                    "incorrect_instances": 0,
+                }
+                buckets[kp.id] = bucket
+            bucket["item_ids"].append(item.id)
+            if item.source_question_id is not None:
+                bucket["source_question_ids"].add(item.source_question_id)
+            bucket["graded_instances"] += graded_n
+            bucket["earned_score"] += earned
+            bucket["possible_score"] += possible
+            bucket["full_marks_instances"] += full_marks
+            bucket["incorrect_instances"] += incorrect
+
+    kp_rows: List[Dict[str, Any]] = []
+    for kp_id, b in buckets.items():
+        kp = b["kp"]
+        graded_instances = b["graded_instances"]
+        earned_score = b["earned_score"].quantize(Decimal("0.01"))
+        possible_score = b["possible_score"].quantize(Decimal("0.01"))
+        if graded_instances > 0 and possible_score > 0:
+            score_rate = (earned_score / possible_score).quantize(Decimal("0.0001"))
+            error_rate = (
+                Decimal(graded_instances - b["full_marks_instances"])
+                / Decimal(graded_instances)
+            ).quantize(Decimal("0.0001"))
+        else:
+            score_rate = None
+            error_rate = None
+
+        kp_rows.append(
+            {
+                "knowledge_point_id": kp_id,
+                "name": kp.name,
+                "slug": kp.slug,
+                "parent_id": kp.parent_id,
+                "question_count": len(b["item_ids"]),
+                "item_ids": b["item_ids"],
+                "source_question_ids": sorted(b["source_question_ids"]),
+                "graded_instances": graded_instances,
+                "earned_score": earned_score,
+                "possible_score": possible_score,
+                "score_rate": score_rate,
+                "full_marks_instances": b["full_marks_instances"],
+                "incorrect_instances": b["incorrect_instances"],
+                "error_rate": error_rate,
+            }
+        )
+
+    # 最薄弱(得分率最低)排最前面;无评分的知识点排末尾
+    kp_rows.sort(
+        key=lambda row: (
+            row["score_rate"] is None,
+            row["score_rate"] if row["score_rate"] is not None else Decimal("999"),
+            row["knowledge_point_id"],
+        )
+    )
+
+    return {
+        "session_id": session.id,
+        "grading_status": session.grading_status,
+        "participation_count": counted,
+        "untagged_item_count": untagged_item_count,
+        "knowledge_points": kp_rows,
+    }
+
+
+# --------------------------------------------------------------------------- #
+# 学生个人错题本:自动沉淀 / 查询 / 状态流转 (B2)
+# --------------------------------------------------------------------------- #
+async def _sync_student_mistake(
+    db: AsyncSession,
+    *,
+    subject_id: int,
+    student_id: int,
+    question_id: int,
+    session_id: int,
+    score: Decimal,
+    max_score: Decimal,
+) -> None:
+    """根据最新评分同步学生个人错题记录。
+
+    规则:
+    - 未拿满分 (score < max_score): 新增错题或刷新已有错题; 跨场次再错或曾标记已掌握时
+      mistake_count + 1 并重置为 active; 同场次内改分仍未满分仅更新分数不虚增次数。
+    - 更正为满分 (score >= max_score): 若该错题记录仅来自本场次(mistake_count == 1 且
+      last_session_id == session_id), 说明是误录更正, 直接清理该错题记录。
+    """
+    existing = (
+        await db.execute(
+            select(StudentMistake).where(
+                StudentMistake.subject_id == subject_id,
+                StudentMistake.student_id == student_id,
+                StudentMistake.question_id == question_id,
+            )
+        )
+    ).scalars().first()
+
+    now = datetime.utcnow()
+    if score < max_score:
+        if existing is None:
+            db.add(
+                StudentMistake(
+                    subject_id=subject_id,
+                    student_id=student_id,
+                    question_id=question_id,
+                    status=MistakeStatus.ACTIVE.value,
+                    mistake_count=1,
+                    last_session_id=session_id,
+                    last_score=score,
+                    last_max_score=max_score,
+                    last_mistake_at=now,
+                )
+            )
+        else:
+            if (
+                existing.last_session_id != session_id
+                or existing.status == MistakeStatus.MASTERED.value
+            ):
+                existing.mistake_count += 1
+                existing.status = MistakeStatus.ACTIVE.value
+                existing.mastered_at = None
+            existing.last_session_id = session_id
+            existing.last_score = score
+            existing.last_max_score = max_score
+            existing.last_mistake_at = now
+    else:
+        if (
+            existing is not None
+            and existing.last_session_id == session_id
+            and existing.mistake_count <= 1
+        ):
+            await db.delete(existing)
+
+
+def _extract_stem_preview(raw_content: Optional[str], max_len: int = 120) -> str:
+    """从题目 RichDoc JSON 提取简短纯文本摘要,用于错题列表预览。"""
+    if not raw_content:
+        return ""
+    parts: List[str] = []
+
+    def _walk(node: Any) -> None:
+        if isinstance(node, dict):
+            ntype = node.get("type")
+            if ntype == "text" and isinstance(node.get("text"), str):
+                parts.append(node["text"])
+            elif ntype in ("math", "inlineMath", "blockMath"):
+                latex = (node.get("attrs") or {}).get("latex") or node.get("latex")
+                if isinstance(latex, str):
+                    parts.append(f"${latex}$")
+            for child in node.get("content") or []:
+                _walk(child)
+        elif isinstance(node, list):
+            for child in node:
+                _walk(child)
+
+    try:
+        parsed = json.loads(raw_content)
+        _walk(parsed)
+        text = " ".join(" ".join(parts).split())
+    except Exception:
+        text = " ".join(raw_content.split())
+
+    if len(text) > max_len:
+        return text[: max_len - 1] + "…"
+    return text
+
+
+async def list_student_mistakes(
+    db: AsyncSession,
+    *,
+    subject_id: int,
+    student_id: int,
+    status: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """查询某学生在当前题库下的错题本列表(附题目摘要、知识点名称与来源场次名)。"""
+    student = await crud_assessment.assessment.get_student(db, student_id=student_id)
+    if student is None or student.subject_id != subject_id:
+        raise NotFound("Student not found")
+
+    stmt = select(StudentMistake).where(
+        StudentMistake.subject_id == subject_id,
+        StudentMistake.student_id == student_id,
+    )
+    if status is not None:
+        stmt = stmt.where(StudentMistake.status == status)
+    stmt = stmt.order_by(StudentMistake.last_mistake_at.desc(), StudentMistake.id.desc())
+    mistakes = list((await db.execute(stmt)).scalars().all())
+    if not mistakes:
+        return []
+
+    q_ids = sorted({m.question_id for m in mistakes})
+    sess_ids = sorted({m.last_session_id for m in mistakes if m.last_session_id is not None})
+
+    q_map: Dict[int, Question] = {
+        q.id: q
+        for q in (await db.execute(select(Question).where(Question.id.in_(q_ids)))).scalars().all()
+    }
+    sess_map: Dict[int, str] = {}
+    if sess_ids:
+        for sid_val, sname in (
+            await db.execute(
+                select(AssessmentSession.id, AssessmentSession.name).where(
+                    AssessmentSession.id.in_(sess_ids)
+                )
+            )
+        ).all():
+            sess_map[int(sid_val)] = sname
+
+    kp_names_by_q: Dict[int, List[str]] = {}
+    for qid, kp_name in (
+        await db.execute(
+            select(question_knowledge_points.c.question_id, KnowledgePoint.name)
+            .join(
+                KnowledgePoint,
+                KnowledgePoint.id == question_knowledge_points.c.knowledge_point_id,
+            )
+            .where(question_knowledge_points.c.question_id.in_(q_ids))
+            .order_by(KnowledgePoint.id)
+        )
+    ).all():
+        kp_names_by_q.setdefault(int(qid), []).append(kp_name)
+
+    results: List[Dict[str, Any]] = []
+    for m in mistakes:
+        q = q_map.get(m.question_id)
+        q_type_val = None
+        if q is not None:
+            q_type_val = q.q_type.value if hasattr(q.q_type, "value") else str(q.q_type)
+        results.append(
+            {
+                "id": m.id,
+                "subject_id": m.subject_id,
+                "student_id": m.student_id,
+                "question_id": m.question_id,
+                "status": m.status,
+                "mistake_count": m.mistake_count,
+                "last_session_id": m.last_session_id,
+                "last_session_name": sess_map.get(m.last_session_id) if m.last_session_id else None,
+                "last_score": m.last_score,
+                "last_max_score": m.last_max_score,
+                "last_mistake_at": m.last_mistake_at,
+                "mastered_at": m.mastered_at,
+                "notes": m.notes,
+                "q_type": q_type_val,
+                "difficulty": q.difficulty if q is not None else None,
+                "stem_preview": _extract_stem_preview(q.content) if q is not None else "",
+                "knowledge_point_names": kp_names_by_q.get(m.question_id, []),
+                "created_at": m.created_at,
+                "updated_at": m.updated_at,
+            }
+        )
+    return results
+
+
+async def update_student_mistake(
+    db: AsyncSession,
+    *,
+    subject_id: int,
+    student_id: int,
+    mistake_id: int,
+    status: Optional[str] = None,
+    notes: Optional[str] = None,
+    notes_provided: bool = False,
+) -> Dict[str, Any]:
+    """更新单条学生错题的状态(active/practicing/mastered)与教师备注。"""
+    mistake = (
+        await db.execute(
+            select(StudentMistake).where(
+                StudentMistake.id == mistake_id,
+                StudentMistake.subject_id == subject_id,
+                StudentMistake.student_id == student_id,
+            )
+        )
+    ).scalars().first()
+    if mistake is None:
+        raise NotFound("Student mistake not found")
+
+    if status is not None:
+        if status not in {s.value for s in MistakeStatus}:
+            raise Invalid("非法的错题状态")
+        mistake.status = status
+        mistake.mastered_at = (
+            datetime.utcnow() if status == MistakeStatus.MASTERED.value else None
+        )
+    if notes_provided:
+        mistake.notes = notes
+
+    await db.commit()
+    rows = await list_student_mistakes(db, subject_id=subject_id, student_id=student_id)
+    for row in rows:
+        if row["id"] == mistake_id:
+            return row
+    raise NotFound("Student mistake not found")
+
+
+# --------------------------------------------------------------------------- #
+# 一键生成巩固/变式卷 (B3)
+# --------------------------------------------------------------------------- #
+async def generate_remedial_composition(
+    ctx: Any,
+    *,
+    subject_id: int,
+    session_id: Optional[int] = None,
+    student_id: Optional[int] = None,
+    title: Optional[str] = None,
+    max_questions: int = 10,
+    score_rate_threshold: Decimal = Decimal("0.8"),
+    knowledge_point_ids: Optional[List[int]] = None,
+    include_variants: bool = True,
+    include_originals: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """根据场次薄弱点或学生错题本,一键在当前用户个人空间生成巩固/变式组稿草稿。
+
+    配题优先级:
+    1. 若 include_originals=True, 先纳入目标原薄弱/错题;
+    2. 若 include_variants=True, 优先从 question_relations 中拉取关联变式/派生题;
+    3. 仍未满 max_questions 时, 按涉及的知识点从当前题库中补充可读题目;
+    4. 若上述变式与补充题均为空, 自动回退纳入原薄弱题, 确保只要存在薄弱题即可产出有效草稿。
+    """
+    from app import capabilities
+    from app.capabilities import compositions as composition_caps
+    from app.crud.crud_question import visible_questions_filter
+    from app.models.composition import OwnerType
+    from app.models.question_relation import QuestionRelation
+    from app.services.composition_authoring import build_nodes
+
+    db: AsyncSession = ctx.db
+    actor: User = ctx.actor
+
+    if (session_id is None) == (student_id is None):
+        raise Invalid("必须且只能指定 session_id 或 student_id 之一")
+
+    weak_question_ids: List[int] = []
+    target_kp_ids: List[int] = list(dict.fromkeys(knowledge_point_ids or []))
+    default_title: str
+
+    if session_id is not None:
+        session = await crud_assessment.assessment.get_gradebook_session(
+            db, session_id=session_id, subject_id=subject_id
+        )
+        if session is None:
+            raise NotFound("Assessment session not found")
+        default_title = f"{session.name} · 巩固练习"
+
+        items, graded_by_item, _ = _collect_session_item_scores(session)
+        # 按单题得分率升序挑选低于阈值的薄弱题
+        scored_weak: List[Tuple[Decimal, int]] = []
+        for item in items:
+            if item.source_question_id is None:
+                continue
+            scores = graded_by_item[item.id]
+            if not scores or item.max_score <= 0:
+                continue
+            rate = sum(scores, Decimal("0")) / (item.max_score * Decimal(len(scores)))
+            if rate < score_rate_threshold:
+                scored_weak.append((rate, item.source_question_id))
+        scored_weak.sort(key=lambda pair: (pair[0], pair[1]))
+        weak_question_ids = list(dict.fromkeys(qid for _, qid in scored_weak))
+
+        # 若显式指定了 knowledge_point_ids, 过滤只保留对应知识点的薄弱题(若无则直接按知识点抽题)
+        if target_kp_ids and weak_question_ids:
+            matched = set(
+                (
+                    await db.execute(
+                        select(question_knowledge_points.c.question_id).where(
+                            question_knowledge_points.c.question_id.in_(weak_question_ids),
+                            question_knowledge_points.c.knowledge_point_id.in_(target_kp_ids),
+                        )
+                    )
+                ).scalars().all()
+            )
+            weak_question_ids = [qid for qid in weak_question_ids if qid in matched]
+    else:
+        assert student_id is not None
+        student = await crud_assessment.assessment.get_student(db, student_id=student_id)
+        if student is None or student.subject_id != subject_id:
+            raise NotFound("Student not found")
+        default_title = f"{student.name} · 个人错题巩固卷"
+        mistake_rows = (
+            await db.execute(
+                select(StudentMistake)
+                .where(
+                    StudentMistake.subject_id == subject_id,
+                    StudentMistake.student_id == student_id,
+                    StudentMistake.status.in_(
+                        [MistakeStatus.ACTIVE.value, MistakeStatus.PRACTICING.value]
+                    ),
+                )
+                .order_by(
+                    StudentMistake.mistake_count.desc(),
+                    StudentMistake.last_mistake_at.desc(),
+                )
+            )
+        ).scalars().all()
+        weak_question_ids = list(dict.fromkeys(m.question_id for m in mistake_rows))
+
+    # 仅保留未软删且对当前用户可读的原题
+    readable_weak: List[int] = []
+    if weak_question_ids:
+        readable_set = set(
+            (
+                await db.execute(
+                    select(Question.id).where(
+                        Question.id.in_(weak_question_ids),
+                        Question.deleted_at.is_(None),
+                        visible_questions_filter(actor),
+                    )
+                )
+            ).scalars().all()
+        )
+        readable_weak = [qid for qid in weak_question_ids if qid in readable_set]
+
+    # 补全涉及的知识点集合
+    if not target_kp_ids and readable_weak:
+        target_kp_ids = list(
+            dict.fromkeys(
+                (
+                    await db.execute(
+                        select(question_knowledge_points.c.knowledge_point_id).where(
+                            question_knowledge_points.c.question_id.in_(readable_weak)
+                        )
+                    )
+                ).scalars().all()
+            )
+        )
+
+    if not readable_weak and not target_kp_ids:
+        raise Invalid("暂无可用于生成巩固卷的薄弱题或错题")
+
+    # 个人错题默认包含原错题;班级巩固卷默认优先变式
+    use_originals = (student_id is not None) if include_originals is None else include_originals
+
+    selected_ids: List[int] = []
+    seen: set[int] = set()
+    original_count = 0
+    variant_count = 0
+    kp_supplement_count = 0
+
+    def _add(qid: int) -> bool:
+        if qid in seen or len(selected_ids) >= max_questions:
+            return False
+        seen.add(qid)
+        selected_ids.append(qid)
+        return True
+
+    if use_originals:
+        for qid in readable_weak:
+            if _add(qid):
+                original_count += 1
+
+    # 变式/派生题候选(双向查 question_relations)
+    if include_variants and readable_weak and len(selected_ids) < max_questions:
+        rel_rows = (
+            await db.execute(
+                select(
+                    QuestionRelation.source_question_id,
+                    QuestionRelation.target_question_id,
+                ).where(
+                    (QuestionRelation.source_question_id.in_(readable_weak))
+                    | (QuestionRelation.target_question_id.in_(readable_weak))
+                )
+            )
+        ).all()
+        weak_set = set(readable_weak)
+        candidate_variants: List[int] = []
+        for src_id, tgt_id in rel_rows:
+            if src_id in weak_set and tgt_id not in weak_set:
+                candidate_variants.append(tgt_id)
+            elif tgt_id in weak_set and src_id not in weak_set:
+                candidate_variants.append(src_id)
+        candidate_variants = list(dict.fromkeys(candidate_variants))
+        if candidate_variants:
+            readable_variants = set(
+                (
+                    await db.execute(
+                        select(Question.id).where(
+                            Question.id.in_(candidate_variants),
+                            Question.deleted_at.is_(None),
+                            visible_questions_filter(actor),
+                        )
+                    )
+                ).scalars().all()
+            )
+            for vid in candidate_variants:
+                if vid in readable_variants and _add(vid):
+                    variant_count += 1
+
+    # 按薄弱知识点从当前题库补充新题(排除原薄弱题本身)
+    if include_variants and target_kp_ids and len(selected_ids) < max_questions:
+        exclude_ids = seen | set(readable_weak)
+        kp_stmt = (
+            select(Question.id)
+            .join(
+                question_knowledge_points,
+                question_knowledge_points.c.question_id == Question.id,
+            )
+            .where(
+                Question.subject_id == subject_id,
+                Question.deleted_at.is_(None),
+                visible_questions_filter(actor),
+                question_knowledge_points.c.knowledge_point_id.in_(target_kp_ids),
+            )
+            .order_by(Question.difficulty.asc(), Question.id.desc())
+            .limit(max_questions * 3)
+        )
+        for cand_id in (await db.execute(kp_stmt)).scalars().all():
+            if cand_id in exclude_ids:
+                continue
+            if _add(int(cand_id)):
+                kp_supplement_count += 1
+
+    # 回退策略: 若变式与知识点补充均不足, 直接纳入原薄弱题确保有题可练
+    if len(selected_ids) == 0:
+        for qid in readable_weak:
+            if _add(qid):
+                original_count += 1
+
+    if not selected_ids:
+        raise Invalid("题库中暂无匹配的可读题目可用于生成巩固卷")
+
+    comp_title = (title or "").strip() or default_title
+    comp = await capabilities.run(
+        "composition.create",
+        ctx,
+        composition_caps.CompositionCreateInput(
+            owner_type=OwnerType.USER,
+            owner_id=actor.id,
+            default_subject_id=subject_id,
+            title=comp_title,
+        ),
+    )
+
+    # 开启题号显示并写入题目节点
+    updated_comp = await capabilities.run(
+        "composition.update",
+        ctx,
+        composition_caps.CompositionUpdateInput(
+            composition_id=comp.id,
+            expected_revision=comp.revision,
+            numbering_enabled=True,
+        ),
+    )
+    node_specs = [{"type": "question", "question_id": qid} for qid in selected_ids]
+    built_nodes = build_nodes(node_specs)
+    await capabilities.run(
+        "composition.replace_nodes",
+        ctx,
+        composition_caps.CompositionReplaceNodesInput(
+            composition_id=comp.id,
+            expected_revision=updated_comp.revision,
+            nodes=built_nodes,
+        ),
+    )
+
+    return {
+        "composition_id": comp.id,
+        "title": comp_title,
+        "question_count": len(selected_ids),
+        "variant_count": variant_count,
+        "kp_supplement_count": kp_supplement_count,
+        "original_count": original_count,
+        "edit_path": f"/compositions/me/{comp.id}",
     }
 
 

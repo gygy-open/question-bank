@@ -32,11 +32,16 @@ from app.schemas.assessment import (
     GradeAppendRequest,
     GradebookRead,
     ItemStatisticsRead,
+    KnowledgePointStatisticsRead,
+    RemedialCompositionRequest,
+    RemedialCompositionResult,
     ScoreImportPreview,
     ScoreImportResult,
     SessionDetail,
     SessionRead,
     StudentCreateRequest,
+    StudentMistakeRead,
+    StudentMistakeUpdateRequest,
     StudentPage,
     StudentRead,
 )
@@ -341,6 +346,133 @@ async def get_item_statistics(
         "assessment.item_statistics",
         deps.api_context(db, current_user, subject_id=subject_id),
         assessment_caps.SessionRefInput(subject_id=subject_id, session_id=session_id),
+    )
+
+
+@router.get(
+    "/{subject_id}/assessment-sessions/{session_id}/knowledge-point-statistics",
+    response_model=KnowledgePointStatisticsRead,
+)
+async def get_knowledge_point_statistics(
+    subject_id: int,
+    session_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.knowledge_point_statistics",
+        deps.api_context(db, current_user, subject_id=subject_id),
+        assessment_caps.SessionRefInput(subject_id=subject_id, session_id=session_id),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# 学生个人错题本 (B2)
+# --------------------------------------------------------------------------- #
+@router.get(
+    "/{subject_id}/students/{student_id}/mistakes",
+    response_model=List[StudentMistakeRead],
+)
+async def list_student_mistakes(
+    subject_id: int,
+    student_id: int,
+    db: deps.SessionDep,
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.list_student_mistakes",
+        deps.api_context(db, current_user, subject_id=subject_id),
+        assessment_caps.StudentMistakesListInput(
+            subject_id=subject_id,
+            student_id=student_id,
+            status=status_filter,
+        ),
+    )
+
+
+@router.patch(
+    "/{subject_id}/students/{student_id}/mistakes/{mistake_id}",
+    response_model=StudentMistakeRead,
+)
+async def update_student_mistake(
+    subject_id: int,
+    student_id: int,
+    mistake_id: int,
+    payload: StudentMistakeUpdateRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.update_student_mistake",
+        deps.api_context(db, current_user, subject_id=subject_id),
+        assessment_caps.StudentMistakeUpdateInput(
+            subject_id=subject_id,
+            student_id=student_id,
+            mistake_id=mistake_id,
+            status=payload.status,
+            notes=payload.notes,
+            notes_provided="notes" in payload.model_fields_set,
+        ),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# 一键生成巩固/变式卷 (B3)
+# --------------------------------------------------------------------------- #
+@router.post(
+    "/{subject_id}/assessment-sessions/{session_id}/remedial-composition",
+    response_model=RemedialCompositionResult,
+    status_code=status.HTTP_201_CREATED,
+)
+async def generate_session_remedial_composition(
+    subject_id: int,
+    session_id: int,
+    payload: RemedialCompositionRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.generate_remedial_composition",
+        deps.api_context(db, current_user, subject_id=subject_id),
+        assessment_caps.RemedialCompositionInput(
+            subject_id=subject_id,
+            session_id=session_id,
+            title=payload.title,
+            max_questions=payload.max_questions,
+            score_rate_threshold=payload.score_rate_threshold,
+            knowledge_point_ids=payload.knowledge_point_ids,
+            include_variants=payload.include_variants,
+            include_originals=payload.include_originals,
+        ),
+    )
+
+
+@router.post(
+    "/{subject_id}/students/{student_id}/remedial-composition",
+    response_model=RemedialCompositionResult,
+    status_code=status.HTTP_201_CREATED,
+)
+async def generate_student_remedial_composition(
+    subject_id: int,
+    student_id: int,
+    payload: RemedialCompositionRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.generate_remedial_composition",
+        deps.api_context(db, current_user, subject_id=subject_id),
+        assessment_caps.RemedialCompositionInput(
+            subject_id=subject_id,
+            student_id=student_id,
+            title=payload.title,
+            max_questions=payload.max_questions,
+            score_rate_threshold=payload.score_rate_threshold,
+            knowledge_point_ids=payload.knowledge_point_ids,
+            include_variants=payload.include_variants,
+            include_originals=payload.include_originals,
+        ),
     )
 
 

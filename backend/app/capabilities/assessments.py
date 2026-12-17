@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -467,6 +468,141 @@ class ItemStatistics(Capability[SessionRefInput, Dict[str, Any]]):
     ) -> Dict[str, Any]:
         return await assessment_service.get_item_statistics(
             ctx.db, subject_id=inp.subject_id, session_id=inp.session_id
+        )
+
+
+@register
+class KnowledgePointStatistics(Capability[SessionRefInput, Dict[str, Any]]):
+    name = "assessment.knowledge_point_statistics"
+    description = "按知识点聚合投放的学情掌握度(按得分率升序排序)。"
+    input_model = SessionRefInput
+    authz = Authz.PERMISSION
+    permission = Permission.VIEW_ASSESSMENT
+    scope = Scope.SUBJECT
+    mutating = False
+
+    async def load(self, ctx: ExecutionContext, inp: SessionRefInput) -> None:
+        await _ensure_subject(ctx, inp.subject_id)
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SessionRefInput, target: Any
+    ) -> Dict[str, Any]:
+        return await assessment_service.get_knowledge_point_statistics(
+            ctx.db, subject_id=inp.subject_id, session_id=inp.session_id
+        )
+
+
+# --------------------------------------------------------------------------- #
+# 学生个人错题本 (B2)
+# --------------------------------------------------------------------------- #
+class StudentMistakesListInput(BaseModel):
+    subject_id: int
+    student_id: int
+    status: Optional[str] = None
+
+
+class StudentMistakeUpdateInput(BaseModel):
+    subject_id: int
+    student_id: int
+    mistake_id: int
+    status: Optional[str] = None
+    notes: Optional[str] = None
+    notes_provided: bool = False
+
+
+@register
+class ListStudentMistakes(Capability[StudentMistakesListInput, List[Dict[str, Any]]]):
+    name = "assessment.list_student_mistakes"
+    description = "查询某学生在当前题库下的个人错题本列表。"
+    input_model = StudentMistakesListInput
+    authz = Authz.PERMISSION
+    permission = Permission.VIEW_ASSESSMENT
+    scope = Scope.SUBJECT
+    mutating = False
+
+    async def load(self, ctx: ExecutionContext, inp: StudentMistakesListInput) -> None:
+        await _ensure_subject(ctx, inp.subject_id)
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: StudentMistakesListInput, target: Any
+    ) -> List[Dict[str, Any]]:
+        return await assessment_service.list_student_mistakes(
+            ctx.db,
+            subject_id=inp.subject_id,
+            student_id=inp.student_id,
+            status=inp.status,
+        )
+
+
+@register
+class UpdateStudentMistake(Capability[StudentMistakeUpdateInput, Dict[str, Any]]):
+    name = "assessment.update_student_mistake"
+    description = "更新学生个人错题记录的掌握状态与备注。"
+    input_model = StudentMistakeUpdateInput
+    authz = Authz.PERMISSION
+    permission = Permission.EDIT_SCORE
+    scope = Scope.SUBJECT
+    mutating = True
+
+    async def load(self, ctx: ExecutionContext, inp: StudentMistakeUpdateInput) -> None:
+        await _ensure_subject(ctx, inp.subject_id)
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: StudentMistakeUpdateInput, target: Any
+    ) -> Dict[str, Any]:
+        return await assessment_service.update_student_mistake(
+            ctx.db,
+            subject_id=inp.subject_id,
+            student_id=inp.student_id,
+            mistake_id=inp.mistake_id,
+            status=inp.status,
+            notes=inp.notes,
+            notes_provided=inp.notes_provided,
+        )
+
+
+# --------------------------------------------------------------------------- #
+# 一键生成巩固/变式卷 (B3)
+# --------------------------------------------------------------------------- #
+class RemedialCompositionInput(BaseModel):
+    subject_id: int
+    session_id: Optional[int] = None
+    student_id: Optional[int] = None
+    title: Optional[str] = None
+    max_questions: int = 10
+    score_rate_threshold: Decimal = Decimal("0.8")
+    knowledge_point_ids: Optional[List[int]] = None
+    include_variants: bool = True
+    include_originals: Optional[bool] = None
+
+
+@register
+class GenerateRemedialComposition(Capability[RemedialCompositionInput, Dict[str, Any]]):
+    name = "assessment.generate_remedial_composition"
+    description = "根据场次薄弱点或学生错题本一键生成巩固/变式组稿草稿。"
+    input_model = RemedialCompositionInput
+    authz = Authz.PERMISSION
+    permission = Permission.VIEW_ASSESSMENT
+    scope = Scope.SUBJECT
+    mutating = True
+
+    async def load(self, ctx: ExecutionContext, inp: RemedialCompositionInput) -> None:
+        await _ensure_subject(ctx, inp.subject_id)
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: RemedialCompositionInput, target: Any
+    ) -> Dict[str, Any]:
+        return await assessment_service.generate_remedial_composition(
+            ctx,
+            subject_id=inp.subject_id,
+            session_id=inp.session_id,
+            student_id=inp.student_id,
+            title=inp.title,
+            max_questions=inp.max_questions,
+            score_rate_threshold=inp.score_rate_threshold,
+            knowledge_point_ids=inp.knowledge_point_ids,
+            include_variants=inp.include_variants,
+            include_originals=inp.include_originals,
         )
 
 

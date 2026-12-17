@@ -277,6 +277,88 @@ class ItemStatisticsRead(BaseModel):
     items: List[ItemStatistic] = Field(default_factory=list)
 
 
+class KnowledgePointStatistic(BaseModel):
+    """单个知识点在当前场次下的学情聚合指标。"""
+    knowledge_point_id: int
+    name: str
+    slug: str
+    parent_id: Optional[int] = None
+    question_count: int
+    item_ids: List[int] = Field(default_factory=list)
+    source_question_ids: List[int] = Field(default_factory=list)
+    graded_instances: int
+    earned_score: Decimal
+    possible_score: Decimal
+    # 得分率 = earned_score / possible_score;无有效评分时为 None。
+    score_rate: Optional[Decimal] = None
+    full_marks_instances: int
+    incorrect_instances: int
+    # 失分率 = (graded_instances - full_marks_instances) / graded_instances。
+    error_rate: Optional[Decimal] = None
+
+
+class KnowledgePointStatisticsRead(BaseModel):
+    session_id: int
+    grading_status: str
+    participation_count: int
+    untagged_item_count: int
+    knowledge_points: List[KnowledgePointStatistic] = Field(default_factory=list)
+
+
+# --------------------------------------------------------------------------- #
+# 学生个人错题本 (B2)
+# --------------------------------------------------------------------------- #
+class StudentMistakeRead(BaseModel):
+    id: int
+    subject_id: int
+    student_id: int
+    question_id: int
+    status: str
+    mistake_count: int
+    last_session_id: Optional[int] = None
+    last_session_name: Optional[str] = None
+    last_score: Optional[Decimal] = None
+    last_max_score: Optional[Decimal] = None
+    last_mistake_at: datetime
+    mastered_at: Optional[datetime] = None
+    notes: Optional[str] = None
+    q_type: Optional[str] = None
+    difficulty: Optional[int] = None
+    stem_preview: str = ""
+    knowledge_point_names: List[str] = Field(default_factory=list)
+    created_at: datetime
+    updated_at: datetime
+
+
+class StudentMistakeUpdateRequest(BaseModel):
+    status: Optional[str] = Field(default=None, pattern="^(active|practicing|mastered)$")
+    notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+# --------------------------------------------------------------------------- #
+# 一键生成巩固/变式卷 (B3)
+# --------------------------------------------------------------------------- #
+class RemedialCompositionRequest(BaseModel):
+    title: Optional[str] = Field(default=None, max_length=255)
+    max_questions: int = Field(default=10, ge=1, le=50)
+    score_rate_threshold: Decimal = Field(
+        default=Decimal("0.8"), ge=Decimal("0"), le=Decimal("1")
+    )
+    knowledge_point_ids: Optional[List[int]] = None
+    include_variants: bool = True
+    include_originals: Optional[bool] = None
+
+
+class RemedialCompositionResult(BaseModel):
+    composition_id: int
+    title: str
+    question_count: int
+    variant_count: int
+    kp_supplement_count: int
+    original_count: int
+    edit_path: str
+
+
 # --------------------------------------------------------------------------- #
 # 成绩册 Excel 导入
 # --------------------------------------------------------------------------- #

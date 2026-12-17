@@ -63,6 +63,35 @@ export function itemStatisticsPath(subjectId: number, sessionId: number): string
   return `${assessmentSessionItemPath(subjectId, sessionId)}/item-statistics`
 }
 
+/** 知识点学情诊断统计路径。 */
+export function knowledgePointStatisticsPath(subjectId: number, sessionId: number): string {
+  return `${assessmentSessionItemPath(subjectId, sessionId)}/knowledge-point-statistics`
+}
+
+/** 学生个人错题本列表路径。 */
+export function studentMistakesPath(subjectId: number, studentId: number): string {
+  return `${studentsPath(subjectId)}/${studentId}/mistakes`
+}
+
+/** 单条学生错题路径。 */
+export function studentMistakeItemPath(
+  subjectId: number,
+  studentId: number,
+  mistakeId: number,
+): string {
+  return `${studentMistakesPath(subjectId, studentId)}/${mistakeId}`
+}
+
+/** 班级巩固卷生成路径。 */
+export function sessionRemedialCompositionPath(subjectId: number, sessionId: number): string {
+  return `${assessmentSessionItemPath(subjectId, sessionId)}/remedial-composition`
+}
+
+/** 学生个人错题巩固卷生成路径。 */
+export function studentRemedialCompositionPath(subjectId: number, studentId: number): string {
+  return `${studentsPath(subjectId)}/${studentId}/remedial-composition`
+}
+
 /** 带隐藏并发元数据的 Excel 成绩表导出。 */
 export function gradebookExcelPath(subjectId: number, sessionId: number): string {
   return `${assessmentSessionItemPath(subjectId, sessionId)}/gradebook.xlsx`

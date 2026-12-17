@@ -71,6 +71,7 @@ def test_registry_exposes_the_expected_tools():
         "edit_composition",
         "open_composition",
         "open_page",
+        "generate_remedial_composition",
     }
 
 

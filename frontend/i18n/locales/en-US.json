@@ -3415,8 +3415,10 @@
     "table": {
       "studentNo": "Student ID",
       "name": "Name",
-      "selectedClassroom": "Selected Class"
+      "selectedClassroom": "Selected Class",
+      "actions": "Actions"
     },
+    "viewMistakes": "Mistake Book",
     "studentsTruncatedHint": "Showing the first {shown} of {total} students.",
     "switchConfirm": {
       "title": "Switch Class",
@@ -3534,7 +3536,8 @@
     "tabs": {
       "overview": "Overview",
       "gradebook": "Gradebook",
-      "statistics": "Question Statistics"
+      "statistics": "Question Statistics",
+      "knowledgePoints": "Knowledge Point Diagnostics"
     },
     "overview": {
       "participants": "Participants",
@@ -3575,6 +3578,21 @@
       "fullMarksCount": "Full Marks",
       "empty": "No question statistics available."
     },
+    "kpStats": {
+      "loadFailed": "Failed to load knowledge point diagnostics.",
+      "summaryHint": "Sorted from lowest to highest score rate, showing the weakest knowledge points first (Participants: {count}).",
+      "untaggedNotice": "Questions without a linked knowledge point ({count}) are excluded from the diagnostics below.",
+      "name": "Knowledge Point",
+      "questionCount": "Questions",
+      "scoreRate": "Score Rate",
+      "earnedPossible": "Earned / Possible",
+      "errorRate": "Error Rate",
+      "gradedInstances": "Graded Count",
+      "empty": "No knowledge point diagnostics available yet. Link questions to knowledge points and enter scores first.",
+      "generateRemedial": "Generate Class Remedial Paper",
+      "remedialGenerated": "Class remedial paper generated (Questions: {count}).",
+      "remedialFailed": "Failed to generate remedial paper."
+    },
     "finalizeDialog": {
       "title": "Finalize Assessment Scores?",
       "description": "Once finalized, scores become read-only and can no longer be edited or imported. Make sure all scores have been entered.",
@@ -3612,6 +3630,40 @@
       "imported": "Import complete (Participants: {rows}, Scores: {scores}).",
       "importConflict": "Import conflict: {detail}",
       "importFailed": "Failed to import grades."
+    }
+  },
+  "studentMistakes": {
+    "title": "Personal Mistake Book",
+    "subtitle": "Automatically collect questions without full marks from assessments and track mastery progress.",
+    "status": {
+      "all": "All Statuses",
+      "active": "Needs Practice",
+      "practicing": "Practicing",
+      "mastered": "Mastered"
+    },
+    "loadFailed": "Failed to load mistake book.",
+    "retry": "Retry",
+    "empty": "No matching mistake records found.",
+    "table": {
+      "question": "Question Summary",
+      "knowledgePoints": "Knowledge Points",
+      "lastSession": "Last Source",
+      "lastScore": "Last Score",
+      "mistakeCount": "Mistake Count",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "actions": {
+      "markPracticing": "Mark as Practicing",
+      "markMastered": "Mark as Mastered",
+      "markActive": "Move to Needs Practice"
+    },
+    "generateRemedial": "Generate Personal Remedial Paper",
+    "toast": {
+      "updated": "Mistake status updated.",
+      "updateFailed": "Failed to update status.",
+      "remedialGenerated": "Personal remedial paper generated (Questions: {count}).",
+      "remedialFailed": "Failed to generate personal remedial paper."
     }
   }
 }

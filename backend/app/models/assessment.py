@@ -141,6 +141,13 @@ class GradingMethod(str, enum.Enum):
     EXTERNAL = "external"
 
 
+class MistakeStatus(str, enum.Enum):
+    """学生错题掌握状态。"""
+    ACTIVE = "active"          # 待巩固
+    PRACTICING = "practicing"  # 巩固中
+    MASTERED = "mastered"      # 已掌握
+
+
 # --------------------------------------------------------------------------- #
 # 名册(保留既有表与行为)
 # --------------------------------------------------------------------------- #
@@ -655,4 +662,48 @@ class AssessmentEvent(Base):
         UniqueConstraint("session_id", "batch_id", name="assessment_event_batch_per_session"),
         Index("ix_assessment_events_session", "session_id", "id"),
         Index("ix_assessment_events_actor_created", "actor_id", "created_at"),
+    )
+
+
+class StudentMistake(Base):
+    """学生个人错题本记录:由录分/改分自动沉淀,支持掌握状态流转。"""
+    __tablename__ = "student_mistakes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
+    student_id = Column(
+        Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    question_id = Column(
+        Integer, ForeignKey("questions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status = Column(String(20), nullable=False, default=MistakeStatus.ACTIVE.value)
+    mistake_count = Column(Integer, nullable=False, default=1)
+    last_session_id = Column(
+        Integer, ForeignKey("assessment_sessions.id", ondelete="SET NULL"), nullable=True
+    )
+    last_score = _score_col(nullable=True)
+    last_max_score = _score_col(nullable=True)
+    last_mistake_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    mastered_at = Column(DateTime, nullable=True)
+    notes = Column(Text, nullable=True)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    subject = relationship("Subject")
+    student = relationship("Student")
+    question = relationship("Question")
+    last_session = relationship("AssessmentSession")
+
+    __table_args__ = (
+        UniqueConstraint(
+            "subject_id", "student_id", "question_id", name="uq_student_mistake_per_question"
+        ),
+        CheckConstraint("mistake_count >= 1", name="student_mistake_count_positive"),
+        CheckConstraint(
+            "status IN ('active', 'practicing', 'mastered')",
+            name="student_mistake_status_valid",
+        ),
+        Index("ix_student_mistakes_student_status", "student_id", "status"),
     )

@@ -297,6 +297,85 @@ export interface ItemStatistics {
   items: ItemStatistic[]
 }
 
+export interface KnowledgePointStatistic {
+  knowledge_point_id: number
+  name: string
+  slug: string
+  parent_id: number | null
+  question_count: number
+  item_ids: number[]
+  source_question_ids: number[]
+  graded_instances: number
+  earned_score: ScoreValue
+  possible_score: ScoreValue
+  score_rate: ScoreValue | null
+  full_marks_instances: number
+  incorrect_instances: number
+  error_rate: ScoreValue | null
+}
+
+export interface KnowledgePointStatistics {
+  session_id: number
+  grading_status: GradingStatus | string
+  participation_count: number
+  untagged_item_count: number
+  knowledge_points: KnowledgePointStatistic[]
+}
+
+// --------------------------------------------------------------------------- //
+// 学生个人错题本 (B2)
+// --------------------------------------------------------------------------- //
+export type MistakeStatus = 'active' | 'practicing' | 'mastered'
+
+export interface StudentMistake {
+  id: number
+  subject_id: number
+  student_id: number
+  question_id: number
+  status: MistakeStatus | string
+  mistake_count: number
+  last_session_id: number | null
+  last_session_name: string | null
+  last_score: ScoreValue | null
+  last_max_score: ScoreValue | null
+  last_mistake_at: string
+  mastered_at: string | null
+  notes: string | null
+  q_type: string | null
+  difficulty: number | null
+  stem_preview: string
+  knowledge_point_names: string[]
+  created_at: string
+  updated_at: string
+}
+
+export interface StudentMistakeUpdateRequest {
+  status?: MistakeStatus
+  notes?: string | null
+}
+
+// --------------------------------------------------------------------------- //
+// 一键生成巩固/变式卷 (B3)
+// --------------------------------------------------------------------------- //
+export interface RemedialCompositionRequest {
+  title?: string | null
+  max_questions?: number
+  score_rate_threshold?: number
+  knowledge_point_ids?: number[] | null
+  include_variants?: boolean
+  include_originals?: boolean | null
+}
+
+export interface RemedialCompositionResult {
+  composition_id: number
+  title: string
+  question_count: number
+  variant_count: number
+  kp_supplement_count: number
+  original_count: number
+  edit_path: string
+}
+
 // --------------------------------------------------------------------------- //
 // 成绩册 Excel 导入
 // --------------------------------------------------------------------------- //

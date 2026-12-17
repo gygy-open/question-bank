@@ -1,7 +1,7 @@
 # 教学闭环 Phase 1：任务路线图与边界规格
 
 > 分支：`feat/teaching-loop`  
-> 状态：已立项，待按阶段实施  
+> 状态：Phase 1（Stage A + Stage B）已全部实施并通过 Gate  
 > 底座来源：`origin/feat/assessment-gradebook`（commit `54c743c`）
 
 ---

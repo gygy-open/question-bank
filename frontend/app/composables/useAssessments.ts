@@ -10,12 +10,18 @@ import type {
   Gradebook,
   GradingStatus,
   ItemStatistics,
+  KnowledgePointStatistics,
+  MistakeStatus,
+  RemedialCompositionRequest,
+  RemedialCompositionResult,
   ScoreImportPreview,
   ScoreImportResult,
   Session,
   SessionDetail,
   Student,
   StudentCreateRequest,
+  StudentMistake,
+  StudentMistakeUpdateRequest,
   StudentPage,
 } from '@/types/assessment'
 import {
@@ -32,6 +38,11 @@ import {
   gradingFinalizePath,
   gradingStartPath,
   itemStatisticsPath,
+  knowledgePointStatisticsPath,
+  sessionRemedialCompositionPath,
+  studentMistakeItemPath,
+  studentMistakesPath,
+  studentRemedialCompositionPath,
   studentsPath,
 } from '@/lib/assessments'
 
@@ -185,6 +196,50 @@ export function useAssessments() {
   const getItemStatistics = (subjectId: number, sessionId: number) =>
     $api<ItemStatistics>(itemStatisticsPath(subjectId, sessionId))
 
+  const getKnowledgePointStatistics = (subjectId: number, sessionId: number) =>
+    $api<KnowledgePointStatistics>(knowledgePointStatisticsPath(subjectId, sessionId))
+
+  const listStudentMistakes = (
+    subjectId: number,
+    studentId: number,
+    opts?: { status?: MistakeStatus },
+  ) => {
+    const query: Record<string, string> = {}
+    if (opts?.status) query.status = opts.status
+    return $api<StudentMistake[]>(studentMistakesPath(subjectId, studentId), { query })
+  }
+
+  const updateStudentMistake = (
+    subjectId: number,
+    studentId: number,
+    mistakeId: number,
+    payload: StudentMistakeUpdateRequest,
+  ) =>
+    $api<StudentMistake>(studentMistakeItemPath(subjectId, studentId, mistakeId), {
+      method: 'PATCH',
+      body: payload,
+    })
+
+  const generateSessionRemedialComposition = (
+    subjectId: number,
+    sessionId: number,
+    payload: RemedialCompositionRequest = {},
+  ) =>
+    $api<RemedialCompositionResult>(sessionRemedialCompositionPath(subjectId, sessionId), {
+      method: 'POST',
+      body: payload,
+    })
+
+  const generateStudentRemedialComposition = (
+    subjectId: number,
+    studentId: number,
+    payload: RemedialCompositionRequest = {},
+  ) =>
+    $api<RemedialCompositionResult>(studentRemedialCompositionPath(subjectId, studentId), {
+      method: 'POST',
+      body: payload,
+    })
+
   const exportGradebook = (subjectId: number, sessionId: number) =>
     $api<Blob>(gradebookExcelPath(subjectId, sessionId), {
       responseType: 'blob',
@@ -241,6 +296,11 @@ export function useAssessments() {
     finalizeGrading,
     getGradebook,
     getItemStatistics,
+    getKnowledgePointStatistics,
+    listStudentMistakes,
+    updateStudentMistake,
+    generateSessionRemedialComposition,
+    generateStudentRemedialComposition,
     exportGradebook,
     previewGradeImport,
     applyGradeImport,

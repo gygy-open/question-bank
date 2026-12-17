@@ -510,6 +510,7 @@ async function submitCreateClassroom() {
                   <TableHead class="w-40">{{ t('rosters.table.studentNo') }}</TableHead>
                   <TableHead>{{ t('rosters.table.name') }}</TableHead>
                   <TableHead class="text-right">{{ t('rosters.table.selectedClassroom') }}</TableHead>
+                  <TableHead class="w-28 text-right">{{ t('rosters.table.actions') }}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -520,9 +521,19 @@ async function submitCreateClassroom() {
                     <span v-if="selectedClassroom && baselineIds.has(s.id)">{{ classroomNameById.get(selectedClassroom.id) }}</span>
                     <span v-else>—</span>
                   </TableCell>
+                  <TableCell class="text-right">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      class="h-7"
+                      @click="navigateTo({ path: `/rosters/students/${s.id}/mistakes`, query: { name: s.name } })"
+                    >
+                      {{ t('rosters.viewMistakes') }}
+                    </Button>
+                  </TableCell>
                 </TableRow>
                 <TableRow v-if="filteredStudents.length === 0">
-                  <TableCell colspan="3" class="py-8 text-center text-sm text-muted-foreground">
+                  <TableCell colspan="4" class="py-8 text-center text-sm text-muted-foreground">
                     {{ t('rosters.noMatchingStudents') }}
                   </TableCell>
                 </TableRow>
