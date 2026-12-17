@@ -112,7 +112,7 @@ docker compose pull
 docker compose up -d
 ```
 
-The `latest` tag is used by default (the latest build of the `main` branch). To pin a specific version, set `IMAGE_TAG` in `.env` (e.g. `1.2.0`), then run `docker compose pull && docker compose up -d`. Available tags are listed on the [container package page](https://github.com/gygy-open/question-bank/pkgs/container/question-bank-backend).
+The `latest` tag is used by default (the latest stable release). To pin a specific version, set `IMAGE_TAG` in `.env` (e.g. `1.2.0`), then run `docker compose pull && docker compose up -d`. Available tags are listed on the [container package page](https://github.com/gygy-open/question-bank/pkgs/container/question-bank-backend).
 
 ### Trying a Pre-release (Alongside the Stable Version)
 
