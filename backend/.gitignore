@@ -19,6 +19,7 @@ data/
 static/
 uploads/
 storage/
+backups/
 tmp/
 
 .env
