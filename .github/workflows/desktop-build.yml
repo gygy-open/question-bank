@@ -105,9 +105,10 @@ jobs:
         uses: astral-sh/setup-uv@v5
         with:
           python-version: '3.13'
+      # --no-dev: keep pytest & co. out of the build env so PyInstaller never analyzes them.
       - name: Package backend
         working-directory: backend
-        run: uv run --with pyinstaller pyinstaller run.spec --clean --noconfirm
+        run: uv run --no-dev --with pyinstaller pyinstaller run.spec --clean --noconfirm
 
       # --- Stage payload + build the GUI installer (Inno Setup) ---
       - name: Build installer
@@ -202,7 +203,7 @@ jobs:
           python-version: '3.13'
       - name: Package backend (.app)
         working-directory: backend
-        run: uv run --with pyinstaller pyinstaller run.spec --clean --noconfirm
+        run: uv run --no-dev --with pyinstaller pyinstaller run.spec --clean --noconfirm
 
       - name: Import signing certificate
         if: env.MACOS_CERTIFICATE_P12 != '' && env.MACOS_SIGN_IDENTITY != ''
