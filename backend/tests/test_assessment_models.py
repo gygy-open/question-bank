@@ -44,7 +44,7 @@ async def _seed_user_subject(db_session):
 
 
 async def _seed_assessment_version(db_session, subject, user, *, version_no=1):
-    assessment = Assessment(subject_id=subject.id, title="期中评测", created_by=user.id)
+    assessment = Assessment(owner_type="user", owner_id=user.id, title="期中评测", created_by=user.id)
     db_session.add(assessment)
     await db_session.flush()
     version = AssessmentVersion(
@@ -77,8 +77,10 @@ async def _seed_item(db_session, version, *, item_key="q1", position=0, max_scor
     return item
 
 
-async def _seed_session(db_session, version, subject):
-    session = AssessmentSession(version_id=version.id, subject_id=subject.id, name="线下期中")
+async def _seed_session(db_session, version, user):
+    session = AssessmentSession(
+        version_id=version.id, owner_type="user", owner_id=user.id, name="线下期中"
+    )
     db_session.add(session)
     await db_session.flush()
     return session
@@ -169,7 +171,7 @@ async def test_item_zero_max_score_rejected(db_session):
 
 async def test_version_null_snapshot_rejected(db_session):
     user, subject = await _seed_user_subject(db_session)
-    assessment = Assessment(subject_id=subject.id, title="缺快照", created_by=user.id)
+    assessment = Assessment(owner_type="user", owner_id=user.id, title="缺快照", created_by=user.id)
     db_session.add(assessment)
     await db_session.flush()
     # 不提供 snapshot 列 -> SQL NULL -> 触发 NOT NULL。
@@ -188,7 +190,7 @@ async def test_version_null_snapshot_rejected(db_session):
 
 async def test_version_zero_total_score_rejected(db_session):
     user, subject = await _seed_user_subject(db_session)
-    assessment = Assessment(subject_id=subject.id, title="零分版本", created_by=user.id)
+    assessment = Assessment(owner_type="user", owner_id=user.id, title="零分版本", created_by=user.id)
     db_session.add(assessment)
     await db_session.flush()
     db_session.add(
@@ -209,7 +211,7 @@ async def test_assessment_invalid_status_rejected(db_session):
     user, subject = await _seed_user_subject(db_session)
     db_session.add(
         Assessment(
-            subject_id=subject.id,
+            owner_type="user", owner_id=user.id,
             title="非法状态",
             status="bogus",
             created_by=user.id,
@@ -255,7 +257,7 @@ async def test_deleting_assessment_cascades_versions_and_items(db_session):
 async def test_offline_session_defaults_closed_not_started(db_session):
     user, subject = await _seed_user_subject(db_session)
     _, version = await _seed_assessment_version(db_session, subject, user)
-    session = await _seed_session(db_session, version, subject)
+    session = await _seed_session(db_session, version, user)
     await db_session.refresh(session)
     assert session.delivery_status == DeliveryStatus.CLOSED.value
     assert session.grading_status == GradingStatus.NOT_STARTED.value
@@ -268,7 +270,7 @@ async def test_session_invalid_delivery_status_rejected(db_session):
     db_session.add(
         AssessmentSession(
             version_id=version.id,
-            subject_id=subject.id,
+            owner_type="user", owner_id=user.id,
             name="非法投放",
             delivery_status="bogus",
         )
@@ -280,7 +282,7 @@ async def test_session_invalid_delivery_status_rejected(db_session):
 async def test_participant_key_unique_per_session(db_session):
     user, subject = await _seed_user_subject(db_session)
     _, version = await _seed_assessment_version(db_session, subject, user)
-    session = await _seed_session(db_session, version, subject)
+    session = await _seed_session(db_session, version, user)
     db_session.add(
         AssessmentParticipation(session_id=session.id, participant_key="p1", display_name="甲")
     )
@@ -295,7 +297,7 @@ async def test_participant_key_unique_per_session(db_session):
 async def test_participation_metadata_maps_to_metadata_column(db_session):
     user, subject = await _seed_user_subject(db_session)
     _, version = await _seed_assessment_version(db_session, subject, user)
-    session = await _seed_session(db_session, version, subject)
+    session = await _seed_session(db_session, version, user)
     part = AssessmentParticipation(
         session_id=session.id,
         participant_key="p1",
@@ -310,8 +312,8 @@ async def test_participation_metadata_maps_to_metadata_column(db_session):
 async def test_participation_student_set_null_on_delete(db_session):
     user, subject = await _seed_user_subject(db_session)
     _, version = await _seed_assessment_version(db_session, subject, user)
-    session = await _seed_session(db_session, version, subject)
-    student = Student(subject_id=subject.id, student_no="S001", name="张三")
+    session = await _seed_session(db_session, version, user)
+    student = Student(owner_type="user", owner_id=user.id, student_no="S001", name="张三")
     db_session.add(student)
     await db_session.flush()
     part = AssessmentParticipation(
@@ -329,7 +331,7 @@ async def test_participation_student_set_null_on_delete(db_session):
 async def test_attempt_no_unique_per_participation(db_session):
     user, subject = await _seed_user_subject(db_session)
     _, version = await _seed_assessment_version(db_session, subject, user)
-    session = await _seed_session(db_session, version, subject)
+    session = await _seed_session(db_session, version, user)
     part = AssessmentParticipation(session_id=session.id, participant_key="p1")
     db_session.add(part)
     await db_session.flush()
@@ -343,7 +345,7 @@ async def test_attempt_no_unique_per_participation(db_session):
 async def test_attempt_offline_defaults(db_session):
     user, subject = await _seed_user_subject(db_session)
     _, version = await _seed_assessment_version(db_session, subject, user)
-    session = await _seed_session(db_session, version, subject)
+    session = await _seed_session(db_session, version, user)
     part = AssessmentParticipation(session_id=session.id, participant_key="p1")
     db_session.add(part)
     await db_session.flush()
@@ -363,7 +365,7 @@ async def test_response_unique_per_attempt_item(db_session):
     user, subject = await _seed_user_subject(db_session)
     _, version = await _seed_assessment_version(db_session, subject, user)
     item = await _seed_item(db_session, version)
-    session = await _seed_session(db_session, version, subject)
+    session = await _seed_session(db_session, version, user)
     part = AssessmentParticipation(session_id=session.id, participant_key="p1")
     db_session.add(part)
     await db_session.flush()
@@ -383,7 +385,7 @@ async def test_response_unique_per_attempt_item(db_session):
 async def _seed_response(db_session, subject, user):
     _, version = await _seed_assessment_version(db_session, subject, user)
     item = await _seed_item(db_session, version)
-    session = await _seed_session(db_session, version, subject)
+    session = await _seed_session(db_session, version, user)
     part = AssessmentParticipation(session_id=session.id, participant_key="p1")
     db_session.add(part)
     await db_session.flush()
@@ -504,7 +506,7 @@ async def test_grade_supersedes_set_null_on_delete(db_session):
 async def test_event_batch_id_unique_per_session(db_session):
     user, subject = await _seed_user_subject(db_session)
     _, version = await _seed_assessment_version(db_session, subject, user)
-    session = await _seed_session(db_session, version, subject)
+    session = await _seed_session(db_session, version, user)
     db_session.add(
         AssessmentEvent(
             session_id=session.id,
@@ -531,7 +533,7 @@ async def test_event_batch_id_unique_per_session(db_session):
 async def test_deleting_session_cascades_participations_and_events(db_session):
     user, subject = await _seed_user_subject(db_session)
     _, version = await _seed_assessment_version(db_session, subject, user)
-    session = await _seed_session(db_session, version, subject)
+    session = await _seed_session(db_session, version, user)
     db_session.add(AssessmentParticipation(session_id=session.id, participant_key="p1"))
     db_session.add(
         AssessmentEvent(
@@ -554,8 +556,8 @@ async def test_deleting_session_cascades_participations_and_events(db_session):
 # --------------------------------------------------------------------------- #
 async def test_classroom_student_membership_unique(db_session):
     user, subject = await _seed_user_subject(db_session)
-    classroom = Classroom(subject_id=subject.id, name="一班")
-    student = Student(subject_id=subject.id, student_no="S001", name="张三")
+    classroom = Classroom(owner_type="user", owner_id=user.id, name="一班")
+    student = Student(owner_type="user", owner_id=user.id, student_no="S001", name="张三")
     db_session.add_all([classroom, student])
     await db_session.flush()
     db_session.add(ClassroomStudent(classroom_id=classroom.id, student_id=student.id))
@@ -563,3 +565,58 @@ async def test_classroom_student_membership_unique(db_session):
     db_session.add(ClassroomStudent(classroom_id=classroom.id, student_id=student.id))
     with pytest.raises(IntegrityError):
         await db_session.flush()
+
+
+# --------------------------------------------------------------------------- #
+# 空间归属 / 投放场景 / 分组快照
+# --------------------------------------------------------------------------- #
+async def test_student_no_unique_per_owner_space(db_session):
+    """同一空间内学号唯一;不同空间(个人 vs 团队)可重复建档。"""
+    user, _ = await _seed_user_subject(db_session)
+    db_session.add(Student(owner_type="user", owner_id=user.id, student_no="S001", name="张三"))
+    db_session.add(Student(owner_type="team", owner_id=99, student_no="S001", name="张三"))
+    await db_session.flush()
+    db_session.add(Student(owner_type="user", owner_id=user.id, student_no="S001", name="李四"))
+    with pytest.raises(IntegrityError):
+        await db_session.flush()
+
+
+async def test_session_purpose_must_be_known(db_session):
+    """purpose 只允许 exam / homework / practice。"""
+    user, _ = await _seed_user_subject(db_session)
+    _, version = await _seed_assessment_version(db_session, None, user)
+    db_session.add(
+        AssessmentSession(
+            version_id=version.id,
+            owner_type="user",
+            owner_id=user.id,
+            purpose="quiz",
+            name="非法场景",
+        )
+    )
+    with pytest.raises(IntegrityError):
+        await db_session.flush()
+
+
+async def test_participation_source_classroom_set_null_keeps_group_label(db_session):
+    """班级删除后来源指针置空,但冻结的 group_label 保留,历史分班统计不受影响。"""
+    user, _ = await _seed_user_subject(db_session)
+    _, version = await _seed_assessment_version(db_session, None, user)
+    session = await _seed_session(db_session, version, user)
+    classroom = Classroom(owner_type="user", owner_id=user.id, name="高一(1)班")
+    db_session.add(classroom)
+    await db_session.flush()
+    participation = AssessmentParticipation(
+        session_id=session.id,
+        participant_key="p1",
+        source_classroom_id=classroom.id,
+        group_label=classroom.name,
+    )
+    db_session.add(participation)
+    await db_session.flush()
+
+    await db_session.delete(classroom)
+    await db_session.flush()
+    await db_session.refresh(participation)
+    assert participation.source_classroom_id is None
+    assert participation.group_label == "高一(1)班"

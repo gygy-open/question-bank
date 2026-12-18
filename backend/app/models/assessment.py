@@ -3,7 +3,7 @@
 设计要点(与已确认 ADR 对齐):
 
 身份 / 版本 / 条目
-- **Assessment** 是可编辑身份:subject/title/description/status + 审计。它本身不含题目,
+- **Assessment** 是可编辑身份:owner(owner_type + owner_id)/title/description/status + 审计。它本身不含题目,
   题目冻结在不可变的 AssessmentVersion 上。
 - **AssessmentVersion** 不可变:(assessment_id, version_no) 唯一;当前版本按 version_no
   查询(不放 current_version_id 以免循环 FK)。可空 composition_version_id 记录 provenance,
@@ -14,11 +14,13 @@
   metadata_snapshot 均为 JSON。
 
 投放 / 参与 / 作答 / 评分
-- **AssessmentSession** 绑定一个 version:subject/name、delivery_status(draft/open/closed)、
+- **AssessmentSession** 绑定一个 version:owner/purpose/name、delivery_status(draft/open/closed)、
   grading_status(not_started/in_progress/finalized)、opens/closes、attempt_limit/settings/
-  revision/archive/审计。线下默认 closed + not_started。
+  revision/archive/审计。线下默认 closed + not_started。purpose(exam/homework/practice)
+  只是场景标签,行为差异全部由 settings(AssessmentSessionSettings 校验)承载。
 - **AssessmentParticipation** 归属 session:participant_key、student_id(SET NULL)/user_id
   (SET NULL)/external_ref/display_name/identifier、attendance_status、status、metadata;
+  source_classroom_id(SET NULL)+ group_label 冻结投放时的班级分组,用于多班对比;
   unique(session, participant_key)。
 - **AssessmentAttempt** 只经 participation 推导 session(不冗余 session_id):attempt_no/mode/
   status/revision/total_score/max_score/answered_count/graded_count/时间戳/metadata;
@@ -31,12 +33,22 @@
 - **AssessmentEvent** 通用追加审计:按 session 作用域,batch_id 幂等。
 
 金额/分值一律用 Numeric(6, 2)(Decimal),不用 Float,避免二进制浮点误差。
+
+归属空间
+- 名册(Student/Classroom)、Assessment、AssessmentSession 不再挂在题库(subject)下,
+  而是与组稿一致地归属个人或团队空间:owner_type ∈ {user, team} + owner_id(无 DB 外键,
+  存在性与删除约束由服务层保证,见 assessment_authz / team_service.delete_team)。
+- StudentMistake 跟随学生归属,一个学生跨题库共用一份错题本;按题库筛选时 join questions。
 """
 import enum
+from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     JSON,
+    ColumnElement,
+    and_,
     BigInteger,
     CheckConstraint,
     Column,
@@ -63,6 +75,34 @@ SCORE_SCALE = 2
 
 def _score_col(*, nullable: bool) -> Column:
     return Column(Numeric(SCORE_PRECISION, SCORE_SCALE), nullable=nullable)
+
+
+@dataclass(frozen=True)
+class OwnerRef:
+    """教学闭环资源的归属空间值对象(owner_type ∈ {user, team} + owner_id)。
+
+    crud / service / authz 统一用它做空间作用域过滤,替代原先的 subject_id。
+    """
+
+    owner_type: str
+    owner_id: int
+
+    @classmethod
+    def of(cls, entity: Any) -> "OwnerRef":
+        """从带 owner_type/owner_id 列的实体(学生/班级/评测/投放)构造。"""
+        return cls(owner_type=entity.owner_type, owner_id=int(entity.owner_id))
+
+    def matches(self, entity: Any) -> bool:
+        """实体是否属于本空间。"""
+        return (
+            entity is not None
+            and entity.owner_type == self.owner_type
+            and int(entity.owner_id) == self.owner_id
+        )
+
+    def clause(self, model: Any) -> ColumnElement[bool]:
+        """生成 `model.owner_type == ... AND model.owner_id == ...` 过滤条件。"""
+        return and_(model.owner_type == self.owner_type, model.owner_id == self.owner_id)
 
 
 # --------------------------------------------------------------------------- #
@@ -141,6 +181,13 @@ class GradingMethod(str, enum.Enum):
     EXTERNAL = "external"
 
 
+class AssessmentPurpose(str, enum.Enum):
+    """投放场景:同一套表与状态机,仅默认 settings 不同。"""
+    EXAM = "exam"            # 考试
+    HOMEWORK = "homework"    # 作业
+    PRACTICE = "practice"    # 练习
+
+
 class MistakeStatus(str, enum.Enum):
     """学生错题掌握状态。"""
     ACTIVE = "active"          # 待巩固
@@ -152,11 +199,13 @@ class MistakeStatus(str, enum.Enum):
 # 名册(保留既有表与行为)
 # --------------------------------------------------------------------------- #
 class Student(Base):
-    """学生档案:独立于系统用户(user_id 可空),按学科隔离。"""
+    """学生档案:独立于系统用户(user_id 可空),按个人/团队空间隔离。"""
     __tablename__ = "students"
 
     id = Column(Integer, primary_key=True, index=True)
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
+    # 多态归属:owner_type 为 user 或 team;owner_id 无 DB 外键,由服务层保证存在性。
+    owner_type = Column(String(20), nullable=False)
+    owner_id = Column(Integer, nullable=False)
     user_id = Column(Integer, ForeignKey("user.id"), nullable=True, index=True)
     student_no = Column(String(64), nullable=False)
     name = Column(String(255), nullable=False)
@@ -166,23 +215,25 @@ class Student(Base):
     created_by = Column(Integer, ForeignKey("user.id"), nullable=True)
     updated_by = Column(Integer, ForeignKey("user.id"), nullable=True)
 
-    subject = relationship("Subject")
     user = relationship("User", foreign_keys=[user_id])
     creator = relationship("User", foreign_keys=[created_by])
     updater = relationship("User", foreign_keys=[updated_by])
 
     __table_args__ = (
-        UniqueConstraint("subject_id", "student_no", name="student_no_per_subject"),
-        UniqueConstraint("subject_id", "user_id", name="student_user_per_subject"),
+        UniqueConstraint("owner_type", "owner_id", "student_no", name="student_no_per_owner"),
+        UniqueConstraint("owner_type", "owner_id", "user_id", name="student_user_per_owner"),
+        CheckConstraint("owner_type IN ('user', 'team')", name="student_owner_type_valid"),
+        Index("ix_students_owner", "owner_type", "owner_id"),
     )
 
 
 class Classroom(Base):
-    """班级/群组:学科作用域下的学生集合。"""
+    """班级/群组:空间内的学生集合(行政班、走班、培优组均可),与学生多对多。"""
     __tablename__ = "classrooms"
 
     id = Column(Integer, primary_key=True, index=True)
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
+    owner_type = Column(String(20), nullable=False)
+    owner_id = Column(Integer, nullable=False)
     name = Column(String(255), nullable=False)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -190,7 +241,6 @@ class Classroom(Base):
     created_by = Column(Integer, ForeignKey("user.id"), nullable=True)
     updated_by = Column(Integer, ForeignKey("user.id"), nullable=True)
 
-    subject = relationship("Subject")
     creator = relationship("User", foreign_keys=[created_by])
     updater = relationship("User", foreign_keys=[updated_by])
     members = relationship(
@@ -201,7 +251,9 @@ class Classroom(Base):
     )
 
     __table_args__ = (
-        UniqueConstraint("subject_id", "name", name="classroom_name_per_subject"),
+        UniqueConstraint("owner_type", "owner_id", "name", name="classroom_name_per_owner"),
+        CheckConstraint("owner_type IN ('user', 'team')", name="classroom_owner_type_valid"),
+        Index("ix_classrooms_owner", "owner_type", "owner_id"),
     )
 
 
@@ -234,7 +286,8 @@ class Assessment(Base):
     __tablename__ = "assessments"
 
     id = Column(Integer, primary_key=True, index=True)
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
+    owner_type = Column(String(20), nullable=False)
+    owner_id = Column(Integer, nullable=False)
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
     status = Column(String(20), nullable=False, default=AssessmentStatus.ACTIVE.value)
@@ -245,7 +298,6 @@ class Assessment(Base):
     created_by = Column(Integer, ForeignKey("user.id"), nullable=True)
     updated_by = Column(Integer, ForeignKey("user.id"), nullable=True)
 
-    subject = relationship("Subject")
     creator = relationship("User", foreign_keys=[created_by])
     updater = relationship("User", foreign_keys=[updated_by])
 
@@ -262,7 +314,8 @@ class Assessment(Base):
         CheckConstraint(
             "status IN ('active', 'archived')", name="assessment_status_valid"
         ),
-        Index("ix_assessments_subject_status", "subject_id", "status"),
+        CheckConstraint("owner_type IN ('user', 'team')", name="assessment_owner_type_valid"),
+        Index("ix_assessments_owner_status", "owner_type", "owner_id", "status"),
     )
 
 
@@ -377,7 +430,11 @@ class AssessmentSession(Base):
     version_id = Column(
         Integer, ForeignKey("assessment_versions.id", ondelete="RESTRICT"), nullable=False, index=True
     )
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
+    # 与所属 Assessment 同一空间(服务层保证),冗余存放便于按空间列表/筛选。
+    owner_type = Column(String(20), nullable=False)
+    owner_id = Column(Integer, nullable=False)
+    # 场景标签:exam/homework/practice;行为差异由 settings 承载。
+    purpose = Column(String(20), nullable=False, default=AssessmentPurpose.EXAM.value)
     name = Column(String(255), nullable=False)
 
     delivery_status = Column(String(20), nullable=False, default=DeliveryStatus.CLOSED.value)
@@ -395,7 +452,6 @@ class AssessmentSession(Base):
     updated_by = Column(Integer, ForeignKey("user.id"), nullable=True)
 
     version = relationship("AssessmentVersion", back_populates="sessions")
-    subject = relationship("Subject")
     creator = relationship("User", foreign_keys=[created_by])
     updater = relationship("User", foreign_keys=[updated_by])
 
@@ -427,7 +483,17 @@ class AssessmentSession(Base):
             "grading_status IN ('not_started', 'in_progress', 'finalized')",
             name="assessment_session_grading_status_valid",
         ),
-        Index("ix_assessment_sessions_subject_status", "subject_id", "grading_status"),
+        CheckConstraint(
+            "purpose IN ('exam', 'homework', 'practice')",
+            name="assessment_session_purpose_valid",
+        ),
+        CheckConstraint(
+            "owner_type IN ('user', 'team')", name="assessment_session_owner_type_valid"
+        ),
+        Index(
+            "ix_assessment_sessions_owner_grading", "owner_type", "owner_id", "grading_status"
+        ),
+        Index("ix_assessment_sessions_owner_purpose", "owner_type", "owner_id", "purpose"),
     )
 
 
@@ -447,6 +513,12 @@ class AssessmentParticipation(Base):
     identifier = Column(String(128), nullable=True)
     attendance_status = Column(String(20), nullable=False, default=AttendanceStatus.PRESENT.value)
     status = Column(String(20), nullable=False, default=ParticipationStatus.ACTIVE.value)
+    # 投放时的分组快照:来源班级指针(班级删除后置空)+ 冻结的班级名(用于多班筛选/对比)。
+    # 仅通过 student_ids 单独加入的学生两者均为 NULL(前端显示为“未分班”)。
+    source_classroom_id = Column(
+        Integer, ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True
+    )
+    group_label = Column(String(255), nullable=True)
     # 属性避开 Base.metadata 命名冲突;DB 列名为 metadata。
     participant_metadata = Column("metadata", JSON, nullable=True)
 
@@ -456,6 +528,7 @@ class AssessmentParticipation(Base):
     session = relationship("AssessmentSession", back_populates="participations")
     student = relationship("Student")
     user = relationship("User", foreign_keys=[user_id])
+    source_classroom = relationship("Classroom")
     attempts = relationship(
         "AssessmentAttempt",
         back_populates="participation",
@@ -475,6 +548,7 @@ class AssessmentParticipation(Base):
             name="assessment_participation_status_valid",
         ),
         Index("ix_assessment_participations_session", "session_id", "id"),
+        Index("ix_assessment_participations_session_group", "session_id", "group_label"),
     )
 
 
@@ -670,7 +744,7 @@ class StudentMistake(Base):
     __tablename__ = "student_mistakes"
 
     id = Column(Integer, primary_key=True, index=True)
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
+    # 不再挂题库:错题本跟随学生(学生属于空间),跨题库共用;按题库筛选时 join questions。
     student_id = Column(
         Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True
     )
@@ -691,15 +765,12 @@ class StudentMistake(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
-    subject = relationship("Subject")
     student = relationship("Student")
     question = relationship("Question")
     last_session = relationship("AssessmentSession")
 
     __table_args__ = (
-        UniqueConstraint(
-            "subject_id", "student_id", "question_id", name="uq_student_mistake_per_question"
-        ),
+        UniqueConstraint("student_id", "question_id", name="uq_student_mistake_per_question"),
         CheckConstraint("mistake_count >= 1", name="student_mistake_count_positive"),
         CheckConstraint(
             "status IN ('active', 'practicing', 'mastered')",
