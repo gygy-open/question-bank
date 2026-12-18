@@ -170,3 +170,34 @@ def test_toggle_login_item_needing_approval_opens_settings(monkeypatch: pytest.M
     icon, opened, notes = _toggle(monkeypatch, service)
     assert service.status() == macos_login_item.REQUIRES_APPROVAL  # 不能替用户改,只能引导
     assert opened == [True] and len(notes) == 1
+
+
+def test_run_on_main_thread_dispatches_background_calls_on_darwin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import threading
+    from app import tray
+
+    dispatched: List[object] = []
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setitem(
+        sys.modules,
+        "PyObjCTools",
+        types.SimpleNamespace(
+            AppHelper=types.SimpleNamespace(callAfter=lambda fn: dispatched.append(fn))
+        ),
+    )
+
+    called: List[str] = []
+    tray._run_on_main_thread(lambda: called.append("main"))
+    assert called == ["main"]
+    assert dispatched == []
+
+    t = threading.Thread(target=lambda: tray._run_on_main_thread(lambda: called.append("bg")))
+    t.start()
+    t.join()
+    assert called == ["main"]
+    assert len(dispatched) == 1
+    dispatched[0]()  # type: ignore[operator]
+    assert called == ["main", "bg"]
+
