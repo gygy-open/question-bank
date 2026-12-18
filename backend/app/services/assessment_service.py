@@ -235,6 +235,16 @@ def _extract_items(snapshot: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Deci
     return items, total
 
 
+def _item_stem(item: AssessmentItem, max_len: int = 60) -> str:
+    """条目题干的纯文本摘要(取自冻结的 prompt_snapshot,不含答案解析),供列表 / 统计展示。"""
+    prompt = item.prompt_snapshot if isinstance(item.prompt_snapshot, dict) else {}
+    content = prompt.get("content")
+    if content is None:
+        return ""
+    raw = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+    return _extract_stem_preview(raw, max_len=max_len)
+
+
 def _item_read(item: AssessmentItem) -> Dict[str, Any]:
     """公开条目投影 —— 不含私有 scoring_spec。"""
     return {
@@ -242,6 +252,7 @@ def _item_read(item: AssessmentItem) -> Dict[str, Any]:
         "item_key": item.item_key,
         "position": item.position,
         "item_type": item.item_type,
+        "stem_preview": _item_stem(item),
         "max_score": item.max_score,
         "parent_item_id": item.parent_item_id,
         "source_question_id": item.source_question_id,
@@ -1844,6 +1855,8 @@ async def get_item_statistics(
                     "item_id": item.id,
                     "item_key": item.item_key,
                     "position": item.position,
+                    "item_type": item.item_type,
+                    "stem_preview": _item_stem(item),
                     "max_score": item.max_score,
                     "graded_count": denominator,
                     "average_score": avg,
@@ -1860,6 +1873,8 @@ async def get_item_statistics(
                     "item_id": item.id,
                     "item_key": item.item_key,
                     "position": item.position,
+                    "item_type": item.item_type,
+                    "stem_preview": _item_stem(item),
                     "max_score": item.max_score,
                     "graded_count": 0,
                     "average_score": None,

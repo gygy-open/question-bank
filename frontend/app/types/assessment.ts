@@ -153,6 +153,8 @@ export interface AssessmentItem {
   item_key: string
   position: number
   item_type: string
+  /** 题干纯文本摘要(来自冻结快照)。 */
+  stem_preview: string
   max_score: ScoreValue
   parent_item_id: number | null
   source_question_id: number | null
@@ -372,6 +374,8 @@ export interface ItemStatistic {
   item_id: number
   item_key: string
   position: number
+  item_type: string
+  stem_preview: string
   max_score: ScoreValue
   graded_count: number
   average_score: ScoreValue | null

@@ -3482,11 +3482,6 @@
       "in_progress": "录分中",
       "finalized": "已完成批改"
     },
-    "deliveryStatus": {
-      "draft": "草稿",
-      "open": "开放",
-      "closed": "关闭"
-    },
     "filters": {
       "gradingStatusPlaceholder": "批改状态",
       "allGradingStatus": "全部批改状态",
@@ -3577,7 +3572,7 @@
       "maxScore": "满分",
       "gradedRatio": "已评/参与",
       "averageScore": "平均分",
-      "incorrectCount": "失分人数",
+      "incorrectCount": "零分人数",
       "errorRate": "失分率",
       "fullMarksCount": "满分人数",
       "empty": "暂无题目统计。"

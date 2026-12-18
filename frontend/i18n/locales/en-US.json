@@ -3482,11 +3482,6 @@
       "in_progress": "Grading",
       "finalized": "Graded"
     },
-    "deliveryStatus": {
-      "draft": "Draft",
-      "open": "Open",
-      "closed": "Closed"
-    },
     "filters": {
       "gradingStatusPlaceholder": "Grading Status",
       "allGradingStatus": "All Grading Statuses",
@@ -3577,7 +3572,7 @@
       "maxScore": "Max Score",
       "gradedRatio": "Graded / Participated",
       "averageScore": "Average Score",
-      "incorrectCount": "Incorrect",
+      "incorrectCount": "Zero Scores",
       "errorRate": "Error Rate",
       "fullMarksCount": "Full Marks",
       "empty": "No question statistics available."

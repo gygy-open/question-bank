@@ -57,6 +57,7 @@ import { toast } from 'vue-sonner'
 import AssignCompositionDialog, { type ReassignTarget } from '~/components/assessments/AssignCompositionDialog.vue'
 import { useAssessments, AssessmentConflictError } from '~/composables/useAssessments'
 import { ALL_GROUPS_FILTER, groupFilterQuery, spaceOf, UNGROUPED_FILTER } from '~/lib/assessments'
+import { questionTypeDisplayLabel } from '~/lib/answerFormat'
 import { formatDateTime } from '~/lib/locale'
 import type {
   GradingStatus,
@@ -93,11 +94,6 @@ const GRADING_VARIANTS: Record<GradingStatus, 'secondary' | 'default' | 'outline
   in_progress: 'default',
   finalized: 'secondary',
 }
-const DELIVERY_VARIANTS: Record<string, 'secondary' | 'default' | 'outline'> = {
-  draft: 'outline',
-  open: 'default',
-  closed: 'secondary',
-}
 const ATTENDANCE_VARIANTS: Record<string, 'secondary' | 'default' | 'outline' | 'destructive'> = {
   present: 'default',
   absent: 'destructive',
@@ -107,10 +103,6 @@ const ATTENDANCE_VARIANTS: Record<string, 'secondary' | 'default' | 'outline' | 
 function gradingMeta(status: string) {
   const variant = GRADING_VARIANTS[status as GradingStatus] ?? 'outline'
   return { label: status in GRADING_VARIANTS ? t(`assessments.gradingStatus.${status}`) : status, variant }
-}
-function deliveryMeta(status: string) {
-  const variant = DELIVERY_VARIANTS[status] ?? 'outline'
-  return { label: status in DELIVERY_VARIANTS ? t(`assessments.deliveryStatus.${status}`) : status, variant }
 }
 function attendanceMeta(status: string) {
   const variant = ATTENDANCE_VARIANTS[status] ?? 'secondary'
@@ -650,9 +642,6 @@ async function applyImport() {
         <Badge :variant="gradingMeta(session.grading_status).variant">
           {{ gradingMeta(session.grading_status).label }}
         </Badge>
-        <Badge :variant="deliveryMeta(session.delivery_status).variant">
-          {{ deliveryMeta(session.delivery_status).label }}
-        </Badge>
       </template>
       <Button
         size="sm"
@@ -819,7 +808,7 @@ async function applyImport() {
                       :key="item.id"
                       class="w-24 text-center"
                     >
-                      <div class="flex flex-col items-center">
+                      <div class="flex flex-col items-center" :title="item.stem_preview || undefined">
                         <span>{{ t('assessmentSession.gradebook.questionHeader', { index: i + 1 }) }}</span>
                         <span class="text-xs font-normal text-muted-foreground">/ {{ item.max_score }}</span>
                       </div>
@@ -938,7 +927,10 @@ async function applyImport() {
                 <TableBody>
                   <TableRow v-for="(it, i) in statistics.items" :key="it.item_id">
                     <TableCell class="text-center text-muted-foreground">{{ i + 1 }}</TableCell>
-                    <TableCell class="font-mono text-xs">{{ it.item_key }}</TableCell>
+                    <TableCell class="max-w-md">
+                      <p class="truncate text-sm" :title="it.stem_preview">{{ it.stem_preview || '—' }}</p>
+                      <p v-if="it.item_type" class="text-xs text-muted-foreground">{{ questionTypeDisplayLabel(it.item_type) }}</p>
+                    </TableCell>
                     <TableCell class="text-center">{{ it.max_score }}</TableCell>
                     <TableCell class="text-center">{{ it.graded_count }} / {{ statistics.participation_count }}</TableCell>
                     <TableCell class="text-center font-medium">{{ it.average_score ?? '—' }}</TableCell>

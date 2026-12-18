@@ -748,3 +748,12 @@ async def test_first_grade_auto_starts_grading_and_locks_settings(client, ctx, d
     r = await client.get(f"{API}/assessment-sessions/{session['id']}/item-statistics", headers=h)
     stat0 = next(s for s in r.json()["items"] if s["item_id"] == session["items"][0]["id"])
     assert stat0["graded_count"] == 1 and Decimal(stat0["average_score"]) == Decimal("30.00")
+
+
+async def test_item_statistics_expose_stem_preview(client, ctx, db_session):
+    """统计与条目投影携带题干摘要,界面可显示“第 N 题 · 题干”而非内部 ID。"""
+    sid, h, qs, version, session = await _make_session(client, ctx, db_session, scores=(40, 60))
+    assert session["items"][0]["stem_preview"] == "Q0"
+    r = await client.get(f"{API}/assessment-sessions/{session['id']}/item-statistics", headers=h)
+    first = r.json()["items"][0]
+    assert first["stem_preview"] == "Q0" and first["item_type"] == "single_choice"

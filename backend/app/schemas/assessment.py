@@ -189,6 +189,8 @@ class AssessmentItemRead(BaseModel):
     item_key: str
     position: int
     item_type: str
+    # 题干纯文本摘要(来自冻结快照),用于成绩册表头提示与统计列表。
+    stem_preview: str = ""
     max_score: Decimal
     parent_item_id: Optional[int] = None
     source_question_id: Optional[int] = None
@@ -371,6 +373,8 @@ class ItemStatistic(BaseModel):
     item_id: int
     item_key: str
     position: int
+    item_type: str = ""
+    stem_preview: str = ""
     max_score: Decimal
     graded_count: int
     average_score: Optional[Decimal] = None
