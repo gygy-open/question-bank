@@ -1,8 +1,35 @@
-// 通用评测 (Assessment / Gradebook) 域前端契约 —— 评测重构后的数据层。
+// 教学闭环(名册 / 任务 / 成绩 / 学情)前端契约。
 //
-// 与后端 app/schemas/assessment.py 对齐。注意:后端分值/得分是 Decimal,
+// 与后端 app/schemas/assessment.py 对齐。资源归属个人或团队空间(owner_type + owner_id),
+// 与题库无关;空间在请求里用 SpaceKey(`me` | `team:{id}`)表示。注意:后端分值/得分是 Decimal,
 // 经 FastAPI(jsonable_encoder)序列化为 JSON **字符串**(如 "40.00")。
 // 因此读取投影里的分值一律为 string;写入时后端 Decimal 兼容 number 或 string。
+
+/** 空间键:个人空间 `me`,团队空间 `team:{id}`。 */
+export type SpaceKey = 'me' | `team:${number}`
+
+/** 归属类型(与组稿一致)。 */
+export type OwnerType = 'user' | 'team'
+
+/** 投放场景:考试 / 作业 / 练习。 */
+export type AssessmentPurpose = 'exam' | 'homework' | 'practice'
+
+/**
+ * 投放 settings(强类型,后端 extra=forbid)。本轮三项只控制错题本沉淀,
+ * 不影响成绩册与任何学情统计。mistake_threshold 为 (0, 1] 的十进制字符串。
+ */
+export interface AssessmentSessionSettings {
+  record_mistakes: boolean
+  mistake_threshold: string
+  mistake_excluded_item_keys: string[]
+}
+
+/** settings 局部覆盖:未提供的字段沿用 purpose 预设或当前值。 */
+export interface AssessmentSessionSettingsPatch {
+  record_mistakes?: boolean
+  mistake_threshold?: number | string
+  mistake_excluded_item_keys?: string[]
+}
 
 /** 评测身份生命周期。 */
 export type AssessmentStatus = 'active' | 'archived'
@@ -48,7 +75,8 @@ export type ScoreInput = number | string | null
 // --------------------------------------------------------------------------- //
 export interface Student {
   id: number
-  subject_id: number
+  owner_type: OwnerType
+  owner_id: number
   user_id: number | null
   student_no: string
   name: string
@@ -56,14 +84,27 @@ export interface Student {
 
 export interface Classroom {
   id: number
-  subject_id: number
+  owner_type: OwnerType
+  owner_id: number
   name: string
+  member_count: number
 }
 
 export interface StudentCreateRequest {
   student_no: string
   name: string
   user_id?: number | null
+}
+
+export interface StudentBatchCreateRequest {
+  students: Array<{ student_no: string; name: string }>
+  classroom_id?: number | null
+}
+
+export interface StudentBatchResult {
+  created_count: number
+  existing_count: number
+  items: Student[]
 }
 
 export interface StudentPage {
@@ -86,7 +127,8 @@ export interface ClassroomMembersReplaceRequest {
 // --------------------------------------------------------------------------- //
 export interface Assessment {
   id: number
-  subject_id: number
+  owner_type: OwnerType
+  owner_id: number
   title: string
   description: string | null
   status: AssessmentStatus | string
@@ -122,11 +164,44 @@ export interface AssessmentDetail extends Assessment {
   current_items: AssessmentItem[]
 }
 
-export interface AssessmentCreateRequest {
+/** 多态受众 + 场景设置(一键布置与再布置共用)。 */
+export interface AudienceRequest {
+  purpose?: AssessmentPurpose
+  classroom_ids?: number[]
+  student_ids?: number[]
+  session_name?: string | null
+  settings?: AssessmentSessionSettingsPatch | null
+}
+
+/** 一键布置:同时创建评测 + v1 + 首次投放。 */
+export interface AssessmentCreateRequest extends AudienceRequest {
+  owner: SpaceKey
   title: string
   composition_version_id: number
-  classroom_id: number
-  session_name?: string | null
+}
+
+/** 复用同一份定稿再布置。 */
+export type SessionCreateRequest = AudienceRequest
+
+export interface AssignmentPreviewItem {
+  item_key: string
+  position: number
+  item_type: string
+  max_score: ScoreValue
+  source_question_id: number | null
+  tag_names: string[]
+  /** 默认是否计入错题本(带“作文 / 写作”标签的题默认不计入)。 */
+  default_record_mistake: boolean
+}
+
+export interface AssignmentPreview {
+  composition_version_id: number
+  composition_id: number
+  composition_title: string
+  version_no: number
+  total_score: ScoreValue
+  item_count: number
+  items: AssignmentPreviewItem[]
 }
 
 // --------------------------------------------------------------------------- //
@@ -153,6 +228,9 @@ export interface Participation {
   identifier: string | null
   attendance_status: AttendanceStatus | string
   status: ParticipationStatus | string
+  /** 投放时冻结的来源班级(班级删除后为 null)与班级名;单独加入的学生两者均为 null。 */
+  source_classroom_id: number | null
+  group_label: string | null
   attempts: AttemptSummary[]
 }
 
@@ -161,11 +239,19 @@ export interface Session {
   assessment_id: number
   assessment_title: string | null
   version_id: number
-  subject_id: number
+  owner_type: OwnerType
+  owner_id: number
+  purpose: AssessmentPurpose
   name: string
   delivery_status: DeliveryStatus | string
   grading_status: GradingStatus | string
   revision: number
+  settings: AssessmentSessionSettings
+  /** 受众摘要:分组(班级)标签、未分班人数、总人数、已完整评分人数。 */
+  group_labels: string[]
+  ungrouped_count: number
+  participant_count: number
+  graded_participant_count: number
   created_at: string
   updated_at: string
 }
@@ -176,7 +262,12 @@ export interface SessionDetail {
   assessment_title: string | null
   version_id: number
   version_no: number
-  subject_id: number
+  composition_version_id: number | null
+  owner_type: OwnerType
+  owner_id: number
+  purpose: AssessmentPurpose
+  settings: AssessmentSessionSettings
+  group_labels: string[]
   name: string
   delivery_status: DeliveryStatus | string
   grading_status: GradingStatus | string
@@ -248,6 +339,7 @@ export interface GradebookRow {
   participant_key: string
   display_name: string | null
   identifier: string | null
+  group_label: string | null
   attendance_status: AttendanceStatus | string
   participation_status: ParticipationStatus | string
   attempt_id: number | null
@@ -270,6 +362,7 @@ export interface Gradebook {
   page: number
   page_size: number
   total: number
+  group_labels: string[]
 }
 
 // --------------------------------------------------------------------------- //
@@ -314,12 +407,24 @@ export interface KnowledgePointStatistic {
   error_rate: ScoreValue | null
 }
 
+/** 多班联考时单个分组(班级)的对比指标;group_label 为 null 表示“未分班”。 */
+export interface GroupComparison {
+  group_label: string | null
+  participant_count: number
+  graded_count: number
+  average_score: ScoreValue | null
+  average_rate: ScoreValue | null
+  full_marks_rate: ScoreValue | null
+}
+
 export interface KnowledgePointStatistics {
   session_id: number
   grading_status: GradingStatus | string
   participation_count: number
   untagged_item_count: number
   knowledge_points: KnowledgePointStatistic[]
+  /** 多班联考(>1 个分组)时返回;单班 / 个人任务为空数组。 */
+  group_comparisons: GroupComparison[]
 }
 
 // --------------------------------------------------------------------------- //
@@ -329,7 +434,8 @@ export type MistakeStatus = 'active' | 'practicing' | 'mastered'
 
 export interface StudentMistake {
   id: number
-  subject_id: number
+  /** 题目所属题库(错题本跨题库,按此筛选)。 */
+  subject_id: number | null
   student_id: number
   question_id: number
   status: MistakeStatus | string
@@ -349,6 +455,12 @@ export interface StudentMistake {
   updated_at: string
 }
 
+export interface StudentMistakePage {
+  items: StudentMistake[]
+  /** 因查看者无对应题库权限而隐藏的错题数。 */
+  hidden_count: number
+}
+
 export interface StudentMistakeUpdateRequest {
   status?: MistakeStatus
   notes?: string | null
@@ -359,6 +471,9 @@ export interface StudentMistakeUpdateRequest {
 // --------------------------------------------------------------------------- //
 export interface RemedialCompositionRequest {
   title?: string | null
+  /** 仅场次巩固卷:只按某个班级的薄弱点出卷;ungrouped=true 表示“未分班”。 */
+  group_label?: string | null
+  ungrouped?: boolean
   max_questions?: number
   score_rate_threshold?: number
   knowledge_point_ids?: number[] | null
@@ -373,7 +488,62 @@ export interface RemedialCompositionResult {
   variant_count: number
   kp_supplement_count: number
   original_count: number
+  owner_type: OwnerType
+  owner_id: number
   edit_path: string
+}
+
+// --------------------------------------------------------------------------- //
+// 学生个人学情(跨场次聚合,全部条目计入,不受错题本设置影响)
+// --------------------------------------------------------------------------- //
+export interface ProfileKnowledgePoint {
+  knowledge_point_id: number
+  name: string
+  subject_id: number
+  item_count: number
+  earned_score: ScoreValue
+  possible_score: ScoreValue
+  score_rate: ScoreValue | null
+  latest_score_rate: ScoreValue | null
+}
+
+export interface ProfileSessionPoint {
+  session_id: number
+  session_name: string
+  purpose: AssessmentPurpose
+  created_at: string
+  earned_score: ScoreValue
+  possible_score: ScoreValue
+  score_rate: ScoreValue | null
+}
+
+export interface ProfileItemTypeStat {
+  item_type: string
+  item_count: number
+  earned_score: ScoreValue
+  possible_score: ScoreValue
+  score_rate: ScoreValue | null
+}
+
+export interface ProfileFreeResponsePoint {
+  session_id: number
+  session_name: string
+  created_at: string
+  item_key: string
+  position: number
+  score: ScoreValue
+  max_score: ScoreValue
+  score_rate: ScoreValue
+}
+
+export interface StudentLearningProfile {
+  student_id: number
+  session_count: number
+  knowledge_points: ProfileKnowledgePoint[]
+  sessions: ProfileSessionPoint[]
+  items_by_type: ProfileItemTypeStat[]
+  free_response_trend: ProfileFreeResponsePoint[]
+  hidden_count: number
 }
 
 // --------------------------------------------------------------------------- //

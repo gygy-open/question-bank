@@ -91,13 +91,16 @@ function doExport(format: CompositionExportFormat) {
   })
 }
 
+/** 布置该定稿:跳到“任务与批改”并锁定该版本;团队稿件默认布置到该团队空间。 */
 function goCreateAssessment() {
   if (!version.value) return
+  const comp = composition.value
   router.push({
     path: '/assessments',
     query: {
       compositionVersionId: String(version.value.id),
       title: version.value.title,
+      ...(comp?.owner_type === 'team' ? { space: `team:${comp.owner_id}` } : {}),
     },
   })
 }

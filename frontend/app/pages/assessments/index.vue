@@ -1,18 +1,16 @@
 <script setup lang="ts">
-// 评测与成绩：某学科下的投放场次列表 + 创建入口。资源都在当前学科强上下文下。
+// 任务与批改:当前空间(我的 / 团队)下的任务(投放)列表 + 布置入口。
+// 与题库选择器无关;空间由 useTeachingSpace 管理,加入团队后才显示空间切换器。
 import { ref, computed, watch, onActivated, onMounted } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   Select,
   SelectContent,
@@ -28,33 +26,25 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ClipboardCheck, Plus, Loader2, ChevronRight, AlertTriangle, Search } from '@lucide/vue'
-import { toast } from 'vue-sonner'
+import { ClipboardCheck, Plus, Loader2, AlertTriangle, Search, MoreHorizontal } from '@lucide/vue'
+import PageHeader from '~/components/PageHeader.vue'
+import TeachingSpaceSwitcher from '~/components/assessments/TeachingSpaceSwitcher.vue'
+import AssignCompositionDialog, { type ReassignTarget } from '~/components/assessments/AssignCompositionDialog.vue'
 import { useAssessments } from '~/composables/useAssessments'
-import { useSubjectContext } from '~/composables/useSubjectContext'
-import { Capability, usePermissions } from '~/composables/usePermissions'
+import { ASSESSMENT_PURPOSES } from '~/lib/assessments'
 import { formatDateTime } from '~/lib/locale'
-import type { Assessment, Classroom, GradingStatus, Session } from '~/types/assessment'
+import type { AssessmentPurpose, GradingStatus, Session, SessionDetail } from '~/types/assessment'
 
 const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const api = useAssessments()
-const { currentSubjectId } = useSubjectContext()
-const { can } = usePermissions()
-
-const canManage = computed(() => can(Capability.MANAGE_ASSESSMENT, currentSubjectId.value))
+const { space, canManage, ensureTeams } = useTeachingSpace()
 
 const GRADING_VARIANTS: Record<GradingStatus, 'secondary' | 'default' | 'outline'> = {
   not_started: 'outline',
   in_progress: 'default',
   finalized: 'secondary',
-}
-
-const DELIVERY_VARIANTS: Record<string, 'secondary' | 'default' | 'outline'> = {
-  draft: 'outline',
-  open: 'default',
-  closed: 'secondary',
 }
 
 function gradingMeta(status: string) {
@@ -63,59 +53,49 @@ function gradingMeta(status: string) {
   return { label: status in GRADING_VARIANTS ? t(key) : status, variant }
 }
 
-function deliveryMeta(status: string) {
-  const variant = DELIVERY_VARIANTS[status] ?? 'outline'
-  const key = `assessments.deliveryStatus.${status}`
-  return { label: status in DELIVERY_VARIANTS ? t(key) : status, variant }
-}
-
 function formatTime(iso: string): string {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? iso : formatDateTime(d)
 }
 
-// ------------------------------------------------------------------ 过滤 //
+/** 受众摘要:“高一(1)班 等 2 个班 · 3 名学生”。 */
+function audienceSummary(s: Session): string {
+  const parts: string[] = []
+  if (s.group_labels.length === 1) parts.push(s.group_labels[0]!)
+  else if (s.group_labels.length > 1) {
+    parts.push(t('assessments.audience.manyClasses', { first: s.group_labels[0], count: s.group_labels.length }))
+  }
+  if (s.ungrouped_count > 0) parts.push(t('assessments.audience.students', { count: s.ungrouped_count }))
+  return parts.join(' · ') || '—'
+}
+
+// region 过滤
+
 const ALL = '__all__'
 const gradingFilter = ref<GradingStatus | typeof ALL>(ALL)
-const assessmentFilter = ref<string>(ALL)
+const purposeFilter = ref<AssessmentPurpose | typeof ALL>(ALL)
 const nameSearch = ref('')
 
 const sessions = ref<Session[]>([])
-const assessments = ref<Assessment[]>([])
-const classrooms = ref<Classroom[]>([])
 const loading = ref(false)
 const error = ref(false)
 
 const filteredSessions = computed(() => {
   const q = nameSearch.value.trim().toLowerCase()
   if (!q) return sessions.value
-  return sessions.value.filter((s) => s.name.toLowerCase().includes(q))
+  return sessions.value.filter(
+    (s) => s.name.toLowerCase().includes(q) || (s.assessment_title ?? '').toLowerCase().includes(q),
+  )
 })
 
 async function load() {
-  if (!currentSubjectId.value) {
-    sessions.value = []
-    assessments.value = []
-    classrooms.value = []
-    return
-  }
   loading.value = true
   error.value = false
-  const opts: { gradingStatus?: GradingStatus; assessmentId?: number } = {}
+  const opts: { gradingStatus?: GradingStatus; purpose?: AssessmentPurpose } = {}
   if (gradingFilter.value !== ALL) opts.gradingStatus = gradingFilter.value
-  if (assessmentFilter.value !== ALL) {
-    const id = Number(assessmentFilter.value)
-    if (Number.isFinite(id)) opts.assessmentId = id
-  }
+  if (purposeFilter.value !== ALL) opts.purpose = purposeFilter.value
   try {
-    const [list, ids, rooms] = await Promise.all([
-      api.listSessions(currentSubjectId.value, opts),
-      api.listAssessments(currentSubjectId.value),
-      api.listClassrooms(currentSubjectId.value),
-    ])
-    sessions.value = list
-    assessments.value = ids
-    classrooms.value = rooms
+    sessions.value = await api.listSessions(space.value, opts)
   } catch {
     error.value = true
   } finally {
@@ -123,276 +103,201 @@ async function load() {
   }
 }
 
-onActivated(load)
-watch(currentSubjectId, load)
-watch([gradingFilter, assessmentFilter], load)
-
-// ------------------------------------------------------------ 创建评测 //
-const createOpen = ref(false)
-const submitting = ref(false)
-const form = ref<{
-  title: string
-  classroomId: string
-  compositionVersionId: string | number
-  sessionName: string
-}>({
-  title: '',
-  classroomId: '',
-  compositionVersionId: '',
-  sessionName: '',
+onMounted(async () => {
+  await ensureTeams()
+  await load()
 })
+onActivated(load)
+watch([space, gradingFilter, purposeFilter], load)
 
-function openCreate(prefill?: { versionId?: number | null; title?: string }) {
-  form.value = {
-    title: prefill?.title ?? '',
-    classroomId: '',
-    compositionVersionId: prefill?.versionId ?? '',
-    sessionName: '',
+// endregion
+
+// region 布置 / 再布置
+
+const assignOpen = ref(false)
+const prefillVersionId = ref<number | null>(null)
+const prefillTitle = ref<string | null>(null)
+const reassign = ref<ReassignTarget | null>(null)
+
+function openAssign() {
+  prefillVersionId.value = null
+  prefillTitle.value = null
+  reassign.value = null
+  assignOpen.value = true
+}
+
+/** 再布置给其他班级 / 学生:复用同一评测版本。 */
+async function openReassign(s: Session) {
+  try {
+    const detail = await api.getSession(s.id)
+    reassign.value = {
+      assessmentId: detail.assessment_id,
+      title: detail.assessment_title ?? detail.name,
+      compositionVersionId: detail.composition_version_id,
+    }
+    prefillVersionId.value = null
+    prefillTitle.value = null
+    assignOpen.value = true
+  } catch {
+    error.value = true
   }
-  createOpen.value = true
 }
 
-function goToRosters() {
-  createOpen.value = false
-  router.push('/rosters')
+function onCreated(created: SessionDetail) {
+  router.push(`/assessments/sessions/${created.id}`)
 }
 
+/** 从稿件侧带着 compositionVersionId(+ title / space)进入时,自动打开布置弹窗并锁定该定稿。 */
 function consumeQueryPrefill() {
   const rawId = route.query.compositionVersionId
   const rawTitle = route.query.title
   const idVal = Array.isArray(rawId) ? rawId[0] : rawId
   const titleVal = Array.isArray(rawTitle) ? rawTitle[0] : rawTitle
   const parsed = idVal != null ? Number(idVal) : NaN
-  if (Number.isFinite(parsed) && parsed > 0) {
-    openCreate({ versionId: parsed, title: typeof titleVal === 'string' ? titleVal : '' })
-  }
+  if (!Number.isFinite(parsed) || parsed <= 0) return
+  reassign.value = null
+  prefillVersionId.value = parsed
+  prefillTitle.value = typeof titleVal === 'string' ? titleVal : null
+  assignOpen.value = true
+  // 消费后移除一次性参数,避免 KeepAlive 返回时重复弹出
+  const query = { ...route.query }
+  delete query.compositionVersionId
+  delete query.title
+  void router.replace({ query })
 }
 
-// route query 携带 compositionVersionId 时自动打开并预填(可选 title),兼容 KeepAlive 复用。
 onMounted(consumeQueryPrefill)
 onActivated(consumeQueryPrefill)
 
-async function submitCreate() {
-  if (!currentSubjectId.value) return
-  const title = form.value.title.trim()
-  if (!title) {
-    toast.error(t('assessments.toast.titleRequired'))
-    return
-  }
-  const classroomId = Number(form.value.classroomId)
-  if (!Number.isFinite(classroomId) || classroomId <= 0) {
-    toast.error(t('assessments.toast.classroomRequired'))
-    return
-  }
-  const versionId = Number(form.value.compositionVersionId)
-  if (!Number.isFinite(versionId) || versionId <= 0) {
-    toast.error(t('assessments.toast.versionIdInvalid'))
-    return
-  }
-  const sessionName = form.value.sessionName.trim()
-  submitting.value = true
-  try {
-    const created = await api.createAssessment(currentSubjectId.value, {
-      title,
-      composition_version_id: versionId,
-      classroom_id: classroomId,
-      session_name: sessionName || null,
-    })
-    createOpen.value = false
-    toast.success(t('assessments.toast.created'))
-    router.push(`/assessments/sessions/${created.id}`)
-  } catch (e) {
-    toast.error((e as Error)?.message || t('assessments.toast.createFailed'))
-  } finally {
-    submitting.value = false
-  }
-}
+// endregion
 </script>
 
 <template>
   <div class="flex flex-1 flex-col">
-    <header class="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-      <ClipboardCheck class="h-5 w-5 text-muted-foreground" />
-      <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-medium">{{ t('assessments.title') }}</p>
-      </div>
-      <Button v-if="canManage" size="sm" :disabled="!currentSubjectId" @click="openCreate()">
-        <Plus class="mr-2 h-4 w-4" />
-        {{ t('assessments.create') }}
-      </Button>
-    </header>
+    <PageHeader :title="t('assessments.title')">
+      <template #leading>
+        <TeachingSpaceSwitcher />
+      </template>
+      <template #actions>
+        <Button v-if="canManage" size="sm" @click="openAssign">
+          <Plus class="mr-2 h-4 w-4" />
+          {{ t('assessments.create') }}
+        </Button>
+      </template>
+    </PageHeader>
 
     <div class="flex flex-1 flex-col gap-4 p-4">
-      <div v-if="!currentSubjectId" class="flex flex-col items-center gap-2 py-16 text-center text-sm text-muted-foreground">
-        <ClipboardCheck class="h-5 w-5" />
-        <span>{{ t('assessments.selectSubjectFirst') }}</span>
+      <!-- 过滤工具条 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <Select v-model="purposeFilter">
+          <SelectTrigger class="w-[130px]">
+            <SelectValue :placeholder="t('assessments.filters.purposePlaceholder')" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem :value="ALL">{{ t('assessments.filters.allPurposes') }}</SelectItem>
+            <SelectItem v-for="p in ASSESSMENT_PURPOSES" :key="p" :value="p">{{ t(`assessments.purpose.${p}`) }}</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select v-model="gradingFilter">
+          <SelectTrigger class="w-[150px]">
+            <SelectValue :placeholder="t('assessments.filters.gradingStatusPlaceholder')" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem :value="ALL">{{ t('assessments.filters.allGradingStatus') }}</SelectItem>
+            <SelectItem value="not_started">{{ t('assessments.gradingStatus.not_started') }}</SelectItem>
+            <SelectItem value="in_progress">{{ t('assessments.gradingStatus.in_progress') }}</SelectItem>
+            <SelectItem value="finalized">{{ t('assessments.gradingStatus.finalized') }}</SelectItem>
+          </SelectContent>
+        </Select>
+        <div class="relative w-full sm:w-64">
+          <Search class="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input v-model="nameSearch" :placeholder="t('assessments.filters.searchPlaceholder')" class="pl-9" />
+        </div>
       </div>
 
-      <template v-else>
-        <!-- 过滤工具条 -->
-        <div class="flex flex-wrap items-center gap-2">
-          <Select v-model="gradingFilter">
-            <SelectTrigger class="w-[150px]">
-              <SelectValue :placeholder="t('assessments.filters.gradingStatusPlaceholder')" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem :value="ALL">{{ t('assessments.filters.allGradingStatus') }}</SelectItem>
-              <SelectItem value="not_started">{{ t('assessments.gradingStatus.not_started') }}</SelectItem>
-              <SelectItem value="in_progress">{{ t('assessments.gradingStatus.in_progress') }}</SelectItem>
-              <SelectItem value="finalized">{{ t('assessments.gradingStatus.finalized') }}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select v-model="assessmentFilter">
-            <SelectTrigger class="w-[200px]">
-              <SelectValue :placeholder="t('assessments.filters.assessmentPlaceholder')" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem :value="ALL">{{ t('assessments.filters.allAssessments') }}</SelectItem>
-              <SelectItem v-for="a in assessments" :key="a.id" :value="String(a.id)">
-                {{ a.title }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-          <div class="relative w-full sm:w-64">
-            <Search class="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input v-model="nameSearch" :placeholder="t('assessments.filters.searchPlaceholder')" class="pl-9" />
-          </div>
-        </div>
+      <div v-if="loading" class="flex justify-center py-16">
+        <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
 
-        <div v-if="loading" class="flex justify-center py-16">
-          <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+      <div v-else-if="error" class="flex flex-col items-center gap-3 py-16 text-center text-sm text-muted-foreground">
+        <AlertTriangle class="h-5 w-5 text-warning" />
+        <span>{{ t('assessments.loadFailed') }}</span>
+        <Button size="sm" variant="outline" @click="load">{{ t('assessments.retry') }}</Button>
+      </div>
 
-        <div v-else-if="error" class="flex flex-col items-center gap-3 py-16 text-center text-sm text-muted-foreground">
-          <AlertTriangle class="h-5 w-5 text-amber-500" />
-          <span>{{ t('assessments.loadFailed') }}</span>
-          <Button size="sm" variant="outline" @click="load">{{ t('assessments.retry') }}</Button>
-        </div>
+      <div v-else-if="filteredSessions.length === 0" class="flex flex-col items-center gap-2 py-16 text-center text-sm text-muted-foreground">
+        <ClipboardCheck class="h-5 w-5" />
+        <span>{{ sessions.length === 0 ? t('assessments.emptyNoSessions') : t('assessments.emptyNoMatches') }}</span>
+        <Button v-if="canManage && sessions.length === 0" size="sm" variant="outline" @click="openAssign">
+          <Plus class="mr-2 h-4 w-4" />
+          {{ t('assessments.create') }}
+        </Button>
+      </div>
 
-        <div v-else-if="filteredSessions.length === 0" class="flex flex-col items-center gap-2 py-16 text-center text-sm text-muted-foreground">
-          <ClipboardCheck class="h-5 w-5" />
-          <span>{{ sessions.length === 0 ? t('assessments.emptyNoSessions') : t('assessments.emptyNoMatches') }}</span>
-          <Button v-if="canManage && sessions.length === 0" size="sm" variant="outline" @click="openCreate()">
-            <Plus class="mr-2 h-4 w-4" />
-            {{ t('assessments.create') }}
-          </Button>
-        </div>
-
-        <div v-else class="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{{ t('assessments.table.name') }}</TableHead>
-                <TableHead>{{ t('assessments.table.assessment') }}</TableHead>
-                <TableHead class="w-28 text-center">{{ t('assessments.table.gradingStatus') }}</TableHead>
-                <TableHead class="w-28 text-center">{{ t('assessments.table.deliveryStatus') }}</TableHead>
-                <TableHead class="w-48">{{ t('assessments.table.createdAt') }}</TableHead>
-                <TableHead class="w-48">{{ t('assessments.table.updatedAt') }}</TableHead>
-                <TableHead class="w-24 text-right">{{ t('assessments.table.actions') }}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <TableRow
-                v-for="s in filteredSessions"
-                :key="s.id"
-                class="cursor-pointer"
-                @click="router.push(`/assessments/sessions/${s.id}`)"
-              >
-                <TableCell class="font-medium">{{ s.name }}</TableCell>
-                <TableCell class="text-sm text-muted-foreground">{{ s.assessment_title ?? '—' }}</TableCell>
-                <TableCell class="text-center">
-                  <Badge :variant="gradingMeta(s.grading_status).variant">
-                    {{ gradingMeta(s.grading_status).label }}
-                  </Badge>
-                </TableCell>
-                <TableCell class="text-center">
-                  <Badge :variant="deliveryMeta(s.delivery_status).variant">
-                    {{ deliveryMeta(s.delivery_status).label }}
-                  </Badge>
-                </TableCell>
-                <TableCell class="text-xs text-muted-foreground">{{ formatTime(s.created_at) }}</TableCell>
-                <TableCell class="text-xs text-muted-foreground">{{ formatTime(s.updated_at) }}</TableCell>
-                <TableCell class="text-right">
-                  <Button variant="ghost" size="sm" class="h-8" @click.stop="router.push(`/assessments/sessions/${s.id}`)">
-                    {{ t('assessments.table.enter') }}
-                    <ChevronRight class="ml-1 h-3.5 w-3.5" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </div>
-      </template>
+      <div v-else class="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{{ t('assessments.table.name') }}</TableHead>
+              <TableHead class="w-20">{{ t('assessments.table.purpose') }}</TableHead>
+              <TableHead>{{ t('assessments.table.audience') }}</TableHead>
+              <TableHead class="w-28 text-center">{{ t('assessments.table.progress') }}</TableHead>
+              <TableHead class="w-28 text-center">{{ t('assessments.table.gradingStatus') }}</TableHead>
+              <TableHead class="w-44">{{ t('assessments.table.createdAt') }}</TableHead>
+              <TableHead class="w-12" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow
+              v-for="s in filteredSessions"
+              :key="s.id"
+              class="cursor-pointer"
+              @click="router.push(`/assessments/sessions/${s.id}`)"
+            >
+              <TableCell>
+                <p class="font-medium">{{ s.name }}</p>
+                <p v-if="s.assessment_title && s.assessment_title !== s.name" class="text-footnote text-muted-foreground">
+                  {{ s.assessment_title }}
+                </p>
+              </TableCell>
+              <TableCell>
+                <Badge variant="outline">{{ t(`assessments.purpose.${s.purpose}`) }}</Badge>
+              </TableCell>
+              <TableCell class="text-sm text-muted-foreground">{{ audienceSummary(s) }}</TableCell>
+              <TableCell class="text-center text-sm tabular-nums">
+                {{ t('assessments.table.progressValue', { graded: s.graded_participant_count, total: s.participant_count }) }}
+              </TableCell>
+              <TableCell class="text-center">
+                <Badge :variant="gradingMeta(s.grading_status).variant">
+                  {{ gradingMeta(s.grading_status).label }}
+                </Badge>
+              </TableCell>
+              <TableCell class="text-xs text-muted-foreground">{{ formatTime(s.created_at) }}</TableCell>
+              <TableCell class="text-right" @click.stop>
+                <DropdownMenu v-if="canManage">
+                  <DropdownMenuTrigger as-child>
+                    <Button variant="ghost" size="icon-sm" :aria-label="t('assessments.table.actions')">
+                      <MoreHorizontal class="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem @click="openReassign(s)">{{ t('assessments.reassign') }}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      </div>
     </div>
 
-    <!-- 创建评测 -->
-    <Dialog v-model:open="createOpen">
-      <DialogContent class="sm:max-w-[460px]">
-        <DialogHeader>
-          <DialogTitle>{{ t('assessments.createDialog.title') }}</DialogTitle>
-          <DialogDescription>{{ t('assessments.createDialog.description') }}</DialogDescription>
-        </DialogHeader>
-        <div class="space-y-4 py-2">
-          <div class="space-y-2">
-            <Label for="assessment-title">{{ t('assessments.createDialog.titleLabel') }}</Label>
-            <Input id="assessment-title" v-model="form.title" :placeholder="t('assessments.createDialog.titlePlaceholder')" @keyup.enter="submitCreate" />
-          </div>
-          <div class="space-y-2">
-            <Label>{{ t('assessments.createDialog.classroomLabel') }}</Label>
-            <Select v-model="form.classroomId">
-              <SelectTrigger>
-                <SelectValue :placeholder="t('assessments.createDialog.classroomPlaceholder')" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem v-for="c in classrooms" :key="c.id" :value="String(c.id)">
-                  {{ c.name }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <p v-if="classrooms.length === 0" class="text-xs text-muted-foreground">
-              {{ t('assessments.createDialog.noClassroomsHint') }}
-              <Button
-                variant="link"
-                size="sm"
-                class="h-auto p-0 text-xs"
-                @click="goToRosters"
-              >
-                {{ t('assessments.createDialog.goCreateClassroom') }}
-              </Button>
-            </p>
-          </div>
-          <div class="space-y-2">
-            <Label for="assessment-version">{{ t('assessments.createDialog.versionIdLabel') }}</Label>
-            <Input
-              id="assessment-version"
-              v-model.number="form.compositionVersionId"
-              type="number"
-              min="1"
-              step="1"
-              :placeholder="t('assessments.createDialog.versionIdPlaceholder')"
-            />
-            <p class="text-xs text-muted-foreground">
-              {{ t('assessments.createDialog.versionIdHint') }}
-            </p>
-          </div>
-          <div class="space-y-2">
-            <Label for="assessment-session-name">{{ t('assessments.createDialog.sessionNameLabel') }}</Label>
-            <Input
-              id="assessment-session-name"
-              v-model="form.sessionName"
-              :placeholder="t('assessments.createDialog.sessionNamePlaceholder')"
-              @keyup.enter="submitCreate"
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" @click="createOpen = false">{{ t('assessments.createDialog.cancel') }}</Button>
-          <Button :disabled="submitting" @click="submitCreate">
-            <Loader2 v-if="submitting" class="mr-2 h-4 w-4 animate-spin" />
-            {{ t('assessments.createDialog.submit') }}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <AssignCompositionDialog
+      v-model:open="assignOpen"
+      :space="space"
+      :prefill-version-id="prefillVersionId"
+      :prefill-title="prefillTitle"
+      :reassign="reassign"
+      @created="onCreated"
+    />
   </div>
 </template>

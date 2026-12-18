@@ -28,7 +28,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
-  Download, AlertTriangle, RefreshCw, History, CheckCircle2, ChevronDown, MoreHorizontal, Copy } from '@lucide/vue'
+  Download, AlertTriangle, RefreshCw, History, CheckCircle2, ChevronDown, MoreHorizontal, Copy, ClipboardCheck } from '@lucide/vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import CompositionDuplicateDialog from '~/components/composition/CompositionDuplicateDialog.vue'
 import CompositionSharePanel from '~/components/composition/CompositionSharePanel.vue'
@@ -1071,6 +1071,59 @@ async function doFinalize(downloadFormat?: 'docx' | 'latex') {
   }
 }
 
+// --- 布置:把稿件作为考试 / 作业 / 练习布置给班级或学生 ---
+const assigning = ref(false)
+
+/**
+ * 从编辑页布置:
+ * - 最新定稿与当前草稿一致时,直接带着该定稿进入布置;
+ * - 草稿领先于最新定稿(或从未定稿)时,先确认“将定稿为 vN”,定稿后再进入布置,
+ *   避免静默生成新版本(方案 §7.7)。
+ * 团队稿件默认布置到该团队空间。
+ */
+async function assignFromEditor() {
+  if (!composition.value || assigning.value) return
+  if (!(await ensureSaved())) return
+  assigning.value = true
+  try {
+    await loadLatestVersion()
+    const comp = composition.value
+    let versionId = latestVersion.value?.id ?? null
+    if (versionId == null || draftAheadOfLatestVersion.value) {
+      const nextNo = (latestVersion.value?.version_no ?? 0) + 1
+      const ok = await confirmAction({
+        title: t('compositionEditor.assign.confirmTitle', { version: nextNo }),
+        description: t('compositionEditor.assign.confirmDescription', { version: nextNo }),
+        confirmLabel: t('compositionEditor.assign.confirm'),
+      })
+      if (!ok) return
+      const version = await api.finalizeVersion(API_SUBJECT, scope.value, comp.id, {
+        expected_revision: comp.revision,
+        label: null,
+      })
+      latestVersionLoaded.value = false
+      versionId = version.id
+    }
+    await router.push({
+      path: '/assessments',
+      query: {
+        compositionVersionId: String(versionId),
+        title: comp.title,
+        ...(comp.owner_type === 'team' ? { space: `team:${comp.owner_id}` } : {}),
+      },
+    })
+  } catch (err) {
+    if (err instanceof CompositionConflictError && err.kind === 'revision') {
+      editConflict.value = true
+      toast.error(t('compositionEditor.toast.finalizeConflict'))
+    } else {
+      toast.error(t('compositionEditor.toast.finalizeFailed'))
+    }
+  } finally {
+    assigning.value = false
+  }
+}
+
 // --- 离开前提示未保存修改 ---
 function beforeUnloadHandler(e: BeforeUnloadEvent) {
   if (dirty.value) {
@@ -1170,6 +1223,17 @@ onBeforeRouteLeave(async () => {
         <DropdownMenuLabel v-else class="text-xs text-muted-foreground">{{ t('compositionEditor.download.noVersion') }}</DropdownMenuLabel>
       </DropdownMenuContent>
     </DropdownMenu>
+    <Button
+      v-if="scoringEnabled"
+      size="sm"
+      variant="outline"
+      :disabled="!composition || finalizing || assigning"
+      @click="assignFromEditor"
+    >
+      <Spinner v-if="assigning" class="mr-2 h-4 w-4" />
+      <ClipboardCheck v-else class="mr-2 h-4 w-4" />
+      {{ t('compositionEditor.assign.button') }}
+    </Button>
     <TooltipProvider :delay-duration="300">
       <Tooltip>
         <TooltipTrigger as-child>

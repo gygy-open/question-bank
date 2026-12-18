@@ -1483,6 +1483,12 @@
       "changeSeparator": "，",
       "moved": "移动 {node}",
       "removed": "删除 {node}"
+    },
+    "assign": {
+      "button": "布置",
+      "confirmTitle": "先定稿为 v{version} 再布置？",
+      "confirmDescription": "当前稿件有尚未定稿的改动。布置会冻结一份不可变的定稿，将先把当前稿件定稿为 v{version}，再进入布置。",
+      "confirm": "定稿并布置"
     }
   },
   "compositionVersions": {
@@ -1490,7 +1496,7 @@
       "notFound": "版本不存在或无权访问"
     },
     "previewTitle": "版本预览",
-    "createAssessment": "布置评测",
+    "createAssessment": "布置",
     "export": {
       "word": "导出 Word",
       "latex": "导出 LaTeX",
@@ -3392,7 +3398,6 @@
     "title": "班级与学生",
     "createClassroom": "创建班级",
     "createStudent": "创建学生",
-    "selectSubjectFirst": "请先选择一个题库",
     "loadFailed": "加载名册失败",
     "retry": "重试",
     "classrooms": "班级",
@@ -3408,20 +3413,19 @@
     "saveMembers": "保存成员",
     "loadMembersFailed": "加载班级成员失败",
     "searchStudentPlaceholder": "搜索学生（学号或姓名）",
-    "noStudentsCreateFirst": "当前题库还没有学生，请先创建学生。",
+    "noStudentsCreateFirst": "当前空间还没有学生，请先创建或批量导入学生。",
     "noMatchingStudents": "没有匹配的学生",
     "membersTruncatedHint": "当前仅支持从前 {shown} 名学生中选择成员（共 {total} 名）。",
     "noMembersInClassroom": "该班级还没有成员",
     "studentRoster": "学生名册",
     "totalStudentsCount": "共 {count} 名学生",
-    "noStudentsInSubject": "当前题库还没有学生",
+    "noStudentsInSubject": "当前空间还没有学生",
     "table": {
       "studentNo": "学号",
       "name": "姓名",
       "selectedClassroom": "当前选中班级",
       "actions": "操作"
     },
-    "viewMistakes": "错题本",
     "studentsTruncatedHint": "当前仅显示前 {shown} 名学生（共 {total} 名）。",
     "switchConfirm": {
       "title": "切换班级",
@@ -3430,7 +3434,7 @@
     },
     "studentDialog": {
       "title": "创建学生",
-      "description": "创建后可继续添加，学号在当前题库内需唯一。",
+      "description": "创建后可继续添加，学号在当前空间内需唯一。",
       "studentNoLabel": "学号",
       "studentNoPlaceholder": "例如：20240001",
       "nameLabel": "姓名",
@@ -3455,12 +3459,24 @@
       "classroomNameRequired": "请填写班级名称",
       "classroomCreated": "班级已创建",
       "createFailed": "创建失败"
+    },
+    "batchImport": "批量导入",
+    "viewStudent": "错题与学情",
+    "batchDialog": {
+      "title": "批量导入学生",
+      "description": "每行一名学生，格式为“学号 姓名”，可用空格、Tab 或逗号分隔。已存在的学号会直接复用原档案。",
+      "placeholder": "20240001 张三\n20240002 李四",
+      "parsed": "识别到 {count} 名学生",
+      "invalid": "（第 {lines} 行格式不正确，已跳过）",
+      "joinClassroom": "同时加入“{name}”",
+      "submit": "导入",
+      "empty": "请先粘贴学生名单",
+      "done": "导入完成：新建 {created} 名，复用已有 {existing} 名"
     }
   },
   "assessments": {
     "title": "任务与批改",
-    "create": "创建评测",
-    "selectSubjectFirst": "请先选择一个题库",
+    "create": "布置任务",
     "gradingStatus": {
       "not_started": "未开始",
       "in_progress": "评分中",
@@ -3474,47 +3490,33 @@
     "filters": {
       "gradingStatusPlaceholder": "评分状态",
       "allGradingStatus": "全部评分状态",
-      "assessmentPlaceholder": "评测来源",
-      "allAssessments": "全部评测来源",
-      "searchPlaceholder": "按名称搜索场次"
+      "searchPlaceholder": "按任务名称搜索",
+      "purposePlaceholder": "任务类型",
+      "allPurposes": "全部类型"
     },
-    "loadFailed": "加载评测列表失败",
+    "loadFailed": "加载任务列表失败",
     "retry": "重试",
-    "emptyNoSessions": "还没有评测场次",
-    "emptyNoMatches": "没有匹配的场次",
+    "emptyNoSessions": "还没有布置任务",
+    "emptyNoMatches": "没有匹配的任务",
     "table": {
       "name": "名称",
-      "assessment": "评测",
       "gradingStatus": "评分状态",
-      "deliveryStatus": "投放状态",
       "createdAt": "创建时间",
-      "updatedAt": "更新时间",
       "actions": "操作",
-      "enter": "进入"
+      "purpose": "类型",
+      "audience": "布置给",
+      "progress": "已录分",
+      "progressValue": "{graded} / {total}"
     },
-    "createDialog": {
-      "title": "创建评测",
-      "description": "基于一个已定稿的组稿版本，为某个班级创建一场评测。",
-      "titleLabel": "评测名称",
-      "titlePlaceholder": "例如：第一次月考",
-      "classroomLabel": "班级",
-      "classroomPlaceholder": "选择班级",
-      "noClassroomsHint": "当前题库还没有班级，",
-      "goCreateClassroom": "去名册中创建班级",
-      "versionIdLabel": "组稿定稿版本 ID",
-      "versionIdPlaceholder": "组稿定稿版本的 ID",
-      "versionIdHint": "从组稿版本预览页点击“布置评测”可自动带入此 ID。",
-      "sessionNameLabel": "场次名称（可选）",
-      "sessionNamePlaceholder": "留空则使用默认场次名",
-      "cancel": "取消",
-      "submit": "创建"
+    "reassign": "再布置给其他班级 / 学生",
+    "purpose": {
+      "exam": "考试",
+      "homework": "作业",
+      "practice": "练习"
     },
-    "toast": {
-      "titleRequired": "请填写评测名称",
-      "classroomRequired": "请选择班级",
-      "versionIdInvalid": "请填写有效的组稿定稿版本 ID",
-      "created": "评测已创建",
-      "createFailed": "创建失败"
+    "audience": {
+      "manyClasses": "{first} 等 {count} 个班",
+      "students": "{count} 名学生"
     }
   },
   "assessmentSession": {
@@ -3551,7 +3553,8 @@
       "name": "姓名",
       "attendance": "出勤",
       "graded": "已评分",
-      "emptyParticipants": "该场次暂无参与者。"
+      "emptyParticipants": "该场次暂无参与者。",
+      "group": "班级"
     },
     "gradebook": {
       "loadFailed": "加载成绩册失败",
@@ -3594,7 +3597,8 @@
       "empty": "暂无知识点诊断数据，请先为题目关联知识点并录入成绩。",
       "generateRemedial": "一键生成班级巩固卷",
       "remedialGenerated": "已生成包含 {count} 道题的班级巩固卷",
-      "remedialFailed": "生成巩固卷失败"
+      "remedialFailed": "生成巩固卷失败",
+      "generateGroupRemedial": "为该班生成巩固卷"
     },
     "finalizeDialog": {
       "title": "定稿评测成绩？",
@@ -3633,11 +3637,21 @@
       "imported": "已导入 {rows} 名参与者的 {scores} 项成绩",
       "importConflict": "导入冲突：{detail}",
       "importFailed": "导入成绩失败"
+    },
+    "back": "返回任务列表",
+    "groups": {
+      "filterLabel": "按班级筛选",
+      "all": "全部学生",
+      "ungrouped": "未分班",
+      "comparisonTitle": "各班对比",
+      "average": "均分 {score} · 得分率 {rate}",
+      "fullMarksRate": "满分率 {rate}",
+      "graded": "已评 {graded} / {total}"
     }
   },
   "studentMistakes": {
     "title": "个人错题本",
-    "subtitle": "自动沉淀评测未满分题目，跟踪掌握状态",
+    "subtitle": "错题本只收录需要订正的题；学情汇总全部作答，包括不计入错题本的题。",
     "status": {
       "all": "全部状态",
       "active": "待巩固",
@@ -3646,7 +3660,7 @@
     },
     "loadFailed": "加载错题本失败",
     "retry": "重试",
-    "empty": "暂无符合条件的错题记录。",
+    "empty": "暂无符合条件的错题。",
     "table": {
       "question": "题目摘要",
       "knowledgePoints": "知识点",
@@ -3667,6 +3681,75 @@
       "updateFailed": "更新状态失败",
       "remedialGenerated": "已生成包含 {count} 道题的个人巩固卷",
       "remedialFailed": "生成个人巩固卷失败"
+    },
+    "back": "返回班级与学生",
+    "subjectFilter": "按题库筛选",
+    "allSubjects": "全部题库",
+    "hiddenNotice": "有 {count} 道错题所在题库你无权查看，已隐藏。"
+  },
+  "teachingSpace": {
+    "personal": "我的",
+    "switcherLabel": "切换空间"
+  },
+  "assignDialog": {
+    "title": "布置任务",
+    "reassignTitle": "再布置",
+    "description": "把一份已定稿的稿件作为考试、作业或练习布置给班级或学生。",
+    "reassignDescription": "复用“{title}”的同一份定稿，布置给其他班级或补考学生。",
+    "source": "稿件",
+    "lockedVersion": "{title} · 定稿 v{version}",
+    "searchCompositions": "搜索稿件，回车确认",
+    "noCompositions": "没有可布置的稿件",
+    "noVersions": "该稿件还没有定稿版本，请先在稿件中定稿",
+    "titleLabel": "任务标题",
+    "titlePlaceholder": "例如：第一次月考",
+    "purpose": "任务类型",
+    "audience": "布置给谁",
+    "byClasses": "按班级",
+    "byStudents": "指定学生",
+    "noClassrooms": "当前空间还没有班级，",
+    "goRosters": "去创建班级",
+    "searchStudents": "搜索学生（学号或姓名）",
+    "noStudents": "没有匹配的学生",
+    "audienceCount": "去重后共 {count} 名学生",
+    "sessionName": "任务名称",
+    "more": "更多设置",
+    "recordMistakes": "计入错题本",
+    "recordMistakesHint": "只影响错题本，成绩与学情分析始终完整统计。练习默认不计入。",
+    "threshold": "得分率低于",
+    "thresholdHint": "% 时记为错题",
+    "items": "逐题设置",
+    "bulkExcludePrefix": "解答题分值不低于",
+    "bulkExcludeLabel": "分值线",
+    "bulkExcludeUnit": "分",
+    "bulkExclude": "批量不计入",
+    "itemLabel": "第 {index} 题",
+    "itemScore": "{score} 分",
+    "submit": "布置",
+    "nameManyClasses": "{first} 等 {count} 个班",
+    "nameStudents": "{count} 名学生",
+    "toast": {
+      "versionsFailed": "加载定稿版本失败",
+      "rosterFailed": "加载班级与学生失败",
+      "created": "任务已布置",
+      "createFailed": "布置失败"
     }
+  },
+  "studentProfile": {
+    "title": "学情",
+    "allPurposes": "全部任务类型",
+    "hint": "汇总该学生所有已批改任务中的全部题目，不受错题本设置影响。",
+    "loadFailed": "加载学情失败",
+    "empty": "还没有已批改的任务。",
+    "hiddenNotice": "有 {count} 道题所在题库你无权查看，未计入下方统计。",
+    "knowledgePoints": "知识点掌握",
+    "noKnowledgePoints": "题目尚未关联知识点。",
+    "latest": "最近 {rate}",
+    "sessions": "成绩走势",
+    "itemTypes": "按题型",
+    "itemCount": "{count} 题次",
+    "freeResponse": "解答题逐次得分",
+    "freeResponseHint": "作文等不计入错题本的大题，也在这里跟踪。",
+    "noFreeResponse": "暂无解答题记录。"
   }
 }

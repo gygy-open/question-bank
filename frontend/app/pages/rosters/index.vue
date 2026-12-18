@@ -1,12 +1,14 @@
 <script setup lang="ts">
-// 学生与班级名册管理：某学科下的学生名册、班级列表与所选班级成员编辑。
-// 资源都在当前学科强上下文下；VIEW_ASSESSMENT 可查看，MANAGE_ASSESSMENT 才可编辑。
+// 班级与学生:当前空间(我的 / 团队)下的学生名册、班级列表与所选班级成员编辑。
+// 与题库无关;个人空间本人可编辑,团队空间 editor / manager 可编辑、viewer 只读。
+// 支持粘贴“学号 姓名”批量导入,并可一并加入当前选中的班级。
 import { ref, computed, watch, onMounted } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog,
   DialogContent,
@@ -31,22 +33,22 @@ import {
   AlertTriangle,
   Search,
   Save,
+  ClipboardList,
 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
+import PageHeader from '~/components/PageHeader.vue'
+import TeachingSpaceSwitcher from '~/components/assessments/TeachingSpaceSwitcher.vue'
 import { useAssessments } from '~/composables/useAssessments'
-import { useSubjectContext } from '~/composables/useSubjectContext'
-import { Capability, usePermissions } from '~/composables/usePermissions'
 import { confirmAction } from '~/composables/useConfirm'
+import { getApiErrorDetail } from '~/lib/apiErrors'
+import { parseStudentLines } from '~/lib/assessments'
 import type { Classroom, Student } from '~/types/assessment'
 
 const STUDENT_PAGE_SIZE = 200
 
 const { t } = useI18n()
 const api = useAssessments()
-const { currentSubjectId } = useSubjectContext()
-const { can } = usePermissions()
-
-const canManage = computed(() => can(Capability.MANAGE_ASSESSMENT, currentSubjectId.value))
+const { space, canManage, ensureTeams } = useTeachingSpace()
 
 // ---------------------------------------------------------------- 名册数据 //
 const students = ref<Student[]>([])
@@ -60,26 +62,18 @@ const rosterError = ref(false)
 const studentsTruncated = computed(() => studentsTotal.value > students.value.length)
 
 async function reloadStudents() {
-  if (!currentSubjectId.value) return
-  const page = await api.listStudents(currentSubjectId.value, { pageSize: STUDENT_PAGE_SIZE })
+  const page = await api.listStudents(space.value, { pageSize: STUDENT_PAGE_SIZE })
   students.value = page.items
   studentsTotal.value = page.total
 }
 
 async function loadRoster() {
-  if (!currentSubjectId.value) {
-    students.value = []
-    studentsTotal.value = 0
-    classrooms.value = []
-    selectedClassroomId.value = null
-    return
-  }
   loadingRoster.value = true
   rosterError.value = false
   try {
     const [page, rooms] = await Promise.all([
-      api.listStudents(currentSubjectId.value, { pageSize: STUDENT_PAGE_SIZE }),
-      api.listClassrooms(currentSubjectId.value),
+      api.listStudents(space.value, { pageSize: STUDENT_PAGE_SIZE }),
+      api.listClassrooms(space.value),
     ])
     students.value = page.items
     studentsTotal.value = page.total
@@ -97,8 +91,15 @@ async function loadRoster() {
   }
 }
 
-onMounted(loadRoster)
-watch(currentSubjectId, loadRoster)
+onMounted(async () => {
+  await ensureTeams()
+  await loadRoster()
+})
+// 切换空间:清空班级选择后重新加载
+watch(space, () => {
+  selectedClassroomId.value = null
+  void loadRoster()
+})
 
 // -------------------------------------------------------------- 学生名册表 //
 const studentSearch = ref('')
@@ -146,11 +147,10 @@ const selectedClassroom = computed(
 )
 
 async function loadMembers(classroomId: number) {
-  if (!currentSubjectId.value) return
   loadingMembers.value = true
   membersError.value = false
   try {
-    const members = await api.listClassroomStudents(currentSubjectId.value, classroomId)
+    const members = await api.listClassroomStudents(classroomId)
     currentMembers.value = members
     const ids = new Set(members.map((m) => m.id))
     baselineIds.value = ids
@@ -195,21 +195,23 @@ function resetSelection() {
 }
 
 async function saveMembers() {
-  if (!currentSubjectId.value || selectedClassroomId.value == null) return
+  if (selectedClassroomId.value == null) return
   savingMembers.value = true
   try {
-    const members = await api.replaceClassroomMembers(
-      currentSubjectId.value,
-      selectedClassroomId.value,
-      { student_ids: Array.from(selectedIds.value) },
-    )
+    const members = await api.replaceClassroomMembers(selectedClassroomId.value, {
+      student_ids: Array.from(selectedIds.value),
+    })
     currentMembers.value = members
     const ids = new Set(members.map((m) => m.id))
     baselineIds.value = ids
     selectedIds.value = new Set(ids)
+    // 同步左侧班级人数
+    classrooms.value = classrooms.value.map((c) =>
+      c.id === selectedClassroomId.value ? { ...c, member_count: members.length } : c,
+    )
     toast.success(t('rosters.toast.membersSaved'))
   } catch (e) {
-    toast.error((e as Error)?.message || t('rosters.toast.saveFailed'))
+    toast.error(getApiErrorDetail(e, t('rosters.toast.saveFailed')))
   } finally {
     savingMembers.value = false
   }
@@ -226,7 +228,6 @@ function openCreateStudent() {
 }
 
 async function submitCreateStudent() {
-  if (!currentSubjectId.value) return
   const studentNo = studentForm.value.student_no.trim()
   const name = studentForm.value.name.trim()
   if (!studentNo) {
@@ -239,12 +240,12 @@ async function submitCreateStudent() {
   }
   creatingStudent.value = true
   try {
-    await api.createStudent(currentSubjectId.value, { student_no: studentNo, name })
+    await api.createStudent(space.value, { student_no: studentNo, name })
     toast.success(t('rosters.toast.studentCreated'))
     studentForm.value = { student_no: '', name: '' }
     await reloadStudents()
   } catch (e) {
-    toast.error((e as Error)?.message || t('rosters.toast.createFailed'))
+    toast.error(getApiErrorDetail(e, t('rosters.toast.createFailed')))
   } finally {
     creatingStudent.value = false
   }
@@ -261,7 +262,6 @@ function openCreateClassroom() {
 }
 
 async function submitCreateClassroom() {
-  if (!currentSubjectId.value) return
   const name = classroomName.value.trim()
   if (!name) {
     toast.error(t('rosters.toast.classroomNameRequired'))
@@ -269,49 +269,84 @@ async function submitCreateClassroom() {
   }
   creatingClassroom.value = true
   try {
-    const created = await api.createClassroom(currentSubjectId.value, { name })
+    const created = await api.createClassroom(space.value, { name })
     classrooms.value = [...classrooms.value, created]
     createClassroomOpen.value = false
     classroomName.value = ''
     await selectClassroom(created.id)
     toast.success(t('rosters.toast.classroomCreated'))
   } catch (e) {
-    toast.error((e as Error)?.message || t('rosters.toast.createFailed'))
+    toast.error(getApiErrorDetail(e, t('rosters.toast.createFailed')))
   } finally {
     creatingClassroom.value = false
   }
 }
+
+// region 批量导入学生
+
+const batchOpen = ref(false)
+const batchText = ref('')
+/** 是否把本批学生一并加入当前选中的班级。 */
+const batchJoinClassroom = ref(true)
+const importingBatch = ref(false)
+const batchParsed = computed(() => parseStudentLines(batchText.value))
+
+function openBatchImport() {
+  batchText.value = ''
+  batchJoinClassroom.value = selectedClassroomId.value != null
+  batchOpen.value = true
+}
+
+async function submitBatchImport() {
+  const { rows } = batchParsed.value
+  if (rows.length === 0) {
+    toast.error(t('rosters.batchDialog.empty'))
+    return
+  }
+  importingBatch.value = true
+  try {
+    const classroomId = batchJoinClassroom.value ? selectedClassroomId.value : null
+    const result = await api.createStudentsBatch(space.value, { students: rows, classroom_id: classroomId })
+    batchOpen.value = false
+    toast.success(t('rosters.batchDialog.done', { created: result.created_count, existing: result.existing_count }))
+    await loadRoster()
+    if (classroomId != null) await loadMembers(classroomId)
+  } catch (e) {
+    toast.error(getApiErrorDetail(e, t('rosters.toast.createFailed')))
+  } finally {
+    importingBatch.value = false
+  }
+}
+
+// endregion
 </script>
 
 <template>
   <div class="flex flex-1 flex-col">
-    <header class="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-      <Users class="h-5 w-5 text-muted-foreground" />
-      <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-medium">{{ t('rosters.title') }}</p>
-      </div>
-      <template v-if="canManage && currentSubjectId">
-        <Button size="sm" variant="outline" @click="openCreateClassroom">
-          <Plus class="mr-2 h-4 w-4" />
-          {{ t('rosters.createClassroom') }}
-        </Button>
-        <Button size="sm" @click="openCreateStudent">
-          <UserPlus class="mr-2 h-4 w-4" />
-          {{ t('rosters.createStudent') }}
-        </Button>
+    <PageHeader :title="t('rosters.title')">
+      <template #leading>
+        <TeachingSpaceSwitcher />
       </template>
-    </header>
+      <template #actions>
+        <template v-if="canManage">
+          <Button size="sm" variant="outline" @click="openCreateClassroom">
+            <Plus class="mr-2 h-4 w-4" />
+            {{ t('rosters.createClassroom') }}
+          </Button>
+          <Button size="sm" variant="outline" @click="openBatchImport">
+            <ClipboardList class="mr-2 h-4 w-4" />
+            {{ t('rosters.batchImport') }}
+          </Button>
+          <Button size="sm" @click="openCreateStudent">
+            <UserPlus class="mr-2 h-4 w-4" />
+            {{ t('rosters.createStudent') }}
+          </Button>
+        </template>
+      </template>
+    </PageHeader>
 
     <div class="flex flex-1 flex-col gap-4 p-4">
-      <div
-        v-if="!currentSubjectId"
-        class="flex flex-col items-center gap-2 py-16 text-center text-sm text-muted-foreground"
-      >
-        <Users class="h-5 w-5" />
-        <span>{{ t('rosters.selectSubjectFirst') }}</span>
-      </div>
-
-      <div v-else-if="loadingRoster" class="flex justify-center py-16">
+      <div v-if="loadingRoster" class="flex justify-center py-16">
         <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
 
@@ -319,7 +354,7 @@ async function submitCreateClassroom() {
         v-else-if="rosterError"
         class="flex flex-col items-center gap-3 py-16 text-center text-sm text-muted-foreground"
       >
-        <AlertTriangle class="h-5 w-5 text-amber-500" />
+        <AlertTriangle class="h-5 w-5 text-warning" />
         <span>{{ t('rosters.loadFailed') }}</span>
         <Button size="sm" variant="outline" @click="loadRoster">{{ t('rosters.retry') }}</Button>
       </div>
@@ -354,10 +389,11 @@ async function submitCreateClassroom() {
                 :key="c.id"
                 type="button"
                 class="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
-                :class="c.id === selectedClassroomId ? 'border-primary bg-primary/10 text-primary' : ''"
+                :class="c.id === selectedClassroomId ? 'bg-selection' : ''"
                 @click="selectClassroom(c.id)"
               >
                 <span class="min-w-0 flex-1 truncate">{{ c.name }}</span>
+                <span class="shrink-0 text-xs tabular-nums text-muted-foreground">{{ c.member_count }}</span>
                 <Badge
                   v-if="c.id === selectedClassroomId && dirty"
                   variant="outline"
@@ -413,7 +449,7 @@ async function submitCreateClassroom() {
                 v-else-if="membersError"
                 class="flex flex-col items-center gap-3 py-12 text-center text-sm text-muted-foreground"
               >
-                <AlertTriangle class="h-5 w-5 text-amber-500" />
+                <AlertTriangle class="h-5 w-5 text-warning" />
                 <span>{{ t('rosters.loadMembersFailed') }}</span>
                 <Button size="sm" variant="outline" @click="loadMembers(selectedClassroom.id)">{{ t('rosters.retry') }}</Button>
               </div>
@@ -526,9 +562,9 @@ async function submitCreateClassroom() {
                       variant="ghost"
                       size="sm"
                       class="h-7"
-                      @click="navigateTo({ path: `/rosters/students/${s.id}/mistakes`, query: { name: s.name } })"
+                      @click="navigateTo({ path: `/rosters/students/${s.id}/mistakes`, query: { name: s.name, space: space === 'me' ? undefined : space } })"
                     >
-                      {{ t('rosters.viewMistakes') }}
+                      {{ t('rosters.viewStudent') }}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -574,6 +610,42 @@ async function submitCreateClassroom() {
           <Button :disabled="creatingStudent" @click="submitCreateStudent">
             <Loader2 v-if="creatingStudent" class="mr-2 h-4 w-4 animate-spin" />
             {{ t('rosters.studentDialog.createAndContinue') }}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <!-- 批量导入学生 -->
+    <Dialog v-model:open="batchOpen">
+      <DialogContent class="sm:max-w-[480px]">
+        <DialogHeader>
+          <DialogTitle>{{ t('rosters.batchDialog.title') }}</DialogTitle>
+          <DialogDescription>{{ t('rosters.batchDialog.description') }}</DialogDescription>
+        </DialogHeader>
+        <div class="space-y-3 py-2">
+          <Textarea
+            v-model="batchText"
+            rows="10"
+            class="font-mono text-sm"
+            :placeholder="t('rosters.batchDialog.placeholder')"
+            :aria-label="t('rosters.batchDialog.title')"
+          />
+          <p class="text-xs text-muted-foreground">
+            {{ t('rosters.batchDialog.parsed', { count: batchParsed.rows.length }) }}
+            <span v-if="batchParsed.invalidLines.length" class="text-destructive">
+              {{ t('rosters.batchDialog.invalid', { lines: batchParsed.invalidLines.join(', ') }) }}
+            </span>
+          </p>
+          <label v-if="selectedClassroom" class="flex items-center gap-2 text-sm">
+            <Checkbox :model-value="batchJoinClassroom" @update:model-value="(v) => (batchJoinClassroom = v === true)" />
+            {{ t('rosters.batchDialog.joinClassroom', { name: selectedClassroom.name }) }}
+          </label>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" @click="batchOpen = false">{{ t('rosters.classroomDialog.cancel') }}</Button>
+          <Button :disabled="importingBatch || batchParsed.rows.length === 0" @click="submitBatchImport">
+            <Loader2 v-if="importingBatch" class="mr-2 h-4 w-4 animate-spin" />
+            {{ t('rosters.batchDialog.submit') }}
           </Button>
         </DialogFooter>
       </DialogContent>

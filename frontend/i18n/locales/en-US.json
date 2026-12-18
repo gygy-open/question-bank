@@ -1483,6 +1483,12 @@
       "changeSeparator": ", ",
       "moved": "Moved {node}",
       "removed": "Removed {node}"
+    },
+    "assign": {
+      "button": "Assign",
+      "confirmTitle": "Finalize as v{version} before assigning?",
+      "confirmDescription": "This composition has unfinalized changes. Assigning freezes an immutable final version, so the current draft will be finalized as v{version} before you continue.",
+      "confirm": "Finalize & Assign"
     }
   },
   "compositionVersions": {
@@ -1490,7 +1496,7 @@
       "notFound": "Version not found or access denied"
     },
     "previewTitle": "Version Preview",
-    "createAssessment": "Assign Assessment",
+    "createAssessment": "Assign",
     "export": {
       "word": "Export Word",
       "latex": "Export LaTeX",
@@ -3392,7 +3398,6 @@
     "title": "Classes & Students",
     "createClassroom": "Create Class",
     "createStudent": "Create Student",
-    "selectSubjectFirst": "Please select a question bank first.",
     "loadFailed": "Failed to load roster.",
     "retry": "Retry",
     "classrooms": "Classes",
@@ -3408,20 +3413,19 @@
     "saveMembers": "Save Members",
     "loadMembersFailed": "Failed to load class members.",
     "searchStudentPlaceholder": "Search students by ID or name",
-    "noStudentsCreateFirst": "No students in this question bank yet. Create a student first.",
+    "noStudentsCreateFirst": "No students in this space yet. Create or batch import students first.",
     "noMatchingStudents": "No matching students.",
     "membersTruncatedHint": "Selection is limited to the first {shown} of {total} students.",
     "noMembersInClassroom": "No members in this class yet.",
     "studentRoster": "Student Roster",
     "totalStudentsCount": "Total: {count}",
-    "noStudentsInSubject": "No students in this question bank yet.",
+    "noStudentsInSubject": "No students in this space yet",
     "table": {
       "studentNo": "Student ID",
       "name": "Name",
       "selectedClassroom": "Selected Class",
       "actions": "Actions"
     },
-    "viewMistakes": "Mistake Book",
     "studentsTruncatedHint": "Showing the first {shown} of {total} students.",
     "switchConfirm": {
       "title": "Switch Class",
@@ -3430,7 +3434,7 @@
     },
     "studentDialog": {
       "title": "Create Student",
-      "description": "You can keep adding students after creation. Student IDs must be unique within this question bank.",
+      "description": "You can keep adding students after creating one. Student IDs must be unique within this space.",
       "studentNoLabel": "Student ID",
       "studentNoPlaceholder": "e.g., 20240001",
       "nameLabel": "Name",
@@ -3455,12 +3459,24 @@
       "classroomNameRequired": "Please enter a class name.",
       "classroomCreated": "Class created.",
       "createFailed": "Failed to create."
+    },
+    "batchImport": "Batch Import",
+    "viewStudent": "Mistakes & Profile",
+    "batchDialog": {
+      "title": "Batch Import Students",
+      "description": "One student per line in the format \"ID Name\", separated by a space, tab, or comma. Existing student IDs reuse their current records.",
+      "placeholder": "20240001 Alex Chen\n20240002 Emma Li",
+      "parsed": "Students detected: {count}",
+      "invalid": "(Invalid lines skipped: {lines})",
+      "joinClassroom": "Also add to \"{name}\"",
+      "submit": "Import",
+      "empty": "Paste a student list first.",
+      "done": "Import complete: {created} created, {existing} existing reused."
     }
   },
   "assessments": {
     "title": "Assessments & Grading",
-    "create": "Create Assessment",
-    "selectSubjectFirst": "Please select a question bank first.",
+    "create": "Assign Task",
     "gradingStatus": {
       "not_started": "Not Started",
       "in_progress": "In Progress",
@@ -3474,47 +3490,33 @@
     "filters": {
       "gradingStatusPlaceholder": "Grading Status",
       "allGradingStatus": "All Grading Statuses",
-      "assessmentPlaceholder": "Assessment",
-      "allAssessments": "All Assessments",
-      "searchPlaceholder": "Search sessions by name"
+      "searchPlaceholder": "Search by task name",
+      "purposePlaceholder": "Task Type",
+      "allPurposes": "All Types"
     },
-    "loadFailed": "Failed to load assessments.",
+    "loadFailed": "Failed to load tasks.",
     "retry": "Retry",
-    "emptyNoSessions": "No assessment sessions yet.",
-    "emptyNoMatches": "No matching sessions.",
+    "emptyNoSessions": "No tasks assigned yet",
+    "emptyNoMatches": "No matching tasks",
     "table": {
       "name": "Name",
-      "assessment": "Assessment",
       "gradingStatus": "Grading Status",
-      "deliveryStatus": "Delivery Status",
       "createdAt": "Created At",
-      "updatedAt": "Updated At",
       "actions": "Actions",
-      "enter": "Open"
+      "purpose": "Type",
+      "audience": "Assigned To",
+      "progress": "Graded",
+      "progressValue": "{graded} / {total}"
     },
-    "createDialog": {
-      "title": "Create Assessment",
-      "description": "Create an assessment for a class from a finalized composition version.",
-      "titleLabel": "Assessment Name",
-      "titlePlaceholder": "e.g., Monthly Exam 1",
-      "classroomLabel": "Class",
-      "classroomPlaceholder": "Select a class",
-      "noClassroomsHint": "No classes in this question bank yet. ",
-      "goCreateClassroom": "Create a class in Roster",
-      "versionIdLabel": "Finalized Composition Version ID",
-      "versionIdPlaceholder": "ID of the finalized composition version",
-      "versionIdHint": "Click \"Assign Assessment\" on a composition version preview page to fill this ID automatically.",
-      "sessionNameLabel": "Session Name (Optional)",
-      "sessionNamePlaceholder": "Leave blank to use the default session name",
-      "cancel": "Cancel",
-      "submit": "Create"
+    "reassign": "Assign to Other Classes / Students",
+    "purpose": {
+      "exam": "Exam",
+      "homework": "Homework",
+      "practice": "Practice"
     },
-    "toast": {
-      "titleRequired": "Please enter an assessment name.",
-      "classroomRequired": "Please select a class.",
-      "versionIdInvalid": "Please enter a valid finalized composition version ID.",
-      "created": "Assessment created.",
-      "createFailed": "Failed to create."
+    "audience": {
+      "manyClasses": "{first} and more (Classes: {count})",
+      "students": "Students: {count}"
     }
   },
   "assessmentSession": {
@@ -3551,7 +3553,8 @@
       "name": "Name",
       "attendance": "Attendance",
       "graded": "Graded",
-      "emptyParticipants": "No participants in this session yet."
+      "emptyParticipants": "No participants in this session yet.",
+      "group": "Class"
     },
     "gradebook": {
       "loadFailed": "Failed to load gradebook.",
@@ -3594,7 +3597,8 @@
       "empty": "No knowledge point diagnostics available yet. Link questions to knowledge points and enter scores first.",
       "generateRemedial": "Generate Class Remedial Paper",
       "remedialGenerated": "Class remedial paper generated (Questions: {count}).",
-      "remedialFailed": "Failed to generate remedial paper."
+      "remedialFailed": "Failed to generate remedial paper.",
+      "generateGroupRemedial": "Generate Review Paper for Class"
     },
     "finalizeDialog": {
       "title": "Finalize Assessment Scores?",
@@ -3633,11 +3637,21 @@
       "imported": "Import complete (Participants: {rows}, Scores: {scores}).",
       "importConflict": "Import conflict: {detail}",
       "importFailed": "Failed to import grades."
+    },
+    "back": "Back to Tasks",
+    "groups": {
+      "filterLabel": "Filter by Class",
+      "all": "All Students",
+      "ungrouped": "No Class",
+      "comparisonTitle": "Class Comparison",
+      "average": "Avg {score} · Score Rate {rate}",
+      "fullMarksRate": "Full Marks Rate {rate}",
+      "graded": "Graded {graded} / {total}"
     }
   },
   "studentMistakes": {
     "title": "Personal Mistake Book",
-    "subtitle": "Automatically collect questions without full marks from assessments and track mastery progress.",
+    "subtitle": "The mistake book only includes questions that need correction. The learning profile summarizes all answers, including questions not added to the mistake book.",
     "status": {
       "all": "All Statuses",
       "active": "Needs Practice",
@@ -3646,7 +3660,7 @@
     },
     "loadFailed": "Failed to load mistake book.",
     "retry": "Retry",
-    "empty": "No matching mistake records found.",
+    "empty": "No mistakes match the current filters.",
     "table": {
       "question": "Question Summary",
       "knowledgePoints": "Knowledge Points",
@@ -3667,6 +3681,75 @@
       "updateFailed": "Failed to update status.",
       "remedialGenerated": "Personal remedial paper generated (Questions: {count}).",
       "remedialFailed": "Failed to generate personal remedial paper."
+    },
+    "back": "Back to Classes & Students",
+    "subjectFilter": "Filter by Question Bank",
+    "allSubjects": "All Question Banks",
+    "hiddenNotice": "Mistakes hidden because you can't access their question bank: {count}."
+  },
+  "teachingSpace": {
+    "personal": "Mine",
+    "switcherLabel": "Switch Space"
+  },
+  "assignDialog": {
+    "title": "Assign Task",
+    "reassignTitle": "Reassign",
+    "description": "Assign a finalized composition to classes or students as an exam, homework, or practice.",
+    "reassignDescription": "Reuse the same final version of \"{title}\" for other classes or make-up students.",
+    "source": "Composition",
+    "lockedVersion": "{title} · Final v{version}",
+    "searchCompositions": "Search compositions, press Enter",
+    "noCompositions": "No compositions available to assign",
+    "noVersions": "This composition has no final version yet. Finalize it first.",
+    "titleLabel": "Task Title",
+    "titlePlaceholder": "e.g. First Monthly Exam",
+    "purpose": "Task Type",
+    "audience": "Assign To",
+    "byClasses": "By Class",
+    "byStudents": "Select Students",
+    "noClassrooms": "No classes in this space yet. ",
+    "goRosters": "Create a class",
+    "searchStudents": "Search students (ID or name)",
+    "noStudents": "No matching students",
+    "audienceCount": "Total students (deduplicated): {count}",
+    "sessionName": "Task Name",
+    "more": "More Settings",
+    "recordMistakes": "Add to Mistake Book",
+    "recordMistakesHint": "Only affects the mistake book; scores and learning analytics always include everything. Off by default for practice.",
+    "threshold": "Mark as mistake when score rate is below",
+    "thresholdHint": "%",
+    "items": "Per-Question Settings",
+    "bulkExcludePrefix": "Free-response score at least",
+    "bulkExcludeLabel": "Score threshold",
+    "bulkExcludeUnit": "pts",
+    "bulkExclude": "Exclude All",
+    "itemLabel": "Question {index}",
+    "itemScore": "{score} pts",
+    "submit": "Assign",
+    "nameManyClasses": "{first} and more (Classes: {count})",
+    "nameStudents": "Students: {count}",
+    "toast": {
+      "versionsFailed": "Failed to load final versions.",
+      "rosterFailed": "Failed to load classes and students.",
+      "created": "Task assigned.",
+      "createFailed": "Failed to assign task."
     }
+  },
+  "studentProfile": {
+    "title": "Learning Profile",
+    "allPurposes": "All Task Types",
+    "hint": "Summarizes every question across all of this student's graded tasks, regardless of mistake book settings.",
+    "loadFailed": "Failed to load learning profile.",
+    "empty": "No graded tasks yet.",
+    "hiddenNotice": "Questions excluded from the stats below because you can't access their question bank: {count}.",
+    "knowledgePoints": "Knowledge Point Mastery",
+    "noKnowledgePoints": "Questions aren't linked to any knowledge points yet.",
+    "latest": "Latest: {rate}",
+    "sessions": "Score Trend",
+    "itemTypes": "By Question Type",
+    "itemCount": "Attempts: {count}",
+    "freeResponse": "Free-Response Scores by Attempt",
+    "freeResponseHint": "Long questions excluded from the mistake book, such as essays, are also tracked here.",
+    "noFreeResponse": "No free-response records yet."
   }
 }

@@ -1,8 +1,11 @@
 <script setup lang="ts">
-// 学生个人错题本页面(B2):展示该学生在当前题库下自动沉淀的错题,支持按状态筛选与掌握度流转。
+// 学生详情:“错题本”(订正清单,跨题库,按状态 / 题库筛选与掌握度流转)与
+// “学情”(跨场次个人学情,全部条目计入)两个视图。学生所属空间经 `?space=` 传入,
+// 用于判断是否可改错题状态;页面数据本身按学生 id 读取,由后端按学生归属判权。
 import { ref, computed, watch, onActivated, onMounted } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Select,
   SelectContent,
@@ -20,46 +23,68 @@ import {
 } from '@/components/ui/table'
 import { ArrowLeft, AlertTriangle, Loader2, CheckCircle2, RotateCcw, Sparkles } from '@lucide/vue'
 import { toast } from 'vue-sonner'
+import StudentLearningProfilePanel from '~/components/assessments/StudentLearningProfilePanel.vue'
 import { useAssessments } from '~/composables/useAssessments'
 import { useSubjectContext } from '~/composables/useSubjectContext'
-import { Capability, usePermissions } from '~/composables/usePermissions'
+import { getApiErrorDetail } from '~/lib/apiErrors'
+import { normalizeSpace, spaceTeamId } from '~/lib/assessments'
 import type { MistakeStatus, StudentMistake } from '~/types/assessment'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const api = useAssessments()
-const { currentSubjectId } = useSubjectContext()
-const { can } = usePermissions()
+// 仅用于把错题的 subject_id 显示为题库名(错题本跨题库,不受当前题库选择影响)
+const { subjects } = useSubjectContext()
+const { canManageOwner, ensureTeams } = useTeachingSpace()
 
 const studentId = computed(() => Number(route.params.id))
 const studentName = computed(() => {
   const raw = route.query.name
   return typeof raw === 'string' && raw.trim() ? raw : `#${studentId.value}`
 })
-const canEdit = computed(() => can(Capability.EDIT_SCORE, currentSubjectId.value))
+/** 学生所属空间(来自名册页链接);决定能否改错题状态。 */
+const studentSpace = computed(() => normalizeSpace(route.query.space))
+const canEdit = computed(() => {
+  const teamId = spaceTeamId(studentSpace.value)
+  return canManageOwner(teamId == null ? { owner_type: 'user', owner_id: 0 } : { owner_type: 'team', owner_id: teamId })
+})
+
+/** 当前视图:错题本 / 学情;同步到 URL `?tab=`,便于从外部直接打开学情。 */
+const activeTab = ref(route.query.tab === 'profile' ? 'profile' : 'mistakes')
+watch(activeTab, (tab) => {
+  void router.replace({ query: { ...route.query, tab: tab === 'profile' ? 'profile' : undefined } })
+})
 
 const ALL = '__all__'
 const statusFilter = ref<MistakeStatus | typeof ALL>(ALL)
+/** 题库筛选(错题本与学情共用);ALL = 全部题库。 */
+const subjectFilter = ref<string>(ALL)
+const subjectIdFilter = computed(() => (subjectFilter.value === ALL ? null : Number(subjectFilter.value)))
 const mistakes = ref<StudentMistake[]>([])
+const hiddenCount = ref(0)
+
+/** 题库筛选项:出现在错题中的题库 + 已加载的题库名。 */
+const subjectOptions = computed(() => {
+  const ids = new Set<number>()
+  for (const m of mistakes.value) if (m.subject_id != null) ids.add(m.subject_id)
+  if (subjectIdFilter.value != null) ids.add(subjectIdFilter.value)
+  return [...ids].map((id) => ({ id, name: subjects.value.find((s) => s.id === id)?.name ?? `#${id}` }))
+})
 const loading = ref(false)
 const error = ref(false)
 const updatingId = ref<number | null>(null)
 const generatingRemedial = ref(false)
 
 async function generatePersonalRemedial() {
-  if (!currentSubjectId.value || generatingRemedial.value) return
+  if (generatingRemedial.value) return
   generatingRemedial.value = true
   try {
-    const result = await api.generateStudentRemedialComposition(
-      currentSubjectId.value,
-      studentId.value,
-      { max_questions: 10 },
-    )
+    const result = await api.generateStudentRemedialComposition(studentId.value, { max_questions: 10 })
     toast.success(t('studentMistakes.toast.remedialGenerated', { count: result.question_count }))
     router.push(result.edit_path)
   } catch (err) {
-    toast.error((err as { data?: { detail?: string } })?.data?.detail || t('studentMistakes.toast.remedialFailed'))
+    toast.error(getApiErrorDetail(err, t('studentMistakes.toast.remedialFailed')))
   } finally {
     generatingRemedial.value = false
   }
@@ -78,15 +103,16 @@ function statusMeta(status: string) {
 }
 
 async function load() {
-  if (!currentSubjectId.value || !Number.isFinite(studentId.value)) return
+  if (!Number.isFinite(studentId.value)) return
   loading.value = true
   error.value = false
   try {
-    mistakes.value = await api.listStudentMistakes(
-      currentSubjectId.value,
-      studentId.value,
-      statusFilter.value === ALL ? undefined : { status: statusFilter.value },
-    )
+    const page = await api.listStudentMistakes(studentId.value, {
+      status: statusFilter.value === ALL ? undefined : statusFilter.value,
+      subjectId: subjectIdFilter.value,
+    })
+    mistakes.value = page.items
+    hiddenCount.value = page.hidden_count
   } catch {
     error.value = true
   } finally {
@@ -94,20 +120,18 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await ensureTeams()
+  await load()
+})
 onActivated(load)
-watch([currentSubjectId, studentId, statusFilter], load)
+watch([studentId, statusFilter, subjectFilter], load)
 
 async function setMistakeStatus(item: StudentMistake, nextStatus: MistakeStatus) {
-  if (!currentSubjectId.value || updatingId.value !== null) return
+  if (updatingId.value !== null) return
   updatingId.value = item.id
   try {
-    const updated = await api.updateStudentMistake(
-      currentSubjectId.value,
-      studentId.value,
-      item.id,
-      { status: nextStatus },
-    )
+    const updated = await api.updateStudentMistake(studentId.value, item.id, { status: nextStatus })
     if (statusFilter.value !== ALL && updated.status !== statusFilter.value) {
       mistakes.value = mistakes.value.filter((m) => m.id !== item.id)
     } else {
@@ -115,7 +139,7 @@ async function setMistakeStatus(item: StudentMistake, nextStatus: MistakeStatus)
     }
     toast.success(t('studentMistakes.toast.updated'))
   } catch (e) {
-    toast.error((e as Error)?.message || t('studentMistakes.toast.updateFailed'))
+    toast.error(getApiErrorDetail(e, t('studentMistakes.toast.updateFailed')))
   } finally {
     updatingId.value = null
   }
@@ -125,14 +149,29 @@ async function setMistakeStatus(item: StudentMistake, nextStatus: MistakeStatus)
 <template>
   <div class="flex flex-1 flex-col">
     <header class="flex min-h-16 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
-      <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0" @click="router.push('/rosters')">
+      <Button
+        variant="ghost"
+        size="icon"
+        class="h-8 w-8 shrink-0"
+        :aria-label="t('studentMistakes.back')"
+        @click="router.push({ path: '/rosters', query: studentSpace === 'me' ? {} : { space: studentSpace } })"
+      >
         <ArrowLeft class="h-4 w-4" />
       </Button>
       <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-medium">{{ studentName }} · {{ t('studentMistakes.title') }}</p>
+        <p class="truncate text-sm font-medium">{{ studentName }}</p>
         <p class="truncate text-xs text-muted-foreground">{{ t('studentMistakes.subtitle') }}</p>
       </div>
-      <Select v-model="statusFilter">
+      <Select v-model="subjectFilter">
+        <SelectTrigger class="w-[150px]" :aria-label="t('studentMistakes.subjectFilter')">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem :value="ALL">{{ t('studentMistakes.allSubjects') }}</SelectItem>
+          <SelectItem v-for="opt in subjectOptions" :key="opt.id" :value="String(opt.id)">{{ opt.name }}</SelectItem>
+        </SelectContent>
+      </Select>
+      <Select v-if="activeTab === 'mistakes'" v-model="statusFilter">
         <SelectTrigger class="w-[150px]">
           <SelectValue :placeholder="t('studentMistakes.status.all')" />
         </SelectTrigger>
@@ -145,7 +184,7 @@ async function setMistakeStatus(item: StudentMistake, nextStatus: MistakeStatus)
       </Select>
       <Button
         size="sm"
-        :disabled="generatingRemedial || mistakes.length === 0"
+        :disabled="generatingRemedial"
         @click="generatePersonalRemedial"
       >
         <Loader2 v-if="generatingRemedial" class="mr-2 h-4 w-4 animate-spin" />
@@ -154,7 +193,20 @@ async function setMistakeStatus(item: StudentMistake, nextStatus: MistakeStatus)
       </Button>
     </header>
 
-    <div class="flex flex-1 flex-col p-4">
+    <Tabs v-model="activeTab" class="flex flex-1 flex-col p-4">
+      <TabsList class="mb-3 w-fit">
+        <TabsTrigger value="mistakes">{{ t('studentMistakes.title') }}</TabsTrigger>
+        <TabsTrigger value="profile">{{ t('studentProfile.title') }}</TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="profile" class="flex-1">
+        <StudentLearningProfilePanel :student-id="studentId" :subject-id="subjectIdFilter" />
+      </TabsContent>
+
+      <TabsContent value="mistakes" class="flex flex-1 flex-col gap-3">
+      <p v-if="hiddenCount > 0" class="text-xs text-muted-foreground">
+        {{ t('studentMistakes.hiddenNotice', { count: hiddenCount }) }}
+      </p>
       <div v-if="loading" class="flex justify-center py-16">
         <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
@@ -238,6 +290,7 @@ async function setMistakeStatus(item: StudentMistake, nextStatus: MistakeStatus)
           </TableBody>
         </Table>
       </div>
-    </div>
+      </TabsContent>
+    </Tabs>
   </div>
 </template>

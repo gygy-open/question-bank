@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// 评测投放场次详情：概览 / 成绩册（追加式录分）/ 题目统计。
-// 逐行草稿，只提交相较已加载行发生变化的题目；乐观锁冲突(409)统一 toast 后刷新当前页。
-// 资源在当前学科强上下文下。
-import { ref, computed, watch, onActivated } from 'vue'
+// 任务(投放)详情:概览 / 成绩册(追加式录分)/ 题目统计 / 知识点诊断。
+// 逐行草稿,只提交相较已加载行发生变化的题目;乐观锁冲突(409)统一 toast 后刷新当前页。
+// 按 id 访问,写权限由任务归属空间决定;多班联考时成绩册与统计可按班级筛选,
+// 知识点诊断附各班对比,并可针对全员或单个班级生成巩固卷。
+import { ref, computed, watch, onActivated, onMounted } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -34,6 +35,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   ArrowLeft,
   Loader2,
   Play,
@@ -44,11 +52,12 @@ import {
   Download,
   Upload,
   Sparkles,
+  Send,
 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
+import AssignCompositionDialog, { type ReassignTarget } from '~/components/assessments/AssignCompositionDialog.vue'
 import { useAssessments, AssessmentConflictError } from '~/composables/useAssessments'
-import { useSubjectContext } from '~/composables/useSubjectContext'
-import { Capability, usePermissions } from '~/composables/usePermissions'
+import { ALL_GROUPS_FILTER, groupFilterQuery, spaceOf, UNGROUPED_FILTER } from '~/lib/assessments'
 import { formatDateTime } from '~/lib/locale'
 import type {
   GradingStatus,
@@ -66,11 +75,12 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const api = useAssessments()
-const { currentSubjectId } = useSubjectContext()
-const { can } = usePermissions()
+const { canManageOwner, ensureTeams } = useTeachingSpace()
 
 const sessionId = computed(() => Number(route.params.id))
-const canEditScores = computed(() => can(Capability.EDIT_SCORE, currentSubjectId.value))
+// 写权限按任务所属空间判断(个人空间 = 本人;团队空间 = editor / manager)
+const canEditScores = computed(() => canManageOwner(session.value))
+onMounted(ensureTeams)
 
 const session = ref<SessionDetail | null>(null)
 const loading = ref(false)
@@ -122,11 +132,11 @@ function formatTime(iso: string | null): string {
 
 // -------------------------------------------------------------- 加载 session //
 async function loadSession() {
-  if (!currentSubjectId.value || !Number.isFinite(sessionId.value)) return
+  if (!Number.isFinite(sessionId.value)) return
   loading.value = true
   error.value = false
   try {
-    session.value = await api.getSession(currentSubjectId.value, sessionId.value)
+    session.value = await api.getSession(sessionId.value)
   } catch {
     error.value = true
   } finally {
@@ -135,8 +145,9 @@ async function loadSession() {
 }
 
 onActivated(loadSession)
-watch([currentSubjectId, sessionId], () => {
+watch(sessionId, () => {
   session.value = null
+  groupFilter.value = ALL_GROUPS_FILTER
   gradebook.value = null
   statistics.value = null
   kpStatistics.value = null
@@ -149,10 +160,10 @@ watch([currentSubjectId, sessionId], () => {
 
 // -------------------------------------------------------------- 状态流转 //
 async function startGrading() {
-  if (!currentSubjectId.value || transitioning.value) return
+  if (transitioning.value) return
   transitioning.value = true
   try {
-    session.value = await api.startGrading(currentSubjectId.value, sessionId.value)
+    session.value = await api.startGrading(sessionId.value)
     toast.success(t('assessmentSession.toast.gradingStarted'))
     await refreshData()
   } catch (e) {
@@ -168,10 +179,10 @@ async function startGrading() {
 }
 
 async function confirmFinalize() {
-  if (!currentSubjectId.value || transitioning.value) return
+  if (transitioning.value) return
   transitioning.value = true
   try {
-    session.value = await api.finalizeGrading(currentSubjectId.value, sessionId.value)
+    session.value = await api.finalizeGrading(sessionId.value)
     finalizeConfirmOpen.value = false
     toast.success(t('assessmentSession.toast.finalized'))
     await refreshData()
@@ -307,7 +318,7 @@ function genBatchId(): string {
 }
 
 async function saveRow(draft: RowDraft) {
-  if (!currentSubjectId.value || draft.saving || draft.attempt_id == null) return
+  if (draft.saving || draft.attempt_id == null) return
   if (rowHasInvalid(draft)) {
     toast.error(t('assessmentSession.toast.invalidScores'))
     return
@@ -316,7 +327,7 @@ async function saveRow(draft: RowDraft) {
   if (items.length === 0) return
   draft.saving = true
   try {
-    const result = await api.appendGrades(currentSubjectId.value, draft.attempt_id, {
+    const result = await api.appendGrades(draft.attempt_id, {
       expected_revision: draft.attempt_revision,
       batch_id: genBatchId(),
       items,
@@ -343,13 +354,14 @@ async function saveRow(draft: RowDraft) {
 }
 
 async function loadGradebook() {
-  if (!currentSubjectId.value || !Number.isFinite(sessionId.value)) return
+  if (!Number.isFinite(sessionId.value)) return
   gradebookLoading.value = true
   gradebookError.value = false
   try {
-    gradebook.value = await api.getGradebook(currentSubjectId.value, sessionId.value, {
+    gradebook.value = await api.getGradebook(sessionId.value, {
       page: page.value,
       pageSize: PAGE_SIZE,
+      group: groupFilter.value,
     })
     page.value = gradebook.value.page
     rebuildDrafts()
@@ -374,11 +386,11 @@ const statisticsError = ref(false)
 const statisticsLoaded = ref(false)
 
 async function loadStatistics() {
-  if (!currentSubjectId.value || !Number.isFinite(sessionId.value)) return
+  if (!Number.isFinite(sessionId.value)) return
   statisticsLoading.value = true
   statisticsError.value = false
   try {
-    statistics.value = await api.getItemStatistics(currentSubjectId.value, sessionId.value)
+    statistics.value = await api.getItemStatistics(sessionId.value, { group: groupFilter.value })
     statisticsLoaded.value = true
   } catch {
     statisticsError.value = true
@@ -402,14 +414,15 @@ const kpStatisticsLoaded = ref(false)
 const generatingRemedial = ref(false)
 
 async function generateClassRemedial() {
-  if (!currentSubjectId.value || generatingRemedial.value) return
+  if (generatingRemedial.value) return
   generatingRemedial.value = true
   try {
-    const result = await api.generateSessionRemedialComposition(
-      currentSubjectId.value,
-      sessionId.value,
-      { max_questions: 10 },
-    )
+    // 选中某个班级时只针对该班的薄弱点出卷
+    const result = await api.generateSessionRemedialComposition(sessionId.value, {
+      max_questions: 10,
+      ...groupFilterQuery(groupFilter.value),
+      ungrouped: groupFilter.value === UNGROUPED_FILTER,
+    })
     toast.success(t('assessmentSession.kpStats.remedialGenerated', { count: result.question_count }))
     router.push(result.edit_path)
   } catch (err) {
@@ -420,11 +433,11 @@ async function generateClassRemedial() {
 }
 
 async function loadKpStatistics() {
-  if (!currentSubjectId.value || !Number.isFinite(sessionId.value)) return
+  if (!Number.isFinite(sessionId.value)) return
   kpStatisticsLoading.value = true
   kpStatisticsError.value = false
   try {
-    kpStatistics.value = await api.getKnowledgePointStatistics(currentSubjectId.value, sessionId.value)
+    kpStatistics.value = await api.getKnowledgePointStatistics(sessionId.value, { group: groupFilter.value })
     kpStatisticsLoaded.value = true
   } catch {
     kpStatisticsError.value = true
@@ -455,6 +468,42 @@ watch(activeTab, (tab) => {
   if (tab === 'knowledge-points' && !kpStatisticsLoaded.value && !kpStatisticsLoading.value) loadKpStatistics()
 })
 
+// region 分班筛选 / 再布置
+
+/** 分组筛选:ALL_GROUPS_FILTER = 全员;班级名 = 该班;UNGROUPED_FILTER = 未分班。只有多个分组时才显示。 */
+const groupFilter = ref<string>(ALL_GROUPS_FILTER)
+const hasUngrouped = computed(() => session.value?.participants.some((p) => p.group_label == null) ?? false)
+const groupOptionCount = computed(() => (session.value?.group_labels.length ?? 0) + (hasUngrouped.value ? 1 : 0))
+const showGroupFilter = computed(() => groupOptionCount.value > 1)
+
+watch(groupFilter, async () => {
+  page.value = 1
+  if (gradebookLoaded.value) await loadGradebook()
+  if (statisticsLoaded.value) await loadStatistics()
+  if (kpStatisticsLoaded.value) await loadKpStatistics()
+})
+
+function groupDisplay(label: string | null): string {
+  return label ?? t('assessmentSession.groups.ungrouped')
+}
+
+const reassignOpen = ref(false)
+const reassignTarget = computed<ReassignTarget | null>(() =>
+  session.value
+    ? {
+        assessmentId: session.value.assessment_id,
+        title: session.value.assessment_title ?? session.value.name,
+        compositionVersionId: session.value.composition_version_id,
+      }
+    : null,
+)
+
+function onReassigned(created: SessionDetail) {
+  router.push(`/assessments/sessions/${created.id}`)
+}
+
+// endregion
+
 // 数据变更(状态流转 / 导入)后刷新已加载的分页与统计。
 async function refreshData() {
   await loadSession()
@@ -474,10 +523,10 @@ const previewingImport = ref(false)
 const applyingImport = ref(false)
 
 async function exportExcel() {
-  if (!currentSubjectId.value || exporting.value) return
+  if (exporting.value) return
   exporting.value = true
   try {
-    const blob = await api.exportGradebook(currentSubjectId.value, sessionId.value)
+    const blob = await api.exportGradebook(sessionId.value)
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -502,7 +551,7 @@ async function handleImportFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file || !currentSubjectId.value) return
+  if (!file) return
   if (!file.name.toLowerCase().endsWith('.xlsx')) {
     toast.error(t('assessmentSession.toast.selectXlsx'))
     return
@@ -517,7 +566,7 @@ async function handleImportFile(event: Event) {
   importDialogOpen.value = true
   previewingImport.value = true
   try {
-    importPreview.value = await api.previewGradeImport(currentSubjectId.value, sessionId.value, file)
+    importPreview.value = await api.previewGradeImport(sessionId.value, file)
   } catch (err) {
     importDialogOpen.value = false
     toast.error((err as { data?: { detail?: string } })?.data?.detail || t('assessmentSession.toast.previewFailed'))
@@ -528,15 +577,13 @@ async function handleImportFile(event: Event) {
 
 async function applyImport() {
   if (
-    !currentSubjectId.value
-    || !importFile.value
+    !importFile.value
     || !importPreview.value?.valid
     || applyingImport.value
   ) return
   applyingImport.value = true
   try {
     const result = await api.applyGradeImport(
-      currentSubjectId.value,
       sessionId.value,
       importFile.value,
       importBatchId.value ?? undefined,
@@ -564,7 +611,13 @@ async function applyImport() {
 <template>
   <div class="flex flex-1 flex-col">
     <header class="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b px-4 py-2">
-      <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0" @click="router.push('/assessments')">
+      <Button
+        variant="ghost"
+        size="icon"
+        class="h-8 w-8 shrink-0"
+        :aria-label="t('assessmentSession.back')"
+        @click="router.push(session ? { path: '/assessments', query: spaceOf(session) === 'me' ? {} : { space: spaceOf(session) } } : '/assessments')"
+      >
         <ArrowLeft class="h-4 w-4" />
       </Button>
       <div class="min-w-0 flex-1 basis-48">
@@ -574,6 +627,7 @@ async function applyImport() {
         </p>
       </div>
       <template v-if="session">
+        <Badge variant="outline">{{ t(`assessments.purpose.${session.purpose}`) }}</Badge>
         <Badge :variant="gradingMeta(session.grading_status).variant">
           {{ gradingMeta(session.grading_status).label }}
         </Badge>
@@ -606,6 +660,17 @@ async function applyImport() {
       </Button>
       <input ref="importInput" type="file" accept=".xlsx" class="hidden" @change="handleImportFile">
       <Button
+        v-if="canEditScores && session"
+        size="sm"
+        variant="outline"
+        class="shrink-0"
+        :title="t('assessments.reassign')"
+        @click="reassignOpen = true"
+      >
+        <Send class="h-4 w-4 sm:mr-2" />
+        <span class="hidden sm:inline">{{ t('assessments.reassign') }}</span>
+      </Button>
+      <Button
         v-if="canEditScores && isNotStarted"
         size="sm"
         class="shrink-0"
@@ -635,18 +700,31 @@ async function applyImport() {
       </div>
 
       <div v-else-if="error" class="flex flex-col items-center gap-3 py-16 text-center text-sm text-muted-foreground">
-        <AlertTriangle class="h-5 w-5 text-amber-500" />
+        <AlertTriangle class="h-5 w-5 text-warning" />
         <span>{{ t('assessmentSession.loadFailed') }}</span>
         <Button size="sm" variant="outline" @click="loadSession">{{ t('assessmentSession.retry') }}</Button>
       </div>
 
       <Tabs v-else-if="session" v-model="activeTab" class="flex flex-1 flex-col">
-        <TabsList class="w-fit">
-          <TabsTrigger value="overview">{{ t('assessmentSession.tabs.overview') }}</TabsTrigger>
-          <TabsTrigger value="gradebook">{{ t('assessmentSession.tabs.gradebook') }}</TabsTrigger>
-          <TabsTrigger value="statistics">{{ t('assessmentSession.tabs.statistics') }}</TabsTrigger>
-          <TabsTrigger value="knowledge-points">{{ t('assessmentSession.tabs.knowledgePoints') }}</TabsTrigger>
-        </TabsList>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <TabsList class="w-fit">
+            <TabsTrigger value="overview">{{ t('assessmentSession.tabs.overview') }}</TabsTrigger>
+            <TabsTrigger value="gradebook">{{ t('assessmentSession.tabs.gradebook') }}</TabsTrigger>
+            <TabsTrigger value="statistics">{{ t('assessmentSession.tabs.statistics') }}</TabsTrigger>
+            <TabsTrigger value="knowledge-points">{{ t('assessmentSession.tabs.knowledgePoints') }}</TabsTrigger>
+          </TabsList>
+          <!-- 多班联考:按班级筛选成绩册与统计(概览始终显示全员) -->
+          <Select v-if="showGroupFilter && activeTab !== 'overview'" v-model="groupFilter">
+            <SelectTrigger size="sm" class="w-44" :aria-label="t('assessmentSession.groups.filterLabel')">
+              <SelectValue :placeholder="t('assessmentSession.groups.all')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem :value="ALL_GROUPS_FILTER">{{ t('assessmentSession.groups.all') }}</SelectItem>
+              <SelectItem v-for="label in session.group_labels" :key="label" :value="label">{{ label }}</SelectItem>
+              <SelectItem v-if="hasUngrouped" :value="UNGROUPED_FILTER">{{ t('assessmentSession.groups.ungrouped') }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
         <!-- 概览 -->
         <TabsContent value="overview" class="flex-1 space-y-4">
@@ -675,6 +753,7 @@ async function applyImport() {
                 <TableRow>
                   <TableHead class="w-40">{{ t('assessmentSession.overview.identifier') }}</TableHead>
                   <TableHead>{{ t('assessmentSession.overview.name') }}</TableHead>
+                  <TableHead v-if="groupOptionCount > 1" class="w-36">{{ t('assessmentSession.overview.group') }}</TableHead>
                   <TableHead class="w-24 text-center">{{ t('assessmentSession.overview.attendance') }}</TableHead>
                   <TableHead class="w-28 text-center">{{ t('assessmentSession.overview.graded') }}</TableHead>
                 </TableRow>
@@ -683,6 +762,7 @@ async function applyImport() {
                 <TableRow v-for="p in session.participants" :key="p.id">
                   <TableCell class="font-mono text-xs text-muted-foreground">{{ p.identifier ?? '—' }}</TableCell>
                   <TableCell>{{ p.display_name ?? '—' }}</TableCell>
+                  <TableCell v-if="groupOptionCount > 1" class="text-sm text-muted-foreground">{{ groupDisplay(p.group_label) }}</TableCell>
                   <TableCell class="text-center">
                     <Badge :variant="attendanceMeta(p.attendance_status).variant">
                       {{ attendanceMeta(p.attendance_status).label }}
@@ -710,7 +790,7 @@ async function applyImport() {
           </div>
 
           <div v-else-if="gradebookError" class="flex flex-col items-center gap-3 py-16 text-center text-sm text-muted-foreground">
-            <AlertTriangle class="h-5 w-5 text-amber-500" />
+            <AlertTriangle class="h-5 w-5 text-warning" />
             <span>{{ t('assessmentSession.gradebook.loadFailed') }}</span>
             <Button size="sm" variant="outline" @click="loadGradebook">{{ t('assessmentSession.retry') }}</Button>
           </div>
@@ -826,7 +906,7 @@ async function applyImport() {
           </div>
 
           <div v-else-if="statisticsError" class="flex flex-col items-center gap-3 py-16 text-center text-sm text-muted-foreground">
-            <AlertTriangle class="h-5 w-5 text-amber-500" />
+            <AlertTriangle class="h-5 w-5 text-warning" />
             <span>{{ t('assessmentSession.statistics.loadFailed') }}</span>
             <Button size="sm" variant="outline" @click="loadStatistics">{{ t('assessmentSession.retry') }}</Button>
           </div>
@@ -882,6 +962,29 @@ async function applyImport() {
           </div>
 
           <template v-else-if="kpStatistics">
+            <!-- 多班联考:各班对比(全员口径,不随班级筛选变化) -->
+            <div v-if="kpStatistics.group_comparisons.length > 0" class="mb-4 space-y-2">
+              <p class="text-sm font-medium">{{ t('assessmentSession.groups.comparisonTitle') }}</p>
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <button
+                  v-for="g in kpStatistics.group_comparisons"
+                  :key="g.group_label ?? UNGROUPED_FILTER"
+                  type="button"
+                  class="rounded-md border p-3 text-left transition-colors hover:bg-muted"
+                  :class="groupFilter === (g.group_label ?? UNGROUPED_FILTER) ? 'bg-selection' : ''"
+                  @click="groupFilter = groupFilter === (g.group_label ?? UNGROUPED_FILTER) ? ALL_GROUPS_FILTER : (g.group_label ?? UNGROUPED_FILTER)"
+                >
+                  <p class="truncate text-sm font-medium">{{ groupDisplay(g.group_label) }}</p>
+                  <p class="mt-1 text-xs text-muted-foreground">
+                    {{ t('assessmentSession.groups.average', { score: g.average_score ?? '—', rate: formatRate(g.average_rate) }) }}
+                  </p>
+                  <p class="text-xs text-muted-foreground">
+                    {{ t('assessmentSession.groups.fullMarksRate', { rate: formatRate(g.full_marks_rate) }) }}
+                    · {{ t('assessmentSession.groups.graded', { graded: g.graded_count, total: g.participant_count }) }}
+                  </p>
+                </button>
+              </div>
+            </div>
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <div class="flex flex-wrap items-center gap-2">
                 <p>{{ t('assessmentSession.kpStats.summaryHint', { count: kpStatistics.participation_count }) }}</p>
@@ -896,7 +999,7 @@ async function applyImport() {
               >
                 <Loader2 v-if="generatingRemedial" class="mr-2 h-4 w-4 animate-spin" />
                 <Sparkles v-else class="mr-2 h-4 w-4" />
-                {{ t('assessmentSession.kpStats.generateRemedial') }}
+                {{ groupFilter !== ALL_GROUPS_FILTER ? t('assessmentSession.kpStats.generateGroupRemedial') : t('assessmentSession.kpStats.generateRemedial') }}
               </Button>
             </div>
             <div class="overflow-x-auto rounded-md border">
@@ -943,6 +1046,14 @@ async function applyImport() {
         </TabsContent>
       </Tabs>
     </div>
+
+    <AssignCompositionDialog
+      v-if="session"
+      v-model:open="reassignOpen"
+      :space="spaceOf(session)"
+      :reassign="reassignTarget"
+      @created="onReassigned"
+    />
 
     <AlertDialog v-model:open="finalizeConfirmOpen">
       <AlertDialogContent>
@@ -996,7 +1107,7 @@ async function applyImport() {
               :key="`${item.row}-${item.field}-${index}`"
               class="flex gap-2 px-2 py-2 text-sm"
             >
-              <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+              <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
               <span>{{ t('assessmentSession.importDialog.errorLine', { row: item.row, field: item.field, message: item.message }) }}</span>
             </div>
           </div>

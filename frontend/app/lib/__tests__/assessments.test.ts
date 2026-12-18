@@ -1,52 +1,61 @@
 import { describe, it, expect } from 'vitest'
 import {
-  assessmentItemPath,
-  assessmentsPath,
-  assessmentSessionItemPath,
-  assessmentSessionsPath,
-  attemptGradesPath,
-  classroomStudentsPath,
-  classroomsPath,
-  gradebookExcelPath,
-  gradebookPath,
-  gradeImportPath,
-  gradingFinalizePath,
-  gradingStartPath,
-  itemStatisticsPath,
-  studentsPath,
+  defaultSessionName,
+  groupFilterQuery,
+  normalizeSpace,
+  parseStudentLines,
+  spaceOf,
+  spaceTeamId,
+  UNGROUPED_FILTER,
 } from '@/lib/assessments'
 
-describe('assessments path helpers', () => {
-  it('学生 / 班级集合路径', () => {
-    expect(studentsPath(3)).toBe('/subjects/3/students')
-    expect(classroomsPath(3)).toBe('/subjects/3/classrooms')
+describe('教学闭环空间键', () => {
+  it('normalizeSpace 只接受 me / team:{id},其余回落个人空间', () => {
+    expect(normalizeSpace('team:12')).toBe('team:12')
+    expect(normalizeSpace('team:abc')).toBe('me')
+    expect(normalizeSpace(undefined)).toBe('me')
+    expect(normalizeSpace(['team:1'])).toBe('me')
   })
 
-  it('班级成员路径', () => {
-    expect(classroomStudentsPath(3, 7)).toBe('/subjects/3/classrooms/7/students')
+  it('spaceOf / spaceTeamId 互转', () => {
+    expect(spaceOf({ owner_type: 'team', owner_id: 3 })).toBe('team:3')
+    expect(spaceOf({ owner_type: 'user', owner_id: 3 })).toBe('me')
+    expect(spaceTeamId('team:3')).toBe(3)
+    expect(spaceTeamId('me')).toBeNull()
   })
+})
 
-  it('评测身份集合 / 详情路径', () => {
-    expect(assessmentsPath(3)).toBe('/subjects/3/assessments')
-    expect(assessmentItemPath(3, 5)).toBe('/subjects/3/assessments/5')
+describe('分组筛选参数', () => {
+  it('全部 / 班级 / 未分班', () => {
+    expect(groupFilterQuery('')).toEqual({})
+    expect(groupFilterQuery('一班')).toEqual({ group_label: '一班' })
+    expect(groupFilterQuery(UNGROUPED_FILTER)).toEqual({ ungrouped: 'true' })
   })
+})
 
-  it('投放 session 集合 / 详情路径', () => {
-    expect(assessmentSessionsPath(3)).toBe('/subjects/3/assessment-sessions')
-    expect(assessmentSessionItemPath(3, 9)).toBe('/subjects/3/assessment-sessions/9')
+describe('布置任务名预填', () => {
+  const templates = {
+    manyClasses: (first: string, count: number) => `${first} 等 ${count} 个班`,
+    students: (count: number) => `${count} 名学生`,
+  }
+
+  it('单班 / 多班 / 仅学生 / 未选', () => {
+    expect(defaultSessionName('月考', ['一班'], 0, templates)).toBe('月考 · 一班')
+    expect(defaultSessionName('月考', ['一班', '二班'], 2, templates)).toBe('月考 · 一班 等 2 个班')
+    expect(defaultSessionName('月考', [], 3, templates)).toBe('月考 · 3 名学生')
+    expect(defaultSessionName(' 月考 ', [], 0, templates)).toBe('月考')
   })
+})
 
-  it('评分流转 / gradebook / 统计 / 导入路径', () => {
-    expect(gradingStartPath(3, 9)).toBe('/subjects/3/assessment-sessions/9/grading/start')
-    expect(gradingFinalizePath(3, 9)).toBe('/subjects/3/assessment-sessions/9/grading/finalize')
-    expect(gradebookPath(3, 9)).toBe('/subjects/3/assessment-sessions/9/gradebook')
-    expect(itemStatisticsPath(3, 9)).toBe('/subjects/3/assessment-sessions/9/item-statistics')
-    expect(gradebookExcelPath(3, 9)).toBe('/subjects/3/assessment-sessions/9/gradebook.xlsx')
-    expect(gradeImportPath(3, 9, 'preview')).toBe('/subjects/3/assessment-sessions/9/grade-imports/preview')
-    expect(gradeImportPath(3, 9, 'apply')).toBe('/subjects/3/assessment-sessions/9/grade-imports/apply')
-  })
-
-  it('attempt 追加式录分路径', () => {
-    expect(attemptGradesPath(3, 42)).toBe('/subjects/3/assessment-attempts/42/grades')
+describe('名单粘贴解析', () => {
+  it('支持空格 / Tab / 中英文逗号,姓名可含空格,记录无效行号', () => {
+    const { rows, invalidLines } = parseStudentLines('001 张三\n002\t李四\n\n003，王 五\n仅一列\n004,赵六')
+    expect(rows).toEqual([
+      { student_no: '001', name: '张三' },
+      { student_no: '002', name: '李四' },
+      { student_no: '003', name: '王 五' },
+      { student_no: '004', name: '赵六' },
+    ])
+    expect(invalidLines).toEqual([5])
   })
 })
