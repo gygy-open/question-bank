@@ -50,7 +50,7 @@ export const APP_NAV: AppNavGroup[] = [
   },
   {
     key: 'teaching',
-    labelKey: 'nav.teachingLoop',
+    labelKey: 'nav.assessmentInsights',
     items: [
       { key: 'rosters', to: '/rosters', icon: GraduationCap, labelKey: 'nav.rosters' },
       { key: 'assessments', to: '/assessments', icon: ClipboardCheck, labelKey: 'nav.assessments' },
