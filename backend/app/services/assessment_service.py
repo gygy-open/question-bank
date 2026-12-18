@@ -1358,6 +1358,52 @@ async def finalize_grading(
     return _session_detail(detail)
 
 
+async def reopen_grading(
+    db: AsyncSession, *, owner: OwnerRef, session_id: int, actor: User
+) -> Dict[str, Any]:
+    """finalized → in_progress:撤销“完成批改”,允许继续修改成绩(如录错、申诉改分)。
+
+    以 session.revision 做乐观锁;每次重开写一条 grading_reopened 事件,留存操作人与时间。
+    错题设置仍保持锁定(状态回到 in_progress,不会回到 not_started)。
+    """
+    session = await crud_assessment.assessment.get_session_scoped(
+        db, session_id=session_id, owner=owner
+    )
+    if session is None:
+        raise NotFound("Assessment session not found")
+    if session.grading_status != GradingStatus.FINALIZED.value:
+        raise Conflict("只有已完成批改的任务可以重新打开")
+
+    new_revision = session.revision + 1
+    try:
+        await _transition_grading(
+            db,
+            session=session,
+            from_status=GradingStatus.FINALIZED,
+            to_status=GradingStatus.IN_PROGRESS,
+            actor=actor,
+        )
+        await _write_event(
+            db,
+            session_id=session.id,
+            actor_id=actor.id,
+            event_type="grading_reopened",
+            summary="Reopened grading",
+            payload={"from": "finalized", "to": "in_progress", "revision": new_revision},
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    db.expunge_all()
+    detail = await crud_assessment.assessment.get_session_detail(
+        db, session_id=session_id, owner=owner
+    )
+    assert detail is not None
+    return _session_detail(detail)
+
+
 # --------------------------------------------------------------------------- #
 # 追加式评分(attempt.revision 乐观锁)
 # --------------------------------------------------------------------------- #

@@ -113,6 +113,9 @@ describe('useAssessments 请求构建', () => {
     expect(calls[2]!.url).toBe('/assessment-sessions/9/grading/start')
     await api.finalizeGrading(9)
     expect(calls[3]!.url).toBe('/assessment-sessions/9/grading/finalize')
+    await api.reopenGrading(9)
+    expect(calls[4]!.url).toBe('/assessment-sessions/9/grading/reopen')
+    expect(calls[4]!.opts.method).toBe('POST')
   })
 
   it('成绩册与统计支持按班级 / 未分班筛选', async () => {

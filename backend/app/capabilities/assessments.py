@@ -694,6 +694,25 @@ class FinalizeGrading(_SessionCapability):
 
 
 @register
+class ReopenGrading(_SessionCapability):
+    name = "assessment.reopen_grading"
+    description = (
+        "Reopen a finished (finalized) session so scores can be edited again; "
+        "each reopen is recorded in the session's event log."
+    )
+    input_model = SessionRefInput
+    mutating = True
+    minimum = AssessmentAccess.EDIT
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SessionRefInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await assessment_service.reopen_grading(
+            ctx.db, owner=OwnerRef.of(target), session_id=target.id, actor=ctx.actor
+        )
+
+
+@register
 class GetGradebook(_SessionCapability):
     name = "assessment.get_gradebook"
     description = "Read a session's gradebook matrix (paginated, optionally filtered by class group)."

@@ -757,3 +757,34 @@ async def test_item_statistics_expose_stem_preview(client, ctx, db_session):
     r = await client.get(f"{API}/assessment-sessions/{session['id']}/item-statistics", headers=h)
     first = r.json()["items"][0]
     assert first["stem_preview"] == "Q0" and first["item_type"] == "single_choice"
+
+
+async def test_reopen_finalized_grading_allows_edits_and_logs_event(client, ctx, db_session):
+    """完成批改后可重新打开继续改分;每次重开记录操作人。"""
+    from app.models.assessment import AssessmentEvent
+
+    sid, h, qs, version, session = await _make_session(client, ctx, db_session, students=1, scores=(40, 60))
+    items = session["items"]
+    attempt = session["participants"][0]["attempts"][0]
+    r = await _grade_attempt(client, sid, h, attempt, [(items[0]["id"], 40), (items[1]["id"], 60)])
+    rev = r.json()["revision"]
+    r = await client.post(f"{API}/assessment-sessions/{session['id']}/grading/finalize", headers=h)
+    assert r.json()["grading_status"] == "finalized"
+    r = await _grade_attempt(client, sid, h, attempt, [(items[0]["id"], 30)], expected_revision=rev)
+    assert r.status_code == 409
+
+    r = await client.post(f"{API}/assessment-sessions/{session['id']}/grading/reopen", headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["grading_status"] == "in_progress"
+    r = await _grade_attempt(client, sid, h, attempt, [(items[0]["id"], 30)], expected_revision=rev)
+    assert r.status_code == 200, r.text
+    # 未完成批改的任务不能“重新打开”
+    r = await client.post(f"{API}/assessment-sessions/{session['id']}/grading/reopen", headers=h)
+    assert r.status_code == 409
+
+    events = (
+        await db_session.execute(
+            select(AssessmentEvent).where(AssessmentEvent.event_type == "grading_reopened")
+        )
+    ).scalars().all()
+    assert len(events) == 1 and events[0].actor_id == ctx["manager"].id

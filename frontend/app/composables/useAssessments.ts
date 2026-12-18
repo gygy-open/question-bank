@@ -47,6 +47,7 @@ import {
   gradebookPath,
   gradeImportPath,
   gradingFinalizePath,
+  gradingReopenPath,
   gradingStartPath,
   groupFilterQuery,
   itemStatisticsPath,
@@ -245,6 +246,10 @@ export function useAssessments() {
   const finalizeGrading = (sessionId: number) =>
     $api<SessionDetail>(gradingFinalizePath(sessionId), { method: 'POST' }).catch(mapConflict)
 
+  /** 撤销“完成批改”,回到录分中以便继续改分。 */
+  const reopenGrading = (sessionId: number) =>
+    $api<SessionDetail>(gradingReopenPath(sessionId), { method: 'POST' }).catch(mapConflict)
+
   // endregion
 
   // region Gradebook / 统计
@@ -372,6 +377,7 @@ export function useAssessments() {
     updateSessionSettings,
     startGrading,
     finalizeGrading,
+    reopenGrading,
     getGradebook,
     getItemStatistics,
     getKnowledgePointStatistics,

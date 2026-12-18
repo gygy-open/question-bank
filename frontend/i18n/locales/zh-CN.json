@@ -3528,7 +3528,9 @@
       "export": "导出",
       "importTitle": "导入 Excel 成绩",
       "import": "导入",
-      "finalize": "完成批改"
+      "finalize": "完成批改",
+      "reopen": "重新打开批改",
+      "reopenTitle": "撤销“完成批改”，继续修改成绩"
     },
     "loadFailed": "加载评测失败",
     "retry": "重试",
@@ -3552,7 +3554,7 @@
     },
     "gradebook": {
       "loadFailed": "加载成绩册失败",
-      "finalizedHint": "已完成批改，成绩已锁定为只读。",
+      "finalizedHint": "已完成批改，成绩为只读。",
       "identifier": "标识",
       "name": "姓名",
       "questionHeader": "第 {index} 题",
@@ -3569,7 +3571,8 @@
       "statusSaving": "保存中",
       "statusDirty": "待保存",
       "statusSaved": "已保存",
-      "statusRetry": "保存失败，点击重试"
+      "statusRetry": "保存失败，点击重试",
+      "finalizedHintEditable": "已完成批改，成绩为只读。如需修改，点击右上角“重新打开批改”。"
     },
     "statistics": {
       "loadFailed": "加载题目统计失败",
@@ -3602,7 +3605,7 @@
     },
     "finalizeDialog": {
       "title": "完成批改并锁定成绩？",
-      "description": "完成后成绩变为只读，不能再录入或导入。统计、知识点诊断和错题本在录分过程中已经实时更新，不需要完成批改也能查看；需要所有应考学生（缺考、请假除外）都已录完分。",
+      "description": "完成后成绩变为只读；之后如需修改，可随时“重新打开批改”。统计、知识点诊断和错题本在录分过程中已经实时更新，不需要完成批改也能查看；需要所有应考学生（缺考、请假除外）都已录完分。",
       "cancel": "取消",
       "confirm": "完成批改"
     },
@@ -3637,7 +3640,8 @@
       "importFailed": "导入成绩失败",
       "scoreChanged": "已将 {name} 第 {index} 题从 {from} 改为 {to}",
       "scoresChanged": "已修改 {name} 的 {count} 项成绩",
-      "undo": "撤销"
+      "undo": "撤销",
+      "reopened": "已重新打开批改，可以继续修改成绩"
     },
     "back": "返回任务列表",
     "groups": {

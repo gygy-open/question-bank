@@ -3528,7 +3528,9 @@
       "export": "Export",
       "importTitle": "Import Excel Grades",
       "import": "Import",
-      "finalize": "Finish Grading"
+      "finalize": "Finish Grading",
+      "reopen": "Reopen Grading",
+      "reopenTitle": "Undo \"Finish Grading\" and continue editing scores"
     },
     "loadFailed": "Failed to load assessment.",
     "retry": "Retry",
@@ -3552,7 +3554,7 @@
     },
     "gradebook": {
       "loadFailed": "Failed to load gradebook.",
-      "finalizedHint": "Grading is finished. Scores are locked and read-only.",
+      "finalizedHint": "Grading is finished. Scores are read-only.",
       "identifier": "Identifier",
       "name": "Name",
       "questionHeader": "Q{index}",
@@ -3569,7 +3571,8 @@
       "statusSaving": "Saving",
       "statusDirty": "Unsaved",
       "statusSaved": "Saved",
-      "statusRetry": "Save failed. Click to retry."
+      "statusRetry": "Save failed. Click to retry.",
+      "finalizedHintEditable": "Grading is finished. Scores are read-only. To make changes, click \"Reopen Grading\" in the top-right corner."
     },
     "statistics": {
       "loadFailed": "Failed to load question statistics.",
@@ -3602,7 +3605,7 @@
     },
     "finalizeDialog": {
       "title": "Finish grading and lock scores?",
-      "description": "Once finished, scores become read-only and can no longer be entered or imported. Statistics, knowledge point diagnostics, and the mistake book already update in real time during grading, so you can view them without finishing. All expected students (except those absent or on leave) must have scores entered.",
+      "description": "Once finished, scores become read-only. You can click \"Reopen Grading\" at any time to make changes. Statistics, knowledge point diagnostics, and the mistake book update in real time as scores are entered, so you can view them without finishing grading. All expected students (except those absent or on leave) must have their scores entered.",
       "cancel": "Cancel",
       "confirm": "Finish Grading"
     },
@@ -3637,7 +3640,8 @@
       "importFailed": "Failed to import grades.",
       "scoreChanged": "Changed {name}'s Q{index} from {from} to {to}",
       "scoresChanged": "Changed scores for {name}: {count}",
-      "undo": "Undo"
+      "undo": "Undo",
+      "reopened": "Grading reopened. You can continue editing scores."
     },
     "back": "Back to Tasks",
     "groups": {

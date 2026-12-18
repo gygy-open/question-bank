@@ -492,6 +492,19 @@ async def finalize_grading(
     )
 
 
+@router.post("/assessment-sessions/{session_id}/grading/reopen", response_model=SessionDetail)
+async def reopen_grading(
+    session_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.reopen_grading",
+        _ctx(db, current_user),
+        assessment_caps.SessionRefInput(session_id=session_id),
+    )
+
+
 @router.get("/assessment-sessions/{session_id}/gradebook", response_model=GradebookRead)
 async def get_gradebook(
     session_id: int,

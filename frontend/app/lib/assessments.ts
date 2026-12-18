@@ -130,6 +130,11 @@ export function gradingFinalizePath(sessionId: number): string {
   return `${assessmentSessionItemPath(sessionId)}/grading/finalize`
 }
 
+/** finalized → in_progress 重新打开批改路径。 */
+export function gradingReopenPath(sessionId: number): string {
+  return `${assessmentSessionItemPath(sessionId)}/grading/reopen`
+}
+
 /** gradebook 矩阵读取路径(分页)。 */
 export function gradebookPath(sessionId: number): string {
   return `${assessmentSessionItemPath(sessionId)}/gradebook`

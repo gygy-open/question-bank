@@ -248,6 +248,7 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 - **不再需要手动“开始评分”**：布置后即可直接录分或导入 Excel；第一笔成绩写入时，任务自动从 `not_started` 进入 `in_progress`（事件 `grading_started`，`payload.auto = true`）。`POST .../grading/start` 仅为兼容保留，界面不再展示。
 - **统计与定稿解耦**：题目统计、知识点诊断、分班对比、错题本、个人学情都随每次录分实时更新，统计页标注“已完整录分 x / y 人”。
 - **“定稿”改名为“完成批改”**：只做两件事——校验应考学生已全部录完分（缺考 / 请假除外）、把成绩锁为只读；为后续“向学生公布成绩”预留节点。
+- **可撤销**：有录分权限的人可“重新打开批改”（`POST .../grading/reopen`，`finalized → in_progress`），用于录错、申诉改分；每次重开记录 `grading_reopened` 事件（操作人、时间）。错题设置保持锁定。
 - 界面状态文案：未录分 / 录分中 / 已完成批改。
 
 ### 7.7 布置入口的“一键自动定稿”

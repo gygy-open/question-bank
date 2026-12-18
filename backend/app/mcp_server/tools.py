@@ -72,6 +72,7 @@ EXCLUDED_CAPABILITIES: frozenset[str] = frozenset({
     "assessment.update_session_settings",
     "assessment.start_grading",
     "assessment.finalize_grading",
+    "assessment.reopen_grading",
     "assessment.get_gradebook",
     "assessment.item_statistics",
     "assessment.knowledge_point_statistics",

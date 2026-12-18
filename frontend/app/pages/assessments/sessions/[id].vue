@@ -45,6 +45,7 @@ import {
   ArrowLeft,
   Loader2,
   Lock,
+  LockOpen,
   AlertTriangle,
   CheckCircle2,
   Download,
@@ -191,6 +192,26 @@ async function confirmFinalize() {
       await loadSession()
     } else {
       toast.error((e as Error)?.message || t('assessmentSession.toast.actionFailed'))
+    }
+  } finally {
+    transitioning.value = false
+  }
+}
+
+/** 撤销“完成批改”:回到录分中,可继续改分(后端记录操作人与时间)。可逆操作,不弹确认。 */
+async function reopenGrading() {
+  if (transitioning.value) return
+  transitioning.value = true
+  try {
+    session.value = await api.reopenGrading(sessionId.value)
+    toast.success(t('assessmentSession.toast.reopened'))
+    await refreshData()
+  } catch (e) {
+    if (e instanceof AssessmentConflictError) {
+      toast.error(t('assessmentSession.toast.conflict', { detail: e.detail || t('assessmentSession.toast.statusChanged') }))
+      await loadSession()
+    } else {
+      toast.error(getApiErrorDetail(e, t('assessmentSession.toast.actionFailed')))
     }
   } finally {
     transitioning.value = false
@@ -876,6 +897,19 @@ async function applyImport() {
         <Lock class="h-4 w-4 sm:mr-2" />
         <span class="hidden sm:inline">{{ t('assessmentSession.actions.finalize') }}</span>
       </Button>
+      <Button
+        v-if="canEditScores && isFinalized"
+        size="sm"
+        variant="outline"
+        class="shrink-0"
+        :disabled="transitioning"
+        :title="t('assessmentSession.actions.reopenTitle')"
+        @click="reopenGrading"
+      >
+        <Loader2 v-if="transitioning" class="h-4 w-4 animate-spin sm:mr-2" />
+        <LockOpen v-else class="h-4 w-4 sm:mr-2" />
+        <span class="hidden sm:inline">{{ t('assessmentSession.actions.reopen') }}</span>
+      </Button>
     </header>
 
     <div class="flex flex-1 flex-col p-4">
@@ -981,7 +1015,7 @@ async function applyImport() {
 
           <template v-else-if="gradebook">
             <p v-if="isFinalized" class="mb-3 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-              {{ t('assessmentSession.gradebook.finalizedHint') }}
+              {{ canEditScores ? t('assessmentSession.gradebook.finalizedHintEditable') : t('assessmentSession.gradebook.finalizedHint') }}
             </p>
             <p v-else-if="canEditGrades" class="mb-3 text-xs text-muted-foreground">
               {{ t('assessmentSession.gradebook.autosaveHint') }}
