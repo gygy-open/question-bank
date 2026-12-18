@@ -658,7 +658,10 @@ class UpdateSessionSettings(_SessionCapability):
 @register
 class StartGrading(_SessionCapability):
     name = "assessment.start_grading"
-    description = "Move a session's grading status from not_started to in_progress."
+    description = (
+        "Explicitly move a session's grading status from not_started to in_progress. "
+        "Optional: the first grade entry or import starts grading automatically."
+    )
     input_model = SessionRefInput
     mutating = True
     minimum = AssessmentAccess.EDIT
@@ -674,7 +677,10 @@ class StartGrading(_SessionCapability):
 @register
 class FinalizeGrading(_SessionCapability):
     name = "assessment.finalize_grading"
-    description = "Finalize grading of a session; every gradable participant must be fully graded."
+    description = (
+        "Finish grading and lock the scores (read-only); every gradable participant must be "
+        "fully graded. Statistics and mistake books are already live and do not depend on this."
+    )
     input_model = SessionRefInput
     mutating = True
     minimum = AssessmentAccess.EDIT

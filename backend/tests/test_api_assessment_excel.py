@@ -520,3 +520,15 @@ async def test_other_space_404(client, ctx, db_session):
     )).status_code == 404
     assert (await _preview(client, sid, session["id"], ho, content)).status_code == 404
     assert (await _apply(client, sid, session["id"], ho, content, batch_id="x")).status_code == 404
+
+
+async def test_import_auto_starts_grading(client, ctx, db_session):
+    """未录分的任务可直接导入 Excel,导入后自动进入录分中。"""
+    sid, h, qs, version, session = await _make_session(client, ctx, db_session, scores=(40, 60))
+    content = await _download(client, sid, session["id"], h)
+    a0 = session["participants"][0]["attempts"][0]
+    edited = _set_cells(content, [(a0["attempt_id"], session["items"][0]["id"], 30)])
+    r = await _apply(client, sid, session["id"], h, edited, batch_id="auto-start")
+    assert r.status_code == 200, r.text
+    r = await client.get(f"{API}/assessment-sessions/{session['id']}", headers=h)
+    assert r.json()["grading_status"] == "in_progress"

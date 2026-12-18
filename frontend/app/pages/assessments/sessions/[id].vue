@@ -44,7 +44,6 @@ import {
 import {
   ArrowLeft,
   Loader2,
-  Play,
   Lock,
   Save,
   AlertTriangle,
@@ -122,7 +121,21 @@ const gradingStatus = computed<string | null>(() => session.value?.grading_statu
 const isNotStarted = computed(() => gradingStatus.value === 'not_started')
 const isInProgress = computed(() => gradingStatus.value === 'in_progress')
 const isFinalized = computed(() => gradingStatus.value === 'finalized')
-const canEditGrades = computed(() => canEditScores.value && isInProgress.value)
+// 未录分 / 录分中都可直接录分;首笔成绩写入时后端自动进入“录分中”,只有完成批改后只读
+const canEditGrades = computed(() => canEditScores.value && !isFinalized.value)
+
+/** 已完整录分人数(应评且每题都有分),用于统计页“实时”提示。 */
+const fullyGradedCount = computed(() => {
+  const s = session.value
+  if (!s) return 0
+  const itemCount = s.item_count ?? s.items.length
+  return s.participants.filter(
+    (p) => p.attendance_status === 'present' && p.status !== 'withdrawn' && (p.attempts[0]?.graded_count ?? 0) >= itemCount,
+  ).length
+})
+const gradableCount = computed(
+  () => session.value?.participants.filter((p) => p.attendance_status === 'present' && p.status !== 'withdrawn').length ?? 0,
+)
 
 function formatTime(iso: string | null): string {
   if (!iso) return '—'
@@ -172,25 +185,6 @@ watch(sessionId, () => {
 })
 
 // -------------------------------------------------------------- 状态流转 //
-async function startGrading() {
-  if (transitioning.value) return
-  transitioning.value = true
-  try {
-    session.value = await api.startGrading(sessionId.value)
-    toast.success(t('assessmentSession.toast.gradingStarted'))
-    await refreshData()
-  } catch (e) {
-    if (e instanceof AssessmentConflictError) {
-      toast.error(t('assessmentSession.toast.conflict', { detail: e.detail || t('assessmentSession.toast.statusChanged') }))
-      await loadSession()
-    } else {
-      toast.error((e as Error)?.message || t('assessmentSession.toast.actionFailed'))
-    }
-  } finally {
-    transitioning.value = false
-  }
-}
-
 async function confirmFinalize() {
   if (transitioning.value) return
   transitioning.value = true
@@ -355,6 +349,8 @@ async function saveRow(draft: RowDraft) {
     }
     // 成绩变了:统计 / 诊断 / 概览的缓存全部失效,下次切到对应 tab 时重新拉取
     markDerivedStale()
+    // 静默刷新详情:首笔成绩会让任务自动进入“录分中”,统计页的“已录 x / y 人”也依赖它
+    void loadSession({ silent: true })
     toast.success(t('assessmentSession.toast.rowSaved', { name: draft.display_name }))
   } catch (e) {
     if (e instanceof AssessmentConflictError) {
@@ -671,7 +667,7 @@ async function applyImport() {
         <span class="hidden sm:inline">{{ t('assessmentSession.actions.export') }}</span>
       </Button>
       <Button
-        v-if="canEditScores && isInProgress"
+        v-if="canEditScores && !isFinalized"
         size="sm"
         variant="outline"
         class="shrink-0"
@@ -692,17 +688,6 @@ async function applyImport() {
       >
         <Send class="h-4 w-4 sm:mr-2" />
         <span class="hidden sm:inline">{{ t('assessments.reassign') }}</span>
-      </Button>
-      <Button
-        v-if="canEditScores && isNotStarted"
-        size="sm"
-        class="shrink-0"
-        :disabled="transitioning"
-        @click="startGrading"
-      >
-        <Loader2 v-if="transitioning" class="h-4 w-4 animate-spin sm:mr-2" />
-        <Play v-else class="h-4 w-4 sm:mr-2" />
-        <span class="hidden sm:inline">{{ t('assessmentSession.actions.startGrading') }}</span>
       </Button>
       <Button
         v-if="canEditScores && isInProgress"
@@ -819,10 +804,7 @@ async function applyImport() {
           </div>
 
           <template v-else-if="gradebook">
-            <p v-if="isNotStarted" class="mb-3 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-              {{ t('assessmentSession.gradebook.notStartedHint') }}
-            </p>
-            <p v-else-if="isFinalized" class="mb-3 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+            <p v-if="isFinalized" class="mb-3 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
               {{ t('assessmentSession.gradebook.finalizedHint') }}
             </p>
 
@@ -936,6 +918,7 @@ async function applyImport() {
 
           <template v-else-if="statistics">
             <p class="mb-3 text-xs text-muted-foreground">
+              {{ t('assessmentSession.liveHint', { graded: fullyGradedCount, total: gradableCount }) }}
               {{ t('assessmentSession.statistics.summaryHint', { count: statistics.participation_count }) }}
             </p>
             <div class="overflow-x-auto rounded-md border">
@@ -1010,6 +993,7 @@ async function applyImport() {
             </div>
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <div class="flex flex-wrap items-center gap-2">
+                <p>{{ t('assessmentSession.liveHint', { graded: fullyGradedCount, total: gradableCount }) }}</p>
                 <p>{{ t('assessmentSession.kpStats.summaryHint', { count: kpStatistics.participation_count }) }}</p>
                 <Badge v-if="kpStatistics.untagged_item_count > 0" variant="outline">
                   {{ t('assessmentSession.kpStats.untaggedNotice', { count: kpStatistics.untagged_item_count }) }}

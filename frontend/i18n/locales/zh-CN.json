@@ -3478,9 +3478,9 @@
     "title": "任务与批改",
     "create": "布置任务",
     "gradingStatus": {
-      "not_started": "未开始",
-      "in_progress": "评分中",
-      "finalized": "已定稿"
+      "not_started": "未录分",
+      "in_progress": "录分中",
+      "finalized": "已完成批改"
     },
     "deliveryStatus": {
       "draft": "草稿",
@@ -3488,8 +3488,8 @@
       "closed": "关闭"
     },
     "filters": {
-      "gradingStatusPlaceholder": "评分状态",
-      "allGradingStatus": "全部评分状态",
+      "gradingStatusPlaceholder": "批改状态",
+      "allGradingStatus": "全部批改状态",
       "searchPlaceholder": "按任务名称搜索",
       "purposePlaceholder": "任务类型",
       "allPurposes": "全部类型"
@@ -3500,7 +3500,7 @@
     "emptyNoMatches": "没有匹配的任务",
     "table": {
       "name": "名称",
-      "gradingStatus": "评分状态",
+      "gradingStatus": "批改状态",
       "createdAt": "创建时间",
       "actions": "操作",
       "purpose": "类型",
@@ -3533,8 +3533,7 @@
       "export": "导出",
       "importTitle": "导入 Excel 成绩",
       "import": "导入",
-      "startGrading": "开始评分",
-      "finalize": "定稿"
+      "finalize": "完成批改"
     },
     "loadFailed": "加载评测失败",
     "retry": "重试",
@@ -3558,8 +3557,7 @@
     },
     "gradebook": {
       "loadFailed": "加载成绩册失败",
-      "notStartedHint": "评测尚未开始评分，请先“开始评分”后再录入成绩。",
-      "finalizedHint": "评测已定稿，成绩为只读。",
+      "finalizedHint": "已完成批改，成绩已锁定为只读。",
       "identifier": "标识",
       "name": "姓名",
       "questionHeader": "第 {index} 题",
@@ -3601,10 +3599,10 @@
       "generateGroupRemedial": "为该班生成巩固卷"
     },
     "finalizeDialog": {
-      "title": "定稿评测成绩？",
-      "description": "定稿后成绩将变为只读，无法继续录入或导入。请确认所有成绩均已录入完毕。",
+      "title": "完成批改并锁定成绩？",
+      "description": "完成后成绩变为只读，不能再录入或导入。统计、知识点诊断和错题本在录分过程中已经实时更新，不需要完成批改也能查看；需要所有应考学生（缺考、请假除外）都已录完分。",
       "cancel": "取消",
-      "confirm": "确认定稿"
+      "confirm": "完成批改"
     },
     "importDialog": {
       "title": "导入成绩预检",
@@ -3617,8 +3615,7 @@
       "confirm": "确认导入"
     },
     "toast": {
-      "gradingStarted": "已开始评分",
-      "finalized": "评测已定稿",
+      "finalized": "已完成批改，成绩已锁定",
       "conflict": "操作冲突：{detail}",
       "statusChanged": "状态已变更",
       "actionFailed": "操作失败",
@@ -3647,7 +3644,8 @@
       "average": "均分 {score} · 得分率 {rate}",
       "fullMarksRate": "满分率 {rate}",
       "graded": "已评 {graded} / {total}"
-    }
+    },
+    "liveHint": "实时统计：已完整录分 {graded} / {total} 人，随录分自动更新。"
   },
   "studentMistakes": {
     "title": "个人错题本",

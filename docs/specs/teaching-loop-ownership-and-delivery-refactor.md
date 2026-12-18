@@ -240,8 +240,15 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
     - 提供快捷操作：教师输入分值 N，一键取消“分值 ≥ N 的解答题（`free_response`）”的勾选；
     - 错题阈值 `mistake_threshold` 以百分比输入框呈现（默认 100%）。
   - **错题沉淀规则相应调整**（`_sync_student_mistake`）：仅当 `record_mistakes == true`、条目不在 `mistake_excluded_item_keys` 中、且 `score / max_score < mistake_threshold` 时记为错题；“更正为不再满足条件且该错题仅来自本场次”时删除该记录（原“更正为满分”规则的推广）。
-  - **生效时机**：三项错题相关设置在 `grading_status == 'not_started'` 时可改；进入 `in_progress` 后锁定，避免已沉淀的错题与设置不一致而需要回溯重算。
+  - **生效时机**：三项错题相关设置在录入第一个分数之前可改（`grading_status == 'not_started'`）；首次录分或导分会自动进入 `in_progress` 并锁定设置，避免已沉淀的错题与设置不一致而需要回溯重算。
   - 后续新增行为项（如是否公布答案、在线作答限时）一律以字段形式加入 `AssessmentSessionSettings`，禁止写入未声明的键。
+
+### 7.6.1 批改流程简化
+
+- **不再需要手动“开始评分”**：布置后即可直接录分或导入 Excel；第一笔成绩写入时，任务自动从 `not_started` 进入 `in_progress`（事件 `grading_started`，`payload.auto = true`）。`POST .../grading/start` 仅为兼容保留，界面不再展示。
+- **统计与定稿解耦**：题目统计、知识点诊断、分班对比、错题本、个人学情都随每次录分实时更新，统计页标注“已完整录分 x / y 人”。
+- **“定稿”改名为“完成批改”**：只做两件事——校验应考学生已全部录完分（缺考 / 请假除外）、把成绩锁为只读；为后续“向学生公布成绩”预留节点。
+- 界面状态文案：未录分 / 录分中 / 已完成批改。
 
 ### 7.7 布置入口的“一键自动定稿”
 

@@ -9,8 +9,9 @@
    携带 purpose 与 settings)→ 多态受众展平去重(classroom_ids + student_ids,冻结
    source_classroom_id / group_label)→ 每人一个 offline attempt → event。任一步失败全回滚。
    同一份定稿可**再布置**为新的 session(其他班级 / 补考学生)。
-3. 评分状态机:grading/start(not_started→in_progress)、grading/finalize(→finalized),
-   均以 session.revision 做乐观锁 CAS。
+3. 评分状态机:not_started(未录分)→ in_progress(录分中)→ finalized(已完成批改,只读)。
+   首次录分 / 导分时自动进入 in_progress,无需手动“开始评分”(grading/start 仅为兼容保留);
+   finalize 只锁定成绩并校验完整性,统计 / 诊断 / 错题本 / 学情均随录分实时更新,与定稿无关。
 4. **追加式评分**:PATCH attempt grades —— attempt.revision CAS;逐条 item 懒建 Response +
    追加 ResponseGrade(不 UPDATE 历史);重算 attempt 缓存;finalized 只读。
 5. gradebook 分页读取、item / 知识点统计(均支持按班级分组筛选)与多班对比。
@@ -709,7 +710,8 @@ async def update_session_settings(
 ) -> Dict[str, Any]:
     """修改投放 settings。
 
-    错题相关设置在开始批改后锁定:已沉淀的错题与设置必须一致,否则需要回溯重算。
+    错题相关设置在录入第一个分数后锁定(首次录分会自动进入 in_progress):
+    已沉淀的错题与设置必须一致,否则需要回溯重算。
     """
     session = await crud_assessment.assessment.get_session_detail(
         db, session_id=session_id, owner=owner
@@ -717,7 +719,7 @@ async def update_session_settings(
     if session is None:
         raise NotFound("Assessment session not found")
     if session.grading_status != GradingStatus.NOT_STARTED.value:
-        raise Conflict("已开始批改的任务不能再修改错题本设置")
+        raise Conflict("已录入成绩的任务不能再修改错题本设置")
 
     merged = _merge_settings(
         _settings_for(session),
@@ -1167,6 +1169,49 @@ async def _transition_grading(
         raise Conflict("评测状态已变更,请刷新后重试")
 
 
+async def _ensure_grading_started(
+    db: AsyncSession, *, session: AssessmentSession, actor: User, reason: str
+) -> None:
+    """首次录分 / 导分时自动 not_started → in_progress(教师无需手动“开始评分”)。
+
+    - 条件更新只看状态不看 revision:两位老师同时录第一笔分时,后到者 rowcount=0 但状态
+      已是 in_progress,属于正常情况,不报冲突;
+    - revision 仍 +1,使并发中的 settings 修改(CAS revision + not_started)必然失败,
+      从而保证“录入第一个分数后错题设置锁定”;
+    - 状态已是 finalized 时拒绝(调用方通常已先拦截,这里兜底并发定稿)。
+    不 commit,由调用方负责事务。
+    """
+    upd = await db.execute(
+        update(AssessmentSession)
+        .where(
+            AssessmentSession.id == session.id,
+            AssessmentSession.grading_status == GradingStatus.NOT_STARTED.value,
+        )
+        .values(
+            grading_status=GradingStatus.IN_PROGRESS.value,
+            revision=AssessmentSession.revision + 1,
+            updated_by=actor.id,
+        )
+    )
+    if upd.rowcount:
+        await _write_event(
+            db,
+            session_id=session.id,
+            actor_id=actor.id,
+            event_type="grading_started",
+            summary="Started grading automatically on first grade entry",
+            payload={"from": "not_started", "to": "in_progress", "auto": True, "reason": reason},
+        )
+        return
+    current = (
+        await db.execute(
+            select(AssessmentSession.grading_status).where(AssessmentSession.id == session.id)
+        )
+    ).scalar_one()
+    if current == GradingStatus.FINALIZED.value:
+        raise Conflict("评测已定稿,不能再修改成绩")
+
+
 async def start_grading(
     db: AsyncSession, *, owner: OwnerRef, session_id: int, actor: User
 ) -> AssessmentSession:
@@ -1253,7 +1298,7 @@ async def finalize_grading(
     if session is None:
         raise NotFound("Assessment session not found")
     if session.grading_status != GradingStatus.IN_PROGRESS.value:
-        raise Conflict("只有评分中的投放可以定稿")
+        raise Conflict("尚未录入任何成绩,无法完成批改")
 
     items = list(session.version.items)
     item_count = len(items)
@@ -1531,8 +1576,6 @@ async def append_grades(
     version = session.version
     if session.grading_status == GradingStatus.FINALIZED.value:
         raise Conflict("评测已定稿,不能再修改成绩")
-    if session.grading_status != GradingStatus.IN_PROGRESS.value:
-        raise Conflict("只有评分中的投放可以录分")
 
     item_map = {item.id: item for item in version.items}
 
@@ -1579,6 +1622,9 @@ async def append_grades(
             return _attempt_read(attempt, version.items)
 
     try:
+        # 未录分的任务在第一笔成绩写入时自动进入“录分中”
+        if session.grading_status == GradingStatus.NOT_STARTED.value:
+            await _ensure_grading_started(db, session=session, actor=actor, reason="grades")
         changes = await _apply_grades_to_attempt(
             db,
             attempt=attempt,
@@ -2992,8 +3038,6 @@ async def apply_grade_import(
         raise NotFound("Assessment session not found")
     if session.grading_status == GradingStatus.FINALIZED.value:
         raise Conflict("评测已定稿,不能再修改成绩")
-    if session.grading_status != GradingStatus.IN_PROGRESS.value:
-        raise Conflict("只有评分中的投放可以导入成绩")
 
     file_sha256 = hashlib.sha256(file_bytes).hexdigest()
 
@@ -3069,6 +3113,10 @@ async def apply_grade_import(
                 actor=actor,
             )
             applied_attempts += 1
+
+        # 导入确有成绩写入时,未录分的任务自动进入“录分中”
+        if applied_attempts > 0 and session.grading_status == GradingStatus.NOT_STARTED.value:
+            await _ensure_grading_started(db, session=session, actor=actor, reason="import")
 
         await _write_event(
             db,

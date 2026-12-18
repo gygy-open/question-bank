@@ -3478,9 +3478,9 @@
     "title": "Assessments & Grading",
     "create": "Assign Task",
     "gradingStatus": {
-      "not_started": "Not Started",
-      "in_progress": "In Progress",
-      "finalized": "Finalized"
+      "not_started": "Not Graded",
+      "in_progress": "Grading",
+      "finalized": "Graded"
     },
     "deliveryStatus": {
       "draft": "Draft",
@@ -3533,8 +3533,7 @@
       "export": "Export",
       "importTitle": "Import Excel Grades",
       "import": "Import",
-      "startGrading": "Start Grading",
-      "finalize": "Finalize"
+      "finalize": "Finish Grading"
     },
     "loadFailed": "Failed to load assessment.",
     "retry": "Retry",
@@ -3558,8 +3557,7 @@
     },
     "gradebook": {
       "loadFailed": "Failed to load gradebook.",
-      "notStartedHint": "Grading has not started yet. Click \"Start Grading\" before entering scores.",
-      "finalizedHint": "This assessment is finalized. Scores are read-only.",
+      "finalizedHint": "Grading is finished. Scores are locked and read-only.",
       "identifier": "Identifier",
       "name": "Name",
       "questionHeader": "Q{index}",
@@ -3601,10 +3599,10 @@
       "generateGroupRemedial": "Generate Review Paper for Class"
     },
     "finalizeDialog": {
-      "title": "Finalize Assessment Scores?",
-      "description": "Once finalized, scores become read-only and can no longer be edited or imported. Make sure all scores have been entered.",
+      "title": "Finish grading and lock scores?",
+      "description": "Once finished, scores become read-only and can no longer be entered or imported. Statistics, knowledge point diagnostics, and the mistake book already update in real time during grading, so you can view them without finishing. All expected students (except those absent or on leave) must have scores entered.",
       "cancel": "Cancel",
-      "confirm": "Finalize"
+      "confirm": "Finish Grading"
     },
     "importDialog": {
       "title": "Import Preview",
@@ -3617,8 +3615,7 @@
       "confirm": "Confirm Import"
     },
     "toast": {
-      "gradingStarted": "Grading started.",
-      "finalized": "Assessment finalized.",
+      "finalized": "Grading finished. Scores are locked.",
       "conflict": "Action conflict: {detail}",
       "statusChanged": "Status has changed.",
       "actionFailed": "Action failed.",
@@ -3647,7 +3644,8 @@
       "average": "Avg {score} · Score Rate {rate}",
       "fullMarksRate": "Full Marks Rate {rate}",
       "graded": "Graded {graded} / {total}"
-    }
+    },
+    "liveHint": "Live stats: {graded} / {total} students fully scored. Updates automatically as scores are entered."
   },
   "studentMistakes": {
     "title": "Personal Mistake Book",

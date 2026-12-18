@@ -722,3 +722,29 @@ async def test_batch_import_students_reuses_existing_and_joins_classroom(client,
     assert [s["name"] for s in r.json()] == ["张三", "李四"]
     r = await client.get(f"{API}/classrooms", headers=h)
     assert r.json()[0]["member_count"] == 2
+
+
+# --------------------------------------------------------------------------- #
+# 首次录分自动开始批改
+# --------------------------------------------------------------------------- #
+async def test_first_grade_auto_starts_grading_and_locks_settings(client, ctx, db_session):
+    """无需手动“开始评分”:首笔录分自动进入录分中,之后错题设置锁定。"""
+    sid, h, qs, version, session = await _make_session(client, ctx, db_session, scores=(40, 60))
+    assert session["grading_status"] == "not_started"
+    attempt = session["participants"][0]["attempts"][0]
+
+    r = await _grade_attempt(client, sid, h, attempt, [(session["items"][0]["id"], 30)])
+    assert r.status_code == 200, r.text
+    r = await client.get(f"{API}/assessment-sessions/{session['id']}", headers=h)
+    assert r.json()["grading_status"] == "in_progress"
+
+    r = await client.patch(
+        f"{API}/assessment-sessions/{session['id']}/settings",
+        json={"settings": {"mistake_threshold": "0.5"}},
+        headers=h,
+    )
+    assert r.status_code == 409
+    # 统计在未定稿时即可反映已录成绩
+    r = await client.get(f"{API}/assessment-sessions/{session['id']}/item-statistics", headers=h)
+    stat0 = next(s for s in r.json()["items"] if s["item_id"] == session["items"][0]["id"])
+    assert stat0["graded_count"] == 1 and Decimal(stat0["average_score"]) == Decimal("30.00")
