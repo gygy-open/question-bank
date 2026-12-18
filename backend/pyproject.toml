@@ -39,7 +39,10 @@ dependencies = [
     "olefile>=0.47",
     "mcp>=2.3.0",
     "pyobjc-framework-servicemanagement>=12.2.1 ; sys_platform == 'darwin'",
-    "pymupdf>=2.2",
+    # PyMuPDF 2.x ships no macOS x86_64 wheels (and its sdist fails to build), so Intel Macs stay
+    # on the 1.28 line, the last with x86_64 wheels. pdf_ingest.py only uses APIs both lines share.
+    "pymupdf>=2.2 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "pymupdf>=1.28.2,<2 ; sys_platform == 'darwin' and platform_machine == 'x86_64'",
 ]
 
 [dependency-groups]
