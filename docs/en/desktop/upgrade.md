@@ -33,7 +33,7 @@ The Preview version (version numbers with `-alpha` / `-beta`, e.g. `1.5.0-alpha.
 | Data directory (Windows) | `%APPDATA%\QuestionBank` | `%APPDATA%\QuestionBank-Preview` |
 | Data directory (macOS) | `~/Library/Application Support/QuestionBank` | `~/Library/Application Support/QuestionBank-Preview` |
 | macOS app name | QuestionBank.app | QuestionBank Preview.app |
-| Address | `http://localhost:8000` | `http://localhost:8001` |
+| Address | `http://localhost:9109` (`8000` on computers upgraded from an earlier version) | `http://localhost:9910` (`8001` on computers upgraded from an earlier version) |
 
 On its first launch, if the Preview version finds data from the stable version, it asks whether to copy it over for testing:
 

@@ -4,7 +4,7 @@
 #
 # Produces a windowed app that shows a system-tray (menu-bar) icon, runs
 # migrations, the API, the background worker and serves the bundled Nuxt SPA:
-#   - Windows: a single-file dist/question-bank.exe (wrapped by deploy/windows/installer.iss)
+#   - Windows: an onedir dist/question-bank/ folder (wrapped by deploy/windows/installer.iss)
 #   - macOS:   a dist/QuestionBank.app bundle (onedir; see deploy/macos/package.sh)
 #
 # Prerequisites:
@@ -46,35 +46,34 @@ try:
 except Exception:
     _ICON = None  # fall back to the default PyInstaller icon
 
-# Startup splash: the onefile bootloader unpacks hundreds of MB before Python even starts (minutes on
-# a first launch with antivirus scanning), during which nothing else is visible. The splash is shown
-# by the bootloader and closed from app.tray once the server is ready. Needs Tcl/Tk at build time.
-# Windows only: PyInstaller rejects Splash on macOS (SystemExit, not catchable below), and the
-# onedir .app starts quickly anyway because nothing has to be unpacked.
-_SPLASH = None
-try:
-    if IS_MAC:
-        raise ImportError("splash is not supported on macOS")
-    import tkinter  # noqa: F401
-
-    from app.branding import save_splash
-
-    _splash_img = os.path.abspath(os.path.join("build", "splash.png"))
-    save_splash(_splash_img, preview=_PREVIEW)
-    _SPLASH = Splash(
-        _splash_img,
-        binaries=[],
-        datas=[],
-        text_pos=(30, 150),
-        text_size=11,
-        text_color="#374151",
-        text_default="QuestionBank 正在启动（首次较慢，请稍候）· Starting…",
-        always_on_top=False,
-    )
-except Exception:
-    _SPLASH = None  # build without a splash rather than failing
-
 datas, binaries, hiddenimports = [], [], []
+
+# 运行时用不到、却会被 collect_all 整包拖进来的子包（以包目录相对路径表示）。
+# 实测 CI 日志：onnxruntime 的 tools/transformers/quantization 会连带分析 sympy、torch、tensorflow 等
+# 重型依赖，仅这部分就让 Intel runner 多花约 30 秒；chromadb.test 则会拉进 pytest。
+# 应用本身只用到 onnxruntime.InferenceSession 与 chromadb 的客户端/本地存储，从不导入这些子包。
+_SKIP_SUBPACKAGES = {
+    "onnxruntime": ["tools", "transformers", "quantization"],
+    "chromadb": ["test"],
+}
+
+
+def _collect_filters(pkg):
+    """返回 collect_all 的 (filter_submodules, exclude_datas) 参数，用于跳过 _SKIP_SUBPACKAGES 中的子包。
+
+    filter_submodules 返回 False 时，PyInstaller 不会导入/递归该子包，因此能同时省掉
+    collect_all 阶段的子进程导入耗时与后续 Analysis 的依赖分析耗时；exclude_datas 则避免把
+    这些子包里的数据文件复制进最终产物。
+    """
+    skipped = [f"{pkg}.{sub}" for sub in _SKIP_SUBPACKAGES.get(pkg, [])]
+
+    def keep(name):
+        # 子包本身及其所有后代模块都跳过；其他模块保持 collect_all 的默认行为（全部收集）。
+        return not any(name == s or name.startswith(s + ".") for s in skipped)
+
+    exclude_datas = [f"{sub}/**" for sub in _SKIP_SUBPACKAGES.get(pkg, [])]
+    return keep, exclude_datas
+
 
 # Packages that ship data files / native libs / dynamically imported submodules
 # which PyInstaller's static analysis cannot discover on its own.
@@ -99,7 +98,8 @@ for pkg in [
     "sse_starlette",
 ]:
     try:
-        d, b, h = collect_all(pkg)
+        _keep, _exclude_datas = _collect_filters(pkg)
+        d, b, h = collect_all(pkg, filter_submodules=_keep, exclude_datas=_exclude_datas)
         datas += d
         binaries += b
         hiddenimports += h
@@ -142,11 +142,48 @@ a = Analysis(
     hiddenimports=hiddenimports,
     hookspath=[],
     runtime_hooks=[],
-    excludes=[],
+    # 运行时从不导入、但会经由可选导入（try/except）被静态分析扫到的重型模块，一并排除以缩短分析时间与包体：
+    #   - sympy/mpmath/torch/tensorflow：onnxruntime 工具脚本的依赖（见 _SKIP_SUBPACKAGES）
+    #   - pytest/_pytest：开发依赖，本地构建时位于同一虚拟环境中
+    #   - sentry_sdk/fastapi_cli/fastapi_cloud_cli：fastapi[standard] 附带的 CLI 工具链，桌面版直接启动 uvicorn
+    # 新增排除项前，请确认 `import app.main, app.worker, app.tray` 后它们不在 sys.modules 中。
+    excludes=[
+        "sympy",
+        "mpmath",
+        "torch",
+        "tensorflow",
+        "pytest",
+        "_pytest",
+        "sentry_sdk",
+        "fastapi_cli",
+        "fastapi_cloud_cli",
+    ],
     noarchive=False,
 )
 
 pyz = PYZ(a.pure)
+
+# 静态启动卡片（仅 Windows；macOS 不支持 PyInstaller Splash）：
+# 设 text_pos=None 彻底关闭 PyInstaller 默认的文件路径刷屏，所有标题/引导文案由 save_splash() 直接绘制在图片上。
+_SPLASH = None
+if not IS_MAC:
+    try:
+        import tkinter  # noqa: F401
+
+        from app.branding import save_splash
+
+        _splash_img = os.path.abspath(os.path.join("build", "splash.png"))
+        save_splash(_splash_img, preview=_PREVIEW)
+        _SPLASH = Splash(
+            _splash_img,
+            binaries=a.binaries,
+            datas=a.datas,
+            text_pos=None,
+            minify_script=True,
+            always_on_top=False,
+        )
+    except Exception:
+        _SPLASH = None  # build without a splash rather than failing
 
 if IS_MAC:
     from app._version import __version__
@@ -205,20 +242,30 @@ if IS_MAC:
         },
     )
 else:
+    # Windows 与 macOS 保持一致采用 onedir 目录模式，由 Inno Setup 统一封装压缩：
+    # 避免每次启动与二次双击快捷方式都要重新解压数百 MB，显著提升冷/热启动速度并减少杀软误报。
     exe = EXE(
         pyz,
         a.scripts,
-        *([_SPLASH, _SPLASH.binaries] if _SPLASH else []),
-        a.binaries,
-        a.datas,
+        *([_SPLASH] if _SPLASH else []),
         [],
+        exclude_binaries=True,
         name="question-bank",
         debug=False,
         bootloader_ignore_signals=False,
         strip=False,
-        upx=True,
+        upx=False,
         console=False,  # tray app: no console window
         disable_windowed_traceback=False,
         argv_emulation=False,
         icon=_ICON,
+    )
+    coll = COLLECT(
+        exe,
+        a.binaries,
+        a.datas,
+        *([_SPLASH.binaries] if _SPLASH else []),
+        strip=False,
+        upx=False,
+        name="question-bank",
     )

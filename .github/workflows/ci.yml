@@ -1,15 +1,68 @@
 name: CI
 
-# Fast feedback gate: run backend and frontend checks on every PR and on pushes to
-# main so broken code is caught before merge (not at release time).
+# Single quality gate for the whole repo:
+#   - pull requests and pushes to main run it directly (fast feedback before merge);
+#   - release.yml calls it (workflow_call) so a tag can never ship code that skipped these checks.
+# Branch protection should require only the `ci-ok` job: it stays meaningful when path filtering
+# skips jobs that a PR does not touch (a workflow-level `paths:` filter would leave required
+# checks pending forever instead).
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+# PRs: a new push cancels the outdated run. main/tags: let every run finish.
+# The group includes the event name so it never collides with the caller's (release.yml) group.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  backend-tests:
+  # Decide which areas a PR touches. Pushes to main and release calls always run everything.
+  changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      docs: ${{ steps.filter.outputs.docs }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - name: Detect changed areas
+        id: filter
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
+            for area in backend frontend docs; do echo "$area=true" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
+          files="$(git diff --name-only "$BASE_SHA" HEAD)"
+          echo "$files"
+          # CI/workflow edits re-run every check so the pipeline itself is always exercised.
+          ci_changed=false
+          grep -q '^\.github/workflows/' <<<"$files" && ci_changed=true
+          for area in backend frontend docs; do
+            if $ci_changed || grep -q "^$area/" <<<"$files"; then
+              echo "$area=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$area=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
+  backend-tests:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -18,44 +71,18 @@ jobs:
         with:
           python-version: '3.13'
 
+      # --locked fails when uv.lock is out of date with pyproject.toml.
       - name: Run backend tests
         working-directory: backend
         run: |
-          uv sync --group dev
-          uv run pytest
-
-  frontend-checks:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
-
-      # postinstall runs `nuxt prepare`, which generates .nuxt/tsconfig.app.json for typecheck.
-      - name: Install dependencies
-        working-directory: frontend
-        run: pnpm install --frozen-lockfile
-
-      - name: Typecheck
-        working-directory: frontend
-        run: pnpm typecheck
-
-      - name: Unit tests
-        working-directory: frontend
-        run: pnpm test
-
-      - name: i18n check
-        working-directory: frontend
-        run: pnpm i18n:check
+          uv sync --locked --group dev
+          uv run --no-sync pytest
 
   migrations-mysql:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       mysql:
         image: mysql:8.0
@@ -84,5 +111,102 @@ jobs:
         env:
           MYSQL_TEST_URL: mysql+aiomysql://root:root@127.0.0.1:3306/question_bank_test
         run: |
-          uv sync --group dev
-          uv run pytest tests/test_migrations.py
+          uv sync --locked --group dev
+          uv run --no-sync pytest tests/test_migrations.py
+
+  frontend-checks:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      # postinstall runs `nuxt prepare`, which generates .nuxt/tsconfig.app.json for typecheck.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: i18n check
+        run: pnpm i18n:check
+
+  # Catch docs build breakage in the PR instead of after merge (docs-pages.yml deploys from main).
+  docs-build:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: docs/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm docs:build
+
+  # Validate the production Dockerfiles on PRs (build only, never push).
+  # Releases build and push the images in release.yml after this gate passes.
+  docker-build:
+    needs: changes
+    if: github.event_name == 'pull_request' && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs[matrix.component] == 'true'
+      - uses: docker/setup-buildx-action@v3
+        if: needs.changes.outputs[matrix.component] == 'true'
+      - name: Build ${{ matrix.component }} image
+        if: needs.changes.outputs[matrix.component] == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.component }}
+          target: pro
+          push: false
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.component }}
+
+  # The single required status check. Skipped jobs (untouched areas) count as passing;
+  # any failure or cancellation fails the gate.
+  ci-ok:
+    if: always()
+    needs: [changes, backend-tests, migrations-mysql, frontend-checks, docs-build, docker-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check results
+        run: |
+          echo '${{ toJSON(needs) }}'
+          if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "::error::One or more CI jobs failed or were cancelled"
+            exit 1
+          fi

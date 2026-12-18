@@ -11,6 +11,7 @@ import ChatComposer from '@/components/chat/ChatComposer.vue'
 import ChatSelectionBar from '@/components/chat/ChatSelectionBar.vue'
 import { CHAT_PANEL_DEFAULT_WIDTH, useGlobalChat } from '@/composables/useGlobalChat'
 import { COMPACT_QUERY } from '@/composables/useRightPane'
+import { hasOpenModal } from '@/lib/shortcuts'
 
 const { t } = useI18n()
 const chat = useGlobalChat()
@@ -94,6 +95,8 @@ useEventListener('keydown', (e: KeyboardEvent) => {
   const target = e.target as HTMLElement | null
   // Keep Ctrl/⌘+I (italic) working inside rich-text and math editors.
   if (target?.closest('[contenteditable="true"], .ProseMirror, math-field')) return
+  // Avoid stacking the mobile AI sheet behind an already-open modal; allow closing itself when open.
+  if (!(isMobile.value && mobileOpen.value) && hasOpenModal()) return
   e.preventDefault()
   chat.toggle()
 })

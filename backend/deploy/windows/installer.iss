@@ -17,7 +17,7 @@
 ;
 ; Compiled in CI with:
 ;   iscc /DMyAppVersion=<ver> /DPayloadDir=<staged files> /O<out dir> installer.iss
-; PayloadDir must contain: question-bank.exe (+ optional README.txt).
+; PayloadDir must contain: question-bank.exe + _internal\ (+ optional README.txt).
 ; Pre-release versions add /DPreview and stage question-bank-preview.exe instead:
 ; the preview installs side by side with the stable app (own AppId, folder, exe
 ; name, autostart entry and port) so installing/uninstalling it never touches the
@@ -91,6 +91,10 @@ UsePreviousLanguage=yes
 Name: "zh"; MessagesFile: "{#ChineseMessages}"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
+[Messages]
+zh.FinishedLabel=安装程序已将 [name] 安装到您的电脑上。%n%n提示：双击桌面图标即可随时打开题库；关闭窗口后服务仍在右下角托盘运行，所有数据均保存在本机。
+en.FinishedLabel=Setup has finished installing [name] on your computer.%n%nTip: Double-click the desktop icon anytime to open QuestionBank. Closing the window keeps the local service running in the system tray, and all data stays on this PC.
+
 [CustomMessages]
 #ifdef Preview
 zh.QBAppName=QuestionBank 测试版
@@ -99,8 +103,8 @@ en.QBAppName=QuestionBank Preview
 zh.QBAppName=QuestionBank
 en.QBAppName=QuestionBank
 #endif
-zh.QBAutostart=开机自动启动题库(登录时显示托盘图标)
-en.QBAutostart=Start QuestionBank when I sign in (shows the tray icon)
+zh.QBAutostart=开机自动启动题库（静默驻留右下角托盘）
+en.QBAutostart=Start QuestionBank silently in the system tray at sign-in
 zh.QBStartupGroup=启动选项:
 en.QBStartupGroup=Startup options:
 zh.QBDesktopIcon=创建桌面快捷方式
@@ -114,12 +118,14 @@ en.QBLaunchNow=Launch QuestionBank now
 
 [Tasks]
 Name: "autostart"; Description: "{cm:QBAutostart}"; GroupDescription: "{cm:QBStartupGroup}"
-Name: "desktopicon"; Description: "{cm:QBDesktopIcon}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:QBDesktopIcon}"
 
 [Files]
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [InstallDelete]
+; Clear previous onedir runtime files on upgrade so removed/renamed DLLs or Python modules never linger.
+Type: filesandordirs; Name: "{app}\_internal"
 ; Older versions shipped a localhost:<port> internet shortcut; the port is now resolved at runtime.
 Type: files; Name: "{app}\QuestionBank.url"
 ; Shortcut names follow the installer language; drop the other language's copies on upgrade.
@@ -142,14 +148,16 @@ Name: "{group}\{cm:QBUninstallApp}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{cm:QBAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
 
 [Registry]
-; Login autostart for all users (single-PC server model). Removed on uninstall.
-Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#MyRunKey}"; ValueData: """{app}\{#MyAppExe}"""; Flags: uninsdeletevalue; Tasks: autostart
+; Login autostart for all users (single-PC server model). Pass --silent so sign-in stays quiet in the tray.
+Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#MyRunKey}"; ValueData: """{app}\{#MyAppExe}"" --silent"; Flags: uninsdeletevalue; Tasks: autostart
 ; Default language for the tray until the user chooses one in the web UI.
 Root: HKLM; Subkey: "Software\{#MyAppDir}"; ValueType: string; ValueName: "InstallerLanguage"; ValueData: "{language}"; Flags: uninsdeletekey
 
 [Run]
-; Launch the tray now (as the signed-in user, not the elevated installer).
+; Interactive install: let the user launch the app window immediately.
 Filename: "{app}\{#MyAppExe}"; Description: "{cm:QBLaunchNow}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; Silent auto-update (/VERYSILENT): restart the backend silently so the existing app window auto-reloads without spawning a duplicate window.
+Filename: "{app}\{#MyAppExe}"; Parameters: "--silent"; Flags: nowait skipifnotsilent runasoriginaluser
 
 [UninstallRun]
 ; Close the running tray so its files can be removed, and drop any firewall rule.

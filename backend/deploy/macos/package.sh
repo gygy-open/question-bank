@@ -105,7 +105,9 @@ cmd_dmg() {
   ditto "$APP" "$staging/$APP_NAME.app"
   ln -s /Applications "$staging/Applications"
   rm -f "$DMG"
-  hdiutil create -volname "$APP_NAME" -srcfolder "$staging" -fs HFS+ -format UDZO -ov "$DMG"
+  # ULFO = LZFSE 压缩（macOS 10.11+ 可挂载；本应用最低要求 macOS 13，见 run.spec 的 LSMinimumSystemVersion）。
+  # 相比 UDZO(zlib) 在 CI 上压缩更快、体积通常更小。
+  hdiutil create -volname "$APP_NAME" -srcfolder "$staging" -fs HFS+ -format ULFO -ov "$DMG"
   rm -rf "$staging"
   if [[ -n "$IDENTITY" ]]; then
     codesign --force --timestamp --sign "$IDENTITY" "$DMG"

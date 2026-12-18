@@ -96,9 +96,12 @@ def run_server() -> None:
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
 
     host = os.getenv("HOST", "127.0.0.1")
-    from app.channel import DEFAULT_PORT
+    from app.channel import SERVER_DEFAULT_PORT, set_active_port
 
-    port = int(os.getenv("PORT", str(DEFAULT_PORT)))
+    # 前台服务模式(开发 / Docker)沿用 8000,与 nuxt 开发代理和 docker-compose 一致;
+    # 桌面托盘模式的端口规则见 app.tray._home_port。
+    port = int(os.getenv("PORT", str(SERVER_DEFAULT_PORT)))
+    set_active_port(port)
     open_ui = os.getenv("OPEN_UI", "1") != "0"
 
     # Apply migrations up front when the database is already configured. On a
@@ -126,14 +129,22 @@ def run_server() -> None:
     uvicorn.run(app, host=host, port=port, log_level=settings.LOG_LEVEL.lower())
 
 
-def run_tray() -> None:
+def run_tray(silent: bool = False) -> None:
     from app.tray import run_tray as _run_tray
 
-    _run_tray()
+    _run_tray(silent=silent)
 
 
 def main() -> None:
     multiprocessing.freeze_support()  # required for frozen Windows builds
+
+    # --silent（或 QB_SILENT=1）供开机自启 / 静默更新后重启使用：仅静默驻留托盘，不自动弹出主界面窗口。
+    silent = "--silent" in sys.argv or os.getenv("QB_SILENT", "").strip().lower() in {"1", "true", "yes"}
+    if silent:
+        # 启动卡片由 bootloader 在 Python 之前显示，静默启动时尽早关掉，缩短登录时的闪现。
+        from app.channel import close_splash
+
+        close_splash()
 
     _offer_preview_seed()
 
@@ -145,9 +156,9 @@ def main() -> None:
     if "--server" in sys.argv or role == "server":
         run_server()
     elif "--tray" in sys.argv or role == "tray":
-        run_tray()
+        run_tray(silent=silent)
     elif getattr(sys, "frozen", False):
-        run_tray()
+        run_tray(silent=silent)
     else:
         run_server()
 

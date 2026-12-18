@@ -90,4 +90,26 @@ describe('useUpdateCheck', () => {
     expect(state.value.error).toBe('network')
     expect(state.value.checking).toBe(false)
   })
+
+  it('only offers pre-releases to the desktop preview app, never a newer stable release', async () => {
+    backendVersion = '1.6.0-beta.2'
+    $api.mockResolvedValueOnce({
+      version: backendVersion,
+      repo: 'o/r',
+      releases_url: 'https://github.com/o/r/releases/latest',
+      channel: 'preview',
+    } as never)
+    $fetch.mockResolvedValueOnce([
+      { tag_name: 'v1.7.0-alpha.1', html_url: 'x', draft: true, prerelease: true },
+      { tag_name: 'v1.6.0', html_url: 'stable', draft: false, prerelease: false },
+      { tag_name: 'v1.6.0-beta.3', html_url: 'beta3', draft: false, prerelease: true },
+    ] as never)
+
+    const { state, check } = await load()
+    await check()
+
+    expect(state.value.latest).toBe('1.6.0-beta.3')
+    expect(state.value.releaseUrl).toBe('beta3')
+    expect(state.value.hasUpdate).toBe(true)
+  })
 })

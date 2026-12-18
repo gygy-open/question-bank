@@ -86,7 +86,7 @@ claude mcp add --transport http questionbank https://qb.example.com/api/mcp --he
 ```
 
 ::: tip 桌面版的接入地址
-桌面版默认只监听本机，地址形如 `http://127.0.0.1:8000/api/mcp`（端口被占用时会顺延，以设置页显示为准）。若要让其他电脑上的客户端接入，先开启 [局域网共享](/desktop/lan-sharing)，再使用设置页显示的局域网地址。
+桌面版默认只监听本机，地址形如 `http://127.0.0.1:9109/api/mcp`（从旧版本升级的电脑沿用 `8000`；端口被占用时会顺延，以设置页显示为准）。若要让其他电脑上的客户端接入，先开启 [局域网共享](/desktop/lan-sharing)，再使用设置页显示的局域网地址。
 :::
 
 ## 可用工具

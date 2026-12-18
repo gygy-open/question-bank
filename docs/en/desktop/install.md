@@ -80,7 +80,9 @@ The first time you click **Open QuestionBank**, you enter the **setup wizard**:
 2. Once done, sign in and start using it.
 
 ::: tip What if the port is in use?
-The desktop edition listens on `8000` by default (`8001` for the Preview version). If another program on your computer is already using that port, the app automatically switches to the next free port and tells you in a pop-up; **Open QuestionBank** in both the tray menu and the Start menu opens the correct address. If LAN sharing is on, give your colleagues the new address.
+New desktop installs listen on `9109` by default (a nod to Teachers' Day, September 10, in China; `9910` for the Preview version). Computers upgraded from an earlier version keep using `8000` (`8001` for the Preview version), so bookmarks, MCP client addresses, and addresses shared with colleagues keep working. The port in use is remembered in `config.json` in the data directory.
+
+If another program on your computer is already using that port, the app switches to the next free port and tells you (as a notification when it starts automatically at sign-in, without a pop-up). **Open QuestionBank** in both the tray menu and the Start menu opens the correct address, and the next launch tries the original port first. If LAN sharing is on, give your colleagues the new address.
 
 Double-clicking the icon again does not start a second instance — when the app detects it is already running, it just brings up the interface.
 :::
