@@ -131,20 +131,33 @@ function formatTime(iso: string | null): string {
 }
 
 // -------------------------------------------------------------- 加载 session //
-async function loadSession() {
+/** silent=true 时后台刷新(不显示整页 loading,避免切 tab 时闪烁)。 */
+async function loadSession(opts: { silent?: boolean } = {}) {
   if (!Number.isFinite(sessionId.value)) return
-  loading.value = true
+  if (!opts.silent) loading.value = true
   error.value = false
   try {
     session.value = await api.getSession(sessionId.value)
+    overviewStale.value = false
   } catch {
-    error.value = true
+    if (!opts.silent) error.value = true
   } finally {
-    loading.value = false
+    if (!opts.silent) loading.value = false
   }
 }
 
-onActivated(loadSession)
+/** 录分后概览里的“已评分”计数需要刷新;切回概览时按需重拉。 */
+const overviewStale = ref(false)
+
+// KeepAlive 重新进入:可能有别处(其他老师 / Excel 导入)改过成绩,刷新详情并让统计缓存失效
+onActivated(async () => {
+  await loadSession({ silent: session.value != null })
+  markDerivedStale()
+  overviewStale.value = false
+  if (activeTab.value === 'gradebook' && gradebookLoaded.value) await loadGradebook()
+  if (activeTab.value === 'statistics') await loadStatistics()
+  if (activeTab.value === 'knowledge-points') await loadKpStatistics()
+})
 watch(sessionId, () => {
   session.value = null
   groupFilter.value = ALL_GROUPS_FILTER
@@ -340,6 +353,8 @@ async function saveRow(draft: RowDraft) {
       draft.values[g.item_id] = str
       draft.original[g.item_id] = str
     }
+    // 成绩变了:统计 / 诊断 / 概览的缓存全部失效,下次切到对应 tab 时重新拉取
+    markDerivedStale()
     toast.success(t('assessmentSession.toast.rowSaved', { name: draft.display_name }))
   } catch (e) {
     if (e instanceof AssessmentConflictError) {
@@ -461,8 +476,16 @@ function scoreRateBarClass(v: string | null): string {
   return 'bg-success'
 }
 
-// 按需加载:进入对应 tab 时首次拉取。
+/** 录分后标记依赖成绩的派生数据为过期(统计、知识点诊断、概览计数)。 */
+function markDerivedStale() {
+  statisticsLoaded.value = false
+  kpStatisticsLoaded.value = false
+  overviewStale.value = true
+}
+
+// 按需加载:进入对应 tab 时,首次或数据已过期才拉取。
 watch(activeTab, (tab) => {
+  if (tab === 'overview' && overviewStale.value) loadSession({ silent: true })
   if (tab === 'gradebook' && !gradebookLoaded.value && !gradebookLoading.value) loadGradebook()
   if (tab === 'statistics' && !statisticsLoaded.value && !statisticsLoading.value) loadStatistics()
   if (tab === 'knowledge-points' && !kpStatisticsLoaded.value && !kpStatisticsLoading.value) loadKpStatistics()
