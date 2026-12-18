@@ -3557,12 +3557,19 @@
       "name": "姓名",
       "questionHeader": "第 {index} 题",
       "totalScore": "总分",
-      "actions": "操作",
       "maxScoreTitle": "满分 {score}",
       "emptyParticipants": "该场次暂无参与者。",
       "pagination": "第 {page} / {totalPages} 页 · 共 {total} 人",
       "prevPage": "上一页",
-      "nextPage": "下一页"
+      "nextPage": "下一页",
+      "autosaveHint": "成绩自动保存：离开单元格或停止输入约 1 秒后即保存，按回车跳到下一位学生。已录入的分数需双击或按回车才能修改，Esc 取消。",
+      "editHint": "双击或按回车修改",
+      "emptyScore": "空",
+      "statusHeader": "保存状态",
+      "statusSaving": "保存中",
+      "statusDirty": "待保存",
+      "statusSaved": "已保存",
+      "statusRetry": "保存失败，点击重试"
     },
     "statistics": {
       "loadFailed": "加载题目统计失败",
@@ -3615,7 +3622,6 @@
       "statusChanged": "状态已变更",
       "actionFailed": "操作失败",
       "invalidScores": "存在无效分值，请检查后再保存",
-      "rowSaved": "已保存 {name} 的成绩",
       "saveConflict": "保存冲突：{detail}，正在刷新",
       "dataChanged": "数据已变更",
       "saveFailed": "保存失败",
@@ -3628,7 +3634,10 @@
       "importReplayed": "该文件已导入过，未重复写入",
       "imported": "已导入 {rows} 名参与者的 {scores} 项成绩",
       "importConflict": "导入冲突：{detail}",
-      "importFailed": "导入成绩失败"
+      "importFailed": "导入成绩失败",
+      "scoreChanged": "已将 {name} 第 {index} 题从 {from} 改为 {to}",
+      "scoresChanged": "已修改 {name} 的 {count} 项成绩",
+      "undo": "撤销"
     },
     "back": "返回任务列表",
     "groups": {

@@ -3,7 +3,7 @@
 // 逐行草稿,只提交相较已加载行发生变化的题目;乐观锁冲突(409)统一 toast 后刷新当前页。
 // 按 id 访问,写权限由任务归属空间决定;多班联考时成绩册与统计可按班级筛选,
 // 知识点诊断附各班对比,并可针对全员或单个班级生成巩固卷。
-import { ref, computed, watch, onActivated, onMounted } from 'vue'
+import { ref, computed, watch, nextTick, onActivated, onMounted, onBeforeUnmount, onDeactivated } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -45,7 +45,6 @@ import {
   ArrowLeft,
   Loader2,
   Lock,
-  Save,
   AlertTriangle,
   CheckCircle2,
   Download,
@@ -58,6 +57,7 @@ import AssignCompositionDialog, { type ReassignTarget } from '~/components/asses
 import { useAssessments, AssessmentConflictError } from '~/composables/useAssessments'
 import { ALL_GROUPS_FILTER, groupFilterQuery, spaceOf, UNGROUPED_FILTER } from '~/lib/assessments'
 import { questionTypeDisplayLabel } from '~/lib/answerFormat'
+import { getApiErrorDetail } from '~/lib/apiErrors'
 import { formatDateTime } from '~/lib/locale'
 import type {
   GradingStatus,
@@ -226,6 +226,14 @@ interface RowDraft {
   total_score: string | null
   graded_count: number
   saving: boolean
+  /** 保存进行中又有新改动:本次完成后立即再存一次。 */
+  resave: boolean
+  /** 最近一次保存失败(非冲突),状态列显示重试。 */
+  error: boolean
+  /** 本页会话内至少成功保存过一次,状态列显示“已保存”。 */
+  saved: boolean
+  /** 进行中的保存,用于离开页面前等待。 */
+  pending: Promise<void> | null
 }
 
 const drafts = ref<RowDraft[]>([])
@@ -256,6 +264,10 @@ function buildDraft(row: GradebookRow): RowDraft {
     total_score: row.total_score,
     graded_count: row.graded_count,
     saving: false,
+    resave: false,
+    error: false,
+    saved: false,
+    pending: null,
   }
 }
 
@@ -316,17 +328,116 @@ function genBatchId(): string {
   })
 }
 
-async function saveRow(draft: RowDraft) {
-  if (draft.saving || draft.attempt_id == null) return
-  if (rowHasInvalid(draft)) {
-    toast.error(t('assessmentSession.toast.invalidScores'))
-    return
+// region 自动保存 / 防误改
+//
+// 保存时机:离开单元格(回车 / Tab / 点别处)立即保存;仍停留在格子里时,停止输入约 1 秒也会保存。
+// 同一行的请求串行发出(attempt.revision 乐观锁),保存进行中的新改动在本次完成后再补存一次。
+// 防误改:已有分数的格子默认只读,双击或回车才进入编辑;修改已有分数后给出带“撤销”的提示。
+// 离开保护:站内跳转 / 翻页 / 切班级前先等保存完成;关闭标签页时若仍有未保存内容,浏览器会提示。
+
+const IDLE_SAVE_MS = 1000
+
+/** 正在编辑的单元格 `${participation_id}:${item_id}`;为空表示没有格子处于编辑态。 */
+const editingCell = ref<string | null>(null)
+const rowTimers = new Map<number, ReturnType<typeof setTimeout>>()
+const gradebookTable = ref<HTMLElement | null>(null)
+
+function cellKey(draft: RowDraft, itemId: number): string {
+  return `${draft.participation_id}:${itemId}`
+}
+
+/** 已有分数且未处于编辑态的格子只读,防止误触改分。 */
+function cellLocked(draft: RowDraft, itemId: number): boolean {
+  return (draft.original[itemId] ?? '') !== '' && editingCell.value !== cellKey(draft, itemId)
+}
+
+function startEdit(draft: RowDraft, itemId: number, event?: Event) {
+  if (!rowEditable(draft)) return
+  editingCell.value = cellKey(draft, itemId)
+  const input = event?.target as HTMLInputElement | undefined
+  void nextTick(() => input?.select())
+}
+
+function onCellFocus(draft: RowDraft, itemId: number) {
+  // 空格子获得焦点即可直接输入
+  if (rowEditable(draft) && (draft.original[itemId] ?? '') === '') editingCell.value = cellKey(draft, itemId)
+}
+
+function onCellBlur(draft: RowDraft, itemId: number) {
+  if (editingCell.value === cellKey(draft, itemId)) editingCell.value = null
+  scheduleSave(draft, 0)
+}
+
+function onCellInput(draft: RowDraft) {
+  draft.error = false
+  scheduleSave(draft, IDLE_SAVE_MS)
+}
+
+function onCellKeydown(event: KeyboardEvent, draft: RowDraft, itemId: number, rowIndex: number) {
+  const key = cellKey(draft, itemId)
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    if (editingCell.value !== key) {
+      startEdit(draft, itemId, event)
+      return
+    }
+    // 提交本格并跳到下一位学生的同一题,便于按题竖着录
+    editingCell.value = null
+    scheduleSave(draft, 0)
+    focusCell(rowIndex + 1, itemId)
+  } else if (event.key === 'Escape' && editingCell.value === key) {
+    event.preventDefault()
+    draft.values[itemId] = draft.original[itemId] ?? ''
+    editingCell.value = null
   }
-  const items = changedItems(draft)
-  if (items.length === 0) return
+}
+
+function focusCell(rowIndex: number, itemId: number) {
+  const next = drafts.value[rowIndex]
+  if (!next) return
+  const el = gradebookTable.value?.querySelector<HTMLInputElement>(`[data-cell="${cellKey(next, itemId)}"]`)
+  el?.focus()
+}
+
+function scheduleSave(draft: RowDraft, delay: number) {
+  const timer = rowTimers.get(draft.participation_id)
+  if (timer) clearTimeout(timer)
+  rowTimers.set(
+    draft.participation_id,
+    setTimeout(() => {
+      rowTimers.delete(draft.participation_id)
+      void saveRow(draft)
+    }, delay),
+  )
+}
+
+/** 待保存(有效)的改动;无效格保持红框,不提交。 */
+function savableItems(draft: RowDraft): Array<{ item_id: number; score: number | null }> {
+  return changedItems(draft).filter((it) => !cellInvalid(it.item_id, draft.values[it.item_id] ?? ''))
+}
+
+function saveRow(draft: RowDraft): Promise<void> {
+  if (draft.attempt_id == null) return Promise.resolve()
+  if (draft.saving) {
+    draft.resave = true
+    return draft.pending ?? Promise.resolve()
+  }
+  const items = savableItems(draft)
+  if (items.length === 0) return Promise.resolve()
+  draft.pending = doSaveRow(draft, items).finally(() => {
+    draft.pending = null
+  })
+  return draft.pending
+}
+
+async function doSaveRow(draft: RowDraft, items: Array<{ item_id: number; score: number | null }>) {
   draft.saving = true
+  draft.resave = false
+  // 记录改动前的已保存值,用于“已将…改为…”提示与撤销
+  const before = new Map(items.map((it) => [it.item_id, draft.original[it.item_id] ?? '']))
+  const sent = new Map(items.map((it) => [it.item_id, (draft.values[it.item_id] ?? '').trim()]))
   try {
-    const result = await api.appendGrades(draft.attempt_id, {
+    const result = await api.appendGrades(draft.attempt_id!, {
       expected_revision: draft.attempt_revision,
       batch_id: genBatchId(),
       items,
@@ -335,29 +446,105 @@ async function saveRow(draft: RowDraft) {
     draft.total_score = result.total_score
     draft.graded_count = result.graded_count
     for (const g of result.grades) {
+      if (!sent.has(g.item_id)) continue
       const str = scoreToInput(g.score)
-      draft.values[g.item_id] = str
       draft.original[g.item_id] = str
+      // 保存期间用户又改了这一格:保留新输入,稍后补存
+      if ((draft.values[g.item_id] ?? '').trim() === sent.get(g.item_id)) draft.values[g.item_id] = str
     }
-    // 成绩变了:统计 / 诊断 / 概览的缓存全部失效,下次切到对应 tab 时重新拉取
+    draft.error = false
+    draft.saved = true
     markDerivedStale()
-    // 静默刷新详情:首笔成绩会让任务自动进入“录分中”,统计页的“已录 x / y 人”也依赖它
     void loadSession({ silent: true })
-    toast.success(t('assessmentSession.toast.rowSaved', { name: draft.display_name }))
+    notifyChanges(draft, items, before)
   } catch (e) {
     if (e instanceof AssessmentConflictError) {
       toast.error(t('assessmentSession.toast.saveConflict', { detail: e.detail || t('assessmentSession.toast.dataChanged') }))
-      await loadGradebook()
-    } else {
-      toast.error((e as Error)?.message || t('assessmentSession.toast.saveFailed'))
+      await loadGradebook({ skipFlush: true })
+      return
     }
+    draft.error = true
+    toast.error(getApiErrorDetail(e, t('assessmentSession.toast.saveFailed')))
+    return
   } finally {
     draft.saving = false
   }
+  if (draft.resave || savableItems(draft).length > 0) await saveRow(draft)
 }
 
-async function loadGradebook() {
+/** 修改已有分数(含清除)时提示并提供撤销;首次录入不打扰。 */
+function notifyChanges(
+  draft: RowDraft,
+  items: Array<{ item_id: number; score: number | null }>,
+  before: Map<number, string>,
+) {
+  const modified = items.filter((it) => (before.get(it.item_id) ?? '') !== '')
+  if (modified.length === 0) return
+  const first = modified[0]!
+  const index = (gradebook.value?.items.findIndex((i) => i.id === first.item_id) ?? 0) + 1
+  const from = before.get(first.item_id) ?? ''
+  const to = draft.original[first.item_id] || t('assessmentSession.gradebook.emptyScore')
+  const message =
+    modified.length === 1
+      ? t('assessmentSession.toast.scoreChanged', { name: draft.display_name, index, from, to })
+      : t('assessmentSession.toast.scoresChanged', { name: draft.display_name, count: modified.length })
+  toast.success(message, {
+    action: {
+      label: t('assessmentSession.toast.undo'),
+      onClick: () => {
+        for (const it of modified) draft.values[it.item_id] = before.get(it.item_id) ?? ''
+        void saveRow(draft)
+      },
+    },
+  })
+}
+
+/** 立即保存所有待保存的行并等待完成(翻页 / 切班级 / 离开页面前调用)。 */
+async function flushAllSaves() {
+  for (const [pid, timer] of rowTimers) {
+    clearTimeout(timer)
+    rowTimers.delete(pid)
+  }
+  await Promise.all(drafts.value.map((draft) => saveRow(draft)))
+}
+
+/** 是否仍有未保存(或保存中)的成绩。 */
+const hasUnsavedGrades = computed(() =>
+  drafts.value.some((draft) => draft.saving || savableItems(draft).length > 0),
+)
+
+function onBeforeUnload(event: BeforeUnloadEvent) {
+  if (!hasUnsavedGrades.value) return
+  void flushAllSaves()
+  // 触发浏览器“离开此页?”提示,给保存请求留出时间
+  event.preventDefault()
+  event.returnValue = ''
+}
+
+onMounted(() => window.addEventListener('beforeunload', onBeforeUnload))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload))
+onBeforeRouteLeave(async () => {
+  await flushAllSaves()
+})
+onDeactivated(() => {
+  void flushAllSaves()
+})
+
+type RowStatus = 'saving' | 'error' | 'dirty' | 'saved' | 'idle'
+
+function rowStatus(draft: RowDraft): RowStatus {
+  if (draft.saving) return 'saving'
+  if (draft.error) return 'error'
+  if (isRowDirty(draft)) return 'dirty'
+  return draft.saved ? 'saved' : 'idle'
+}
+
+// endregion
+
+async function loadGradebook(opts: { skipFlush?: boolean } = {}) {
   if (!Number.isFinite(sessionId.value)) return
+  // 重建草稿会丢弃未保存的输入:先把待保存的成绩存掉(冲突重载时跳过)
+  if (!opts.skipFlush && drafts.value.length) await flushAllSaves()
   gradebookLoading.value = true
   gradebookError.value = false
   try {
@@ -796,8 +983,11 @@ async function applyImport() {
             <p v-if="isFinalized" class="mb-3 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
               {{ t('assessmentSession.gradebook.finalizedHint') }}
             </p>
+            <p v-else-if="canEditGrades" class="mb-3 text-xs text-muted-foreground">
+              {{ t('assessmentSession.gradebook.autosaveHint') }}
+            </p>
 
-            <div class="overflow-x-auto rounded-md border">
+            <div ref="gradebookTable" class="overflow-x-auto rounded-md border">
               <Table class="min-w-max">
                 <TableHeader>
                   <TableRow>
@@ -814,11 +1004,13 @@ async function applyImport() {
                       </div>
                     </TableHead>
                     <TableHead class="w-20 text-center">{{ t('assessmentSession.gradebook.totalScore') }}</TableHead>
-                    <TableHead class="sticky right-0 z-20 w-20 bg-background text-center">{{ t('assessmentSession.gradebook.actions') }}</TableHead>
+                    <TableHead class="sticky right-0 z-20 w-12 bg-background text-center">
+                      <span class="sr-only">{{ t('assessmentSession.gradebook.statusHeader') }}</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  <TableRow v-for="draft in drafts" :key="draft.participation_id">
+                  <TableRow v-for="(draft, rowIndex) in drafts" :key="draft.participation_id">
                     <TableCell class="sticky left-0 z-10 w-32 bg-background font-mono text-xs text-muted-foreground">
                       <div class="flex items-center gap-1">
                         <span class="truncate">{{ draft.identifier || '—' }}</span>
@@ -846,26 +1038,54 @@ async function applyImport() {
                         v-model="draft.values[item.id]"
                         type="text"
                         inputmode="decimal"
-                        class="h-8 w-full min-w-0 text-center"
-                        :class="cellInvalid(item.id, draft.values[item.id] ?? '') ? 'border-destructive focus-visible:ring-destructive' : ''"
-                        :title="t('assessmentSession.gradebook.maxScoreTitle', { score: item.max_score })"
-                        :disabled="!rowEditable(draft) || draft.saving"
+                        :data-cell="cellKey(draft, item.id)"
+                        class="h-8 w-full min-w-0 text-center tabular-nums"
+                        :class="[
+                          cellInvalid(item.id, draft.values[item.id] ?? '') ? 'border-destructive focus-visible:ring-destructive' : '',
+                          rowEditable(draft) && cellLocked(draft, item.id) ? 'cursor-default border-transparent bg-transparent shadow-none' : '',
+                        ]"
+                        :readonly="cellLocked(draft, item.id)"
+                        :title="rowEditable(draft) && cellLocked(draft, item.id)
+                          ? t('assessmentSession.gradebook.editHint')
+                          : t('assessmentSession.gradebook.maxScoreTitle', { score: item.max_score })"
+                        :disabled="!rowEditable(draft)"
+                        @focus="onCellFocus(draft, item.id)"
+                        @blur="onCellBlur(draft, item.id)"
+                        @dblclick="startEdit(draft, item.id, $event)"
+                        @input="onCellInput(draft)"
+                        @keydown="onCellKeydown($event, draft, item.id, rowIndex)"
                       />
                     </TableCell>
                     <TableCell class="w-20 text-center font-medium">
                       {{ draft.total_score ?? '—' }}
                     </TableCell>
-                    <TableCell class="sticky right-0 z-10 w-20 bg-background text-center">
+                    <TableCell class="sticky right-0 z-10 w-12 bg-background text-center">
+                      <Loader2
+                        v-if="rowStatus(draft) === 'saving'"
+                        class="mx-auto size-4 animate-spin text-muted-foreground"
+                        :aria-label="t('assessmentSession.gradebook.statusSaving')"
+                      />
                       <Button
-                        size="sm"
-                        variant="outline"
-                        class="h-8"
-                        :disabled="!rowEditable(draft) || draft.saving || !isRowDirty(draft) || rowHasInvalid(draft)"
+                        v-else-if="rowStatus(draft) === 'error'"
+                        variant="ghost"
+                        size="icon-sm"
+                        :aria-label="t('assessmentSession.gradebook.statusRetry')"
+                        :title="t('assessmentSession.gradebook.statusRetry')"
                         @click="saveRow(draft)"
                       >
-                        <Loader2 v-if="draft.saving" class="h-4 w-4 animate-spin" />
-                        <Save v-else class="h-4 w-4" />
+                        <AlertTriangle class="size-4 text-destructive" />
                       </Button>
+                      <span
+                        v-else-if="rowStatus(draft) === 'dirty'"
+                        class="mx-auto block size-2 rounded-full bg-warning"
+                        :title="rowHasInvalid(draft) ? t('assessmentSession.toast.invalidScores') : t('assessmentSession.gradebook.statusDirty')"
+                        :aria-label="t('assessmentSession.gradebook.statusDirty')"
+                      />
+                      <CheckCircle2
+                        v-else-if="rowStatus(draft) === 'saved'"
+                        class="mx-auto size-4 text-success"
+                        :aria-label="t('assessmentSession.gradebook.statusSaved')"
+                      />
                     </TableCell>
                   </TableRow>
                 </TableBody>

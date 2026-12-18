@@ -3557,12 +3557,19 @@
       "name": "Name",
       "questionHeader": "Q{index}",
       "totalScore": "Total Score",
-      "actions": "Actions",
       "maxScoreTitle": "Max Score: {score}",
       "emptyParticipants": "No participants in this session yet.",
       "pagination": "Page {page} / {totalPages} · Total: {total}",
       "prevPage": "Previous",
-      "nextPage": "Next"
+      "nextPage": "Next",
+      "autosaveHint": "Scores save automatically about 1 second after you leave a cell or stop typing. Press Enter to move to the next student. To change an entered score, double-click it or press Enter. Press Esc to cancel.",
+      "editHint": "Double-click or press Enter to edit",
+      "emptyScore": "blank",
+      "statusHeader": "Save Status",
+      "statusSaving": "Saving",
+      "statusDirty": "Unsaved",
+      "statusSaved": "Saved",
+      "statusRetry": "Save failed. Click to retry."
     },
     "statistics": {
       "loadFailed": "Failed to load question statistics.",
@@ -3615,7 +3622,6 @@
       "statusChanged": "Status has changed.",
       "actionFailed": "Action failed.",
       "invalidScores": "Some scores are invalid. Please review before saving.",
-      "rowSaved": "Saved scores for {name}.",
       "saveConflict": "Save conflict: {detail}. Refreshing...",
       "dataChanged": "Data has changed.",
       "saveFailed": "Failed to save.",
@@ -3628,7 +3634,10 @@
       "importReplayed": "This file was already imported. No duplicate changes were applied.",
       "imported": "Import complete (Participants: {rows}, Scores: {scores}).",
       "importConflict": "Import conflict: {detail}",
-      "importFailed": "Failed to import grades."
+      "importFailed": "Failed to import grades.",
+      "scoreChanged": "Changed {name}'s Q{index} from {from} to {to}",
+      "scoresChanged": "Changed scores for {name}: {count}",
+      "undo": "Undo"
     },
     "back": "Back to Tasks",
     "groups": {
