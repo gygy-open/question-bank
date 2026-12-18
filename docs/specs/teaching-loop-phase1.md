@@ -1,7 +1,7 @@
 # 教学闭环 Phase 1：任务路线图与边界规格
 
 > 分支：`feat/teaching-loop`  
-> 状态：Phase 1（Stage A + Stage B）已全部实施并通过 Gate  
+> 状态：Phase 1（Stage A + Stage B）已全部实施并通过 Gate；归属与投放已按 [teaching-loop-ownership-and-delivery-refactor.md](./teaching-loop-ownership-and-delivery-refactor.md) 重构（下文涉及 `subject_id` 归属与题库权限门禁的描述以该文档为准）  
 > 底座来源：`origin/feat/assessment-gradebook`（commit `54c743c`）
 
 ---
@@ -13,7 +13,7 @@
 ### 1.1 本期明确要做（In-Scope）
 
 - **Stage A（底座移植与 `main` 适配）**
-  - 名册域：`Student`（预留可空 `user_id`）、`Classroom`、`ClassroomStudent`（按题库/学科 `subject_id` 隔离，教师后台录入与管理）。
+  - 名册域：`Student`（预留可空 `user_id`）、`Classroom`、`ClassroomStudent`（原按题库 `subject_id` 隔离；重构后改为归属个人或团队空间 `owner_type + owner_id`）。
   - 评测域：`Assessment` → `AssessmentVersion`（冻结 `prompt_snapshot` 与私有 `scoring_spec`）→ `AssessmentItem` → `AssessmentSession` → `AssessmentParticipation` → `AssessmentAttempt` → `AssessmentResponse` → `ResponseGrade`（追加式评分账本 + CAS 乐观锁）。
   - 线下录分与 Excel v2：行级草稿录分、Excel 导出 / 预检 / SHA-256 幂等原子导入、单场次逐题得分率统计。
   - 适配当前 `main` 的组稿归属模型、Alembic 迁移头、Capability 门禁、UI HIG 与单源 i18n。
@@ -38,7 +38,7 @@
 - **现状差异**：当前 `main` 已将 `Composition` 重构为 `owner_type`（`user` / `team`）+ `owner_id`，且允许跨题库引用题目（见 [question-bank-and-composition-ownership.md](./question-bank-and-composition-ownership.md)）。
 - **适配规则**：
   - 创建评测时，不再校验 `composition.scope == 'shared'`，改为校验**当前操作人对该 `CompositionVersion` 所属组稿具备可读权限**，且组稿已启用赋分（`numbering_enabled` / `scoring_enabled`）。
-  - 评测本身仍挂载在目标 `subject_id`（班级/名册所在的题库上下文）下；跨题库组稿中的每道题仍通过 `source_question_id` / `source_question_revision` 追溯来源。
+  - 评测原挂载在目标 `subject_id` 下，重构后与名册一样归属个人或团队空间；跨题库组稿中的每道题仍通过 `source_question_id` / `source_question_revision` 追溯来源。
   - 前端版本预览页（`compositions/[scope]/[id]/versions/[versionNo].vue`）的“创建评测”入口需兼容 `me` / `team` / `shared-with-me` 路由参数。
 
 ### A2. Alembic 迁移链重接
@@ -49,7 +49,7 @@
   - 必须通过 `tests/test_migrations.py`（含 SQLite 建库与升级验证）。
 
 ### A3. Capability 门禁与后端代码规范
-- 所有评测与名册 Capability 必须注册到 [registry.py](../../backend/app/capabilities/registry.py) 并配置正确的权限门禁（`VIEW_ASSESSMENT` / `MANAGE_ASSESSMENT` / `EDIT_SCORE`），**严禁加入 `UNGATED_ALLOWLIST`**，确保 `test_capability_registry` 通过。
+- 所有评测与名册 Capability 必须注册到 [registry.py](../../backend/app/capabilities/registry.py) 并配置正确的权限门禁（重构后统一 `Authz.CUSTOM` + `assessment_authz.py` 按空间判权，题库 `Permission` 中的评测项已撤回），**严禁加入 `UNGATED_ALLOWLIST`**，确保 `test_capability_registry` 通过。
 - 统一使用 timezone-aware `_utcnow()`，不引入 `datetime.utcnow()` 弃用警告。
 
 ### A4. 前端导航、UI HIG 与单源 i18n

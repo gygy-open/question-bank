@@ -1,7 +1,7 @@
 # 教学闭环重构方案：与题库解耦及多场景统一投放
 
 > 分支：`feat/teaching-loop`  
-> 状态：设计草案（待确认细节后实施）  
+> 状态：已实施（R1–R4）  
 > 前置规格：[teaching-loop-phase1.md](./teaching-loop-phase1.md) · [question-bank-and-composition-ownership.md](./question-bank-and-composition-ownership.md)
 
 ---
@@ -107,6 +107,7 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 
 ### 5.2 任务（评测与投放）
 - `GET /api/v1/assessments?owner=me|team:{id}`
+- `GET /api/v1/assessments/assignment-preview?composition_version_id=...`（布置弹窗“更多设置”的逐题清单与默认“计入错题本”勾选）
 - `POST /api/v1/assessments`（**一键布置快捷接口**，同时创建 `Assessment` + `v1` + 首次 `AssessmentSession`）：
   ```json
   {
@@ -123,6 +124,7 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 - `POST /api/v1/assessments/{assessment_id}/sessions`（**复用同一份定稿再布置**给其他班级或补考学生，接收同样的 `purpose` / `classroom_ids` / `student_ids` / `session_name` / `settings`）。
 - `GET /api/v1/assessment-sessions?owner=me|team:{id}&purpose=...&grading_status=...`（列表返回 `purpose`、`audience_summary`、`participant_count`、`graded_participant_count`、`group_labels`）。
 - `GET /api/v1/assessment-sessions/{session_id}`
+- `PATCH /api/v1/assessment-sessions/{session_id}/settings`（修改 `AssessmentSessionSettings`；开始批改后错题相关设置锁定，返回 409）
 - `POST /api/v1/assessment-sessions/{session_id}/grading/start`
 - `POST /api/v1/assessment-sessions/{session_id}/grading/finalize`
 - `GET /api/v1/assessment-sessions/{session_id}/gradebook?page=1&page_size=20&group_label=...`（支持按班级筛选；`ungrouped=true` 筛选“未分班”，见 §7.5）
