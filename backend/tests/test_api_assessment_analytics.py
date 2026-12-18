@@ -14,7 +14,7 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import func, select, update
 
 from app.core.security import create_access_token
 from app.models.assessment import (
@@ -707,3 +707,77 @@ async def test_mistakes_hidden_without_subject_access(client, db_session):
     assert r.json() == {"items": [], "hidden_count": 1}
     r = await client.get(f"{API}/students/{p0['student_id']}/mistakes", headers=headers)
     assert len(r.json()["items"]) == 1 and r.json()["hidden_count"] == 0
+
+
+async def test_profile_survives_deleted_question_bank(client, db_session):
+    """题库删除后题目 subject_id 置空:个人学情与个人巩固卷不应 500。"""
+    subject = await _seed_subject(db_session, name="地理", slug="geo")
+    manager = await _seed_user(db_session, username="geo_mgr")
+    db_session.add(SubjectMember(user_id=manager.id, subject_id=subject.id, role="manager"))
+    await db_session.commit()
+    q = await _seed_question(db_session, subject_id=subject.id, stem="洋流", kp_ids=[])
+    headers = _auth(manager)
+    session = await _create_scored_session(
+        client, db_session, subject_id=subject.id, manager=manager, q_ids=[q.id], scores=[10],
+    )
+    p0 = session["participants"][0]
+    await _grade(client, headers, p0["attempts"][0]["attempt_id"], 1, [(session["items"][0]["id"], 3)])
+    await db_session.execute(update(Question).where(Question.id == q.id).values(subject_id=None))
+    await db_session.commit()
+
+    r = await client.get(f"{API}/students/{p0['student_id']}/learning-profile", headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["session_count"] == 1
+
+
+async def test_team_remedial_only_uses_questions_readable_by_whole_team(client, db_session):
+    """团队任务的巩固卷落在团队空间,且只选全体成员可读的题;无可用题时报错且不留下空草稿。"""
+    from app.models.assessment import AssessmentSession
+    from app.models.composition import Composition
+
+    subject = await _seed_subject(db_session, name="政治", slug="politics")
+    manager = await _seed_user(db_session, username="pol_mgr")
+    teammate = await _seed_user(db_session, username="pol_mate")
+    db_session.add(SubjectMember(user_id=manager.id, subject_id=subject.id, role="manager"))
+    await db_session.commit()
+    q = await _seed_question(db_session, subject_id=subject.id, stem="原题", kp_ids=[])
+    headers = _auth(manager)
+    session = await _create_scored_session(
+        client, db_session, subject_id=subject.id, manager=manager, q_ids=[q.id], scores=[10],
+    )
+    p0 = session["participants"][0]
+    await _grade(client, headers, p0["attempts"][0]["attempt_id"], 1, [(session["items"][0]["id"], 0)])
+
+    team = Team(name="政治组")
+    db_session.add(team)
+    await db_session.flush()
+    db_session.add_all([
+        TeamMember(team_id=team.id, user_id=manager.id, role="manager"),
+        TeamMember(team_id=team.id, user_id=teammate.id, role="editor"),
+    ])
+    row = await db_session.get(AssessmentSession, session["id"])
+    row.owner_type, row.owner_id = "team", team.id
+    await db_session.commit()
+
+    body = {"include_originals": True, "max_questions": 5}
+    # teammate 不在该题库:没有全员可读的题 → 400,且团队空间不残留草稿
+    r = await client.post(
+        f"{API}/assessment-sessions/{session['id']}/remedial-composition", json=body, headers=headers
+    )
+    assert r.status_code == 400, r.text
+    team_comps = await db_session.scalar(
+        select(func.count(Composition.id)).where(
+            Composition.owner_type == "team", Composition.owner_id == team.id
+        )
+    )
+    assert team_comps == 0
+
+    # teammate 加入题库后,巩固卷落在团队空间
+    db_session.add(SubjectMember(user_id=teammate.id, subject_id=subject.id, role="viewer"))
+    await db_session.commit()
+    r = await client.post(
+        f"{API}/assessment-sessions/{session['id']}/remedial-composition", json=body, headers=headers
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["owner_type"] == "team"
+    assert r.json()["edit_path"].startswith("/compositions/shared/")

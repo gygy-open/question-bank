@@ -29,7 +29,7 @@ import hashlib
 import json
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, delete, false, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -38,7 +38,12 @@ from app.core.api_errors import ErrorCode
 from app.core.permissions import accessible_subject_ids
 from app.crud import crud_assessment
 from app.models.knowledge_point import KnowledgePoint
-from app.models.question import Question, question_knowledge_points, question_tags
+from app.models.question import (
+    Question,
+    QuestionVisibility,
+    question_knowledge_points,
+    question_tags,
+)
 from app.models.tag import Tag
 from app.models.assessment import (
     SCORE_SCALE,
@@ -720,9 +725,22 @@ async def update_session_settings(
         item_keys=[item.item_key for item in session.version.items],
     )
     try:
-        session.settings = _settings_json(merged)
-        session.revision = session.revision + 1
-        session.updated_by = actor.id
+        # 条件更新:与 start_grading 的 revision CAS 互斥,避免批改开始后设置仍被改写
+        upd = await db.execute(
+            update(AssessmentSession)
+            .where(
+                AssessmentSession.id == session.id,
+                AssessmentSession.revision == session.revision,
+                AssessmentSession.grading_status == GradingStatus.NOT_STARTED.value,
+            )
+            .values(
+                settings=_settings_json(merged),
+                revision=AssessmentSession.revision + 1,
+                updated_by=actor.id,
+            )
+        )
+        if upd.rowcount == 0:
+            raise Conflict("任务状态已变更,请刷新后重试")
         await _write_event(
             db,
             session_id=session.id,
@@ -2312,13 +2330,14 @@ async def get_student_learning_profile(
 
     # 来源题目 → 题库 / 知识点映射(一次批量查询)
     q_ids = sorted({e["item"].source_question_id for e in entries if e["item"].source_question_id})
-    subject_by_q: Dict[int, int] = {}
+    subject_by_q: Dict[int, Optional[int]] = {}
     kps_by_q: Dict[int, List[KnowledgePoint]] = {}
     if q_ids:
         for qid, sid in (
             await db.execute(select(Question.id, Question.subject_id).where(Question.id.in_(q_ids)))
         ).all():
-            subject_by_q[int(qid)] = int(sid)
+            # 题库删除后题目保留但 subject_id 置空:按“非入库题”处理,而不是崩溃
+            subject_by_q[int(qid)] = int(sid) if sid is not None else None
         for qid, kp in (
             await db.execute(
                 select(question_knowledge_points.c.question_id, KnowledgePoint)
@@ -2455,6 +2474,26 @@ async def get_student_learning_profile(
         "free_response_trend": free_response_trend,
         "hidden_count": hidden_count,
     }
+
+
+async def _subjects_shared_by_team(db: AsyncSession, team_id: int) -> List[int]:
+    """团队全体(非超管)成员都能访问的题库交集;团队无成员时返回空列表。"""
+    from app.models.subject_member import SubjectMember
+
+    member_ids = await composition_authz.team_member_user_ids(db, team_id)
+    if not member_ids:
+        return []
+    shared: Optional[set[int]] = None
+    for uid in member_ids:
+        subjects = set(
+            (
+                await db.execute(
+                    select(SubjectMember.subject_id).where(SubjectMember.user_id == uid)
+                )
+            ).scalars().all()
+        )
+        shared = subjects if shared is None else shared & subjects
+    return sorted(shared or set())
 
 
 async def _collect_student_grade_entries(
@@ -2652,20 +2691,42 @@ async def generate_remedial_composition(
             )
             target_kp_ids = list(dict.fromkeys([*mistake_kps, *profile_weak_kps]))
 
-    # 仅保留未软删且对当前用户可读的原题
+    # 落点:团队任务 → 该团队空间(需团队写权限);否则 → 操作人个人空间。
+    # 落在团队空间时,入选题目必须对全体团队成员可读(组稿不变量 I),因此只从
+    # “全体成员都能访问的题库中的公开题”里选,避免写入节点时被拒并留下空草稿。
+    target_owner_type, target_owner_id = OwnerType.USER, actor.id
+    candidate_filter = visible_questions_filter(actor)
+    if owner.owner_type == OwnerType.TEAM.value:
+        try:
+            await composition_authz.require_target_owner_write(
+                db, actor, OwnerType.TEAM.value, owner.owner_id
+            )
+            target_owner_type, target_owner_id = OwnerType.TEAM, owner.owner_id
+        except ApiError:
+            pass
+    if target_owner_type == OwnerType.TEAM:
+        shared_subjects = await _subjects_shared_by_team(db, owner.owner_id)
+        candidate_filter = and_(
+            candidate_filter,
+            Question.visibility == QuestionVisibility.PUBLIC.value,
+            Question.subject_id.in_(shared_subjects) if shared_subjects else false(),
+        )
+
+    # 仅保留未软删且对当前用户(及团队落点的全体成员)可读的原题
     readable_weak: List[int] = []
-    subject_by_q: Dict[int, int] = {}
+    # 题库删除后 subject_id 可能为 NULL,值允许为 None
+    subject_by_q: Dict[int, Optional[int]] = {}
     if weak_question_ids:
         for qid, sid in (
             await db.execute(
                 select(Question.id, Question.subject_id).where(
                     Question.id.in_(weak_question_ids),
                     Question.deleted_at.is_(None),
-                    visible_questions_filter(actor),
+                    candidate_filter,
                 )
             )
         ).all():
-            subject_by_q[int(qid)] = int(sid)
+            subject_by_q[int(qid)] = int(sid) if sid is not None else None
         readable_weak = [qid for qid in weak_question_ids if qid in subject_by_q]
 
     # 补全涉及的知识点集合
@@ -2733,11 +2794,11 @@ async def generate_remedial_composition(
                     select(Question.id, Question.subject_id).where(
                         Question.id.in_(candidate_variants),
                         Question.deleted_at.is_(None),
-                        visible_questions_filter(actor),
+                        candidate_filter,
                     )
                 )
             ).all():
-                subject_by_q[int(vid)] = int(sid)
+                subject_by_q[int(vid)] = int(sid) if sid is not None else None
             for vid in candidate_variants:
                 if vid in subject_by_q and _add(vid):
                     variant_count += 1
@@ -2753,7 +2814,7 @@ async def generate_remedial_composition(
             )
             .where(
                 Question.deleted_at.is_(None),
-                visible_questions_filter(actor),
+                candidate_filter,
                 question_knowledge_points.c.knowledge_point_id.in_(target_kp_ids),
             )
             .order_by(Question.difficulty.asc(), Question.id.desc())
@@ -2762,7 +2823,7 @@ async def generate_remedial_composition(
         for cand_id, cand_subject in (await db.execute(kp_stmt)).all():
             if cand_id in exclude_ids:
                 continue
-            subject_by_q[int(cand_id)] = int(cand_subject)
+            subject_by_q[int(cand_id)] = int(cand_subject) if cand_subject is not None else None
             if _add(int(cand_id)):
                 kp_supplement_count += 1
 
@@ -2786,17 +2847,6 @@ async def generate_remedial_composition(
         if subject_counts
         else None
     )
-
-    # 落点:团队任务 → 该团队空间(需团队写权限);否则 → 操作人个人空间
-    target_owner_type, target_owner_id = OwnerType.USER, actor.id
-    if owner.owner_type == OwnerType.TEAM.value:
-        try:
-            await composition_authz.require_target_owner_write(
-                db, actor, OwnerType.TEAM.value, owner.owner_id
-            )
-            target_owner_type, target_owner_id = OwnerType.TEAM, owner.owner_id
-        except ApiError:
-            pass
 
     comp_title = (title or "").strip() or default_title
     comp = await capabilities.run(
@@ -2822,15 +2872,27 @@ async def generate_remedial_composition(
     )
     node_specs = [{"type": "question", "question_id": qid} for qid in selected_ids]
     built_nodes = build_nodes(node_specs)
-    await capabilities.run(
-        "composition.replace_nodes",
-        ctx,
-        composition_caps.CompositionReplaceNodesInput(
-            composition_id=comp.id,
-            expected_revision=updated_comp.revision,
-            nodes=built_nodes,
-        ),
-    )
+    try:
+        await capabilities.run(
+            "composition.replace_nodes",
+            ctx,
+            composition_caps.CompositionReplaceNodesInput(
+                composition_id=comp.id,
+                expected_revision=updated_comp.revision,
+                nodes=built_nodes,
+            ),
+        )
+    except Exception:
+        # 写入题目失败(如来源授权校验未通过)时,清理刚创建的空草稿,避免每次重试留下垃圾稿件
+        await db.rollback()
+        await capabilities.run(
+            "composition.delete",
+            ctx,
+            composition_caps.CompositionRevisionInput(
+                composition_id=comp.id, expected_revision=updated_comp.revision
+            ),
+        )
+        raise
 
     scope_segment = "shared" if target_owner_type == OwnerType.TEAM else "personal"
     return {
