@@ -15,17 +15,17 @@ from app.core.api_errors import ApiError
 GENERATE_REMEDIAL_PARAMS: Dict[str, Any] = {
     "type": "object",
     "properties": {
-        "subject_id": {
-            "type": "integer",
-            "description": "Target question bank (subject) ID. Defaults to the current active subject.",
-        },
         "session_id": {
             "type": "integer",
             "description": "Assessment session ID to generate a class remedial composition from weak items. Provide either session_id or student_id.",
         },
         "student_id": {
             "type": "integer",
-            "description": "Student ID to generate a personalized remedial composition from active mistakes. Provide either session_id or student_id.",
+            "description": "Student ID to generate a personalized remedial composition from active mistakes and weak knowledge points. Provide either session_id or student_id.",
+        },
+        "group_label": {
+            "type": "string",
+            "description": "Optional class name (group label) within a multi-class session; only that class's weak items are used. Requires session_id.",
         },
         "title": {
             "type": "string",
@@ -62,12 +62,6 @@ GENERATE_REMEDIAL_PARAMS: Dict[str, Any] = {
 async def generate_remedial_composition_tool(
     ctx: ExecutionContext, args: Dict[str, Any]
 ) -> ToolResult:
-    subject_id = args.get("subject_id") or ctx.subject_id or getattr(
-        ctx.actor, "last_active_subject_id", None
-    )
-    if not isinstance(subject_id, int):
-        return ToolResult.text("Error: subject_id is required when no active subject is set.")
-
     session_id = args.get("session_id")
     student_id = args.get("student_id")
     if (session_id is None) == (student_id is None):
@@ -78,9 +72,9 @@ async def generate_remedial_composition_tool(
             "assessment.generate_remedial_composition",
             ctx,
             assessment_caps.RemedialCompositionInput(
-                subject_id=subject_id,
                 session_id=session_id,
                 student_id=student_id,
+                group_label=args.get("group_label") if session_id is not None else None,
                 title=args.get("title"),
                 max_questions=int(args.get("max_questions", 10)),
                 score_rate_threshold=Decimal(str(args.get("score_rate_threshold", 0.8))),
@@ -107,8 +101,10 @@ register(
     ToolSpec(
         name="generate_remedial_composition",
         description=(
-            "Generate a new remedial/variant composition draft in the teacher's personal space "
-            "from either an assessment session's weak items or a student's active mistake book."
+            "Generate a new remedial/variant composition draft from either an assessment session's "
+            "weak items (optionally for one class) or a student's mistake book and weak knowledge "
+            "points. The draft is placed in the task's team space when the teacher can write there, "
+            "otherwise in the teacher's personal space."
         ),
         parameters=GENERATE_REMEDIAL_PARAMS,
         handler=generate_remedial_composition_tool,

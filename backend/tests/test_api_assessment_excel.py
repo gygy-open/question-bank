@@ -4,7 +4,7 @@
 - 导出:`_meta` format/version/session、条目列、行映射;当前最新评分入册、未评分留空;
 - 预览:合法(无变更)/ 有变更统计 / 行错误聚合 / stale attempt revision;
 - 应用:追加评分历史 + attempt 缓存刷新;错误文件原子拒绝;
-  batch+sha256 幂等重放;同 batch 不同文件 409;权限矩阵;跨学科 404。
+  batch+sha256 幂等重放;同 batch 不同文件 409;团队空间权限矩阵;跨空间 404。
 
 评测/名册经真实 API + db_session 注入,成绩册读写用 openpyxl 直接操作工作簿。
 """
@@ -18,10 +18,11 @@ from openpyxl import load_workbook
 from sqlalchemy import func, select
 
 from app.core.security import create_access_token
-from app.models.assessment import ResponseGrade
+from app.models.assessment import AssessmentSession, ResponseGrade
 from app.models.question import Question, QuestionType
 from app.models.subject import Subject
 from app.models.subject_member import SubjectMember
+from app.models.team import Team, TeamMember
 from app.models.user import User
 from app.services.assessment_excel import FORMAT, FORMAT_VERSION, META_SHEET_NAME, SHEET_NAME
 
@@ -88,15 +89,15 @@ async def _seed_question(db_session, *, subject_id: int, stem="1+1=?") -> Questi
     return q
 
 
-async def _seed_classroom(db_session, *, subject_id: int, name="一班", students=2):
+async def _seed_classroom(db_session, *, owner_id: int, name="一班", students=2):
     from app.models.assessment import Classroom, ClassroomStudent, Student
 
-    classroom = Classroom(subject_id=subject_id, name=name)
+    classroom = Classroom(owner_type="user", owner_id=owner_id, name=name)
     db_session.add(classroom)
     await db_session.commit()
     await db_session.refresh(classroom)
     for i in range(students):
-        student = Student(subject_id=subject_id, student_no=f"{name}-{i:03d}", name=f"学生{i}")
+        student = Student(owner_type="user", owner_id=owner_id, student_no=f"{name}-{i:03d}", name=f"学生{i}")
         db_session.add(student)
         await db_session.commit()
         await db_session.refresh(student)
@@ -164,11 +165,11 @@ async def _make_session(client, ctx, db_session, *, students=2, scores=(40, 60),
     sid = ctx["subject"].id
     h = _auth(ctx["manager"])
     qs = [await _seed_question(db_session, subject_id=sid, stem=f"Q{i}") for i in range(len(scores))]
-    classroom = await _seed_classroom(db_session, subject_id=sid, students=students)
+    classroom = await _seed_classroom(db_session, owner_id=ctx["manager"].id, students=students)
     version = await _finalized_version(client, h, q_ids=[q.id for q in qs], scores=list(scores))
     r = await client.post(
-        f"{API}/subjects/{sid}/assessments",
-        json={"title": title, "composition_version_id": version["id"], "classroom_id": classroom.id},
+        f"{API}/assessments",
+        json={"title": title, "composition_version_id": version["id"], "classroom_ids": [classroom.id]},
         headers=h,
     )
     assert r.status_code == 201, r.text
@@ -181,21 +182,21 @@ async def _grade_attempt(client, sid, headers, attempt, item_scores, *, expected
         "items": [{"item_id": iid, "score": s} for iid, s in item_scores],
     }
     return await client.patch(
-        f"{API}/subjects/{sid}/assessment-attempts/{attempt['attempt_id']}/grades",
+        f"{API}/assessment-attempts/{attempt['attempt_id']}/grades",
         json=body, headers=headers,
     )
 
 
 async def _start(client, sid, session_id, headers):
     r = await client.post(
-        f"{API}/subjects/{sid}/assessment-sessions/{session_id}/grading/start", headers=headers
+        f"{API}/assessment-sessions/{session_id}/grading/start", headers=headers
     )
     assert r.status_code == 200, r.text
 
 
 async def _download(client, sid, session_id, headers):
     r = await client.get(
-        f"{API}/subjects/{sid}/assessment-sessions/{session_id}/gradebook.xlsx", headers=headers
+        f"{API}/assessment-sessions/{session_id}/gradebook.xlsx", headers=headers
     )
     assert r.status_code == 200, r.text
     assert r.headers["content-type"].startswith(
@@ -253,7 +254,7 @@ def _upload_files(content: bytes):
 
 async def _preview(client, sid, session_id, headers, content):
     return await client.post(
-        f"{API}/subjects/{sid}/assessment-sessions/{session_id}/grade-imports/preview",
+        f"{API}/assessment-sessions/{session_id}/grade-imports/preview",
         files=_upload_files(content), headers=headers,
     )
 
@@ -261,7 +262,7 @@ async def _preview(client, sid, session_id, headers, content):
 async def _apply(client, sid, session_id, headers, content, *, batch_id=None):
     data = {"batch_id": batch_id} if batch_id is not None else None
     return await client.post(
-        f"{API}/subjects/{sid}/assessment-sessions/{session_id}/grade-imports/apply",
+        f"{API}/assessment-sessions/{session_id}/grade-imports/apply",
         files=_upload_files(content), data=data, headers=headers,
     )
 
@@ -399,7 +400,7 @@ async def test_apply_appends_history_and_refreshes_cache(client, ctx, db_session
 
     # 缓存刷新:gradebook 里 a0 满分 100。
     r = await client.get(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/gradebook", headers=h
+        f"{API}/assessment-sessions/{session['id']}/gradebook", headers=h
     )
     assert r.status_code == 200
     rows = {row["participation_id"]: row for row in r.json()["participants"]}
@@ -464,41 +465,58 @@ async def test_apply_same_batch_different_file_conflicts(client, ctx, db_session
 
 
 # --------------------------------------------------------------------------- #
-# 权限矩阵
+# 团队空间权限矩阵
 # --------------------------------------------------------------------------- #
+async def _move_session_to_team(db_session, ctx, session_id: int) -> Team:
+    """把投放归属改到一个团队空间(viewer / editor 两种团队角色),用于权限矩阵。"""
+    team = Team(name="备课组")
+    db_session.add(team)
+    await db_session.flush()
+    db_session.add_all([
+        TeamMember(team_id=team.id, user_id=ctx["viewer"].id, role="viewer"),
+        TeamMember(team_id=team.id, user_id=ctx["editor"].id, role="editor"),
+    ])
+    row = await db_session.get(AssessmentSession, session_id)
+    row.owner_type = "team"
+    row.owner_id = team.id
+    await db_session.commit()
+    return team
+
+
 async def test_gradebook_permission_matrix(client, ctx, db_session):
     sid, h, qs, version, session = await _make_session(client, ctx, db_session, scores=(40, 60))
     await _start(client, sid, session["id"], h)
     content = await _download(client, sid, session["id"], h)
+    await _move_session_to_team(db_session, ctx, session["id"])
 
-    # viewer(仅 VIEW_QUESTION):导出 / 预览 / 应用均 403。
+    # 团队 viewer:可导出(只读),预览 / 应用导入 403。
     hv = _auth(ctx["viewer"])
     assert (await client.get(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/gradebook.xlsx", headers=hv
-    )).status_code == 403
+        f"{API}/assessment-sessions/{session['id']}/gradebook.xlsx", headers=hv
+    )).status_code == 200
     assert (await _preview(client, sid, session["id"], hv, content)).status_code == 403
     assert (await _apply(client, sid, session["id"], hv, content, batch_id="b")).status_code == 403
 
-    # editor(VIEW_ASSESSMENT + EDIT_SCORE):三者均放行。
+    # 团队 editor:三者均放行。
     he = _auth(ctx["editor"])
     assert (await client.get(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/gradebook.xlsx", headers=he
+        f"{API}/assessment-sessions/{session['id']}/gradebook.xlsx", headers=he
     )).status_code == 200
     assert (await _preview(client, sid, session["id"], he, content)).status_code == 200
     assert (await _apply(client, sid, session["id"], he, content, batch_id="editor-batch")).status_code == 200
 
 
 # --------------------------------------------------------------------------- #
-# 跨学科 404
+# 跨空间 404
 # --------------------------------------------------------------------------- #
-async def test_cross_subject_404(client, ctx, db_session):
+async def test_other_space_404(client, ctx, db_session):
+    """个人空间的投放对其他用户不可见:导出 / 预览 / 应用一律 404。"""
     sid, h, qs, version, session = await _make_session(client, ctx, db_session, scores=(40, 60))
     await _start(client, sid, session["id"], h)
     content = await _download(client, sid, session["id"], h)
-    sid2 = ctx["subject2"].id
-    hm2 = _auth(ctx["manager"])  # manager 同时是 subject2 的 manager
+    ho = _auth(ctx["editor"])
     assert (await client.get(
-        f"{API}/subjects/{sid2}/assessment-sessions/{session['id']}/gradebook.xlsx", headers=hm2
+        f"{API}/assessment-sessions/{session['id']}/gradebook.xlsx", headers=ho
     )).status_code == 404
-    assert (await _preview(client, sid2, session["id"], hm2, content)).status_code == 404
-    assert (await _apply(client, sid2, session["id"], hm2, content, batch_id="x")).status_code == 404
+    assert (await _preview(client, sid, session["id"], ho, content)).status_code == 404
+    assert (await _apply(client, sid, session["id"], ho, content, batch_id="x")).status_code == 404

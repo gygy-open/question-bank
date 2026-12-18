@@ -1,13 +1,48 @@
 """通用评测 (Assessment) 域 Pydantic schemas。
 
-覆盖:名册、评测身份/版本、投放 session、追加式评分、gradebook 与 item 统计。
+覆盖:名册、评测身份/版本、投放 session(含场景 purpose 与 settings)、追加式评分、
+gradebook / 统计 / 分班对比、错题本与学生个人学情。
 服务层多数返回 dict 投影(避免异步惰性加载),故这些 schema 直接对 dict 校验。
+
+归属:名册与评测资源归属个人或团队空间(owner_type + owner_id),不再挂题库。
 """
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+# 投放场景取值(与 models.assessment.AssessmentPurpose 一致)。
+PurposeLiteral = Literal["exam", "homework", "practice"]
+
+
+# --------------------------------------------------------------------------- #
+# 投放 settings(强类型,禁止未声明的键)
+# --------------------------------------------------------------------------- #
+class AssessmentSessionSettings(BaseModel):
+    """投放行为设置。本轮三项均只控制错题本(订正清单)的沉淀,不影响成绩册与任何学情统计。
+
+    - record_mistakes:本任务是否沉淀错题(按 purpose 预设:练习默认关闭);
+    - mistake_threshold:单题得分率**低于**该值才记为错题,(0, 1],默认 1(未满分即记);
+    - mistake_excluded_item_keys:不计入错题本的条目 item_key(如作文、开放探究题)。
+    后续新增行为项一律以字段形式加入本模型。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    record_mistakes: bool = True
+    mistake_threshold: Decimal = Field(default=Decimal("1"), gt=Decimal("0"), le=Decimal("1"))
+    mistake_excluded_item_keys: List[str] = Field(default_factory=list)
+
+
+class AssessmentSessionSettingsPatch(BaseModel):
+    """settings 的局部覆盖:未提供的字段沿用 purpose 预设或当前值。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    record_mistakes: Optional[bool] = None
+    mistake_threshold: Optional[Decimal] = Field(default=None, gt=Decimal("0"), le=Decimal("1"))
+    mistake_excluded_item_keys: Optional[List[str]] = None
 
 
 # --------------------------------------------------------------------------- #
@@ -23,10 +58,24 @@ class StudentRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    subject_id: int
+    owner_type: str
+    owner_id: int
     user_id: Optional[int] = None
     student_no: str
     name: str
+
+
+class StudentBatchCreateRequest(BaseModel):
+    """批量导入/粘贴名单:已存在的学号复用原档案(不报错),可选一并加入某个班级。"""
+
+    students: List[StudentCreateRequest] = Field(min_length=1, max_length=500)
+    classroom_id: Optional[int] = None
+
+
+class StudentBatchResult(BaseModel):
+    created_count: int
+    existing_count: int
+    items: List[StudentRead] = Field(default_factory=list)
 
 
 class StudentPage(BaseModel):
@@ -44,8 +93,10 @@ class ClassroomRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    subject_id: int
+    owner_type: str
+    owner_id: int
     name: str
+    member_count: int = 0
 
 
 class ClassroomMembersReplaceRequest(BaseModel):
@@ -55,19 +106,63 @@ class ClassroomMembersReplaceRequest(BaseModel):
 # --------------------------------------------------------------------------- #
 # 评测身份 / 版本
 # --------------------------------------------------------------------------- #
-class AssessmentCreateRequest(BaseModel):
-    """从一个 shared 组稿定稿版本 + 班级创建评测(身份 + v1 + 投放)。"""
+class AudienceRequest(BaseModel):
+    """多态受众:班级 + 指定学生;服务端按 student_id 去重并冻结分组。"""
+
+    purpose: PurposeLiteral = "exam"
+    classroom_ids: List[int] = Field(default_factory=list)
+    student_ids: List[int] = Field(default_factory=list)
+    session_name: Optional[str] = Field(default=None, max_length=255)
+    settings: Optional[AssessmentSessionSettingsPatch] = None
+
+
+class AssessmentCreateRequest(AudienceRequest):
+    """一键布置:同时创建 Assessment + v1 + 首次投放。owner 为 'me' 或 'team:{id}'。"""
+
+    owner: str = "me"
     title: str = Field(min_length=1, max_length=255)
     composition_version_id: int
-    classroom_id: int
-    session_name: Optional[str] = Field(default=None, max_length=255)
+
+
+class SessionCreateRequest(AudienceRequest):
+    """复用同一份定稿再布置(其他班级 / 补考学生)。"""
+
+
+class SessionSettingsUpdateRequest(BaseModel):
+    """修改投放 settings;错题相关设置仅在未开始批改时可改。"""
+
+    settings: AssessmentSessionSettingsPatch
+
+
+class AssignmentPreviewItem(BaseModel):
+    """布置弹窗“更多设置”中的逐题清单。"""
+
+    item_key: str
+    position: int
+    item_type: str
+    max_score: Decimal
+    source_question_id: Optional[int] = None
+    tag_names: List[str] = Field(default_factory=list)
+    # 默认是否计入错题本(带“作文/写作”标签的题默认不计入)。
+    default_record_mistake: bool = True
+
+
+class AssignmentPreview(BaseModel):
+    composition_version_id: int
+    composition_id: int
+    composition_title: str
+    version_no: int
+    total_score: Decimal
+    item_count: int
+    items: List[AssignmentPreviewItem] = Field(default_factory=list)
 
 
 class AssessmentRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    subject_id: int
+    owner_type: str
+    owner_id: int
     title: str
     description: Optional[str] = None
     status: str
@@ -129,6 +224,8 @@ class ParticipationRead(BaseModel):
     identifier: Optional[str] = None
     attendance_status: str
     status: str
+    source_classroom_id: Optional[int] = None
+    group_label: Optional[str] = None
     attempts: List[AttemptSummary] = Field(default_factory=list)
 
 
@@ -137,11 +234,19 @@ class SessionRead(BaseModel):
     assessment_id: int
     assessment_title: Optional[str] = None
     version_id: int
-    subject_id: int
+    owner_type: str
+    owner_id: int
+    purpose: str
     name: str
     delivery_status: str
     grading_status: str
     revision: int
+    settings: AssessmentSessionSettings
+    # 受众摘要:如“高一(1)班 等 2 个班 + 3 名学生”;由前端按字段自行本地化渲染。
+    group_labels: List[str] = Field(default_factory=list)
+    ungrouped_count: int = 0
+    participant_count: int = 0
+    graded_participant_count: int = 0
     created_at: datetime
     updated_at: datetime
 
@@ -152,7 +257,12 @@ class SessionDetail(BaseModel):
     assessment_title: Optional[str] = None
     version_id: int
     version_no: int
-    subject_id: int
+    composition_version_id: Optional[int] = None
+    owner_type: str
+    owner_id: int
+    purpose: str
+    settings: AssessmentSessionSettings
+    group_labels: List[str] = Field(default_factory=list)
     name: str
     delivery_status: str
     grading_status: str
@@ -231,6 +341,7 @@ class GradebookRow(BaseModel):
     participant_key: str
     display_name: Optional[str] = None
     identifier: Optional[str] = None
+    group_label: Optional[str] = None
     attendance_status: str
     participation_status: str
     attempt_id: Optional[int] = None
@@ -253,6 +364,7 @@ class GradebookRead(BaseModel):
     page: int
     page_size: int
     total: int
+    group_labels: List[str] = Field(default_factory=list)
 
 
 class ItemStatistic(BaseModel):
@@ -297,12 +409,26 @@ class KnowledgePointStatistic(BaseModel):
     error_rate: Optional[Decimal] = None
 
 
+class GroupComparison(BaseModel):
+    """多班联考时单个分组(班级)的横向对比指标;group_label 为 None 表示“未分班”。"""
+
+    group_label: Optional[str] = None
+    participant_count: int
+    graded_count: int
+    # 已完整评分参与者的平均总分 / 平均得分率 / 满分率;无评分时为 None。
+    average_score: Optional[Decimal] = None
+    average_rate: Optional[Decimal] = None
+    full_marks_rate: Optional[Decimal] = None
+
+
 class KnowledgePointStatisticsRead(BaseModel):
     session_id: int
     grading_status: str
     participation_count: int
     untagged_item_count: int
     knowledge_points: List[KnowledgePointStatistic] = Field(default_factory=list)
+    # 多班联考(>1 个分组)时返回各班对比;单班/个人任务为空。
+    group_comparisons: List[GroupComparison] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -310,7 +436,8 @@ class KnowledgePointStatisticsRead(BaseModel):
 # --------------------------------------------------------------------------- #
 class StudentMistakeRead(BaseModel):
     id: int
-    subject_id: int
+    # 题目所属题库(跨题库错题本按此筛选/分组)。
+    subject_id: Optional[int] = None
     student_id: int
     question_id: int
     status: str
@@ -330,6 +457,12 @@ class StudentMistakeRead(BaseModel):
     updated_at: datetime
 
 
+class StudentMistakePage(BaseModel):
+    items: List[StudentMistakeRead] = Field(default_factory=list)
+    # 因查看者无对应题库权限而隐藏的错题数(仅计数,不返回明细)。
+    hidden_count: int = 0
+
+
 class StudentMistakeUpdateRequest(BaseModel):
     status: Optional[str] = Field(default=None, pattern="^(active|practicing|mastered)$")
     notes: Optional[str] = Field(default=None, max_length=2000)
@@ -340,6 +473,9 @@ class StudentMistakeUpdateRequest(BaseModel):
 # --------------------------------------------------------------------------- #
 class RemedialCompositionRequest(BaseModel):
     title: Optional[str] = Field(default=None, max_length=255)
+    # 仅对场次巩固卷生效:只按某个班级(group_label)的薄弱点出卷;ungrouped=True 表示“未分班”。
+    group_label: Optional[str] = Field(default=None, max_length=255)
+    ungrouped: bool = False
     max_questions: int = Field(default=10, ge=1, le=50)
     score_rate_threshold: Decimal = Field(
         default=Decimal("0.8"), ge=Decimal("0"), le=Decimal("1")
@@ -356,7 +492,65 @@ class RemedialCompositionResult(BaseModel):
     variant_count: int
     kp_supplement_count: int
     original_count: int
+    owner_type: str
+    owner_id: int
     edit_path: str
+
+
+# --------------------------------------------------------------------------- #
+# 学生个人学情(跨场次聚合,全部条目计入,不受错题本设置影响)
+# --------------------------------------------------------------------------- #
+class ProfileKnowledgePoint(BaseModel):
+    knowledge_point_id: int
+    name: str
+    subject_id: int
+    item_count: int
+    earned_score: Decimal
+    possible_score: Decimal
+    score_rate: Optional[Decimal] = None
+    # 最近一次涉及该知识点的场次得分率(看趋势)。
+    latest_score_rate: Optional[Decimal] = None
+
+
+class ProfileSessionPoint(BaseModel):
+    session_id: int
+    session_name: str
+    purpose: str
+    created_at: datetime
+    earned_score: Decimal
+    possible_score: Decimal
+    score_rate: Optional[Decimal] = None
+
+
+class ProfileItemTypeStat(BaseModel):
+    item_type: str
+    item_count: int
+    earned_score: Decimal
+    possible_score: Decimal
+    score_rate: Optional[Decimal] = None
+
+
+class ProfileFreeResponsePoint(BaseModel):
+    """解答题(如作文)逐次得分率曲线上的一个点。"""
+
+    session_id: int
+    session_name: str
+    created_at: datetime
+    item_key: str
+    position: int
+    score: Decimal
+    max_score: Decimal
+    score_rate: Decimal
+
+
+class StudentLearningProfile(BaseModel):
+    student_id: int
+    session_count: int
+    knowledge_points: List[ProfileKnowledgePoint] = Field(default_factory=list)
+    sessions: List[ProfileSessionPoint] = Field(default_factory=list)
+    items_by_type: List[ProfileItemTypeStat] = Field(default_factory=list)
+    free_response_trend: List[ProfileFreeResponsePoint] = Field(default_factory=list)
+    hidden_count: int = 0
 
 
 # --------------------------------------------------------------------------- #

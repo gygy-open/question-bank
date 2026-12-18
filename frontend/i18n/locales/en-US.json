@@ -137,6 +137,9 @@
       "stimulus_invalid": "Material {ref} is invalid: {error}",
       "outline_convert_failed": "The full-paper outline could not be converted to a composition: {error}"
     },
+    "assessment": {
+      "source_not_shared": "This composition hasn't been shared with the target team. Share it with the team before assigning."
+    },
     "composition": {
       "not_found": "Composition not found.",
       "folder_not_found": "Folder not found.",
@@ -349,7 +352,7 @@
       "user_not_found": "User not found.",
       "user_inactive": "Deactivated users cannot be added to a team.",
       "last_manager": "A team must have at least one administrator.",
-      "has_content": "This team still has compositions or folders. Please transfer or remove them before deleting.",
+      "has_content": "This team still has compositions, folders, rosters, or assessments. Move or remove them before deleting the team.",
       "member_lacks_source_access": "This member lacks access to some source question banks and cannot be added to the team.",
       "invalid_role": "Invalid team role."
     }

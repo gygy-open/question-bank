@@ -137,6 +137,9 @@
       "stimulus_invalid": "材料 {ref} 内容无效：{error}",
       "outline_convert_failed": "整卷结构无法转换为稿件：{error}"
     },
+    "assessment": {
+      "source_not_shared": "该稿件尚未共享给目标团队，请先将稿件共享给该团队后再布置"
+    },
     "composition": {
       "not_found": "稿件不存在",
       "folder_not_found": "文件夹不存在",
@@ -349,7 +352,7 @@
       "user_not_found": "用户不存在",
       "user_inactive": "不能将已停用的用户加入团队",
       "last_manager": "团队至少需要保留一名管理员",
-      "has_content": "团队下仍有稿件或文件夹，请先转移或清理后再删除",
+      "has_content": "团队下仍有稿件、文件夹、名册或评测任务，请先转移或清理后再删除",
       "member_lacks_source_access": "该成员缺少部分来源题库的访问权限，无法加入团队",
       "invalid_role": "无效的团队角色"
     }

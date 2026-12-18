@@ -8,8 +8,8 @@
 - 乐观锁 stale revision 409;
 - finalize:未完整评分拒绝、完整后接受、缺考排除;
 - finalized 后写入拒绝;
-- 跨学科 404;
-- 权限矩阵;
+- 跨空间 404、团队空间权限矩阵、稿件须共享给团队、团队有名册时禁止删除;
+- 多态受众去重 / 分组归属 / 再布置;
 - item 统计分母。
 
 名册与状态流转的组稿构建走真实 API,评分/出勤边界用 db_session 直接注入。
@@ -30,9 +30,11 @@ from app.models.assessment import (
     ResponseGrade,
     Student,
 )
+from app.models.composition import CompositionGrant
 from app.models.question import Question, QuestionType
 from app.models.subject import Subject
 from app.models.subject_member import SubjectMember
+from app.models.team import Team, TeamMember
 from app.models.user import User
 
 API = "/api/v1"
@@ -98,13 +100,13 @@ async def _seed_question(db_session, *, subject_id: int, stem="1+1=?") -> Questi
     return q
 
 
-async def _seed_classroom(db_session, *, subject_id: int, name="一班", students=2) -> Classroom:
-    classroom = Classroom(subject_id=subject_id, name=name)
+async def _seed_classroom(db_session, *, owner_id: int, name="一班", students=2) -> Classroom:
+    classroom = Classroom(owner_type="user", owner_id=owner_id, name=name)
     db_session.add(classroom)
     await db_session.commit()
     await db_session.refresh(classroom)
     for i in range(students):
-        student = Student(subject_id=subject_id, student_no=f"{name}-{i:03d}", name=f"学生{i}")
+        student = Student(owner_type="user", owner_id=owner_id, student_no=f"{name}-{i:03d}", name=f"学生{i}")
         db_session.add(student)
         await db_session.commit()
         await db_session.refresh(student)
@@ -113,11 +115,11 @@ async def _seed_classroom(db_session, *, subject_id: int, name="一班", student
     return classroom
 
 
-async def _finalized_version(client, headers, *, q_ids, scores):
-    r = await client.post(
-        f"{API}/compositions",
-        json={"title": "稿件", "owner_type": "user"}, headers=headers,
-    )
+async def _finalized_version(client, headers, *, q_ids, scores, owner_type="user", owner_id=None):
+    body = {"title": "稿件", "owner_type": owner_type}
+    if owner_id is not None:
+        body["owner_id"] = owner_id
+    r = await client.post(f"{API}/compositions", json=body, headers=headers)
     assert r.status_code == 201, r.text
     comp = r.json()
     r = await client.patch(
@@ -150,8 +152,8 @@ async def _finalized_version(client, headers, *, q_ids, scores):
 
 async def _create_assessment(client, sid, headers, *, version_id, classroom_id, title="期中评测"):
     r = await client.post(
-        f"{API}/subjects/{sid}/assessments",
-        json={"title": title, "composition_version_id": version_id, "classroom_id": classroom_id},
+        f"{API}/assessments",
+        json={"title": title, "composition_version_id": version_id, "classroom_ids": [classroom_id]},
         headers=headers,
     )
     return r
@@ -183,7 +185,7 @@ async def _make_session(client, ctx, db_session, *, students=2, scores=(40, 60),
     sid = ctx["subject"].id
     h = _auth(ctx["manager"])
     qs = [await _seed_question(db_session, subject_id=sid, stem=f"Q{i}") for i in range(len(scores))]
-    classroom = await _seed_classroom(db_session, subject_id=sid, students=students)
+    classroom = await _seed_classroom(db_session, owner_id=ctx["manager"].id, students=students)
     version = await _finalized_version(client, h, q_ids=[q.id for q in qs], scores=list(scores))
     r = await _create_assessment(client, sid, h, version_id=version["id"], classroom_id=classroom.id, title=title)
     assert r.status_code == 201, r.text
@@ -196,7 +198,7 @@ async def _grade_attempt(client, sid, headers, attempt, item_scores, *, expected
         "items": [{"item_id": iid, "score": s} for iid, s in item_scores],
     }
     return await client.patch(
-        f"{API}/subjects/{sid}/assessment-attempts/{attempt['attempt_id']}/grades",
+        f"{API}/assessment-attempts/{attempt['attempt_id']}/grades",
         json=body, headers=headers,
     )
 
@@ -226,17 +228,17 @@ async def test_create_freezes_session_with_provenance(client, ctx, db_session):
 async def test_old_exam_api_is_gone(client, ctx, db_session):
     sid = ctx["subject"].id
     h = _auth(ctx["manager"])
-    r = await client.get(f"{API}/subjects/{sid}/exam-sessions", headers=h)
+    r = await client.get(f"{API}/exam-sessions", headers=h)
     assert r.status_code == 404
 
 
 async def test_new_session_urls_resolve(client, ctx, db_session):
     sid, h, qs, version, session = await _make_session(client, ctx, db_session)
-    r = await client.get(f"{API}/subjects/{sid}/assessment-sessions", headers=h)
+    r = await client.get(f"{API}/assessment-sessions", headers=h)
     assert r.status_code == 200 and len(r.json()) == 1
-    r = await client.get(f"{API}/subjects/{sid}/assessment-sessions/{session['id']}", headers=h)
+    r = await client.get(f"{API}/assessment-sessions/{session['id']}", headers=h)
     assert r.status_code == 200 and r.json()["id"] == session["id"]
-    r = await client.get(f"{API}/subjects/{sid}/assessments/{session['assessment_id']}", headers=h)
+    r = await client.get(f"{API}/assessments/{session['assessment_id']}", headers=h)
     assert r.status_code == 200
     assert len(r.json()["current_items"]) == 2
 
@@ -245,7 +247,7 @@ async def test_session_read_exposes_assessment_identity(client, ctx, db_session)
     """列表投影与详情都携带 assessment_id / assessment_title,便于列表直接展示。"""
     sid, h, qs, version, session = await _make_session(client, ctx, db_session, title="期中评测")
     # 列表投影
-    r = await client.get(f"{API}/subjects/{sid}/assessment-sessions", headers=h)
+    r = await client.get(f"{API}/assessment-sessions", headers=h)
     assert r.status_code == 200, r.text
     rows = r.json()
     assert len(rows) == 1
@@ -253,7 +255,7 @@ async def test_session_read_exposes_assessment_identity(client, ctx, db_session)
     assert row["assessment_id"] == session["assessment_id"]
     assert row["assessment_title"] == "期中评测"
     # 详情投影
-    r = await client.get(f"{API}/subjects/{sid}/assessment-sessions/{session['id']}", headers=h)
+    r = await client.get(f"{API}/assessment-sessions/{session['id']}", headers=h)
     assert r.status_code == 200, r.text
     assert r.json()["assessment_title"] == "期中评测"
 
@@ -261,7 +263,7 @@ async def test_session_read_exposes_assessment_identity(client, ctx, db_session)
 async def test_gradebook_row_exposes_participation_status(client, ctx, db_session):
     """gradebook 行投影携带 participation_status,前端据此禁编辑已退出者。"""
     sid, h, qs, version, session = await _make_session(client, ctx, db_session, students=2)
-    await client.post(f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/grading/start", headers=h)
+    await client.post(f"{API}/assessment-sessions/{session['id']}/grading/start", headers=h)
     # 将第二名参与者标记为已退出。
     p1_id = session["participants"][1]["id"]
     part = await db_session.get(AssessmentParticipation, p1_id)
@@ -269,7 +271,7 @@ async def test_gradebook_row_exposes_participation_status(client, ctx, db_sessio
     await db_session.commit()
 
     r = await client.get(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/gradebook", headers=h
+        f"{API}/assessment-sessions/{session['id']}/gradebook", headers=h
     )
     assert r.status_code == 200, r.text
     rows = {row["participation_id"]: row for row in r.json()["participants"]}
@@ -284,7 +286,7 @@ async def test_inaccessible_composition_version_rejected(client, ctx, db_session
     """无权读取他人私有组稿的定稿版本时,返回 404 防枚举。"""
     sid = ctx["subject"].id
     q = await _seed_question(db_session, subject_id=sid)
-    classroom = await _seed_classroom(db_session, subject_id=sid, students=1)
+    classroom = await _seed_classroom(db_session, owner_id=ctx["manager"].id, students=1)
     # editor 个人组稿未授权给 manager
     version = await _finalized_version(client, _auth(ctx["editor"]), q_ids=[q.id], scores=[10])
     r = await _create_assessment(
@@ -300,7 +302,7 @@ async def test_cross_subject_composition_version_allowed(client, ctx, db_session
     h = _auth(ctx["manager"])
     q2 = await _seed_question(db_session, subject_id=sid2)
     version = await _finalized_version(client, h, q_ids=[q2.id], scores=[10])
-    classroom = await _seed_classroom(db_session, subject_id=sid, students=1)
+    classroom = await _seed_classroom(db_session, owner_id=ctx["manager"].id, students=1)
     r = await _create_assessment(client, sid, h, version_id=version["id"], classroom_id=classroom.id)
     assert r.status_code == 201
 
@@ -311,7 +313,7 @@ async def test_cross_subject_composition_version_allowed(client, ctx, db_session
 async def test_start_grading(client, ctx, db_session):
     sid, h, qs, version, session = await _make_session(client, ctx, db_session)
     r = await client.post(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/grading/start", headers=h
+        f"{API}/assessment-sessions/{session['id']}/grading/start", headers=h
     )
     assert r.status_code == 200
     assert r.json()["grading_status"] == "in_progress"
@@ -319,7 +321,7 @@ async def test_start_grading(client, ctx, db_session):
 
 async def test_append_grade_creates_history_and_default_outcome(client, ctx, db_session):
     sid, h, qs, version, session = await _make_session(client, ctx, db_session, scores=(40, 60))
-    await client.post(f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/grading/start", headers=h)
+    await client.post(f"{API}/assessment-sessions/{session['id']}/grading/start", headers=h)
     items = session["items"]
     attempt = session["participants"][0]["attempts"][0]
 
@@ -345,7 +347,7 @@ async def test_append_grade_creates_history_and_default_outcome(client, ctx, db_
 
 async def test_stale_revision_conflict(client, ctx, db_session):
     sid, h, qs, version, session = await _make_session(client, ctx, db_session)
-    await client.post(f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/grading/start", headers=h)
+    await client.post(f"{API}/assessment-sessions/{session['id']}/grading/start", headers=h)
     items = session["items"]
     attempt = session["participants"][0]["attempts"][0]
     r = await _grade_attempt(client, sid, h, attempt, [(items[0]["id"], 40)])
@@ -360,7 +362,7 @@ async def test_stale_revision_conflict(client, ctx, db_session):
 # --------------------------------------------------------------------------- #
 async def test_finalize_rejects_incomplete_then_accepts(client, ctx, db_session):
     sid, h, qs, version, session = await _make_session(client, ctx, db_session, scores=(40, 60))
-    await client.post(f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/grading/start", headers=h)
+    await client.post(f"{API}/assessment-sessions/{session['id']}/grading/start", headers=h)
     items = session["items"]
     a0 = session["participants"][0]["attempts"][0]
     a1 = session["participants"][1]["attempts"][0]
@@ -368,14 +370,14 @@ async def test_finalize_rejects_incomplete_then_accepts(client, ctx, db_session)
     # 只评了第一个学生 → 定稿被拒。
     await _grade_attempt(client, sid, h, a0, [(items[0]["id"], 40), (items[1]["id"], 60)])
     r = await client.post(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/grading/finalize", headers=h
+        f"{API}/assessment-sessions/{session['id']}/grading/finalize", headers=h
     )
     assert r.status_code == 409
 
     # 补齐第二个学生 → 接受。
     await _grade_attempt(client, sid, h, a1, [(items[0]["id"], 20), (items[1]["id"], 10)])
     r = await client.post(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/grading/finalize", headers=h
+        f"{API}/assessment-sessions/{session['id']}/grading/finalize", headers=h
     )
     assert r.status_code == 200
     assert r.json()["grading_status"] == "finalized"
@@ -387,7 +389,7 @@ async def test_finalize_rejects_incomplete_then_accepts(client, ctx, db_session)
 
 async def test_finalize_excludes_absent(client, ctx, db_session):
     sid, h, qs, version, session = await _make_session(client, ctx, db_session, students=2, scores=(40, 60))
-    await client.post(f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/grading/start", headers=h)
+    await client.post(f"{API}/assessment-sessions/{session['id']}/grading/start", headers=h)
     items = session["items"]
     a0 = session["participants"][0]["attempts"][0]
     p1_id = session["participants"][1]["id"]
@@ -399,64 +401,267 @@ async def test_finalize_excludes_absent(client, ctx, db_session):
 
     await _grade_attempt(client, sid, h, a0, [(items[0]["id"], 40), (items[1]["id"], 60)])
     r = await client.post(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/grading/finalize", headers=h
+        f"{API}/assessment-sessions/{session['id']}/grading/finalize", headers=h
     )
     assert r.status_code == 200, r.text
 
 
 # --------------------------------------------------------------------------- #
-# 跨学科 404
+# 跨空间 404
 # --------------------------------------------------------------------------- #
-async def test_cross_subject_session_404(client, ctx, db_session):
+async def test_other_personal_space_session_404(client, ctx, db_session):
+    """个人空间的任务只有本人可见;其他教师(即便是同题库成员)访问一律 404 防枚举。"""
     sid, h, qs, version, session = await _make_session(client, ctx, db_session)
-    sid2 = ctx["subject2"].id
-    hm2 = _auth(ctx["manager"])  # manager 同时是 subject2 的 manager
-    r = await client.get(f"{API}/subjects/{sid2}/assessment-sessions/{session['id']}", headers=hm2)
-    assert r.status_code == 404
-    r = await client.get(f"{API}/subjects/{sid2}/assessment-sessions/{session['id']}/gradebook", headers=hm2)
-    assert r.status_code == 404
+    for actor in ("editor", "outsider"):
+        r = await client.get(
+            f"{API}/assessment-sessions/{session['id']}", headers=_auth(ctx[actor])
+        )
+        assert r.status_code == 404
+        r = await client.get(
+            f"{API}/assessment-sessions/{session['id']}/gradebook", headers=_auth(ctx[actor])
+        )
+        assert r.status_code == 404
+    # 列表只返回本人空间的任务
+    r = await client.get(f"{API}/assessment-sessions", headers=_auth(ctx["editor"]))
+    assert r.status_code == 200 and r.json() == []
 
 
 # --------------------------------------------------------------------------- #
-# 权限矩阵
+# 团队空间权限矩阵(与题库角色无关)
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("actor,expected", [("manager", 201), ("editor", 403), ("viewer", 403)])
-async def test_create_permission_matrix(client, ctx, db_session, actor, expected):
+async def _seed_team(db_session, ctx, roles: dict) -> Team:
+    team = Team(name="高一数学备课组")
+    db_session.add(team)
+    await db_session.flush()
+    for username, role in roles.items():
+        db_session.add(TeamMember(team_id=team.id, user_id=ctx[username].id, role=role))
+    await db_session.commit()
+    await db_session.refresh(team)
+    return team
+
+
+async def _seed_team_roster(db_session, team) -> Classroom:
+    """团队空间:一个班级 + 一名学生。"""
+    classroom = Classroom(owner_type="team", owner_id=team.id, name="一班")
+    student = Student(owner_type="team", owner_id=team.id, student_no="T001", name="团队学生")
+    db_session.add_all([classroom, student])
+    await db_session.flush()
+    db_session.add(ClassroomStudent(classroom_id=classroom.id, student_id=student.id))
+    await db_session.commit()
+    return classroom
+
+
+async def _team_session(client, ctx, db_session, team):
+    """团队 manager 在团队空间建名册 + 团队稿件定稿 + 布置,返回 SessionDetail。"""
     sid = ctx["subject"].id
+    h = _auth(ctx["manager"])
     q = await _seed_question(db_session, subject_id=sid)
-    classroom = await _seed_classroom(db_session, subject_id=sid, students=1)
-    version = await _finalized_version(client, _auth(ctx["manager"]), q_ids=[q.id], scores=[10])
-    r = await _create_assessment(
-        client, sid, _auth(ctx[actor]), version_id=version["id"], classroom_id=classroom.id
+    classroom = await _seed_team_roster(db_session, team)
+    version = await _finalized_version(
+        client, h, q_ids=[q.id], scores=[10], owner_type="team", owner_id=team.id
     )
-    assert r.status_code == expected
+    r = await client.post(
+        f"{API}/assessments",
+        json={
+            "owner": f"team:{team.id}",
+            "title": "团队月考",
+            "composition_version_id": version["id"],
+            "classroom_ids": [classroom.id],
+        },
+        headers=h,
+    )
+    assert r.status_code == 201, r.text
+    return classroom, version, r.json()
 
 
-async def test_grading_permission_matrix(client, ctx, db_session):
-    sid, h, qs, version, session = await _make_session(client, ctx, db_session)
-    await client.post(f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/grading/start", headers=h)
+async def test_team_space_permission_matrix(client, ctx, db_session):
+    """团队 viewer 只读;editor 可录分、可布置、可维护名册;非成员 404。"""
+    team = await _seed_team(
+        db_session, ctx, {"manager": "manager", "editor": "editor", "viewer": "viewer"}
+    )
+    classroom, version, session = await _team_session(client, ctx, db_session, team)
+    owner_q = f"owner=team:{team.id}"
+    await client.post(
+        f"{API}/assessment-sessions/{session['id']}/grading/start", headers=_auth(ctx["manager"])
+    )
     items = session["items"]
     attempt = session["participants"][0]["attempts"][0]
 
-    # viewer 角色仅有 VIEW_QUESTION,无 VIEW_ASSESSMENT/EDIT_SCORE:录分与看册均 403。
-    r = await _grade_attempt(client, sid, _auth(ctx["viewer"]), attempt, [(items[0]["id"], 10)])
-    assert r.status_code == 403
-    r = await client.get(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/gradebook", headers=_auth(ctx["viewer"])
-    )
-    assert r.status_code == 403
-    # editor:可录分、可看册。
-    r = await _grade_attempt(client, sid, _auth(ctx["editor"]), attempt, [(items[0]["id"], 10)])
+    # viewer:可看成绩册与名册,不能录分 / 建学生 / 再布置
+    hv = _auth(ctx["viewer"])
+    r = await client.get(f"{API}/assessment-sessions/{session['id']}/gradebook", headers=hv)
     assert r.status_code == 200
-    r = await client.get(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/gradebook", headers=_auth(ctx["editor"])
-    )
-    assert r.status_code == 200
-    # outsider:无成员身份,读 gradebook 403。
-    r = await client.get(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/gradebook", headers=_auth(ctx["outsider"])
+    r = await client.get(f"{API}/students?{owner_q}", headers=hv)
+    assert r.status_code == 200 and r.json()["total"] == 1
+    r = await _grade_attempt(client, None, hv, attempt, [(items[0]["id"], 5)])
+    assert r.status_code == 403
+    r = await client.post(
+        f"{API}/students?{owner_q}", json={"student_no": "T002", "name": "x"}, headers=hv
     )
     assert r.status_code == 403
+    r = await client.post(
+        f"{API}/assessments/{session['assessment_id']}/sessions",
+        json={"classroom_ids": [classroom.id]},
+        headers=hv,
+    )
+    assert r.status_code == 403
+
+    # editor:可录分、可建学生、可再布置
+    he = _auth(ctx["editor"])
+    r = await _grade_attempt(client, None, he, attempt, [(items[0]["id"], 5)])
+    assert r.status_code == 200, r.text
+    r = await client.post(
+        f"{API}/students?{owner_q}", json={"student_no": "T002", "name": "新生"}, headers=he
+    )
+    assert r.status_code == 201, r.text
+    r = await client.post(
+        f"{API}/assessments/{session['assessment_id']}/sessions",
+        json={"purpose": "homework", "classroom_ids": [classroom.id]},
+        headers=he,
+    )
+    assert r.status_code == 201, r.text
+
+    # 非成员:一律 404
+    ho = _auth(ctx["outsider"])
+    r = await client.get(f"{API}/assessment-sessions/{session['id']}", headers=ho)
+    assert r.status_code == 404
+    r = await client.get(f"{API}/students?{owner_q}", headers=ho)
+    assert r.status_code == 404
+
+
+async def test_assign_requires_composition_shared_with_team(client, ctx, db_session):
+    """个人稿件不能直接布置到团队空间(防快照越权),需先共享给团队。"""
+    team = await _seed_team(db_session, ctx, {"manager": "manager", "viewer": "viewer"})
+    sid = ctx["subject"].id
+    h = _auth(ctx["manager"])
+    q = await _seed_question(db_session, subject_id=sid)
+    classroom = await _seed_team_roster(db_session, team)
+    personal_version = await _finalized_version(client, h, q_ids=[q.id], scores=[10])
+
+    body = {
+        "owner": f"team:{team.id}",
+        "title": "团队月考",
+        "composition_version_id": personal_version["id"],
+        "classroom_ids": [classroom.id],
+    }
+    r = await client.post(f"{API}/assessments", json=body, headers=h)
+    assert r.status_code == 409
+    assert r.json()["code"] == "assessment.source_not_shared"
+
+    # 把稿件以协作者身份共享给团队后即可布置
+    db_session.add(
+        CompositionGrant(
+            composition_id=personal_version["composition_id"],
+            principal_type="team",
+            principal_id=team.id,
+            role="viewer",
+            created_by=ctx["manager"].id,
+        )
+    )
+    await db_session.commit()
+    r = await client.post(f"{API}/assessments", json=body, headers=h)
+    assert r.status_code == 201, r.text
+
+
+async def test_team_with_roster_cannot_be_deleted(client, ctx, db_session):
+    """团队名下仍有名册时拒绝删除,避免孤儿数据。"""
+    team = await _seed_team(db_session, ctx, {"manager": "manager"})
+    db_session.add(Student(owner_type="team", owner_id=team.id, student_no="T001", name="x"))
+    await db_session.commit()
+    r = await client.delete(f"{API}/teams/{team.id}", headers=_auth(ctx["manager"]))
+    assert r.status_code == 409
+    assert r.json()["code"] == "team.has_content"
+
+
+# --------------------------------------------------------------------------- #
+# 多态受众:去重、分组归属、再布置
+# --------------------------------------------------------------------------- #
+async def test_audience_dedup_and_group_labels(client, ctx, db_session):
+    """多班 + 指定学生:按 student_id 去重,重叠学生归属第一个班,单独加入的学生未分班。"""
+    sid = ctx["subject"].id
+    mgr = ctx["manager"]
+    h = _auth(mgr)
+    q = await _seed_question(db_session, subject_id=sid)
+    class_a = await _seed_classroom(db_session, owner_id=mgr.id, name="A班", students=2)
+    class_b = await _seed_classroom(db_session, owner_id=mgr.id, name="B班", students=1)
+    # A 班第一个学生同时加入 B 班(走班);另有一个不在任何班的学生
+    a_members = (
+        await db_session.execute(
+            select(ClassroomStudent.student_id)
+            .where(ClassroomStudent.classroom_id == class_a.id)
+            .order_by(ClassroomStudent.id)
+        )
+    ).scalars().all()
+    db_session.add(ClassroomStudent(classroom_id=class_b.id, student_id=a_members[0]))
+    loner = Student(owner_type="user", owner_id=mgr.id, student_no="L001", name="补考生")
+    db_session.add(loner)
+    await db_session.commit()
+    version = await _finalized_version(client, h, q_ids=[q.id], scores=[10])
+
+    r = await client.post(
+        f"{API}/assessments",
+        json={
+            "title": "联考",
+            "purpose": "exam",
+            "composition_version_id": version["id"],
+            "classroom_ids": [class_b.id, class_a.id],
+            "student_ids": [loner.id, a_members[1]],
+        },
+        headers=h,
+    )
+    assert r.status_code == 201, r.text
+    detail = r.json()
+    labels = {p["student_id"]: p["group_label"] for p in detail["participants"]}
+    assert len(labels) == 4  # 2 + 1 + 1 去重后
+    assert labels[a_members[0]] == "B班"  # 重叠学生归属请求中第一个班
+    assert labels[a_members[1]] == "A班"  # 已被班级覆盖,student_ids 不改变归属
+    assert labels[loner.id] is None  # 单独加入 → 未分班
+    assert detail["group_labels"] == ["B班", "A班"]
+    assert detail["purpose"] == "exam"
+
+    # 列表投影:受众摘要
+    r = await client.get(f"{API}/assessment-sessions", headers=h)
+    row = r.json()[0]
+    assert row["participant_count"] == 4
+    assert row["ungrouped_count"] == 1
+    assert row["group_labels"] == ["B班", "A班"]
+
+    # 成绩册按“未分班”筛选
+    r = await client.get(
+        f"{API}/assessment-sessions/{detail['id']}/gradebook?ungrouped=true", headers=h
+    )
+    assert [row["display_name"] for row in r.json()["participants"]] == ["补考生"]
+
+
+async def test_reassign_creates_new_session_from_same_version(client, ctx, db_session):
+    """同一份定稿再布置给另一个班:新 session 复用同一评测版本,purpose 预设生效。"""
+    sid, h, qs, version, session = await _make_session(client, ctx, db_session)
+    other = await _seed_classroom(db_session, owner_id=ctx["manager"].id, name="二班", students=3)
+    r = await client.post(
+        f"{API}/assessments/{session['assessment_id']}/sessions",
+        json={"purpose": "practice", "classroom_ids": [other.id]},
+        headers=h,
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["id"] != session["id"]
+    assert body["version_id"] == session["version_id"]
+    assert len(body["participants"]) == 3
+    # 练习默认不沉淀错题
+    assert body["settings"]["record_mistakes"] is False
+
+
+async def test_assign_rejects_foreign_classroom_and_empty_audience(client, ctx, db_session):
+    sid = ctx["subject"].id
+    h = _auth(ctx["manager"])
+    q = await _seed_question(db_session, subject_id=sid)
+    foreign = await _seed_classroom(db_session, owner_id=ctx["editor"].id, name="别人的班", students=1)
+    version = await _finalized_version(client, h, q_ids=[q.id], scores=[10])
+    base = {"title": "t", "composition_version_id": version["id"]}
+    r = await client.post(f"{API}/assessments", json={**base, "classroom_ids": [foreign.id]}, headers=h)
+    assert r.status_code == 404
+    r = await client.post(f"{API}/assessments", json=base, headers=h)
+    assert r.status_code == 400
 
 
 # --------------------------------------------------------------------------- #
@@ -464,7 +669,7 @@ async def test_grading_permission_matrix(client, ctx, db_session):
 # --------------------------------------------------------------------------- #
 async def test_item_statistics_denominator(client, ctx, db_session):
     sid, h, qs, version, session = await _make_session(client, ctx, db_session, students=3, scores=(40, 60))
-    await client.post(f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/grading/start", headers=h)
+    await client.post(f"{API}/assessment-sessions/{session['id']}/grading/start", headers=h)
     items = session["items"]
     a0 = session["participants"][0]["attempts"][0]
     a1 = session["participants"][1]["attempts"][0]
@@ -478,7 +683,7 @@ async def test_item_statistics_denominator(client, ctx, db_session):
     await db_session.commit()
 
     r = await client.get(
-        f"{API}/subjects/{sid}/assessment-sessions/{session['id']}/item-statistics", headers=h
+        f"{API}/assessment-sessions/{session['id']}/item-statistics", headers=h
     )
     assert r.status_code == 200, r.text
     body = r.json()
@@ -488,3 +693,32 @@ async def test_item_statistics_denominator(client, ctx, db_session):
     assert stat0["full_marks_count"] == 1  # 40 满分一人,0 分一人
     assert stat0["incorrect_count"] == 1
     assert Decimal(stat0["error_rate"]) == Decimal("0.5000")
+
+
+# --------------------------------------------------------------------------- #
+# 批量导入学生
+# --------------------------------------------------------------------------- #
+async def test_batch_import_students_reuses_existing_and_joins_classroom(client, ctx, db_session):
+    """重复粘贴同一份名单:已存在学号复用原档案,全部学生加入所选班级且不重复。"""
+    mgr = ctx["manager"]
+    h = _auth(mgr)
+    classroom = await _seed_classroom(db_session, owner_id=mgr.id, name="三班", students=0)
+    body = {
+        "classroom_id": classroom.id,
+        "students": [
+            {"student_no": "2024001", "name": "张三"},
+            {"student_no": "2024002", "name": "李四"},
+            {"student_no": "2024001", "name": "张三(重复行)"},
+        ],
+    }
+    r = await client.post(f"{API}/students/batch", json=body, headers=h)
+    assert r.status_code == 201, r.text
+    assert r.json()["created_count"] == 2 and r.json()["existing_count"] == 0
+
+    r = await client.post(f"{API}/students/batch", json=body, headers=h)
+    assert r.json()["created_count"] == 0 and r.json()["existing_count"] == 2
+
+    r = await client.get(f"{API}/classrooms/{classroom.id}/students", headers=h)
+    assert [s["name"] for s in r.json()] == ["张三", "李四"]
+    r = await client.get(f"{API}/classrooms", headers=h)
+    assert r.json()[0]["member_count"] == 2
