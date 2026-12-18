@@ -33,7 +33,8 @@
 ### Database Migrations & Packaging
 - **Migrations** (from `backend/`): `uv run alembic revision --autogenerate -m "message"` and `uv run alembic upgrade head`
 - **Frontend static SPA**: `pnpm install --frozen-lockfile && pnpm generate` (from `frontend/`)
-- **Desktop executable** (build frontend SPA first, run on target OS from `backend/`): `uv run --with pyinstaller pyinstaller run.spec --clean --noconfirm` (macOS DMG: [README.md](../backend/deploy/macos/README.md); CI: [desktop-build.yml](./workflows/desktop-build.yml))
+- **Desktop executable** (build frontend SPA first, run on target OS from `backend/`): `uv run --group build pyinstaller run.spec --clean --noconfirm` (macOS DMG: [README.md](../backend/deploy/macos/README.md); CI: [release.yml](./workflows/release.yml))
+- **CI/CD**: [ci.yml](./workflows/ci.yml) is the single quality gate (PRs, `main`, and called by `release.yml`); branch protection requires only its `ci-ok` job. Pushing a `v*` tag runs [release.yml](./workflows/release.yml): CI → desktop packages + Docker images → draft Release. The tagged commit must already be on `main`.
 
 ## Key Entrypoints
 - `backend/run.py` — Unified desktop (`tray`) / `server` launcher

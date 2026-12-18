@@ -22,7 +22,7 @@ cd frontend
 pnpm install
 pnpm generate
 cd ../backend
-uv run --with pyinstaller pyinstaller run.spec --clean --noconfirm
+uv run --group build pyinstaller run.spec --clean --noconfirm
 deploy/macos/package.sh sign
 deploy/macos/package.sh smoke
 deploy/macos/package.sh dmg
@@ -35,9 +35,9 @@ deploy/macos/package.sh dmg
 调试：在终端直接运行 `dist/QuestionBank.app/Contents/MacOS/question-bank`，日志输出到终端；从访达/Dock 启动时日志写到
 `~/Library/Application Support/QuestionBank/logs/app.log`。
 
-## CI（`.github/workflows/desktop-build.yml`）
+## CI（`.github/workflows/release.yml`）
 
-`build-macos` 任务在 `macos-15`（arm64）和 `macos-15-intel`（x86_64）上并行构建，DMG 与 Windows 安装包一起进入草稿 Release。
+推送 `v*` tag 后先跑完整 CI（`ci.yml`），通过后 `build-macos` 任务在 `macos-15`（arm64）和 `macos-15-intel`（x86_64）上并行构建，DMG 与 Windows 安装包一起进入草稿 Release。
 GitHub 的 Intel macOS 构建机支持到 2027 年 8 月，之后删掉 matrix 里的 x86_64 一项即可。
 
 ### 签名与公证（可选）

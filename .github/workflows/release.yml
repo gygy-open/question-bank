@@ -1,10 +1,16 @@
-name: Build Desktop
+name: Release
 
-# Build the desktop packages (Windows installer + macOS DMGs) and publish a
-# draft GitHub Release. Version is driven entirely by the git tag:
+# Builds and publishes every release artifact from one pipeline, gated on the full CI suite:
+#   - Desktop: Windows installer + macOS DMGs (arm64 / x86_64), attached to a DRAFT GitHub Release
+#   - Docker: backend + frontend images pushed to GHCR (and Aliyun ACR when configured)
+#
+# Version is driven entirely by the git tag:
 #   git tag v0.2.0 && git push origin v0.2.0
 # The tag (minus the leading "v") is stamped into the app before packaging and
-# used to name the Release and its assets.
+# used to name the Release, its assets and the image tags. The tagged commit must be on main.
+#
+# workflow_dispatch builds everything (version 0.0.0-dev+<sha>) without publishing:
+# no Release is created and Docker images are built but not pushed.
 #
 # macOS builds are signed + notarized only when these repository secrets exist
 # (otherwise they are ad-hoc signed and users must allow them in Privacy &
@@ -14,6 +20,8 @@ name: Build Desktop
 #   MACOS_SIGN_IDENTITY         e.g. "Developer ID Application: Name (TEAMID)"
 #   APPLE_API_KEY_P8            base64 of the App Store Connect API key (.p8)
 #   APPLE_API_KEY_ID / APPLE_API_ISSUER_ID
+#
+# Docker images are additionally pushed to Aliyun ACR when ACR_USERNAME / ACR_PASSWORD exist.
 
 on:
   push:
@@ -21,28 +29,54 @@ on:
       - 'v*'
   workflow_dispatch: {}
 
+# Least privilege by default; only the jobs that publish get write access.
 permissions:
-  contents: write
+  contents: read
+
+# Re-pushing the same tag cancels the stale run instead of racing it on the same draft Release.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
+  # Refuse to release commits that never landed on main (e.g. a tag on a local-only branch).
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
         with:
-          python-version: '3.13'
-      - name: Run backend tests
-        working-directory: backend
+          fetch-depth: 0
+      - name: Check tagged commit is on main
+        if: github.ref_type == 'tag'
         run: |
-          uv sync --group dev
-          uv run pytest
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on main. Push main first."
+            exit 1
+          fi
+      # v0.2.0 -> 0.2.0; manual runs get a pre-release dev version (builds the preview channel).
+      - name: Resolve version
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.0.0-dev+${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Full CI suite (backend tests, MySQL migrations, frontend checks). Nothing below is built
+  # or published unless this passes.
+  ci:
+    uses: ./.github/workflows/ci.yml
 
   # The SPA is platform-independent: build it once on a fast Linux runner and share it, instead of
-  # rebuilding it on every (much slower) macOS/Windows runner.
-  frontend:
+  # rebuilding it on every (much slower) macOS/Windows runner. Runs in parallel with `ci`.
+  frontend-spa:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -66,35 +100,25 @@ jobs:
           if-no-files-found: error
 
   build-windows:
-    needs: frontend
+    needs: [verify, ci, frontend-spa]
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
-      # --- Resolve version from the tag (v0.2.0 -> 0.2.0) ---
-      - name: Resolve version
-        id: ver
-        shell: bash
-        run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=0.0.0-dev+${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          fi
 
       # --- Stamp the version into the app + package metadata ---
       - name: Stamp version
         working-directory: backend
         shell: bash
         run: |
-          v="${{ steps.ver.outputs.version }}"
+          v="${{ needs.verify.outputs.version }}"
           printf '__version__ = "%s"\n' "$v" > app/_version.py
           sed -i.bak -E "0,/^version = .*/s//version = \"$v\"/" pyproject.toml
           rm -f pyproject.toml.bak
           echo "Stamped version $v"
           cat app/_version.py
 
-      # --- Frontend: the SPA built by the `frontend` job, bundled into the executable ---
+      # --- Frontend: the SPA built by the `frontend-spa` job, bundled into the executable ---
       - uses: actions/download-artifact@v4
         with:
           name: frontend-spa
@@ -105,17 +129,59 @@ jobs:
         uses: astral-sh/setup-uv@v5
         with:
           python-version: '3.13'
-      # --no-dev: keep pytest & co. out of the build env so PyInstaller never analyzes them.
+      # --frozen (not --locked): the version stamp above edits pyproject.toml, and uv.lock is
+      # already verified by the `ci` job. --no-dev keeps pytest & co. out of the bundle analysis;
+      # the `build` group pins PyInstaller via uv.lock.
       - name: Package backend
         working-directory: backend
-        run: uv run --no-dev --with pyinstaller pyinstaller run.spec --clean --noconfirm
+        run: |
+          uv sync --frozen --no-dev --group build
+          uv run --no-sync pyinstaller run.spec --clean --noconfirm
+
+      # Same probe as deploy/macos/package.sh smoke: start the bundled exe in server mode and
+      # check that both the API and the bundled SPA respond.
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP "qb-smoke"
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          $env:DATA_DIR = $data
+          $env:HOST = "127.0.0.1"
+          $env:PORT = "18765"
+          $env:OPEN_UI = "0"
+          $proc = Start-Process -FilePath "backend/dist/question-bank/question-bank.exe" -ArgumentList "--server" `
+            -PassThru -RedirectStandardOutput "$data/stdout.log" -RedirectStandardError "$data/stderr.log"
+          $ok = $false
+          for ($i = 0; $i -lt 150; $i++) {
+            if ($proc.HasExited) { break }
+            try {
+              $version = Invoke-RestMethod "http://127.0.0.1:18765/api/v1/system/version" -TimeoutSec 5
+            } catch {
+              Start-Sleep -Seconds 2
+              continue
+            }
+            $version | ConvertTo-Json
+            $html = (Invoke-WebRequest "http://127.0.0.1:18765/" -UseBasicParsing -TimeoutSec 10).Content
+            if ($html -match "<html") { $ok = $true } else { Write-Host "::error::API is up but the bundled SPA was not served" }
+            break
+          }
+          # Kill the whole tree: the background worker is a child process of the server.
+          taskkill /PID $proc.Id /T /F 2>$null | Out-Null
+          if (-not $ok) {
+            Write-Host "::error::Smoke test failed; output:"
+            Get-Content "$data/stdout.log", "$data/stderr.log", "$data/logs/app.log" -ErrorAction SilentlyContinue
+            exit 1
+          }
+          Write-Host "Smoke test passed"
+          # taskkill's exit code (e.g. a child that already exited) must not fail the step.
+          exit 0
 
       # --- Stage payload + build the GUI installer (Inno Setup) ---
       - name: Build installer
         id: pkg
         shell: pwsh
         run: |
-          $ver = "${{ steps.ver.outputs.version }}"
+          $ver = "${{ needs.verify.outputs.version }}"
           # Pre-release (hyphenated) versions build the side-by-side preview installer.
           $preview = $ver.Contains('-')
           $exe = if ($preview) { "question-bank-preview.exe" } else { "question-bank.exe" }
@@ -151,7 +217,7 @@ jobs:
           if-no-files-found: error
 
   build-macos:
-    needs: frontend
+    needs: [verify, ci, frontend-spa]
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +227,8 @@ jobs:
           - runner: macos-15-intel  # last Intel image (GitHub supports it until 2027-08)
             arch: x86_64
     runs-on: ${{ matrix.runner }}
+    # Notarization waits on Apple's service, which can be slow; still bound it well below the 6h default.
+    timeout-minutes: 45
     env:
       MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
       MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -171,21 +239,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Resolve version
-        id: ver
-        shell: bash
-        run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=0.0.0-dev+${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Stamp version
         working-directory: backend
         shell: bash
         run: |
-          v="${{ steps.ver.outputs.version }}"
+          v="${{ needs.verify.outputs.version }}"
           printf '__version__ = "%s"\n' "$v" > app/_version.py
           # BSD sed has no "0,/re/" address; perl replaces only the first match.
           perl -0pi -e "s/^version = .*\$/version = \"$v\"/m" pyproject.toml
@@ -201,9 +259,12 @@ jobs:
         uses: astral-sh/setup-uv@v5
         with:
           python-version: '3.13'
+      # See build-windows for why --frozen / --no-dev / --group build.
       - name: Package backend (.app)
         working-directory: backend
-        run: uv run --no-dev --with pyinstaller pyinstaller run.spec --clean --noconfirm
+        run: |
+          uv sync --frozen --no-dev --group build
+          uv run --no-sync pyinstaller run.spec --clean --noconfirm
 
       - name: Import signing certificate
         if: env.MACOS_CERTIFICATE_P12 != '' && env.MACOS_SIGN_IDENTITY != ''
@@ -234,7 +295,7 @@ jobs:
         working-directory: backend
         shell: bash
         env:
-          VERSION: ${{ steps.ver.outputs.version }}
+          VERSION: ${{ needs.verify.outputs.version }}
           ARCH: ${{ matrix.arch }}
         run: |
           if [[ -z "$MACOS_CERTIFICATE_P12" || -z "$MACOS_SIGN_IDENTITY" ]]; then
@@ -260,10 +321,97 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/build.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/notary.p8"
 
-  release:
-    needs: [test, build-windows, build-macos]
+  # Production images. Pushed only for tags; manual runs just verify they build.
+  docker:
+    needs: [verify, ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [backend, frontend]
+    env:
+      REGISTRY: ghcr.io
+      ACR_REGISTRY: crpi-60iblxi36hykzkgd.cn-hangzhou.personal.cr.aliyuncs.com
+      ACR_IMAGE_PREFIX: crpi-60iblxi36hykzkgd.cn-hangzhou.personal.cr.aliyuncs.com/question-bank
+      PUSH: ${{ github.ref_type == 'tag' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Stamp the version into app/_version.py so `/system/version` reports the
+      # real release instead of the repo's dev-default "0.1.0".
+      - name: Stamp version
+        if: matrix.component == 'backend'
+        working-directory: backend
+        run: |
+          printf '__version__ = "%s"\n' "${{ needs.verify.outputs.version }}" > app/_version.py
+          cat app/_version.py
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # ACR is optional: skip that registry when its credentials are not configured.
+      - name: Resolve ACR availability
+        id: acr
+        env:
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+        run: |
+          if [ -n "$ACR_USERNAME" ] && [ "$PUSH" == "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to Aliyun ACR
+        if: steps.acr.outputs.enabled == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.ACR_REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: |
+            ${{ env.REGISTRY }}/${{ github.repository }}-${{ matrix.component }}
+            name=${{ env.ACR_IMAGE_PREFIX }}/question-bank-${{ matrix.component }},enable=${{ steps.acr.outputs.enabled }}
+          tags: |
+            type=semver,pattern={{version}}
+
+      - name: Build and push ${{ matrix.component }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.component }}
+          target: pro
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Aliyun ACR rejects the attestation manifest buildx pushes by default.
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
+  # Draft Release with every desktop asset. Waits for the images too, so a draft only
+  # appears once the whole release (desktop + Docker) has been produced.
+  publish:
+    needs: [build-windows, build-macos, docker]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
