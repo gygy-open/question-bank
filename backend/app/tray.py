@@ -27,16 +27,43 @@ from typing import Callable
 from app import channel, desktop_browser, macos_login_item
 from app.desktop_i18n import display_name, tr
 
-DEFAULT_PORT = int(os.getenv("PORT", str(channel.DEFAULT_PORT)))
-_PORT_SCAN = 10  # 默认端口被别的程序占用时,往后最多再试这么多个
-# 启动时解析一次:默认端口可能被无关程序占着,此时顺延而不是直接崩在 WinError 10048。
-PORT = DEFAULT_PORT
+_PORT_SCAN = channel.PORT_SCAN
+# 本次实际监听的端口,在 run_tray 中确定(固定端口见 _home_port,被占用时会顺延);此处只是占位默认值。
+PORT = channel.DEFAULT_PORT
 _MUTEX_HANDLE = None
 _STREAMS_REDIRECTED = False
 
 
 def _url() -> str:
     return f"http://127.0.0.1:{PORT}/"
+
+
+def _home_port() -> int:
+    """本机桌面端的固定端口:每次启动都先尝试它,保证书签、MCP 配置和局域网地址长期有效。
+
+    优先级:
+    1. ``PORT`` 环境变量(显式覆盖,不写入 config.json);
+    2. config.json 中记住的端口;
+    3. 第一次运行本版本时推断并记住:
+       - 已完成初始化(数据库已配置)= 从旧版升级的老用户,沿用旧默认端口 8000 / 8001;
+       - 否则是全新安装,使用新默认端口 9109 / 9910。
+       不能用 config.json 是否存在来判断:加载配置时就会自动生成它(写入 secret_key)。
+    """
+    env = os.getenv("PORT", "").strip()
+    if env.isdigit():
+        return int(env)
+
+    from app.core.config import get_desktop_port, is_configured, set_desktop_port
+
+    saved = get_desktop_port()
+    if saved is not None:
+        return saved
+    port = channel.LEGACY_DEFAULT_PORT if is_configured() else channel.DEFAULT_PORT
+    try:
+        set_desktop_port(port)
+    except OSError:
+        pass  # 写不进去也能用,只是下次还会重新推断
+    return port
 
 
 def _port_available(host: str, port: int) -> bool:
@@ -52,7 +79,12 @@ def _port_available(host: str, port: int) -> bool:
 
 
 def _instance_responding(port: int) -> bool:
-    """该端口上是否已经有一个题库服务在应答。"""
+    """该端口上是否已经有一个**同通道**的题库服务在应答。
+
+    正式版与测试版是并存的两个应用:不核对通道的话,正式版会把测试版实例当成自己,
+    打开测试版的界面后直接退出。旧版本的 /version 没有 channel 字段,按版本号是否带
+    预发布后缀推断(与 app.channel.is_preview 的规则一致)。
+    """
     try:
         with urllib.request.urlopen(
             f"http://127.0.0.1:{port}/api/v1/system/version", timeout=2
@@ -60,28 +92,38 @@ def _instance_responding(port: int) -> bool:
             data = json.load(resp)
     except Exception:  # noqa: BLE001 - 任何异常都只说明"不是我们"
         return False
-    return bool(data.get("version")) and str(data.get("repo", "")).endswith("question-bank")
+    version = str(data.get("version") or "")
+    if not version or not str(data.get("repo", "")).endswith("question-bank"):
+        return False
+    remote_channel = data.get("channel") or ("preview" if "-" in version else "stable")
+    return remote_channel == channel.CHANNEL_NAME
 
 
-def _running_instance_port() -> "int | None":
+def _candidate_ports(start: int) -> range:
+    """从固定端口开始、允许顺延的端口范围。"""
+    return range(start, start + _PORT_SCAN + 1)
+
+
+def _running_instance_port(start: int) -> "int | None":
     """已在运行的本应用实例所用端口(含它顺延到的端口),没有则 None。"""
-    for port in range(DEFAULT_PORT, DEFAULT_PORT + _PORT_SCAN + 1):
+    for port in _candidate_ports(start):
         if not _port_available("127.0.0.1", port) and _instance_responding(port):
             return port
     return None
 
 
-def _resolve_port(host: str) -> "int | None":
-    for port in range(DEFAULT_PORT, DEFAULT_PORT + _PORT_SCAN + 1):
+def _resolve_port(host: str, start: int) -> "int | None":
+    """从固定端口开始找第一个可监听的端口;全部被占用时返回 None。"""
+    for port in _candidate_ports(start):
         if _port_available(host, port):
             return port
     return None
 
 
-def _wait_for_instance(timeout: float = 30.0) -> "int | None":
+def _wait_for_instance(start: int, timeout: float = 30.0) -> "int | None":
     deadline = time.time() + timeout
     while time.time() < deadline:
-        port = _running_instance_port()
+        port = _running_instance_port(start)
         if port is not None:
             return port
         time.sleep(0.5)
@@ -433,9 +475,11 @@ def run_tray(silent: bool = False) -> None:
     if silent:
         channel.close_splash()
 
+    home = _home_port()
+
     # Bring the existing instance's UI forward instead of starting a second one.
     # 端口是机器级的唯一资源,互斥量只到会话级(快速用户切换/多用户登录各有一份)。
-    running = _running_instance_port()
+    running = _running_instance_port(home)
     if running is not None:
         channel.close_splash()
         if not silent:
@@ -444,22 +488,31 @@ def run_tray(silent: bool = False) -> None:
     if not _acquire_single_instance():
         # 另一实例刚启动还没监听,等它起来后按它实际的端口打开
         channel.close_splash()
-        running = _wait_for_instance()
+        running = _wait_for_instance(home)
         if running is not None and not silent:
             desktop_browser.open_ui(f"http://127.0.0.1:{running}/")
         return
 
     lan = get_lan_share()
-    port = _resolve_port("0.0.0.0" if lan else "127.0.0.1")
+    port = _resolve_port("0.0.0.0" if lan else "127.0.0.1", home)
     if port is None:
+        # 完全无法启动,必须让用户知道,静默模式下也弹窗。
         channel.message_box(
-            tr("error.ports_busy", first=DEFAULT_PORT, last=DEFAULT_PORT + _PORT_SCAN),
+            tr("error.ports_busy", first=home, last=home + _PORT_SCAN),
             channel.MB_ICONERROR,
         )
         return
-    if port != DEFAULT_PORT:
-        channel.message_box(tr("info.port_fallback", default=DEFAULT_PORT, port=port))
+    # 固定端口被占用而顺延时只影响本次运行,不改记住的固定端口(书签等仍指向它)。
+    port_fallback_notice: "str | None" = None
+    if port != home:
+        message = tr("info.port_fallback", default=home, port=port)
+        if silent:
+            # 开机自启 / 更新后重启不该被阻塞对话框打断:改为托盘通知,并在就绪后于新地址打开一次窗口。
+            port_fallback_notice = message
+        else:
+            channel.message_box(message)
     PORT = port
+    channel.set_active_port(port)
 
     global _ACTIVE_SERVER
     server = _Server()
@@ -539,7 +592,9 @@ def run_tray(silent: bool = False) -> None:
         icon.title = _title()
         icon.update_menu()
         channel.close_splash()
-        if not silent:
+        # 静默启动一般不弹窗口;但端口被迫顺延时(例如更新后重启时固定端口被占),
+        # 已打开的页面只会探测原端口,这里在新地址打开一次窗口,让用户能直接接着用。
+        if not silent or port_fallback_notice:
             desktop_browser.open_ui(_url())
         import_notifier.start()
         threading.Thread(target=_update_check_loop, daemon=True).start()
@@ -549,6 +604,8 @@ def run_tray(silent: bool = False) -> None:
         # 已经有静态 Splash 卡片或处于开机静默启动时，不再重复弹出“正在启动”系统通知。
         if not silent and not channel.has_splash():
             _notify(tr("notify.starting"))
+        if port_fallback_notice:
+            _notify(port_fallback_notice)
         threading.Thread(target=_boot, daemon=True).start()
 
     def on_open(_icon, _item) -> None:

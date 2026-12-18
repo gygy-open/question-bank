@@ -209,3 +209,21 @@ def get_lan_share() -> bool:
 
 def set_lan_share(enabled: bool) -> None:
     save_runtime_config({"lan_share": bool(enabled)})
+
+
+def get_desktop_port() -> "int | None":
+    """config.json 中记住的桌面端固定端口;没有记录或值非法时返回 None。"""
+    from app.channel import DESKTOP_PORT_KEY
+
+    value = load_runtime_config().get(DESKTOP_PORT_KEY)
+    # bool 是 int 的子类,需排除;只接受非特权的合法端口。
+    if isinstance(value, int) and not isinstance(value, bool) and 1024 <= value <= 65535:
+        return value
+    return None
+
+
+def set_desktop_port(port: int) -> None:
+    """记住桌面端固定端口,之后每次启动都优先使用它。"""
+    from app.channel import DESKTOP_PORT_KEY
+
+    save_runtime_config({DESKTOP_PORT_KEY: int(port)})

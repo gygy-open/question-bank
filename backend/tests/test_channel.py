@@ -24,7 +24,7 @@ def _stable(tmp_path, db_type="sqlite"):
     conn.execute("insert into t values ('stable')")
     conn.commit()
     url = f"sqlite+aiosqlite:///{db.as_posix()}" if db_type == "sqlite" else "mysql+aiomysql://u:p@h/qb"
-    config = {"db_url": url, "db_type": db_type, "secret_key": "s", "lan_share": True}
+    config = {"db_url": url, "db_type": db_type, "secret_key": "s", "lan_share": True, "desktop_port": 8000}
     (stable / "config.json").write_text(json.dumps(config))
     return stable, conn
 
@@ -40,6 +40,8 @@ def test_seed_copies_data_and_repoints_database(tmp_path):
     config = json.loads((preview / "config.json").read_text())
     assert config["db_url"] == f"sqlite+aiosqlite:///{(preview / 'app.db').as_posix()}"
     assert config["lan_share"] is False and config["secret_key"] == "s"
+    # 不继承正式版记住的端口(8000),用测试版自己的默认端口,两个通道不会争用同一端口。
+    assert config["desktop_port"] == channel.DEFAULT_PORT
     assert (preview / "static" / "media" / "a.png").read_bytes() == b"png"
     assert not (preview / "logs").exists()
     copied = sqlite3.connect(preview / "app.db")

@@ -69,14 +69,13 @@ async def get_network_info(
     instead of running ``ipconfig``. When sharing is off, no address is
     returned (the app is bound to 127.0.0.1 and only reachable locally).
     """
-    import os
-
-    from app.channel import DEFAULT_PORT
+    from app.channel import active_port
     from app.core.config import get_lan_share
     from app.services import mdns
 
     lan_share = get_lan_share()
-    port = int(os.getenv("PORT", str(DEFAULT_PORT)))
+    # 实际监听的端口:桌面版可能沿用旧端口或因占用而顺延,不能直接用默认端口。
+    port = active_port()
     ip = _lan_ip() if lan_share else None
     hostname = mdns.current_hostname() if lan_share else None
     return {

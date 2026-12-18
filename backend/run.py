@@ -96,9 +96,12 @@ def run_server() -> None:
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
 
     host = os.getenv("HOST", "127.0.0.1")
-    from app.channel import DEFAULT_PORT
+    from app.channel import SERVER_DEFAULT_PORT, set_active_port
 
-    port = int(os.getenv("PORT", str(DEFAULT_PORT)))
+    # 前台服务模式(开发 / Docker)沿用 8000,与 nuxt 开发代理和 docker-compose 一致;
+    # 桌面托盘模式的端口规则见 app.tray._home_port。
+    port = int(os.getenv("PORT", str(SERVER_DEFAULT_PORT)))
+    set_active_port(port)
     open_ui = os.getenv("OPEN_UI", "1") != "0"
 
     # Apply migrations up front when the database is already configured. On a

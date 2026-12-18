@@ -86,7 +86,7 @@ claude mcp add --transport http questionbank https://qb.example.com/api/mcp --he
 ```
 
 ::: tip Desktop edition address
-By default the desktop edition only listens on this computer, so the address looks like `http://127.0.0.1:8000/api/mcp` (the port moves up if 8000 is taken; use the one shown in Settings). To connect clients on other computers, turn on [LAN sharing](/en/desktop/lan-sharing) first and use the LAN address shown in Settings.
+By default the desktop edition only listens on this computer, so the address looks like `http://127.0.0.1:9109/api/mcp` (computers upgraded from an earlier version keep `8000`; the port moves up if it is taken, so use the one shown in Settings). To connect clients on other computers, turn on [LAN sharing](/en/desktop/lan-sharing) first and use the LAN address shown in Settings.
 :::
 
 ## Available tools

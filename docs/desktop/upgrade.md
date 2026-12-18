@@ -33,7 +33,7 @@
 | 数据目录（Windows） | `%APPDATA%\QuestionBank` | `%APPDATA%\QuestionBank-Preview` |
 | 数据目录（macOS） | `~/Library/Application Support/QuestionBank` | `~/Library/Application Support/QuestionBank-Preview` |
 | macOS 应用名 | QuestionBank.app | QuestionBank Preview.app |
-| 访问地址 | `http://localhost:8000` | `http://localhost:8001` |
+| 访问地址 | `http://localhost:9109`（从旧版本升级的电脑沿用 `8000`） | `http://localhost:9910`（从旧版本升级的电脑沿用 `8001`） |
 
 首次启动测试版时，如果检测到正式版的数据，会询问是否复制一份过来试用：
 

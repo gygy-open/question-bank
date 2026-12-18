@@ -34,14 +34,48 @@ def is_preview(version: str = __version__, frozen: Optional[bool] = None) -> boo
 
 
 PREVIEW = is_preview()
-DEFAULT_PORT = 8001 if PREVIEW else 8000
+CHANNEL_NAME: Literal["stable", "preview"] = "preview" if PREVIEW else "stable"
+
+# 桌面托盘新安装时的默认端口。9109 寓意"九月十日(教师节),师恩长久";测试版用 9910。
+# 两者相差远大于 PORT_SCAN,各自被占用时的顺延范围(9109~9119 / 9910~9920)互不重叠,
+# 端口探测不会把另一个通道的实例误认成自己。两个号码在 IANA 注册表中均未分配。
+DEFAULT_PORT = 9910 if PREVIEW else 9109
+# 改用 9109 之前的桌面默认端口。已完成初始化的老用户升级后沿用它,
+# 浏览器书签、MCP 客户端配置和局域网同事手中的地址都不会失效(见 app.tray._home_port)。
+LEGACY_DEFAULT_PORT = 8001 if PREVIEW else 8000
+# 开发与 Docker(run.py --server、uvicorn)的默认端口,与 nuxt 开发代理、docker-compose 保持一致。
+SERVER_DEFAULT_PORT = 8000
+# 首选端口被别的程序占用时,往后最多再试这么多个。
+PORT_SCAN = 10
+# config.json 中记录本机桌面端"固定端口"的键。
+DESKTOP_PORT_KEY = "desktop_port"
+
 # 必须用 Local\:Global\ 命名空间需要 SeCreateGlobalPrivilege,普通(未提权)启动的桌面程序没有这项
 # 权限,CreateMutexW 会直接失败,单实例判断形同虚设。跨用户会话的实例由端口探测兜底(app.tray)。
 INSTANCE_MUTEX = "Local\\QuestionBankTrayPreview" if PREVIEW else "Local\\QuestionBankTray"
 MDNS_HOST = "questionbank-preview" if PREVIEW else "questionbank"
 # 与 deploy/windows/installer.iss 的 MyFwRule / MyLegacyFwRule 保持一致。
 FIREWALL_RULE = "QuestionBank Preview" if PREVIEW else "QuestionBank"
-LEGACY_FIREWALL_RULE = f"QuestionBank ({DEFAULT_PORT})"  # 旧版按端口放行时的规则名
+# 更早的版本按端口放行防火墙,规则名里是当时的默认端口(固定为旧端口,不随 DEFAULT_PORT 变化)。
+LEGACY_FIREWALL_RULE = f"QuestionBank ({LEGACY_DEFAULT_PORT})"
+
+# 本进程实际监听的端口。托盘在顺延/沿用旧端口后写入,供 /system/network 等接口返回真实地址;
+# 未设置时(开发、Docker)按 PORT 环境变量或 SERVER_DEFAULT_PORT。
+_active_port: Optional[int] = None
+
+
+def set_active_port(port: int) -> None:
+    """记录本进程实际监听的端口。"""
+    global _active_port
+    _active_port = port
+
+
+def active_port() -> int:
+    """本进程实际监听的端口。"""
+    if _active_port is not None:
+        return _active_port
+    env = os.getenv("PORT", "").strip()
+    return int(env) if env.isdigit() else SERVER_DEFAULT_PORT
 
 MB_YESNO = 0x4
 MB_ICONERROR = 0x10
@@ -170,6 +204,8 @@ def seed_from_stable(stable: Path, preview: Path) -> None:
     # 复制来的路径仍指向正式版数据库,必须改写,否则测试版会把正式版数据升级掉。
     config["db_url"] = f"sqlite+aiosqlite:///{target_db.as_posix()}"
     config["lan_share"] = False
+    # 不能继承正式版记住的端口,否则两个通道会争用同一端口;测试版用自己的默认端口。
+    config[DESKTOP_PORT_KEY] = DEFAULT_PORT
     (preview / "config.json").write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
