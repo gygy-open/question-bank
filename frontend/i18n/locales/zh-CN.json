@@ -786,7 +786,6 @@
       "readOnly": "你没有编辑此题的权限，属性仅供查看。",
       "properties": "属性",
       "answerAndAnalysis": "答案与解析",
-      "fullStem": "完整题干",
       "records": "创建与审核记录",
       "empty": "选择一道题，在这里查看和修改它的属性"
     },
@@ -845,6 +844,8 @@
     "noKnowledgePoint": "未选择知识点",
     "expand": "展开详情",
     "collapse": "收起详情",
+    "expandStem": "展开全文",
+    "collapseStem": "收起",
     "answer": "答案",
     "notFilled": "未填写",
     "thinking": "分析",

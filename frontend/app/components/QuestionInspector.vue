@@ -11,7 +11,6 @@ import { Spinner } from '@/components/ui/spinner'
 import KnowledgePointSelector from '~/components/KnowledgePointSelector.vue'
 import TagFilter from '~/components/TagFilter.vue'
 import StatusGlyph from '~/components/StatusGlyph.vue'
-import QuestionSummary from '~/components/QuestionSummary.vue'
 import QuestionDetails from '~/components/QuestionDetails.vue'
 import { getApiErrorDetail } from '@/lib/apiErrors'
 import { questionStatusKind } from '@/lib/status'
@@ -34,11 +33,10 @@ const { $api } = useNuxtApp()
 const saving = ref(false)
 
 // 持久化各分区的展开/折叠状态，方便用户按个人习惯保留常用视图。
-// 默认展开「属性」与「答案与解析」，折叠「完整题干」（列表行已展示）与「记录」（低频审计信息）。
+// 题干是内容，只在列表行里完整展示，检查器不重复；默认展开「属性」与「答案与解析」，折叠「记录」（低频审计信息）。
 const sectionsOpen = useLocalStorage('qb-question-inspector-sections', {
   properties: true,
   details: true,
-  stem: false,
   audit: false,
 })
 
@@ -202,23 +200,7 @@ const copyId = async () => {
         </CollapsibleContent>
       </Collapsible>
 
-      <!-- 分区 3：完整题干与选项（默认折叠，仅在列表截断时按需展开查看；隐藏重复元信息行） -->
-      <Collapsible v-model:open="sectionsOpen.stem" class="px-4 py-3">
-        <CollapsibleTrigger as-child>
-          <button
-            type="button"
-            class="group flex min-h-7 w-full items-center gap-1.5 rounded text-left text-footnote font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <ChevronRight class="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
-            <span>{{ t('questions.inspector.fullStem') }}</span>
-          </button>
-        </CollapsibleTrigger>
-        <CollapsibleContent class="pt-2.5">
-          <QuestionSummary :item="question" hide-meta />
-        </CollapsibleContent>
-      </Collapsible>
-
-      <!-- 分区 4：创建与审核记录（低频审计信息默认折叠，隐藏与属性区重复的来源行） -->
+      <!-- 分区 3：创建与审核记录（低频审计信息默认折叠，隐藏与属性区重复的来源行） -->
       <Collapsible v-model:open="sectionsOpen.audit" class="px-4 py-3">
         <CollapsibleTrigger as-child>
           <button

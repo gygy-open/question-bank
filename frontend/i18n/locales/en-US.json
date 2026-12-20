@@ -786,7 +786,6 @@
       "readOnly": "You don't have permission to edit this question. Properties are read-only.",
       "properties": "Properties",
       "answerAndAnalysis": "Answer & Explanation",
-      "fullStem": "Full Stem",
       "records": "Creation & Review Records",
       "empty": "Select a question to view and edit its properties here"
     },
@@ -845,6 +844,8 @@
     "noKnowledgePoint": "No Knowledge Point Selected",
     "expand": "Show Details",
     "collapse": "Hide Details",
+    "expandStem": "Show all",
+    "collapseStem": "Show less",
     "answer": "Answer",
     "notFilled": "Not Provided",
     "thinking": "Analysis",

@@ -12,15 +12,13 @@ import type { KnowledgePoint, Question } from '@/types'
 // Read-only question summary: the stem leads, options follow, everything else is one quiet meta line.
 const props = withDefaults(defineProps<{
   item: Question | ImportDraft
-  /** Clamp long stems to a few lines (list rows); the full text lives in the inspector / editor. */
+  /** List rows: cap only outlier stems taller than most of a screen and offer an inline "show all". */
   clamp?: boolean
   /** Resolves `knowledge_point_ids` for unsaved drafts. */
   allKnowledgePoints?: KnowledgePoint[]
   /** The caller shows difficulty, status and visibility itself (list rows' trailing column). */
   trailingStatus?: boolean
-  /** 隐藏底部元信息行（如在检查器中，属性区已展示题型/难度/状态/知识点/标签，避免重复）。 */
-  hideMeta?: boolean
-}>(), { clamp: false, allKnowledgePoints: () => [], trailingStatus: false, hideMeta: false })
+}>(), { clamp: false, allKnowledgePoints: () => [], trailingStatus: false })
 
 const { t } = useI18n()
 const MAX_CHIPS = 3
@@ -58,13 +56,25 @@ const optionGrid = computed(() => ({
   1: 'grid-cols-1',
 })[optionColumns(options.value.map(o => o.content))])
 
-// Fade the clamped stem only when it actually overflows.
+// List rows show the whole stem; only outliers taller than most of a screen (~14 lines, at most 60vh)
+// are cut, so one row never hides the next. Those get a visible "show all" link — shortcuts like
+// Space quick look are accelerators, not the only way in.
 const stemEl = ref<HTMLElement | null>(null)
-const overflowing = ref(false)
+const truncated = ref(false)
+const expanded = ref(false)
 useResizeObserver(stemEl, () => {
   const el = stemEl.value
-  overflowing.value = !!el && props.clamp && el.scrollHeight > el.clientHeight + 1
+  if (!el || !props.clamp || expanded.value) return
+  // Only a stem that actually reached the cap is cut: math (e.g. KaTeX fractions) can poke a few
+  // pixels out of a short stem and inflate scrollHeight without anything being hidden.
+  const cap = Number.parseFloat(getComputedStyle(el).maxHeight)
+  truncated.value = el.clientHeight >= cap - 1 && el.scrollHeight > el.clientHeight + 1
 })
+const toggleExpanded = () => {
+  expanded.value = !expanded.value
+  // Collapsing a long stem can leave the row above the viewport.
+  if (!expanded.value) nextTick(() => stemEl.value?.scrollIntoView({ block: 'nearest' }))
+}
 </script>
 
 <template>
@@ -72,10 +82,23 @@ useResizeObserver(stemEl, () => {
     <div
       ref="stemEl"
       class="max-w-3xl text-body leading-relaxed [&_.prose]:max-w-none [&_.prose_p]:my-1 [&_.rich-content>div>:first-child]:mt-0 [&_.rich-content>div>:last-child]:mb-0"
-      :class="[clamp && 'max-h-[4.75rem] overflow-hidden', overflowing && 'qb-fade-bottom']"
+      :class="[
+        // Tall images shrink proportionally instead of being cropped; the authored width is kept,
+        // so small inline images (e.g. imported formula pictures) never grow to their natural size.
+        clamp && '[&_img]:max-h-56 [&_img]:object-contain [&_img]:object-left',
+        clamp && !expanded && 'max-h-[min(22rem,60vh)] overflow-hidden',
+        truncated && !expanded && 'qb-fade-bottom',
+      ]"
     >
       <RichContent :content="item.content" :empty-text="t('questionItem.emptyContent')" />
     </div>
+    <button
+      v-if="clamp && truncated"
+      type="button"
+      class="-mt-1 rounded text-callout text-tint hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      :aria-expanded="expanded"
+      @click="toggleExpanded"
+    >{{ expanded ? t('questionItem.collapseStem') : t('questionItem.expandStem') }}</button>
 
     <div v-if="options.length" class="grid max-w-3xl gap-x-6 gap-y-1.5" :class="optionGrid">
       <div v-for="opt in options" :key="opt.id" class="flex min-w-0 items-baseline gap-1.5 text-callout">
@@ -86,7 +109,7 @@ useResizeObserver(stemEl, () => {
       </div>
     </div>
 
-    <div v-if="!hideMeta" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-muted-foreground">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-muted-foreground">
       <span>{{ typeLabel }}</span>
       <template v-if="!trailingStatus">
         <span aria-hidden="true">·</span>
