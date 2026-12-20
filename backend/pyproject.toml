@@ -43,6 +43,7 @@ dependencies = [
     # on the 1.28 line, the last with x86_64 wheels. pdf_ingest.py only uses APIs both lines share.
     "pymupdf>=2.2 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
     "pymupdf>=1.28.2,<2 ; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "certifi>=2025.11.12",
 ]
 
 [dependency-groups]
