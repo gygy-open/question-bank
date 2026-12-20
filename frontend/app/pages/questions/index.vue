@@ -17,7 +17,7 @@ import QuestionBasketButton from '~/components/QuestionBasketButton.vue'
 import QuestionBasketPanel from '~/components/QuestionBasketPanel.vue'
 import TagFilter from '~/components/TagFilter.vue'
 import { basketItemFromQuestion, useQuestionBasket } from '~/composables/useQuestionBasket'
-import { Plus, Trash2, ShoppingBasket, FileText, Edit, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronDown, Layers3, SearchX, SquareCheckBig, Upload } from '@lucide/vue'
+import { Plus, Trash2, ShoppingBasket, FileText, Edit, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronDown, Layers3, SearchX, SquareCheckBig, Upload, RefreshCw } from '@lucide/vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import FilterBar from '~/components/FilterBar.vue'
@@ -115,18 +115,9 @@ const syncQuery = () => {
   )
   router.replace({ query: { ...rest, ...questionStateToQuery(filters, page.value, pageSize.value) } })
 }
-// Returning from the full-page editor: the kept-alive list may be stale.
-let refreshOnReturn = false
-onBeforeRouteLeave((to) => {
-  if (/^\/questions\/(\d+|new)$/.test(to.path)) refreshOnReturn = true
-})
 onActivated(() => {
   isPageActive.value = true
   if (hasQuestionQuery(route.query)) applyQueryState()
-  if (refreshOnReturn) {
-    refreshOnReturn = false
-    refreshQuestions()
-  }
 })
 // Write state back once navigation has finished (a replace issued mid-navigation is dropped).
 const stopPageFinish = useNuxtApp().hook('page:finish', () => {
@@ -180,6 +171,17 @@ const { data: questionPage, refresh: refreshQuestions, status: questionsStatus }
 
 const questions = computed(() => questionPage.value?.items || [])
 const total = computed(() => questionPage.value?.total || 0)
+
+// The list can change from anywhere (editor, imports, AI, other users): re-run the same query on return.
+const { revalidating: questionsRevalidating, revalidate: revalidateQuestions } = useRevalidate(refreshQuestions, questionsStatus)
+// Show the skeleton only when the query changed, not while silently re-checking the rows on screen.
+const questionsLoading = computed(() => questionsStatus.value === 'pending' && !questionsRevalidating.value)
+// Rows removed elsewhere can leave the current page past the end: move to the last existing page.
+watch(questionPage, (data) => {
+  if (!data) return
+  const lastPage = Math.max(1, Math.ceil(data.total / pageSize.value))
+  if (page.value > lastPage) page.value = lastPage
+}, { immediate: true })
 
 // --- Selection Logic ---
 const isAllPageSelected = computed(() => {
@@ -328,6 +330,13 @@ watch(selectedSubjectId, (newId) => {
     refreshTagCategories()
   }
 }, { immediate: true })
+
+// Manual fallback: re-checks the list and its filter options, keeping filters and page.
+const refreshAll = () => {
+  const jobs: Promise<unknown>[] = [revalidateQuestions(), refreshKnowledgePoints()]
+  if (selectedSubjectId.value && selectedSubjectId.value !== '0') jobs.push(refreshTags(), refreshTagCategories())
+  return Promise.allSettled(jobs)
+}
 
 const { data: users } = await useAPI<User[]>('/users', {
   query: computed(() => ({
@@ -560,6 +569,17 @@ useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
   <!-- Header -->
   <PageHeader :title="t('nav.questions')" :description="t('questions.list.description')">
     <template #actions>
+      <Button
+        v-if="currentSubjectId != null"
+        variant="ghost"
+        size="icon"
+        :disabled="questionsStatus === 'pending'"
+        :title="t('common.refresh')"
+        :aria-label="t('common.refresh')"
+        @click="refreshAll"
+      >
+        <RefreshCw class="size-4" :class="questionsRevalidating ? 'animate-spin' : ''" />
+      </Button>
       <QuestionBasketButton @click="basketPanelOpen = true" />
       <!-- Split button: the main part creates a single question directly; the chevron offers other kinds. -->
       <ButtonGroup v-if="canEditCurrentSubject">
@@ -695,13 +715,13 @@ useNewShortcut(() => { if (canEditCurrentSubject.value) createQuestion() })
 
               <!-- Question List -->
               <div class="space-y-4">
-                <div v-if="questionsStatus !== 'pending' && questions.length" class="flex items-center gap-2 border-b border-border-muted px-1 pb-2">
+                <div v-if="!questionsLoading && questions.length" class="flex items-center gap-2 border-b border-border-muted px-1 pb-2">
                   <Checkbox id="select-all" :model-value="isAllPageSelected" @update:model-value="toggleAllPage" />
                   <Label for="select-all" class="text-callout">{{ t('questions.list.selectAllPage') }}</Label>
                   <Button variant="link" size="sm" class="h-auto p-0 text-muted-foreground" @click="invertSelection">{{ t('questions.list.invertSelection') }}</Button>
                 </div>
                 <!-- Divider list (no cards): selection is a fill, focus is a tint bar on the leading edge. -->
-                <div v-if="questionsStatus === 'pending'" class="divide-y divide-border-muted overflow-hidden rounded-xl border border-border-muted" :aria-label="t('common.loading')" aria-busy="true">
+                <div v-if="questionsLoading" class="divide-y divide-border-muted overflow-hidden rounded-xl border border-border-muted" :aria-label="t('common.loading')" aria-busy="true">
                   <div v-for="n in 5" :key="n" class="flex gap-3 px-3 py-3">
                     <Skeleton class="mt-1 size-4 rounded" />
                     <div class="flex-1 space-y-2">
