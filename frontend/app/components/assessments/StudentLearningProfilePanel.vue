@@ -2,20 +2,22 @@
 // 学生个人学情面板:跨场次实时聚合(全部条目计入,不受错题本设置影响)。
 // 展示:知识点薄弱排行(累计 / 最近一次得分率)、成绩走势、按题型得分率、解答题(如作文)逐次得分曲线。
 import { ref, watch, onActivated, onMounted } from 'vue'
-import { AlertTriangle, Loader2 } from '@lucide/vue'
+import { AlertTriangle, ChevronRight, Loader2 } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { questionTypeDisplayLabel } from '@/lib/answerFormat'
 import { ASSESSMENT_PURPOSES } from '@/lib/assessments'
 import { formatDate } from '@/lib/locale'
-import type { AssessmentPurpose, StudentLearningProfile } from '@/types/assessment'
+import type { AssessmentPurpose, ProfileKnowledgePoint, StudentLearningProfile } from '@/types/assessment'
 
 const props = defineProps<{
   studentId: number
   /** 题库筛选(与错题本共用);null 表示全部题库。 */
   subjectId: number | null
 }>()
+/** 点击有失分的知识点:由页面切到错题本并按该知识点筛选。 */
+const emit = defineEmits<{ selectKnowledgePoint: [kp: ProfileKnowledgePoint] }>()
 
 const { t } = useI18n()
 const api = useAssessments()
@@ -52,6 +54,11 @@ function percent(v: string | null | undefined): string {
   if (v == null) return '—'
   const num = Number(v)
   return Number.isNaN(num) ? v : `${(num * 100).toFixed(0)}%`
+}
+
+/** 有失分才可能有错题;满分的知识点不提供跳转。 */
+function hasLostScore(kp: ProfileKnowledgePoint): boolean {
+  return kp.score_rate != null && Number(kp.score_rate) < 1
 }
 
 function barWidth(v: string | null | undefined): string {
@@ -115,7 +122,20 @@ function barClass(v: string | null | undefined): string {
           </p>
           <ul v-else class="space-y-2">
             <li v-for="kp in profile.knowledge_points" :key="kp.knowledge_point_id" class="flex items-center gap-2 text-sm">
-              <span class="w-32 shrink-0 truncate" :title="kp.name">{{ kp.name }}</span>
+              <button
+                v-if="hasLostScore(kp)"
+                type="button"
+                class="flex min-h-7 w-32 shrink-0 items-center gap-0.5 rounded-sm text-left transition-colors hover:text-tint hover:underline focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+                :title="t('studentProfile.viewMistakes', { name: kp.name })"
+                :aria-label="t('studentProfile.viewMistakes', { name: kp.name })"
+                @click="emit('selectKnowledgePoint', kp)"
+              >
+                <span class="truncate">{{ kp.name }}</span>
+                <ChevronRight class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+              <span v-else class="flex min-h-7 w-32 shrink-0 items-center" :title="kp.name">
+                <span class="truncate">{{ kp.name }}</span>
+              </span>
               <div class="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                 <div class="h-full rounded-full" :class="barClass(kp.score_rate)" :style="{ width: barWidth(kp.score_rate) }" />
               </div>

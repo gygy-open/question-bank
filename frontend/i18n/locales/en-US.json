@@ -3717,6 +3717,9 @@
     "loadFailed": "Failed to load mistake book.",
     "retry": "Retry",
     "empty": "No mistakes match the current filters.",
+    "emptyForKnowledgePoint": "No questions for this knowledge point in the mistake book.",
+    "emptyForKnowledgePointHint": "Practice isn't added to the mistake book by default, and some questions may have been excluded when assigned. These questions only count toward the learning profile.",
+    "showAll": "View All Mistakes",
     "table": {
       "question": "Question Summary",
       "knowledgePoints": "Knowledge Points",
@@ -3806,6 +3809,7 @@
     "empty": "No graded homework or exams yet.",
     "hiddenNotice": "Questions excluded from the stats below because you can't access their question bank: {count}.",
     "knowledgePoints": "Knowledge Point Mastery",
+    "viewMistakes": "View mistakes for \"{name}\"",
     "noKnowledgePoints": "Questions aren't linked to any knowledge points yet.",
     "latest": "Latest: {rate}",
     "sessions": "Score Trend",

@@ -134,9 +134,9 @@ describe('useAssessments 请求构建', () => {
 
   it('错题本 / 个人学情按学生 id 访问', async () => {
     const api = useAssessments()
-    await api.listStudentMistakes(5, { status: 'active', subjectId: 2 })
+    await api.listStudentMistakes(5, { status: 'active', subjectId: 2, knowledgePointId: 9 })
     expect(calls[0]!.url).toBe('/students/5/mistakes')
-    expect(calls[0]!.opts.query).toEqual({ status: 'active', subject_id: 2 })
+    expect(calls[0]!.opts.query).toEqual({ status: 'active', subject_id: 2, knowledge_point_id: 9 })
 
     await api.getStudentLearningProfile(5, { purpose: 'exam' })
     expect(calls[1]!.url).toBe('/students/5/learning-profile')

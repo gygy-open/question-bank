@@ -83,7 +83,7 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 - `POST /api/v1/students/batch?owner=me|team:{id}`（支持批量导入/粘贴名单，消除逐个录入痛点）
 - `GET / POST /api/v1/classrooms?owner=me|team:{id}`
 - `GET / PUT /api/v1/classrooms/{classroom_id}/students`
-- `GET /api/v1/students/{student_id}/mistakes?status=...&subject_id=...`
+- `GET /api/v1/students/{student_id}/mistakes?status=...&subject_id=...&knowledge_point_id=...`（按知识点筛选只含直接关联的题，与个人学情口径一致）
 - `PATCH /api/v1/students/{student_id}/mistakes/{mistake_id}`
 - `POST /api/v1/students/{student_id}/remedial-composition`（候选题 = 错题本原题 + 个人学情薄弱知识点补充，见 §7.10）
 - `GET /api/v1/students/{student_id}/learning-profile?subject_id=...&purpose=...&from=...&to=...`（学生跨场次个人学情，见 §7.10）
@@ -156,6 +156,7 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 - 采用 Template B 左右分栏布局（左侧班级/分组列表，右侧成员管理 + 完整名册）。
 - 提供 **“批量导入学生”** 弹窗（支持粘贴 `学号 姓名` 文本行，批量创建并可选直接加入当前选中班级）。
 - 点击学生姓名进入学生详情（`/rosters/students/[id]`），分两个平级 Tab：**“学情”**（默认，跨场次知识点与成绩走势，见 §7.10）与 **“错题本”**（`?tab=mistakes`，跨题库订正清单，可按状态筛选）。两个 Tab 共用题库筛选（选项为查看者可访问的全部题库），并可一键生成个人巩固练习。
+- 学情里有失分的知识点可点击，切到错题本并只看该知识点的错题（`?tab=mistakes&kp=...`）。练习和不计入错题本的题只在学情统计，因此可能没有对应错题，空状态须说明原因。
 - 学情与错题本不拆成独立页面或导航入口：两者都针对同一个学生，个人巩固卷也同时用到两边的数据。
 
 ---

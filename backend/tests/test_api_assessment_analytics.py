@@ -588,6 +588,41 @@ async def test_mistake_threshold_and_essay_exclusion_still_in_profile(client, db
     assert flags == {read_item["item_key"]: True, essay_item["item_key"]: False}
 
 
+async def test_mistakes_filter_by_knowledge_point(client, db_session):
+    """按知识点筛选错题:一题多知识点不重复,可与状态叠加,无错题的知识点返回空。"""
+    subject = await _seed_subject(db_session)
+    manager = await _seed_user(db_session, username="kp_filter_mgr")
+    db_session.add(SubjectMember(user_id=manager.id, subject_id=subject.id, role="manager"))
+    await db_session.commit()
+    kp_a = await _seed_kp(db_session, subject_id=subject.id, name="函数", slug="func")
+    kp_b = await _seed_kp(db_session, subject_id=subject.id, name="方程", slug="equation")
+    kp_ok = await _seed_kp(db_session, subject_id=subject.id, name="几何", slug="geometry")
+    q_both = await _seed_question(db_session, subject_id=subject.id, stem="综合题", kp_ids=[kp_a.id, kp_b.id])
+    q_b = await _seed_question(db_session, subject_id=subject.id, stem="方程题", kp_ids=[kp_b.id])
+    q_ok = await _seed_question(db_session, subject_id=subject.id, stem="几何题", kp_ids=[kp_ok.id])
+
+    headers = _auth(manager)
+    session = await _create_scored_session(
+        client, db_session, subject_id=subject.id, manager=manager,
+        q_ids=[q_both.id, q_b.id, q_ok.id], scores=[10, 10, 10],
+    )
+    p0 = session["participants"][0]
+    item_ids = [it["id"] for it in session["items"]]
+    await _grade(client, headers, p0["attempts"][0]["attempt_id"], 1, list(zip(item_ids, [2, 3, 10])))
+
+    async def listed(**params) -> list[int]:
+        r = await client.get(
+            f"{API}/students/{p0['student_id']}/mistakes", params=params, headers=headers
+        )
+        assert r.status_code == 200, r.text
+        return sorted(m["question_id"] for m in r.json()["items"])
+
+    assert await listed(knowledge_point_id=kp_a.id) == [q_both.id]
+    assert await listed(knowledge_point_id=kp_b.id) == sorted([q_both.id, q_b.id])
+    assert await listed(knowledge_point_id=kp_ok.id) == []
+    assert await listed(knowledge_point_id=kp_b.id, status="mastered") == []
+
+
 async def test_practice_skips_mistakes_and_settings_lock_after_grading(client, db_session):
     """练习默认不进错题本(个人学情仍计入);错题设置在开始批改后锁定。"""
     subject = await _seed_subject(db_session, name="英语", slug="english")

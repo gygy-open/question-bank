@@ -23,12 +23,13 @@ import {
 } from '@/components/ui/table'
 import { ArrowLeft, AlertTriangle, Loader2, CheckCircle2, RotateCcw, Sparkles } from '@lucide/vue'
 import { toast } from 'vue-sonner'
+import FilterBar from '~/components/FilterBar.vue'
 import StudentLearningProfilePanel from '~/components/assessments/StudentLearningProfilePanel.vue'
 import { useAssessments } from '~/composables/useAssessments'
 import { useSubjectContext } from '~/composables/useSubjectContext'
 import { getApiErrorDetail } from '~/lib/apiErrors'
 import { normalizeSpace, spaceTeamId } from '~/lib/assessments'
-import type { MistakeStatus, StudentMistake } from '~/types/assessment'
+import type { MistakeStatus, ProfileKnowledgePoint, StudentMistake } from '~/types/assessment'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -55,7 +56,10 @@ const canEdit = computed(() => {
 const activeTab = computed({
   get: () => (route.query.tab === 'mistakes' ? 'mistakes' : 'profile'),
   set: (tab) => {
-    void router.replace({ query: { ...route.query, tab: tab === 'mistakes' ? 'mistakes' : undefined } })
+    // 手动切换标签时去掉知识点筛选,只有从学情点进来才带着它
+    void router.replace({
+      query: { ...route.query, tab: tab === 'mistakes' ? 'mistakes' : undefined, kp: undefined, kpName: undefined },
+    })
   },
 })
 
@@ -64,6 +68,41 @@ const statusFilter = ref<MistakeStatus | typeof ALL>(ALL)
 /** 题库筛选(错题本与学情共用);ALL = 全部题库。 */
 const subjectFilter = ref<string>(ALL)
 const subjectIdFilter = computed(() => (subjectFilter.value === ALL ? null : Number(subjectFilter.value)))
+
+// region 知识点筛选(从学情的薄弱知识点跳转而来,以 URL `?kp=&kpName=` 为准)
+
+const knowledgePointId = computed(() => {
+  const id = Number(route.query.kp)
+  return Number.isInteger(id) && id > 0 ? id : null
+})
+const knowledgePointChips = computed(() => {
+  if (knowledgePointId.value == null) return []
+  const name = route.query.kpName
+  return [{ key: 'kp', label: typeof name === 'string' && name ? name : `#${knowledgePointId.value}` }]
+})
+
+/** 用 push 而不是 replace,看完错题后按“后退”能回到学情。 */
+function openKnowledgePointMistakes(kp: ProfileKnowledgePoint) {
+  void router.push({
+    query: { ...route.query, tab: 'mistakes', kp: String(kp.knowledge_point_id), kpName: kp.name },
+  })
+}
+
+function clearKnowledgePoint() {
+  void router.replace({ query: { ...route.query, kp: undefined, kpName: undefined } })
+}
+
+watch(knowledgePointId, (id) => {
+  // 从学情点进来要看到该知识点的全部错题,不受上次留下的状态筛选影响
+  if (id != null) statusFilter.value = ALL
+})
+watch(subjectFilter, () => {
+  // 知识点归属单个题库,换题库后原筛选必然为空
+  if (knowledgePointId.value != null) clearKnowledgePoint()
+})
+
+// endregion
+
 const mistakes = ref<StudentMistake[]>([])
 const hiddenCount = ref(0)
 
@@ -98,22 +137,28 @@ function statusMeta(status: string) {
   return { label, variant }
 }
 
+/** 请求序号:筛选连续变化时只采用最后一次的结果。 */
+let loadSeq = 0
+
 /** 加载错题;停留在学情标签时不请求,切过来再加载。 */
 async function load() {
   if (activeTab.value !== 'mistakes' || !Number.isFinite(studentId.value)) return
+  const seq = ++loadSeq
   loading.value = true
   error.value = false
   try {
     const page = await api.listStudentMistakes(studentId.value, {
       status: statusFilter.value === ALL ? undefined : statusFilter.value,
       subjectId: subjectIdFilter.value,
+      knowledgePointId: knowledgePointId.value,
     })
+    if (seq !== loadSeq) return
     mistakes.value = page.items
     hiddenCount.value = page.hidden_count
   } catch {
-    error.value = true
+    if (seq === loadSeq) error.value = true
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -122,7 +167,7 @@ onMounted(async () => {
   await load()
 })
 onActivated(load)
-watch([studentId, statusFilter, subjectFilter, activeTab], load)
+watch([studentId, statusFilter, subjectFilter, activeTab, knowledgePointId], load)
 
 async function setMistakeStatus(item: StudentMistake, nextStatus: MistakeStatus) {
   if (updatingId.value !== null) return
@@ -197,10 +242,15 @@ async function setMistakeStatus(item: StudentMistake, nextStatus: MistakeStatus)
       </TabsList>
 
       <TabsContent value="profile" class="flex-1">
-        <StudentLearningProfilePanel :student-id="studentId" :subject-id="subjectIdFilter" />
+        <StudentLearningProfilePanel
+          :student-id="studentId"
+          :subject-id="subjectIdFilter"
+          @select-knowledge-point="openKnowledgePointMistakes"
+        />
       </TabsContent>
 
       <TabsContent value="mistakes" class="flex flex-1 flex-col gap-3">
+      <FilterBar :chips="knowledgePointChips" @remove="clearKnowledgePoint" />
       <p v-if="hiddenCount > 0" class="text-xs text-muted-foreground">
         {{ t('studentMistakes.hiddenNotice', { count: hiddenCount }) }}
       </p>
@@ -215,7 +265,14 @@ async function setMistakeStatus(item: StudentMistake, nextStatus: MistakeStatus)
       </div>
 
       <div v-else-if="mistakes.length === 0" class="rounded-md border border-dashed py-16 text-center text-sm text-muted-foreground">
-        {{ t('studentMistakes.empty') }}
+        <template v-if="knowledgePointId != null && statusFilter === ALL">
+          <p>{{ t('studentMistakes.emptyForKnowledgePoint') }}</p>
+          <p class="mt-1 text-xs">{{ t('studentMistakes.emptyForKnowledgePointHint') }}</p>
+          <Button size="sm" variant="outline" class="mt-3" @click="clearKnowledgePoint">
+            {{ t('studentMistakes.showAll') }}
+          </Button>
+        </template>
+        <template v-else>{{ t('studentMistakes.empty') }}</template>
       </div>
 
       <div v-else class="overflow-x-auto rounded-md border">

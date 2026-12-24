@@ -171,6 +171,7 @@ class StudentRefInput(BaseModel):
 class StudentMistakesListInput(StudentRefInput):
     status: Optional[str] = None
     subject_id: Optional[int] = None
+    knowledge_point_id: Optional[int] = None
 
 
 class StudentMistakeUpdateInput(StudentRefInput):
@@ -801,6 +802,7 @@ class ListStudentMistakes(_StudentCapability):
             viewer=ctx.actor,
             status=inp.status,
             subject_id=inp.subject_id,
+            knowledge_point_id=inp.knowledge_point_id,
         )
 
 

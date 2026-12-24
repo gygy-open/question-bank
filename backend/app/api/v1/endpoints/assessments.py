@@ -231,13 +231,17 @@ async def list_student_mistakes(
     db: deps.SessionDep,
     status_filter: Optional[str] = Query(default=None, alias="status"),
     subject_id: Optional[int] = Query(default=None),
+    knowledge_point_id: Optional[int] = Query(default=None),
     current_user: models.User = Depends(deps.get_current_active_user),
 ) -> Any:
     return await capabilities.run(
         "assessment.list_student_mistakes",
         _ctx(db, current_user),
         assessment_caps.StudentMistakesListInput(
-            student_id=student_id, status=status_filter, subject_id=subject_id
+            student_id=student_id,
+            status=status_filter,
+            subject_id=subject_id,
+            knowledge_point_id=knowledge_point_id,
         ),
     )
 

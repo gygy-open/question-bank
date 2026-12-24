@@ -3717,6 +3717,9 @@
     "loadFailed": "加载错题本失败",
     "retry": "重试",
     "empty": "暂无符合条件的错题。",
+    "emptyForKnowledgePoint": "错题本里没有这个知识点的题。",
+    "emptyForKnowledgePointHint": "练习默认不计入错题本，布置时也可能设置了部分题不计入；这些题只在学情里统计。",
+    "showAll": "查看全部错题",
     "table": {
       "question": "题目摘要",
       "knowledgePoints": "知识点",
@@ -3806,6 +3809,7 @@
     "empty": "还没有已批改的作业或考试。",
     "hiddenNotice": "有 {count} 道题所在题库你无权查看，未计入下方统计。",
     "knowledgePoints": "知识点掌握",
+    "viewMistakes": "查看“{name}”的错题",
     "noKnowledgePoints": "题目尚未关联知识点。",
     "latest": "最近 {rate}",
     "sessions": "成绩走势",

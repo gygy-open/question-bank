@@ -2268,11 +2268,14 @@ async def list_student_mistakes(
     viewer: User,
     status: Optional[str] = None,
     subject_id: Optional[int] = None,
+    knowledge_point_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """查询学生跨题库错题本(附题目摘要、知识点名称与来源场次名)。
 
     可见性(docs/specs/teaching-loop.md §7.2):查看者无权访问的题库中的错题不返回明细,只计入 hidden_count。
     subject_id 给出时只返回该题库的错题(用于按题库筛选)。
+    knowledge_point_id 给出时只返回直接关联该知识点的错题,不含下级知识点,
+    与个人学情按知识点聚合的口径一致(从学情的薄弱知识点跳转过来时两边对得上)。
     """
     stmt = (
         select(StudentMistake, Question)
@@ -2283,6 +2286,15 @@ async def list_student_mistakes(
         stmt = stmt.where(StudentMistake.status == status)
     if subject_id is not None:
         stmt = stmt.where(Question.subject_id == subject_id)
+    if knowledge_point_id is not None:
+        # 用子查询而非 join,避免一题多知识点时产生重复行
+        stmt = stmt.where(
+            StudentMistake.question_id.in_(
+                select(question_knowledge_points.c.question_id).where(
+                    question_knowledge_points.c.knowledge_point_id == knowledge_point_id
+                )
+            )
+        )
     stmt = stmt.order_by(StudentMistake.last_mistake_at.desc(), StudentMistake.id.desc())
 
     pairs: List[Tuple[StudentMistake, Question]] = []

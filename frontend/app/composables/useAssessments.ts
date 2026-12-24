@@ -278,11 +278,12 @@ export function useAssessments() {
 
   const listStudentMistakes = (
     studentId: number,
-    opts: { status?: MistakeStatus; subjectId?: number | null } = {},
+    opts: { status?: MistakeStatus; subjectId?: number | null; knowledgePointId?: number | null } = {},
   ) => {
     const query: Record<string, string | number> = {}
     if (opts.status) query.status = opts.status
     if (opts.subjectId != null) query.subject_id = opts.subjectId
+    if (opts.knowledgePointId != null) query.knowledge_point_id = opts.knowledgePointId
     return $api<StudentMistakePage>(studentMistakesPath(studentId), { query })
   }
 
