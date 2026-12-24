@@ -1,6 +1,6 @@
 # 教学闭环：归属、投放与学情设计
 
-> 相关文档：[question-bank-and-composition-ownership.md](./question-bank-and-composition-ownership.md)  
+> 相关文档：[question-bank-and-composition-ownership.md](./question-bank-and-composition-ownership.md)、[assessment-grading.md](./assessment-grading.md)（阅卷批改）  
 > 代码注释按章节号引用本文（如 `teaching-loop.md §7.1`），调整结构时请保持既有编号不变。
 
 ---
@@ -297,6 +297,12 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 当前只支持线下录分。以下能力尚未实现，仅在模型层预留了扩展点（如 `students.user_id`、`assessment_responses.answer_payload`）：
 
 - **学生端与自动判分**：学生独立登录、在线答题页面、基于 `AnswerSpec` 的客观题自动判分。
-- **拍照批改**：答题卡 / 作业拍照上传，Worker 异步识别切题，AI 辅助批改与复核。
+- **阅卷批改**：以人工阅卷为主干，支持拍照、扫描件等多种方式收答卷；规则判分与 AI 只提供建议分，经老师确认后计入成绩。首期为手机扫码、按学生拍照收卷，架构与计划见 [assessment-grading.md](./assessment-grading.md)。
+- **不建题库也能布置**（待设计，优先级未定）：
+  - **缺口**：布置必须引用已定稿的组稿（`composition_version_id` 必填），而任课老师手里往往只有现成的试卷或练习册，要先录题、组卷、定稿才能开始录分。
+  - **设想**：只填题号、题型和分值即可布置，客观题可选填标准答案；之后再逐步把题号关联到题库题目。
+  - **代价**：未关联题目的条目只有成绩与题目统计，不进错题本，也没有知识点学情和巩固卷配题；没有标准答案的题无法给出建议分。
+  - **现有基础**：`AssessmentVersion.composition_version_id` 与 `AssessmentItem.source_question_id` 均可空，`source_type` 可区分来源。
+  - **待定**：`AssessmentVersion` 不可变，事后关联题目是生成新版本还是单独存映射；关联后是否回溯补记错题与学情。
 
 明确不做教务 ERP 类功能：排课、考勤、跨校成绩排名、家长端小程序等。
