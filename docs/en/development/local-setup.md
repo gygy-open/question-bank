@@ -35,7 +35,7 @@ If you want an empty database instead, run `uv run alembic upgrade head`, create
 | Command | What it does |
 |------|------|
 | `uv run python -m scripts.seed` | Adds any missing sample data; never deletes anything |
-| `uv run python -m scripts.seed --only questions` | Seeds one section plus its prerequisites. Sections: `admin`, `subjects`, `users`, `ai`, `taxonomy`, `questions`, `compositions` |
+| `uv run python -m scripts.seed --only questions` | Seeds one section plus its prerequisites. Sections: `admin`, `subjects`, `users`, `ai`, `taxonomy`, `questions`, `compositions`, `assessments` |
 | `uv run python -m scripts.reset_dev_db` | **Development only**: erases the database, vector store, media and uploads, migrates, then seeds. `--yes` skips the confirmation, `--no-seed` leaves an empty database, `--keep-files` keeps files |
 
 The sample data includes:
@@ -43,6 +43,7 @@ The sample data includes:
 - A superuser `admin`, plus four test accounts `teacher`, `editor`, `viewer` and `outsider` (subject manager, editor, viewer, and a user with no subjects), all with the password `password`
 - Three subjects (Math, Chinese, English), each with a knowledge point tree, tags, and sample questions of every type, including formulas and passage-based question groups
 - One sample composition per subject
+- Two classes and 12 students in the Math team, plus an exam (grading finished), a homework task (grading in progress) and a practice task (not graded) assigned from the sample math paper; mistake books and learning profiles are derived from the sample scores
 
 AI providers are skipped by default. Set `SEED_OPENAI_API_KEY` (any OpenAI-compatible API; see also `SEED_OPENAI_BASE_URL` and `SEED_OPENAI_MODELS`) or `SEED_GEMINI_API_KEY` in `backend/.env`, and the seed creates global providers and models and sets the default text, vision and embedding models if they aren't configured yet. All variables are listed in `.env.example`.
 
