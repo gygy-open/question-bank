@@ -61,6 +61,14 @@ const rosterError = ref(false)
 
 const studentsTruncated = computed(() => studentsTotal.value > students.value.length)
 
+/** 学生详情页链接;带上姓名与所属空间,供详情页显示标题和判断写权限。 */
+function studentLink(s: Student) {
+  return {
+    path: `/rosters/students/${s.id}`,
+    query: { name: s.name, space: space.value === 'me' ? undefined : space.value },
+  }
+}
+
 async function reloadStudents() {
   const page = await api.listStudents(space.value, { pageSize: STUDENT_PAGE_SIZE })
   students.value = page.items
@@ -552,19 +560,16 @@ async function submitBatchImport() {
               <TableBody>
                 <TableRow v-for="s in filteredStudents" :key="s.id">
                   <TableCell class="font-mono text-xs text-muted-foreground">{{ s.student_no }}</TableCell>
-                  <TableCell>{{ s.name }}</TableCell>
+                  <TableCell>
+                    <NuxtLink :to="studentLink(s)" class="font-medium hover:text-tint hover:underline">{{ s.name }}</NuxtLink>
+                  </TableCell>
                   <TableCell class="text-right text-xs text-muted-foreground">
                     <span v-if="selectedClassroom && baselineIds.has(s.id)">{{ classroomNameById.get(selectedClassroom.id) }}</span>
                     <span v-else>—</span>
                   </TableCell>
                   <TableCell class="text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      class="h-7"
-                      @click="navigateTo({ path: `/rosters/students/${s.id}/mistakes`, query: { name: s.name, space: space === 'me' ? undefined : space } })"
-                    >
-                      {{ t('rosters.viewStudent') }}
+                    <Button as-child variant="ghost" size="sm" class="h-7">
+                      <NuxtLink :to="studentLink(s)">{{ t('rosters.viewStudent') }}</NuxtLink>
                     </Button>
                   </TableCell>
                 </TableRow>

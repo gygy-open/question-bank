@@ -3511,7 +3511,7 @@
       "createFailed": "创建失败"
     },
     "batchImport": "批量导入",
-    "viewStudent": "错题与学情",
+    "viewStudent": "学情与错题",
     "batchDialog": {
       "title": "批量导入学生",
       "description": "每行一名学生，格式为“学号 姓名”，可用空格、Tab 或逗号分隔。已存在的学号会直接复用原档案。",
@@ -3706,8 +3706,8 @@
     "liveHint": "实时统计：已完整录分 {graded} / {total} 人，随录分自动更新。"
   },
   "studentMistakes": {
-    "title": "个人错题本",
-    "subtitle": "错题本只收录需要订正的题；学情汇总全部作答，包括不计入错题本的题。",
+    "title": "错题本",
+    "subtitle": "学情汇总全部作答，包括不计入错题本的题；错题本只收录需要订正的题。",
     "status": {
       "all": "全部状态",
       "active": "待巩固",

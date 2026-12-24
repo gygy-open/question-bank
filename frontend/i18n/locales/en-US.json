@@ -3511,7 +3511,7 @@
       "createFailed": "Failed to create."
     },
     "batchImport": "Batch Import",
-    "viewStudent": "Mistakes & Profile",
+    "viewStudent": "Profile & Mistakes",
     "batchDialog": {
       "title": "Batch Import Students",
       "description": "One student per line in the format \"ID Name\", separated by a space, tab, or comma. Existing student IDs reuse their current records.",
@@ -3706,8 +3706,8 @@
     "liveHint": "Live stats: {graded} / {total} students fully scored. Updates automatically as scores are entered."
   },
   "studentMistakes": {
-    "title": "Personal Mistake Book",
-    "subtitle": "The mistake book only includes questions that need correction. The learning profile summarizes all answers, including questions not added to the mistake book.",
+    "title": "Mistake Book",
+    "subtitle": "The learning profile summarizes all answers, including questions not added to the mistake book. The mistake book only includes questions that need correction.",
     "status": {
       "all": "All Statuses",
       "active": "Needs Practice",

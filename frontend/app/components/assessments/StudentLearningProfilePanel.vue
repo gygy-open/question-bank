@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 学生个人学情面板:跨场次实时聚合(全部条目计入,不受错题本设置影响)。
 // 展示:知识点薄弱排行(累计 / 最近一次得分率)、成绩走势、按题型得分率、解答题(如作文)逐次得分曲线。
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onActivated, onMounted } from 'vue'
 import { AlertTriangle, Loader2 } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -42,6 +42,10 @@ async function load() {
 }
 
 onMounted(load)
+// 页面被 KeepAlive 缓存:录分后再回来时刷新;首次挂载也会触发 activated,已在加载则跳过
+onActivated(() => {
+  if (!loading.value) void load()
+})
 watch(() => [props.studentId, props.subjectId, purposeFilter.value], load)
 
 function percent(v: string | null | undefined): string {
