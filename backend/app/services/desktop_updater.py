@@ -24,6 +24,7 @@ import hashlib
 import json
 import platform
 import shutil
+import ssl
 import subprocess
 import sys
 import threading
@@ -34,6 +35,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import urlparse
+
+import certifi
 
 from app import channel
 from app._version import __version__
@@ -169,6 +172,14 @@ def parse_sha256sums(content: str) -> Dict[str, str]:
 
 # region 网络请求
 
+# 打包后的 OpenSSL 找不到系统根证书（CERTIFICATE_VERIFY_FAILED），统一改用随包附带的 certifi 证书。
+_SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
+
+
+def _urlopen(req: urllib.request.Request):
+    return urllib.request.urlopen(req, timeout=_HTTP_TIMEOUT, context=_SSL_CONTEXT)
+
+
 def _fetch_json(url: str) -> Any:
     """请求 GitHub API 并解析 JSON；只允许白名单域名，防止被引导去请求任意地址。"""
     if not _is_allowed_url(url):
@@ -180,7 +191,7 @@ def _fetch_json(url: str) -> Any:
             "User-Agent": _USER_AGENT,
         },
     )
-    with urllib.request.urlopen(req, timeout=_HTTP_TIMEOUT) as resp:
+    with _urlopen(req) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -189,7 +200,7 @@ def _fetch_text(url: str) -> str:
     if not _is_allowed_url(url):
         raise UpdateError(ErrorCode.UPDATE_UNTRUSTED_URL, f"Disallowed checksum URL: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
-    with urllib.request.urlopen(req, timeout=_HTTP_TIMEOUT) as resp:
+    with _urlopen(req) as resp:
         return resp.read().decode("utf-8", errors="replace")
 
 # endregion
@@ -544,7 +555,7 @@ class DesktopUpdater:
             started_at = time.monotonic()
             downloaded = 0
 
-            with urllib.request.urlopen(req, timeout=_HTTP_TIMEOUT) as resp, open(part_path, "wb") as out:
+            with _urlopen(req) as resp, open(part_path, "wb") as out:
                 header_len = resp.headers.get("Content-Length")
                 if header_len and header_len.isdigit():
                     total_bytes = int(header_len)

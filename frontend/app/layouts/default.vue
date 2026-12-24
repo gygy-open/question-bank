@@ -64,6 +64,9 @@ onMounted(async () => {
       // 管理员提示更新步骤与更新内容弹窗
       toast.info(t('layout.update.adminTitle', { version: latest }), {
         description: t('layout.update.adminDescription', { current: updateState.value.current }),
+        // 带操作按钮的更新提示需用户手动处理，不自动消失
+        duration: Infinity,
+        closeButton: true,
         action: {
           label: t('layout.update.viewNotes'),
           onClick: () => {
@@ -81,6 +84,8 @@ onMounted(async () => {
       // 普通用户仅提示联系管理员
       toast.info(t('layout.update.userTitle', { version: latest }), {
         description: t('layout.update.userDescription', { current: updateState.value.current }),
+        duration: Infinity,
+        closeButton: true,
         cancel: {
           label: t('layout.update.acknowledge'),
           onClick: () => {

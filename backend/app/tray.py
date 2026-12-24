@@ -448,6 +448,16 @@ def _toggle_login_item(icon, notify: Callable[[str], None]) -> None:
     icon.update_menu()
 
 
+def _run_on_main_thread(fn: Callable[[], None]) -> None:
+    """macOS AppKit UI 操作（含 NSStatusItem / NSMenu）必须在主线程执行。"""
+    if sys.platform == "darwin" and threading.current_thread() is not threading.main_thread():
+        from PyObjCTools import AppHelper  # type: ignore
+
+        AppHelper.callAfter(fn)
+    else:
+        fn()
+
+
 def _make_image():
     """Generate the tray icon at runtime (no bundled asset needed)."""
     from app.branding import make_icon
@@ -567,7 +577,7 @@ def run_tray(silent: bool = False) -> None:
                 ver = str(info["version"])
                 if ver != available_update["version"]:
                     available_update["version"] = ver
-                    icon.update_menu()
+                    _run_on_main_thread(icon.update_menu)
                 if ver != notified_version:
                     notified_version = ver
                     _notify(tr("notify.update_available", version=ver))
@@ -586,11 +596,15 @@ def run_tray(silent: bool = False) -> None:
             return
         if not started:
             _show_start_failed()
-            icon.stop()
+            _run_on_main_thread(icon.stop)
             return
         ready.set()
-        icon.title = _title()
-        icon.update_menu()
+
+        def _mark_ui_ready() -> None:
+            icon.title = _title()
+            icon.update_menu()
+
+        _run_on_main_thread(_mark_ui_ready)
         channel.close_splash()
         # 静默启动一般不弹窗口;但端口被迫顺延时(例如更新后重启时固定端口被占),
         # 已打开的页面只会探测原端口,这里在新地址打开一次窗口,让用户能直接接着用。
@@ -600,7 +614,7 @@ def run_tray(silent: bool = False) -> None:
         threading.Thread(target=_update_check_loop, daemon=True).start()
 
     def _setup(_icon) -> None:
-        icon.visible = True
+        _run_on_main_thread(lambda: setattr(icon, "visible", True))
         # 已经有静态 Splash 卡片或处于开机静默启动时，不再重复弹出“正在启动”系统通知。
         if not silent and not channel.has_splash():
             _notify(tr("notify.starting"))
@@ -704,8 +718,11 @@ def run_tray(silent: bool = False) -> None:
     icon.menu = Menu(*items)
 
     def _on_locale_change() -> None:
-        icon.title = _title()
-        icon.update_menu()
+        def _refresh_ui() -> None:
+            icon.title = _title()
+            icon.update_menu()
+
+        _run_on_main_thread(_refresh_ui)
 
     desktop_i18n.on_change(_on_locale_change)
 
@@ -721,12 +738,7 @@ def run_tray(silent: bool = False) -> None:
             server.shutdown()
             icon.stop()
 
-        if sys.platform == "darwin":
-            from PyObjCTools import AppHelper  # type: ignore
-
-            AppHelper.callAfter(_do_quit)
-        else:
-            _do_quit()
+        _run_on_main_thread(_do_quit)
 
     from app.services import desktop_updater
 
