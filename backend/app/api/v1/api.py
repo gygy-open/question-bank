@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from app.api import deps
-from app.api.v1.endpoints import subjects, knowledge_points, tags, tag_categories, questions, upload, login, users, system_settings, ai_config, chat, tools, activity_logs, import_tasks, prompts, setup, system, subject_prompts, subject_answer_space, compositions, paper_imports, stimuli, media, dashboard, api_keys, teams, backups, assessments
+from app.api.v1.endpoints import subjects, knowledge_points, tags, tag_categories, questions, upload, login, users, system_settings, ai_config, chat, tools, activity_logs, import_tasks, prompts, setup, system, subject_prompts, subject_answer_space, compositions, paper_imports, stimuli, media, dashboard, api_keys, teams, backups, assessments, submissions
 
 api_router = APIRouter()
 api_router.include_router(setup.router, prefix="/setup", tags=["setup"])
@@ -19,6 +19,7 @@ api_router.include_router(compositions.router, prefix="/compositions", tags=["co
 api_router.include_router(compositions.folders_router, prefix="/folders", tags=["folders"])
 api_router.include_router(paper_imports.router, prefix="/subjects", tags=["paper-imports"])
 api_router.include_router(assessments.router, tags=["assessments"])
+api_router.include_router(submissions.router, tags=["submissions"])
 api_router.include_router(knowledge_points.router, prefix="/knowledge-points", tags=["knowledge-points"])
 api_router.include_router(tags.router, prefix="/tags", tags=["tags"])
 api_router.include_router(tag_categories.router, prefix="/tag-categories", tags=["tag-categories"])

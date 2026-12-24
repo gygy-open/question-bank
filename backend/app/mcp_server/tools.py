@@ -89,6 +89,16 @@ EXCLUDED_CAPABILITIES: frozenset[str] = frozenset({
     "assessment.export_gradebook",
     "assessment.preview_grade_import",
     "assessment.apply_grade_import",
+    "submission.create_ticket",
+    "submission.revoke_tickets",
+    "submission.overview",
+    "submission.clear",
+    "submission.get",
+    "submission.submit",
+    "submission.add_page",
+    "submission.update_page",
+    "submission.delete_page",
+    "submission.read_page",
 })
 
 # capability → 输出类型,与对应 REST 端点的 response_model 一致;None 表示无返回体。

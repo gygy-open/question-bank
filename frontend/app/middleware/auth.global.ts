@@ -10,6 +10,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return
   }
 
+  // 手机收卷页：只凭 URL 里的收卷凭证访问，与登录状态无关
+  if (to.path === '/capture') {
+    return
+  }
+
   // 免登录页面：登录与自助注册
   const publicPaths = ['/login', '/register']
 
