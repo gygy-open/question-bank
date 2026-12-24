@@ -239,7 +239,7 @@ async def delete_team(db: AsyncSession, *, actor: User, team_id: int) -> None:
         )
     ).scalar_one()
     # 教学闭环资源(学生 / 班级 / 评测)也以 owner_id 无外键方式归属团队,删除前必须清空,
-    # 否则会变成无归属的孤儿数据(方案 §7.3)。
+    # 否则会变成无归属的孤儿数据(docs/specs/teaching-loop.md §7.3)。
     teaching_cnt = 0
     for model in (Student, Classroom, Assessment):
         teaching_cnt += (

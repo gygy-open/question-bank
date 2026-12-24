@@ -1,6 +1,6 @@
 """教学闭环(名册 / 评测任务 / 成绩 / 学情)能力 —— API、AI 工具共用的唯一业务入口。
 
-归属与判权(方案 §4):资源归属个人或团队空间(owner_type + owner_id),与题库权限无关。
+归属与判权(docs/specs/teaching-loop.md §4):资源归属个人或团队空间(owner_type + owner_id),与题库权限无关。
 全部能力 `authz = Authz.CUSTOM`,由 `assessment_authz.require_owner_access` 判权:
 - VIEW:查看名册、任务、成绩册、统计、错题本、个人学情,以及生成巩固卷草稿;
 - EDIT:录分 / 导分 / 开始与定稿批改 / 改错题状态;

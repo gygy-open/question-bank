@@ -1,4 +1,4 @@
-"""AI tools for teaching-loop analytics and remedial composition generation (B3)."""
+"""AI tools for teaching-loop analytics and remedial composition generation."""
 from __future__ import annotations
 
 from decimal import Decimal

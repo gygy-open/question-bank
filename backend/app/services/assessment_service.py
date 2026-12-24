@@ -567,7 +567,7 @@ async def assign_composition(
 
     校验顺序(全部在写库之前完成):
     1. 操作人可读该组稿定稿;
-    2. 稿件对目标空间受众可读(团队空间要求稿件归属该团队或已授权给该团队,方案 §7.1);
+    2. 稿件对目标空间受众可读(团队空间要求稿件归属该团队或已授权给该团队,docs/specs/teaching-loop.md §7.1);
     3. 定稿启用了赋分且题目分值合法;
     4. 受众(班级 / 学生)全部属于目标空间且非空。
     """
@@ -809,7 +809,7 @@ async def _resolve_audience(
 ) -> List[Tuple[Student, Optional[Classroom]]]:
     """多态受众展平:返回 [(学生, 来源班级或 None)],按 student_id 去重。
 
-    规则(方案 §7.5):
+    规则(docs/specs/teaching-loop.md §7.5):
     - 先按 classroom_ids 的顺序逐班展开成员,再追加 student_ids;
     - 学生命中多个班级时归属 classroom_ids 中第一个命中的班级;
     - 仅通过 student_ids 加入的学生来源班级为 None(“未分班”);
@@ -2141,7 +2141,7 @@ def _group_comparisons(session: AssessmentSession) -> List[Dict[str, Any]]:
 
 
 # --------------------------------------------------------------------------- #
-# 学生个人错题本:自动沉淀 / 查询 / 状态流转 (B2)
+# 学生个人错题本:自动沉淀 / 查询 / 状态流转
 # --------------------------------------------------------------------------- #
 async def _sync_student_mistake(
     db: AsyncSession,
@@ -2271,7 +2271,7 @@ async def list_student_mistakes(
 ) -> Dict[str, Any]:
     """查询学生跨题库错题本(附题目摘要、知识点名称与来源场次名)。
 
-    可见性(方案 §7.2):查看者无权访问的题库中的错题不返回明细,只计入 hidden_count。
+    可见性(docs/specs/teaching-loop.md §7.2):查看者无权访问的题库中的错题不返回明细,只计入 hidden_count。
     subject_id 给出时只返回该题库的错题(用于按题库筛选)。
     """
     stmt = (
@@ -2399,7 +2399,7 @@ async def update_student_mistake(
 
 
 # --------------------------------------------------------------------------- #
-# 学生个人学情:跨场次实时聚合(全部条目计入,不受错题本设置影响,方案 §7.10)
+# 学生个人学情:跨场次实时聚合(全部条目计入,不受错题本设置影响,docs/specs/teaching-loop.md §7.10)
 # --------------------------------------------------------------------------- #
 def _rate(earned: Decimal, possible: Decimal) -> Optional[Decimal]:
     """得分率(四位小数);满分为 0 时返回 None。"""
@@ -2659,7 +2659,7 @@ async def _collect_student_grade_entries(
 
 
 # --------------------------------------------------------------------------- #
-# 一键生成巩固/变式卷 (B3)
+# 一键生成巩固/变式卷
 # --------------------------------------------------------------------------- #
 async def generate_remedial_composition(
     ctx: Any,
@@ -2687,7 +2687,7 @@ async def generate_remedial_composition(
     2. 若 include_variants=True, 优先从 question_relations 中拉取关联变式/派生题;
     3. 仍未满 max_questions 时, 按涉及的知识点从查看者全部可读题库中补充题目;
     4. 若上述变式与补充题均为空, 自动回退纳入原薄弱题, 确保只要存在薄弱题即可产出有效草稿。
-    落点(方案 §7.9):默认生成到任务 / 学生所属空间;操作人在该团队无写权限时回落个人空间。
+    落点(docs/specs/teaching-loop.md §7.9):默认生成到任务 / 学生所属空间;操作人在该团队无写权限时回落个人空间。
     """
     from app import capabilities
     from app.capabilities import compositions as composition_caps

@@ -436,7 +436,7 @@ class KnowledgePointStatisticsRead(BaseModel):
 
 
 # --------------------------------------------------------------------------- #
-# 学生个人错题本 (B2)
+# 学生个人错题本
 # --------------------------------------------------------------------------- #
 class StudentMistakeRead(BaseModel):
     id: int
@@ -473,7 +473,7 @@ class StudentMistakeUpdateRequest(BaseModel):
 
 
 # --------------------------------------------------------------------------- #
-# 一键生成巩固/变式卷 (B3)
+# 一键生成巩固/变式卷
 # --------------------------------------------------------------------------- #
 class RemedialCompositionRequest(BaseModel):
     title: Optional[str] = Field(default=None, max_length=255)

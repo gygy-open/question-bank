@@ -1078,7 +1078,7 @@ const assigning = ref(false)
  * 从编辑页布置:
  * - 最新定稿与当前草稿一致时,直接带着该定稿进入布置;
  * - 草稿领先于最新定稿(或从未定稿)时,先确认“将定稿为 vN”,定稿后再进入布置,
- *   避免静默生成新版本(方案 §7.7)。
+ *   避免静默生成新版本(docs/specs/teaching-loop.md §7.7)。
  * 团队稿件默认布置到该团队空间。
  */
 async function assignFromEditor() {

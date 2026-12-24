@@ -1,23 +1,16 @@
-# 教学闭环重构方案：与题库解耦及多场景统一投放
+# 教学闭环：归属、投放与学情设计
 
-> 分支：`feat/teaching-loop`  
-> 状态：已实施（R1–R4）  
-> 前置规格：[teaching-loop-phase1.md](./teaching-loop-phase1.md) · [question-bank-and-composition-ownership.md](./question-bank-and-composition-ownership.md)
+> 相关文档：[question-bank-and-composition-ownership.md](./question-bank-and-composition-ownership.md)  
+> 代码注释按章节号引用本文（如 `teaching-loop.md §7.1`），调整结构时请保持既有编号不变。
 
 ---
 
-## 1. 背景与重构动因
+## 1. 背景与目标
 
-在完成 Phase 1（Stage A + Stage B）后，当前实现暴露出两类结构性摩擦：
+教学闭环覆盖“布置 → 批改（线下录分）→ 学情分析 → 巩固组卷”。设计上有两个出发点：
 
-1. **名册与评测强绑定 `subject_id`（题库）**：
-   - 组稿（`Composition`）已按 [question-bank-and-composition-ownership.md](./question-bank-and-composition-ownership.md) 与题库解耦，归属到 `owner_type (user / team) + owner_id`。
-   - 但 `Student`、`Classroom`、`Assessment`、`AssessmentSession`、`StudentMistake` 仍强挂在 `subject_id` 下，导致同一批学生跨题库重复建档、跨题库综合卷无法自然布置、学生错题本被题库撕裂、全局导航与左侧题库选择器心智冲突。
-2. **投放入口被写死为“单个班级 + 一次性创建”**：
-   - 真实教学中，同一份稿件可能是**考试 / 作业 / 练习**，受众可能是**单人 / 单班 / 多班 / 年级统考**，且同一份定稿可能需要分批投放或补考。
-   - 底层模型（`AssessmentVersion` → `AssessmentSession` → `AssessmentParticipation`）已天然具备通用性，只需放开受众解析器与场景策略，并在界面层将技术概念翻译为教师自然动作。
-
-因为当前仍在 `feat/teaching-loop` 开发分支且无线上存量数据，可直接删除本分支上的两份迁移文件并合并重建一份干净的数据库迁移。
+1. **与题库解耦**：名册、评测、投放与错题本归属个人或团队空间（`owner_type` + `owner_id`），不挂在题库（`subject_id`）下。否则同一批学生要跨题库重复建档，跨题库综合卷无法布置，错题本也会被题库割裂。
+2. **统一投放**：同一份定稿可用于考试 / 作业 / 练习，受众可以是单人、单班、多班或年级统考，也可以分批投放或补考。
 
 ---
 
@@ -39,42 +32,32 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 
 ---
 
-## 3. 数据模型变更
+## 3. 数据模型
 
-### 3.1 归属字段统一（摘除 `subject_id`）
+### 3.1 归属与约束
 
-沿用 [composition.py](../../backend/app/models/composition.py) 的 `OwnerType`（`user` / `team`），所有教学闭环表统一改用 `owner_type: String(20)` + `owner_id: Integer`：
+沿用 [composition.py](../../backend/app/models/composition.py) 的 `OwnerType`（`user` / `team`），下表中带归属的表统一使用 `owner_type: String(20)` + `owner_id: Integer`（均 `NOT NULL`，`owner_id` 无数据库外键）。模型定义见 [assessment.py](../../backend/app/models/assessment.py)。
 
-| 表名 | 变更前 | 变更后 | 约束与索引 |
-| :--- | :--- | :--- | :--- |
-| `students` | `subject_id NOT NULL` | `owner_type`, `owner_id` (`NOT NULL`) | `UniqueConstraint(owner_type, owner_id, student_no)`；`UniqueConstraint(owner_type, owner_id, user_id)`；`Index(owner_type, owner_id)` |
-| `classrooms` | `subject_id NOT NULL` | `owner_type`, `owner_id` (`NOT NULL`) | `UniqueConstraint(owner_type, owner_id, name)`；`Index(owner_type, owner_id)` |
-| `assessments` | `subject_id NOT NULL` | `owner_type`, `owner_id` (`NOT NULL`) | `Index(owner_type, owner_id, status)` |
-| `assessment_sessions` | `subject_id NOT NULL` | `owner_type`, `owner_id` (`NOT NULL`) + **`purpose`** (`String(20)`, 默认 `'exam'`) | `CheckConstraint("purpose IN ('exam', 'homework', 'practice')")`；`Index(owner_type, owner_id, grading_status)`；`Index(owner_type, owner_id, purpose)` |
-| `assessment_participations` | 无分组快照 | 新增 **`source_classroom_id`** (`FK classrooms.id ON DELETE SET NULL`, 可空) + **`group_label`** (`String(255)`, 可空) | `Index(session_id, group_label)` |
-| `student_mistakes` | `subject_id NOT NULL` + `UQ(subject_id, student_id, question_id)` | 去掉 `subject_id` 强归属，改为 `UniqueConstraint(student_id, question_id)` | 一个学生跨题库共用同一份完整错题本；按题库筛选时直接 join `questions.subject_id` |
+| 表名 | 归属 / 关键字段 | 约束与索引 |
+| :--- | :--- | :--- |
+| `students` | `owner_type`, `owner_id` | `UniqueConstraint(owner_type, owner_id, student_no)`；`UniqueConstraint(owner_type, owner_id, user_id)`；`Index(owner_type, owner_id)` |
+| `classrooms` | `owner_type`, `owner_id` | `UniqueConstraint(owner_type, owner_id, name)`；`Index(owner_type, owner_id)` |
+| `assessments` | `owner_type`, `owner_id` | `Index(owner_type, owner_id, status)` |
+| `assessment_sessions` | `owner_type`, `owner_id`, `purpose`（`exam` / `homework` / `practice`） | `Index(owner_type, owner_id, grading_status)`；`Index(owner_type, owner_id, purpose)` |
+| `assessment_participations` | `source_classroom_id`（`FK classrooms.id ON DELETE SET NULL`，可空）、`group_label`（可空） | `Index(session_id, group_label)` |
+| `student_mistakes` | 跟随学生归属，一个学生跨题库共用一份错题本；按题库筛选时 join `questions.subject_id` | `UniqueConstraint(student_id, question_id)` |
 
 > **不变量约束**：
 > - `ClassroomStudent` 成员必须与 `Classroom` 属于同一个 `(owner_type, owner_id)`。
 > - `AssessmentSession` 与其所属 `Assessment`、以及投放时引用的所有 `Classroom` / `Student` 必须属于同一个 `(owner_type, owner_id)`。
 > - `AssessmentVersion.composition_version_id` 允许引用**当前操作人可读、且目标空间受众同样可读**的组稿定稿（个人、团队、协作者共享均支持），无同空间强绑限制；判定细则见 §7.1。
 
-### 3.2 迁移清理与重建
-
-1. 删除分支上新增的两份迁移文件：
-   - `backend/alembic/versions/f1b293e401d0_add_assessment_domain_tables.py`
-   - `backend/alembic/versions/7f34869f07a9_add_student_mistakes_table.py`
-2. 基于 `main` 的迁移头 `8e0d00d1f9f5`，重新 `alembic revision --autogenerate -m "add teaching loop tables"`，合并生成单一干净迁移。
-3. 保持 SQLite 与 MySQL 8.0 双库兼容，确保 `tests/test_migrations.py` 零漂移通过。
-
 ---
 
-## 4. 权限体系重构（从题库权限彻底剥离）
+## 4. 权限体系（与题库权限无关）
 
-1. **清理 [permissions.py](../../backend/app/core/permissions.py)**：
-   - 撤回 `VIEW_ASSESSMENT`、`EDIT_SCORE`、`MANAGE_ASSESSMENT`，题库 `Permission` 回归纯粹的题库与题目管理。
-   - 同步清理前端 [usePermissions.ts](../../frontend/app/composables/usePermissions.ts) 中的对应常量。
-2. **新建 `backend/app/services/assessment_authz.py`**（对标 [composition_authz.py](../../backend/app/services/composition_authz.py)）：
+1. 题库 [permissions.py](../../backend/app/core/permissions.py) 只管题库与题目，不包含评测 / 名册权限项。
+2. 空间判权集中在 [assessment_authz.py](../../backend/app/services/assessment_authz.py)（对标 [composition_authz.py](../../backend/app/services/composition_authz.py)）：
    - 个人空间（`owner_type == 'user'`）：仅本人与超管拥有全部能力（`VIEW` / `EDIT` / `MANAGE`）。
    - 团队空间（`owner_type == 'team'`）：复用 `user_team_roles(db, user)` 映射 [TeamRole](../../backend/app/models/team.py)：
 
@@ -84,16 +67,16 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 | `editor` | ✅ | ✅ | ✅（任课老师日常建任务、维护团队全部名册）* |
 | `manager` | ✅ | ✅ | ✅ |
 
-> *注：此处默认允许团队 `editor` 创建任务与维护名册，贴合备课组内普通任课老师的日常操作；若需收紧为仅 `manager` 可改名册，只需调整 `assessment_authz.py` 中单个角色阈值常量。本轮模型不含“班级负责人”字段，因此 `editor` 可维护的是**团队全部**班级与学生，而非仅“自己的班”，详见 §7.4。*
+> *注：此处默认允许团队 `editor` 创建任务与维护名册，贴合备课组内普通任课老师的日常操作；若需收紧为仅 `manager` 可改名册，只需调整 `assessment_authz.py` 中单个角色阈值常量。当前模型不含“班级负责人”字段，因此 `editor` 可维护的是**团队全部**班级与学生，而非仅“自己的班”，详见 §7.4。*
 
-3. **Capability 门禁更新**：
-   - [capabilities/assessments.py](../../backend/app/capabilities/assessments.py) 中所有评测/名册 Capability 改为 `authz = Authz.CUSTOM`（或自定义 `authorize()` 调用 `assessment_authz`），保持 `UNGATED_ALLOWLIST` 为空，确保 `test_capability_registry.py` 全绿。
+3. **Capability 门禁**：
+   - [capabilities/assessments.py](../../backend/app/capabilities/assessments.py) 中所有评测 / 名册 Capability 使用 `Authz.CUSTOM`，经 `assessment_authz` 判权，不加入 `UNGATED_ALLOWLIST`。
 
 ---
 
-## 5. 后端 API 契约调整
+## 5. 后端 API 契约
 
-路由全面去掉 `/subjects/{subject_id}` 前缀，与 `/api/v1/compositions` 同构，使用 `?owner=me|team:{id}` 指定空间（默认 `me`）：
+路由不带 `/subjects/{subject_id}` 前缀，与 `/api/v1/compositions` 同构，使用 `?owner=me|team:{id}` 指定空间（默认 `me`）：
 
 ### 5.1 名册与错题本
 - `GET / POST /api/v1/students?owner=me|team:{id}`
@@ -125,8 +108,9 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 - `GET /api/v1/assessment-sessions?owner=me|team:{id}&purpose=...&grading_status=...`（列表返回 `purpose`、`audience_summary`、`participant_count`、`graded_participant_count`、`group_labels`）。
 - `GET /api/v1/assessment-sessions/{session_id}`
 - `PATCH /api/v1/assessment-sessions/{session_id}/settings`（修改 `AssessmentSessionSettings`；开始批改后错题相关设置锁定，返回 409）
-- `POST /api/v1/assessment-sessions/{session_id}/grading/start`
+- `POST /api/v1/assessment-sessions/{session_id}/grading/start`（仅为兼容保留，见 §7.6.1）
 - `POST /api/v1/assessment-sessions/{session_id}/grading/finalize`
+- `POST /api/v1/assessment-sessions/{session_id}/grading/reopen`（重新打开批改，见 §7.6.1）
 - `GET /api/v1/assessment-sessions/{session_id}/gradebook?page=1&page_size=20&group_label=...`（支持按班级筛选；`ungrouped=true` 筛选“未分班”，见 §7.5）
 - `GET /api/v1/assessment-sessions/{session_id}/item-statistics?group_label=...`
 - `GET /api/v1/assessment-sessions/{session_id}/knowledge-point-statistics?group_label=...`（附带各班级横向对比摘要 `group_comparisons`，单班/个人时为空）
@@ -135,17 +119,17 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 - `GET /api/v1/assessment-sessions/{session_id}/gradebook.xlsx`
 - `POST /api/v1/assessment-sessions/{session_id}/grade-imports/preview | apply`
 
-### 5.3 AI 工具联动更新
-- 更新 [ai/tools/assessments.py](../../backend/app/ai/tools/assessments.py) 中的 `generate_remedial_composition`：移除必填 `subject_id` 参数，改为直接按 `session_id` 或 `student_id`（及可选 `group_label`）调用。
+### 5.3 AI 工具
+- [ai/tools/assessments.py](../../backend/app/ai/tools/assessments.py) 中的 `generate_remedial_composition` 直接按 `session_id` 或 `student_id`（及可选 `group_label`）调用。
 
 ---
 
-## 6. 前端 UI/UX 重构方案
+## 6. 前端 UI/UX
 
 遵循 [ui-guidelines.md](../development/ui-guidelines.md) 规范，**将底层模型翻译为教师自然语言，按场景渐进式披露**：
 
 ### 6.1 空间与导航
-- [appNav.ts](../../frontend/app/lib/appNav.ts) 保持“教学闭环”分组下的两个入口：**`任务与批改`（`/assessments`）** 与 **`班级与学生`（`/rosters`）**。
+- [appNav.ts](../../frontend/app/lib/appNav.ts) 的教学闭环分组下有两个入口：**`任务与批改`（`/assessments`）** 与 **`班级与学生`（`/rosters`）**。
 - 两页均**彻底脱离 `useSubjectContext()`**；页头使用 `PageHeader`，仅当用户加入了团队时在 `#leading` / 工具条展示“我的 / 团队名”空间切换器（单人模式零噪音隐藏）。
 
 ### 6.2 统一“布置任务”弹窗组件（`AssignCompositionDialog.vue`）
@@ -167,48 +151,48 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 
 ### 6.4 “班级与学生”页（`/rosters`）
 - 采用 Template B 左右分栏布局（左侧班级/分组列表，右侧成员管理 + 完整名册）。
-- 新增 **“批量导入学生”** 弹窗（支持粘贴 `学号 姓名` 文本行，批量创建并可选直接加入当前选中班级）。
+- 提供 **“批量导入学生”** 弹窗（支持粘贴 `学号 姓名` 文本行，批量创建并可选直接加入当前选中班级）。
 - 点击任意学生进入学生详情，分 **“错题本”**（`/rosters/students/[id]/mistakes`，跨题库订正清单，可按题库/状态筛选）与 **“学情”**（`/rosters/students/[id]/profile`，跨场次知识点与成绩走势，见 §7.10）两个 Tab，并可一键生成个人巩固练习。
 
 ---
 
-## 7. 待决问题与默认决策
+## 7. 关键决策
 
-> 以下为方案评审中识别的风险点。每项给出**默认决策**，实施时按默认执行；如需调整，先改本节再动代码。
+> 每项记录问题与当前决策；如需调整，先改本节再动代码。
 
 ### 7.1 跨空间引用稿件的快照可见性
 
 - **问题**：`AssessmentVersion` 会把题面与评分标准冻结为快照。若允许引用“操作人个人可读”的稿件布置到团队空间，团队内其他成员（含 `viewer`）即可通过快照看到原本无权查看的内容，绕过组稿授权、W3 不变量与 `restricted_node_ids_for_viewer` 脱敏。
-- **默认决策**：布置时要求稿件对**目标空间受众**可读：
+- **决策**：布置时要求稿件对**目标空间受众**可读：
   - 目标为个人空间（`owner_type == 'user'`）：操作人可读即可。
-  - 目标为团队空间（`owner_type == 'team'`）：稿件须归属该团队，或该团队作为协作者被授予（`CompositionGrant`）读权限；同时复用 [composition_authz.py](../../backend/app/services/composition_authz.py) 的 `compute_audience` + `check_invariant_i` 校验团队全体成员对稿件引用题库的可读性。
+  - 目标为团队空间（`owner_type == 'team'`）：稿件须归属该团队，或该团队作为协作者被授予（`CompositionGrant`）读权限。团队成员对稿件所引用内容的可读性已由组稿侧不变量在建稿 / 添加团队协作者时保证，布置时不重复校验。
   - 不满足时返回 `409`，前端提示“请先将稿件共享给该团队”。
 - 冻结后的快照不再随稿件授权变化回收，属于预期行为（与快照不可变语义一致）。
 
 ### 7.2 跨题库错题本的可见性
 
 - **问题**：`StudentMistake` 引用活的 `questions` 行。教师失去某题库权限后，错题本仍可能展示该题库题目。
-- **默认决策**：
+- **决策**：
   - 读取错题本时按 `viewer_accessible_subjects(db, viewer)` 过滤 `questions.subject_id`；不可见条目不返回明细，仅在响应中附带 `hidden_count`，前端展示“N 道题因无题库权限已隐藏”。
   - 生成巩固卷（个人 / 班级 / 场次）时同样跳过不可见题目。
   - `AssessmentItem.source_question_id` 为空的条目（稿件内自建、未入库的题）**不沉淀**为错题，仅在成绩册与题目统计中体现。
 
 ### 7.3 团队删除与归属转移
 
-- **问题**：`owner_id` 无数据库外键；当前 [delete_team](../../backend/app/services/team_service.py) 只检查组稿与文件夹，团队名下的学生、班级、评测会成为孤儿数据。
-- **默认决策**：
-  - `delete_team` 的“仍有内容”检查扩展到 `students`、`classrooms`、`assessments`，任一存在即返回 `409 TEAM_HAS_CONTENT`。
-  - 本轮**不提供**评测 / 名册的归属转移能力（后续按需对标 `transfer_composition` 单独立项）。
-  - 用户删除沿用现有用户删除流程对个人空间组稿的处理口径，不在本轮新增特殊逻辑。
+- **问题**：`owner_id` 无数据库外键；若删除团队时不检查，名下的学生、班级、评测会成为孤儿数据。
+- **决策**：
+  - [delete_team](../../backend/app/services/team_service.py) 的“仍有内容”检查除组稿与文件夹外，还包括 `students`、`classrooms`、`assessments`，任一存在即返回 `409 TEAM_HAS_CONTENT`。
+  - 当前**不提供**评测 / 名册的归属转移能力（后续按需对标 `transfer_composition` 单独立项）。
+  - 用户删除沿用现有用户删除流程对个人空间组稿的处理口径，没有特殊逻辑。
 
 ### 7.4 团队 editor 的名册权限粒度
 
 - **问题**：模型中没有“班级负责人”字段，无法实现“editor 只管自己班”。
-- **默认决策**：本轮团队 `editor` 可维护**团队全部**班级与学生（§4 表格已同步）。若后续需要按班授权，再增加 `Classroom.owner_user_id`（或班级成员角色表）并在 `assessment_authz.py` 中细化。
+- **决策**：当前团队 `editor` 可维护**团队全部**班级与学生（§4 表格已同步）。若后续需要按班授权，再增加 `Classroom.owner_user_id`（或班级成员角色表）并在 `assessment_authz.py` 中细化。
 
 ### 7.5 多态受众的去重与分组规则
 
-- **默认决策**：
+- **决策**：
   - 展平顺序：先按请求中 `classroom_ids` 的顺序逐班展开，再追加 `student_ids`。
   - 同一学生命中多个班级时，`source_classroom_id` / `group_label` 取 **`classroom_ids` 中第一个**命中的班级。
   - 仅通过 `student_ids` 加入、且未被任何所选班级覆盖的学生：`source_classroom_id` 与 `group_label` 均为 `NULL`。
@@ -217,13 +201,13 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 ### 7.6 `purpose` 与 `settings` 的最小契约
 
 - **问题**：若三类任务除名称外无行为差异，“自动套用默认规则”无实质内容；`settings` 也容易沦为任意 JSON。
-- **默认决策**：
-  - 新增 Pydantic 模型 `AssessmentSessionSettings`（`extra="forbid"`），本轮包含三项，**均只控制错题本（订正清单）的沉淀**，不影响成绩册与任何学情统计（见 §7.10）：
+- **决策**：
+  - `settings` 由 Pydantic 模型 `AssessmentSessionSettings`（`extra="forbid"`）校验，目前包含三项，**均只控制错题本（订正清单）的沉淀**，不影响成绩册与任何学情统计（见 §7.10）：
 
 | 字段 | 类型 | 含义 | 默认 |
 | :--- | :--- | :--- | :--- |
 | `record_mistakes` | `bool` | 本任务是否沉淀错题 | 按 `purpose` 预设 |
-| `mistake_threshold` | `Decimal`，`(0, 1]` | 单题得分率**低于**该值才记为错题，由教师在布置时输入 | `1.0`（未满分即记，与现行为一致） |
+| `mistake_threshold` | `Decimal`，`(0, 1]` | 单题得分率**低于**该值才记为错题，由教师在布置时输入 | `1.0`（未满分即记） |
 | `mistake_excluded_item_keys` | `list[str]` | 不计入错题本的条目（`AssessmentItem.item_key`），由教师逐题勾选，如作文、开放探究题 | 见下方“默认勾选规则” |
 
   - 各 `purpose` 的默认预设（教师可在“更多设置”中覆盖）：
@@ -239,7 +223,7 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
     - 仅来源题目带有“作文”“写作”标签的条目默认不勾选；
     - 提供快捷操作：教师输入分值 N，一键取消“分值 ≥ N 的解答题（`free_response`）”的勾选；
     - 错题阈值 `mistake_threshold` 以百分比输入框呈现（默认 100%）。
-  - **错题沉淀规则相应调整**（`_sync_student_mistake`）：仅当 `record_mistakes == true`、条目不在 `mistake_excluded_item_keys` 中、且 `score / max_score < mistake_threshold` 时记为错题；“更正为不再满足条件且该错题仅来自本场次”时删除该记录（原“更正为满分”规则的推广）。
+  - **错题沉淀规则**（`_sync_student_mistake`）：仅当 `record_mistakes == true`、条目不在 `mistake_excluded_item_keys` 中、且 `score / max_score < mistake_threshold` 时记为错题；“更正为不再满足条件且该错题仅来自本场次”时删除该记录。
   - **生效时机**：三项错题相关设置在录入第一个分数之前可改（`grading_status == 'not_started'`）；首次录分或导分会自动进入 `in_progress` 并锁定设置，避免已沉淀的错题与设置不一致而需要回溯重算。
   - 后续新增行为项（如是否公布答案、在线作答限时）一律以字段形式加入 `AssessmentSessionSettings`，禁止写入未声明的键。
 
@@ -247,27 +231,27 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 
 - **不再需要手动“开始评分”**：布置后即可直接录分或导入 Excel；第一笔成绩写入时，任务自动从 `not_started` 进入 `in_progress`（事件 `grading_started`，`payload.auto = true`）。`POST .../grading/start` 仅为兼容保留，界面不再展示。
 - **统计与定稿解耦**：题目统计、知识点诊断、分班对比、错题本、个人学情都随每次录分实时更新，统计页标注“已完整录分 x / y 人”。
-- **“定稿”改名为“完成批改”**：只做两件事——校验应考学生已全部录完分（缺考 / 请假除外）、把成绩锁为只读；为后续“向学生公布成绩”预留节点。
+- **“完成批改”（`finalize`）**：只做两件事——校验应考学生已全部录完分（缺考 / 请假除外）、把成绩锁为只读；为后续“向学生公布成绩”预留节点。
 - **可撤销**：有录分权限的人可“重新打开批改”（`POST .../grading/reopen`，`finalized → in_progress`），用于录错、申诉改分；每次重开记录 `grading_reopened` 事件（操作人、时间）。错题设置保持锁定。
 - 界面状态文案：未录分 / 录分中 / 已完成批改。
 
 ### 7.7 布置入口的“一键自动定稿”
 
 - **问题**：从组稿编辑页布置时自动定稿，会静默生成新的 `CompositionVersion`。
-- **默认决策**：未定稿时弹出确认（“将先把当前稿件定稿为 vN，再进入布置”），确认后定稿并进入布置；布置弹窗内始终展示所引用的定稿版本号。
+- **决策**：未定稿时弹出确认（“将先把当前稿件定稿为 vN，再进入布置”），确认后定稿并进入布置；布置弹窗内始终展示所引用的定稿版本号。
 
 ### 7.8 名册按空间隔离的取舍
 
-- **说明**：同一位真实学生在个人空间与团队空间需分别建档，两边错题本互不合并。这是“名册归属空间”的直接代价，本轮**接受**；跨空间学生合并不在本轮范围内。
+- **说明**：同一位真实学生在个人空间与团队空间需分别建档，两边错题本互不合并。这是“名册归属空间”的直接代价，当前**接受**；跨空间学生合并不在当前范围内。
 
 ### 7.9 巩固卷的默认落点
 
-- **默认决策**：巩固卷默认生成到**所属任务的空间**（团队任务 → 该团队空间，并走团队组稿的 W3 校验）；若操作人在该团队无写权限（`viewer`），则回落到操作人个人空间。个人错题本生成的巩固卷同理，按学生所属空间决定。
+- **决策**：巩固卷默认生成到**所属任务的空间**（团队任务 → 该团队空间，并走团队组稿的 W3 校验）；若操作人在该团队无写权限（`viewer`），则回落到操作人个人空间。个人错题本生成的巩固卷同理，按学生所属空间决定。
 
 ### 7.10 错题本与学生个人学情分离
 
-- **问题**：当前错题本同时承担“订正清单”和“个人学情档案”两个职责。按 §7.6 排除作文等条目后，单个学生跨场次的薄弱点（如“连续三次作文低于 30 分”）会从个人视角消失。场次级学情（题目统计、知识点诊断、分班对比、场次巩固卷）直接从 `ResponseGrade` 聚合，不读错题本，因此不受影响。
-- **默认决策**：拆分为两个数据源：
+- **问题**：若错题本同时承担“订正清单”和“个人学情档案”两个职责，按 §7.6 排除作文等条目后，单个学生跨场次的薄弱点（如“连续三次作文低于 30 分”）会从个人视角消失。场次级学情（题目统计、知识点诊断、分班对比、场次巩固卷）直接从 `ResponseGrade` 聚合，不读错题本，因此不受影响。
+- **决策**：拆分为两个数据源：
 
 | 职责 | 数据源 | 受 §7.6 错题设置影响 |
 | :--- | :--- | :---: |
@@ -280,20 +264,20 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
   - `items_by_type`：按 `item_type` 的得分率；并单列 `free_response` 条目（如作文）的逐次得分率曲线；
   - `hidden_count`：因无题库权限被过滤的条目数（口径同 §7.2）。
 - **口径**：
-  - 不新建表，复用 `_collect_session_item_scores` 与知识点映射逻辑，聚合维度由“单场次”改为“单学生 × 多场次”。
+  - 不新建表，复用 `_collect_session_item_scores` 与知识点映射逻辑，聚合维度为“单学生 × 多场次”。
   - 默认统计全部 `purpose`（考试、作业、练习做错的题都反映学习情况）；可用 `purpose` 参数筛选。注意这与错题本口径独立：练习默认 `record_mistakes = false` 只影响订正清单。
   - 仅统计 `grading_status != 'not_started'` 的场次，每个作答条目取最新一版评分。
   - 知识点归属题库，跨题库时按 `subject_id` 分组返回；题目可见性过滤同 §7.2。
-- **个人巩固卷配题**：`POST /students/{student_id}/remedial-composition` 的候选题改为两部分合并：错题本中 `active` / `practicing` 的原题 + 个人学情中得分率低于阈值的薄弱知识点补充题。作文这类不适合重做原题的条目，由其关联知识点补充同类题。
-- **前端**：学生详情拆为两个 Tab —— **“错题本”**（订正清单与状态流转）与 **“学情”**（知识点雷达/排行 + 成绩走势 + 大题得分曲线）。
+- **个人巩固卷配题**：`POST /students/{student_id}/remedial-composition` 的候选题由两部分合并：错题本中 `active` / `practicing` 的原题 + 个人学情中得分率低于阈值的薄弱知识点补充题。作文这类不适合重做原题的条目，由其关联知识点补充同类题。
+- **前端**：学生详情分为两个 Tab —— **“错题本”**（订正清单与状态流转）与 **“学情”**（知识点雷达/排行 + 成绩走势 + 大题得分曲线）。
 
 ---
 
-## 8. 分步实施路线与验收 Gate
+## 8. 范围与后续规划
 
-| 里程碑 | 核心改动 | 验收 Gate |
-| :--- | :--- | :--- |
-| **R1. 模型、权限与迁移重建** | 重写 `models/assessment.py`、删除旧两份迁移并重建单一迁移、撤回题库 `Permission` 评测项、新建 `assessment_authz.py`、更新 `crud_assessment.py` | `uv run pytest tests/test_migrations.py tests/test_assessment_models.py` 全绿 |
-| **R2. 后端服务、多态投放、API 与 AI 工具** | 重构 `assessment_service.py`（多态受众解析、`purpose`、复用 `sessions`、跨题库 B1/B2/B3、分班对比）、落实 §7 默认决策（稿件可见性校验、错题本过滤、`delete_team` 检查、`AssessmentSessionSettings` 及错题沉淀阈值/排除、学生个人学情接口）、更新 `capabilities/assessments.py`、`endpoints/assessments.py`、`ai/tools/assessments.py` 与后端测试 | `uv run pytest tests/test_api_assessment_*.py tests/test_api_teams.py tests/test_ai_tools.py tests/test_capability_registry.py tests/test_capability_permissions.py tests/test_mcp.py` 全绿；新增用例覆盖：跨空间稿件布置被拒、受众去重与分组归属、无权题库错题隐藏、团队有名册/评测时删除被拒、阈值与排除条目不沉淀错题但仍计入场次统计与个人学情、开始批改后错题设置锁定 |
-| **R3. 前端空间解耦与 UX 升级** | 更新 `types/assessment.ts` / `lib/assessments.ts` / `useAssessments.ts`、新建 `AssignCompositionDialog.vue`、重构 `/assessments`、`/assessments/sessions/[id]`、`/rosters`、`/rosters/students/[id]/mistakes`、新建 `/rosters/students/[id]/profile`（学情 Tab）、布置弹窗“更多设置”中的错题沉淀阈值与逐题“计入错题本”勾选，以及组稿页布置入口、同步 `zh-CN.json` + `en-US.json` | `pnpm typecheck && pnpm test && pnpm i18n:check` 全绿 |
-| **R4. 联调与文档收口** | 更新 [teaching-loop-phase1.md](./teaching-loop-phase1.md) 状态链接，确认本地 `app.db` 重建升级无异常并提交 commit | 前后端全量测试通过，工作区干净 |
+当前只支持线下录分。以下能力尚未实现，仅在模型层预留了扩展点（如 `students.user_id`、`assessment_responses.answer_payload`）：
+
+- **学生端与自动判分**：学生独立登录、在线答题页面、基于 `AnswerSpec` 的客观题自动判分。
+- **拍照批改**：答题卡 / 作业拍照上传，Worker 异步识别切题，AI 辅助批改与复核。
+
+明确不做教务 ERP 类功能：排课、考勤、跨校成绩排名、家长端小程序等。

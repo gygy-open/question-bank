@@ -105,7 +105,7 @@ def at_least(access: Optional[AssessmentAccess], minimum: AssessmentAccess) -> b
 async def composition_shared_with_owner(
     db: AsyncSession, composition: Composition, owner: OwnerRef
 ) -> bool:
-    """组稿是否对目标团队空间的全体受众可读(用于布置时防快照越权,见方案 §7.1)。
+    """组稿是否对目标团队空间的全体受众可读(用于布置时防快照越权,见 docs/specs/teaching-loop.md §7.1)。
 
     满足其一即可:
     1. 组稿本身归属该团队;
