@@ -39,7 +39,9 @@ AI only suggests scores. **They don't count until you confirm them.** Before you
 
 1. Turn on AI grading below the QR code, or click **AI Grading** on the grading page.
 2. Collect answer sheets as usual. Each student's sheet is read in the background as soon as you finish photographing it.
-3. On the grading page, handle the questions marked for review, then confirm the remaining suggestions for the whole class at once.
+3. On the grading page, handle the questions marked for review, then click **Confirm Read Answers** to apply the remaining suggestions at once.
+
+You don't have to wait for the whole class: collect a batch, confirm it, then keep collecting. Confirmation only covers answer sheets that have been read, and confirmed scores are never written twice. If you add a missed page later, the sheet is read again and only questions without a score are filled in. When every student is graded, click **Finish Grading** on the homework or exam page.
 
 Choice, true/false, and matching questions are checked against the answer key by the program. Free-response questions are scored by AI against the reference answer and explanation, with a reason. These cases are never included in one-click confirmation and need your review: no answer found, unreadable, low AI confidence, a fill-in-the-blank answer that doesn't match the key, and questions without an answer key.
 

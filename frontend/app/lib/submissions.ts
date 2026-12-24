@@ -126,6 +126,8 @@ export function photoForm(photo: Blob, uploadId: string): FormData {
 // region AI 阅卷汇总
 
 export interface AiGradingSummary {
+  /** 到场但还没收完答卷的学生数。 */
+  uncollected: number
   /** 正在排队或识别的答卷数。 */
   running: number
   /** 已收但还没有有效识别结果的答卷数(含失败)。 */
@@ -139,11 +141,12 @@ export interface AiGradingSummary {
 
 export function summarizeAiGrading(participants: SubmissionParticipant[]): AiGradingSummary {
   const summary: AiGradingSummary = {
-    running: 0, waiting: 0, failed: 0, pausedReason: null, confirmableItems: 0, confirmableStudents: 0, reviewItems: 0,
+    uncollected: 0, running: 0, waiting: 0, failed: 0, pausedReason: null, confirmableItems: 0, confirmableStudents: 0, reviewItems: 0,
   }
   for (const p of participants) {
     // 缺考 / 请假的学生不需要打分,也不会被确认
     if (p.attendance_status !== 'present') continue
+    if (collectState(p) !== 'done') summary.uncollected += 1
     const status = p.recognition?.status
     if (status === 'pending' || status === 'processing') summary.running += 1
     else if (status === 'paused') summary.pausedReason = p.recognition!.paused_reason ?? 'unavailable'

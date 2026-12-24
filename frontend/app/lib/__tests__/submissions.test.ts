@@ -57,10 +57,11 @@ describe('AI 阅卷汇总', () => {
     confirmable_count: confirmable, review_count: review,
   })
 
-  it('缺席学生不计入可确认数,失败的算作待识别', () => {
-    const list = [row(1, 'completed', 5, 1), row(2, 'processing'), row(3, 'failed'), row(4, null), row(5, 'completed', 9, 9, 'absent')]
+  it('缺席学生不计入,失败的算作待识别,没拍完的算作未收', () => {
+    const list = [row(1, 'completed', 5, 1), row(2, 'processing'), row(3, 'failed'), row(4, null), row(5, 'completed', 9, 9, 'absent'),
+      { ...row(6, null), submitted_at: null }, { ...row(7, null, 0, 0, 'absent'), page_count: 0 }]
     expect(summarizeAiGrading(list)).toEqual({
-      running: 1, waiting: 2, failed: 1, pausedReason: null, confirmableItems: 5, confirmableStudents: 1, reviewItems: 1,
+      uncollected: 1, running: 1, waiting: 2, failed: 1, pausedReason: null, confirmableItems: 5, confirmableStudents: 1, reviewItems: 1,
     })
     expect(summarizeAiGrading([row(1, 'paused')])).toMatchObject({ pausedReason: 'quota', waiting: 0 })
   })

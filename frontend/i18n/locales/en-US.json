@@ -4007,7 +4007,8 @@
     "recognizeAgain": "Reread This Answer Sheet",
     "idle": "Answer sheets are read automatically once collected. Suggested scores will appear here.",
     "review": "Needs review: {count}",
-    "confirmAll": "Confirm for Whole Class ({items})",
+    "confirmAll": "Confirm Read Answers ({items}, students: {students})",
+    "uncollected": "Not collected yet: {count}",
     "confirmStudent": "Confirm This Student's Suggested Scores ({count})",
     "status": {
       "running": "Reading",

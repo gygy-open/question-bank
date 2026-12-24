@@ -379,7 +379,7 @@ async function confirmSuggestions(attemptId: number | null) {
   if (currentId.value != null) await reloadGrades(currentId.value)
 }
 
-async function confirmClass() {
+async function confirmRecognized() {
   const { confirmableItems, confirmableStudents, reviewItems } = aiSummary.value
   const ok = await confirmAction({
     title: t('aiGrading.confirmDialog.title', { items: confirmableItems, students: confirmableStudents }),
@@ -542,7 +542,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       v-if="canEdit && overview?.ai_grading"
       :summary="aiSummary"
       :busy="aiBusy"
-      @confirm="confirmClass"
+      @confirm="confirmRecognized"
       @review="goToReview"
       @recognize="recognizeAll"
       @disable="toggleAi(false)"

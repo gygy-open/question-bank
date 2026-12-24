@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// 批改页顶部的 AI 阅卷状态条:全班识别进度、待确认与需处理的题数,以及一键确认全班。
+// 批改页顶部的 AI 阅卷状态条:收卷与识别进度、待确认与需处理的题数。
+// 一键确认只针对已识别的答卷,可以边收边确认、分多批进行。
 import { computed } from 'vue'
 import { CheckCheck, Ellipsis, Power } from '@lucide/vue'
 import StatusGlyph from '~/components/StatusGlyph.vue'
@@ -39,8 +40,9 @@ const idle = computed(() =>
     </Button>
     <span v-if="idle" class="text-muted-foreground">{{ t('aiGrading.idle') }}</span>
     <span class="flex-1" />
+    <span v-if="summary.uncollected" class="text-muted-foreground">{{ t('aiGrading.uncollected', { count: summary.uncollected }) }}</span>
     <Button v-if="summary.confirmableItems" size="sm" :disabled="busy" @click="emit('confirm')">
-      <CheckCheck class="size-4" />{{ t('aiGrading.confirmAll', { items: summary.confirmableItems }) }}
+      <CheckCheck class="size-4" />{{ t('aiGrading.confirmAll', { items: summary.confirmableItems, students: summary.confirmableStudents }) }}
     </Button>
     <DropdownMenu>
       <DropdownMenuTrigger as-child>

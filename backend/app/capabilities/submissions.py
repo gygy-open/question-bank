@@ -30,7 +30,7 @@ class SessionInput(BaseModel):
 
 
 class SuggestionConfirmInput(SessionInput):
-    # 为空表示全班。
+    # 为空表示全部已识别的答卷。
     attempt_id: Optional[int] = None
     through_id: int = Field(ge=0)
 

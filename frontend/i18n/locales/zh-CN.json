@@ -4007,7 +4007,8 @@
     "recognizeAgain": "重新识别这份答卷",
     "idle": "收卷后会自动识别，建议分会显示在这里。",
     "review": "{count} 题需要处理",
-    "confirmAll": "确认全班 {items} 题",
+    "confirmAll": "确认已识别的 {items} 题（{students} 人）",
+    "uncollected": "还有 {count} 人未收",
     "confirmStudent": "确认这名学生的 {count} 题建议分",
     "status": {
       "running": "正在识别",

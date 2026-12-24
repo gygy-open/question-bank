@@ -32,7 +32,7 @@ export function useSubmissions() {
       $api<{ queued: number }>(sessionRecognitionPath(sessionId), { method: 'POST' }),
     recognizeAttempt: (attemptId: number) =>
       $api<{ queued: number }>(attemptRecognitionPath(attemptId), { method: 'POST' }),
-    /** attemptId 为空表示全班;throughId 之后才出现的建议不会被确认。 */
+    /** attemptId 为空表示全部已识别的答卷;throughId 之后才出现的建议不会被确认。 */
     confirmSuggestions: (sessionId: number, throughId: number, attemptId: number | null = null) =>
       $api<{ attempts: number; items: number }>(confirmSuggestionsPath(sessionId), {
         method: 'POST',
