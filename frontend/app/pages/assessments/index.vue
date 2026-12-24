@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 任务与批改:当前空间(我的 / 团队)下的任务(投放)列表 + 布置入口。
+// 作业与考试:当前空间(我的 / 团队)下的投放列表 + 布置入口。
 // 与题库选择器无关;空间由 useTeachingSpace 管理,加入团队后才显示空间切换器。
 import { ref, computed, watch, onActivated, onMounted } from 'vue'
 import { Button } from '@/components/ui/button'

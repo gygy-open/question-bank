@@ -91,7 +91,7 @@ function doExport(format: CompositionExportFormat) {
   })
 }
 
-/** 布置该定稿:跳到“任务与批改”并锁定该版本;团队稿件默认布置到该团队空间。 */
+/** 布置该定稿:跳到“作业与考试”并锁定该版本;团队稿件默认布置到该团队空间。 */
 function goCreateAssessment() {
   if (!version.value) return
   const comp = composition.value

@@ -193,7 +193,7 @@ export function groupFilterQuery(filter: string | null | undefined): Record<stri
 // region 布置辅助
 
 /**
- * 布置时自动预填的任务名:`稿件名 · 班级名`、`稿件名 · 班级名 等 N 个班`,
+ * 布置时自动预填的名称:`稿件名 · 班级名`、`稿件名 · 班级名 等 N 个班`,
  * 仅选学生时为 `稿件名 · N 名学生`。文案模板由调用方传入(已本地化)。
  */
 export function defaultSessionName(

@@ -279,7 +279,7 @@ def parse_gradebook(file_bytes: bytes, session: AssessmentSession) -> ParsedImpo
     if _as_int(head.get("version")) != FORMAT_VERSION:
         raise Invalid("成绩册版本不受支持,请重新导出")
     if _as_int(head.get("session_id")) != session.id:
-        raise Invalid("成绩册不属于当前评测")
+        raise Invalid("成绩册与当前作业或考试不匹配")
 
     item_cols, row_maps = _read_meta_sections(meta_rows)
 
@@ -289,12 +289,12 @@ def parse_gradebook(file_bytes: bytes, session: AssessmentSession) -> ParsedImpo
     if len(meta_item_ids) != len(set(meta_item_ids)):
         raise Unprocessable("成绩册题目结构损坏:条目列重复")
     if set(meta_item_ids) != set(item_by_id):
-        raise Unprocessable("成绩册题目结构与当前评测不一致,请重新导出")
+        raise Unprocessable("成绩册题目结构与当前作业或考试不一致,请重新导出")
     for col in item_cols:
         if col["column"] is None:
             raise Unprocessable("成绩册题目结构损坏:缺少条目列号")
     if not row_maps:
-        raise Unprocessable("成绩册缺少参与者行映射,请重新导出")
+        raise Unprocessable("成绩册缺少学生行信息,请重新导出")
 
     attempts_by_id: Dict[int, Any] = {}
     for participation in session.participations:
@@ -325,7 +325,7 @@ def parse_gradebook(file_bytes: bytes, session: AssessmentSession) -> ParsedImpo
         if attempt is None or (
             participation_id is not None and attempt.participation_id != participation_id
         ):
-            errors.append(ScoreImportIssue(excel_row, "作答", "作答不属于当前评测"))
+            errors.append(ScoreImportIssue(excel_row, "作答", "作答与当前作业或考试不匹配"))
             continue
         if expected_revision is None or attempt.revision != expected_revision:
             errors.append(ScoreImportIssue(excel_row, "revision", "成绩已被修改,请重新导出成绩册"))

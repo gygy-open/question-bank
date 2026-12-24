@@ -1,13 +1,14 @@
 <script setup lang="ts">
-// 统一“布置任务”弹窗:把评测快照 / 投放 / 受众这些底层概念翻译成教师的自然动作。
+// 统一布置弹窗:把评测快照 / 投放 / 受众这些底层概念翻译成教师的自然动作。
+// 界面上不出现“任务”一词:动作叫“布置”,对象直接叫考试 / 作业 / 练习。
 //
 // 三种入口共用:
-// 1. 任务列表页“布置任务”:先在可搜索的稿件选择器里挑一个已定稿版本;
+// 1. “作业与考试”列表页“布置作业或考试”:先在可搜索的稿件选择器里挑一个已定稿版本;
 // 2. 稿件定稿 / 版本预览页“布置”:通过 prefillVersionId 锁定该定稿;
-// 3. 任务行 / 详情页“再布置给其他班级 / 学生”:通过 reassign 复用同一评测版本。
+// 3. 列表行 / 详情页“再布置给其他班级 / 学生”:通过 reassign 复用同一评测版本。
 //
-// 表单三步:任务类型(考试 / 作业 / 练习)→ 布置给谁(班级多选 / 指定学生,实时显示去重人数)
-// → 任务名称(按“稿件名 · 班级 / 人数”自动预填)。错题本相关规则折叠在“更多设置”里。
+// 表单三步:布置为(考试 / 作业 / 练习)→ 布置给谁(班级多选 / 指定学生,实时显示去重人数)
+// → 名称(按“稿件名 · 班级 / 人数”自动预填)。错题本相关规则折叠在“更多设置”里。
 import { computed, ref, watch } from 'vue'
 import { ChevronDown, Search } from '@lucide/vue'
 import { toast } from 'vue-sonner'
@@ -55,7 +56,7 @@ const props = defineProps<{
   space: SpaceKey
   /** 从稿件侧进入时锁定的定稿版本 id。 */
   prefillVersionId?: number | null
-  /** 锁定定稿时的任务名初值(通常为稿件标题)。 */
+  /** 锁定定稿时的稿件标题,用于预填名称。 */
   prefillTitle?: string | null
   /** 非空时为“再布置”模式。 */
   reassign?: ReassignTarget | null
@@ -71,13 +72,12 @@ const { loadWritableTargets } = useCompositionTargets()
 
 // region 表单状态
 
-const title = ref('')
 const purpose = ref<AssessmentPurpose>('exam')
 const audienceMode = ref<'classes' | 'students'>('classes')
 const classroomIds = ref<number[]>([])
 const studentIds = ref<number[]>([])
 const sessionName = ref('')
-/** 用户手改过任务名后不再自动覆盖。 */
+/** 用户手改过名称后不再自动覆盖。 */
 const sessionNameTouched = ref(false)
 const submitting = ref(false)
 
@@ -133,7 +133,6 @@ async function pickComposition(target: CompositionTarget) {
 
 function selectVersion(version: CompositionVersionSummary) {
   selectedVersionId.value = version.id
-  if (!title.value.trim()) title.value = version.title
 }
 
 // endregion
@@ -220,6 +219,20 @@ const previewVersionId = computed(() =>
 const preview = ref<AssignmentPreview | null>(null)
 const previewLoading = ref(false)
 
+/**
+ * 评测标题:始终取自所选稿件,不单独让教师填写(教师只需要改下方的“名称”)。
+ * 依次取:再布置的原标题 → 选中定稿的标题 → 稿件侧带入的标题 → 预览返回的稿件名。
+ */
+const title = computed(() =>
+  (
+    props.reassign?.title
+    || versions.value.find((v) => v.id === selectedVersionId.value)?.title
+    || props.prefillTitle
+    || preview.value?.composition_title
+    || ''
+  ).trim(),
+)
+
 async function loadPreview(versionId: number | null) {
   preview.value = null
   includedItemKeys.value = []
@@ -228,7 +241,6 @@ async function loadPreview(versionId: number | null) {
   try {
     preview.value = await api.previewAssignment(versionId)
     includedItemKeys.value = preview.value.items.filter((it) => it.default_record_mistake).map((it) => it.item_key)
-    if (!title.value.trim() && !props.reassign) title.value = preview.value.composition_title
   } catch {
     preview.value = null
   } finally {
@@ -262,17 +274,24 @@ function excludeLargeFreeResponse() {
 
 // region 默认值联动
 
-// 错题本开关跟随任务类型预设(练习默认不记),用户手动切换后不再覆盖
+/** 单选组再次点击已选项会清空选中值;类型必选,忽略清空。 */
+function selectPurpose(next: unknown) {
+  if (next) purpose.value = next as AssessmentPurpose
+}
+
+// 错题本开关跟随类型预设(练习默认不记),用户手动切换后不再覆盖
 watch(purpose, (next) => {
   if (!recordMistakesTouched.value) recordMistakes.value = next !== 'practice'
 })
 
-// 任务名按“稿件名 · 班级 / 人数”自动预填,用户手改后不再覆盖
+// 名称按“稿件名 · 班级 / 人数”自动预填,用户手改后不再覆盖;还没选稿件时留空显示占位提示
 const autoSessionName = computed(() =>
-  defaultSessionName(props.reassign?.title ?? title.value, selectedClassNames.value, submitStudentIds.value.length, {
-    manyClasses: (first, count) => translate('assignDialog.nameManyClasses', { first, count }),
-    students: (count) => translate('assignDialog.nameStudents', { count }),
-  }),
+  title.value
+    ? defaultSessionName(title.value, selectedClassNames.value, submitStudentIds.value.length, {
+        manyClasses: (first, count) => translate('assignDialog.nameManyClasses', { first, count }),
+        students: (count) => translate('assignDialog.nameStudents', { count }),
+      })
+    : '',
 )
 watch(autoSessionName, (next) => {
   if (!sessionNameTouched.value) sessionName.value = next
@@ -283,7 +302,6 @@ watch(autoSessionName, (next) => {
 // region 打开 / 提交
 
 function resetForm() {
-  title.value = props.reassign?.title ?? props.prefillTitle ?? ''
   purpose.value = 'exam'
   audienceMode.value = 'classes'
   classroomIds.value = []
@@ -316,7 +334,7 @@ const canSubmit = computed(
   () =>
     !submitting.value &&
     submitClassroomIds.value.length + submitStudentIds.value.length > 0 &&
-    (props.reassign != null || (previewVersionId.value != null && title.value.trim().length > 0)),
+    (props.reassign != null || (previewVersionId.value != null && title.value.length > 0)),
 )
 
 function buildSettings(): AssessmentSessionSettingsPatch {
@@ -349,11 +367,11 @@ async function submit() {
       : await api.createAssessment({
           ...audience,
           owner: props.space,
-          title: title.value.trim(),
+          title: title.value,
           composition_version_id: previewVersionId.value!,
         })
     open.value = false
-    toast.success(t('assignDialog.toast.created'))
+    toast.success(t(`assignDialog.toast.created.${created.purpose}`))
     emit('created', created)
   } catch (e) {
     const message =
@@ -432,16 +450,17 @@ async function submit() {
           </template>
         </section>
 
-        <!-- 任务名称(评测标题) -->
-        <section v-if="!reassign" class="space-y-2">
-          <Label for="assign-title">{{ t('assignDialog.titleLabel') }}</Label>
-          <Input id="assign-title" v-model="title" maxlength="255" :placeholder="t('assignDialog.titlePlaceholder')" />
-        </section>
-
-        <!-- 1. 任务类型 -->
+        <!-- 1. 布置为 -->
         <section class="space-y-2">
           <Label>{{ t('assignDialog.purpose') }}</Label>
-          <ToggleGroup v-model="purpose" type="single" variant="outline" class="w-full">
+          <ToggleGroup
+            :model-value="purpose"
+            type="single"
+            variant="outline"
+            class="w-full"
+            :aria-label="t('assignDialog.purpose')"
+            @update:model-value="selectPurpose"
+          >
             <ToggleGroupItem v-for="p in ASSESSMENT_PURPOSES" :key="p" :value="p" class="flex-1">
               {{ t(`assessments.purpose.${p}`) }}
             </ToggleGroupItem>
@@ -501,13 +520,14 @@ async function submit() {
           </p>
         </section>
 
-        <!-- 3. 任务名称 -->
+        <!-- 3. 名称 -->
         <section class="space-y-2">
           <Label for="assign-session-name">{{ t('assignDialog.sessionName') }}</Label>
           <Input
             id="assign-session-name"
             v-model="sessionName"
             maxlength="255"
+            :placeholder="t('assignDialog.sessionNamePlaceholder')"
             @input="sessionNameTouched = true"
           />
         </section>
@@ -590,7 +610,7 @@ async function submit() {
         <Button variant="outline" @click="open = false">{{ t('common.cancel') }}</Button>
         <Button :disabled="!canSubmit" @click="submit">
           <Spinner v-if="submitting" class="mr-2" />
-          {{ t('assignDialog.submit') }}
+          {{ t(`assignDialog.submit.${purpose}`) }}
         </Button>
       </DialogFooter>
     </DialogContent>

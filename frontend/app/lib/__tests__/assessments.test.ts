@@ -33,7 +33,7 @@ describe('分组筛选参数', () => {
   })
 })
 
-describe('布置任务名预填', () => {
+describe('布置名称预填', () => {
   const templates = {
     manyClasses: (first: string, count: number) => `${first} 等 ${count} 个班`,
     students: (count: number) => `${count} 名学生`,

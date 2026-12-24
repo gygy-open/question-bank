@@ -353,7 +353,7 @@
       "user_not_found": "用户不存在",
       "user_inactive": "不能将已停用的用户加入团队",
       "last_manager": "团队至少需要保留一名管理员",
-      "has_content": "团队下仍有稿件、文件夹、名册或评测任务，请先转移或清理后再删除",
+      "has_content": "团队下仍有稿件、文件夹、名册、作业或考试，请先转移或清理后再删除",
       "member_lacks_source_access": "该成员缺少部分来源题库的访问权限，无法加入团队",
       "invalid_role": "无效的团队角色"
     },
@@ -395,7 +395,7 @@
     "compositionWorkbench": "组稿工作台",
     "assessmentInsights": "测评与学情",
     "rosters": "班级与学生",
-    "assessments": "任务与批改",
+    "assessments": "作业与考试",
     "sharedSpace": "共享空间",
     "personalSpace": "个人空间",
     "import": "导入队列",
@@ -3525,8 +3525,8 @@
     }
   },
   "assessments": {
-    "title": "任务与批改",
-    "create": "布置任务",
+    "title": "作业与考试",
+    "create": "布置作业或考试",
     "gradingStatus": {
       "not_started": "未录分",
       "in_progress": "录分中",
@@ -3535,14 +3535,14 @@
     "filters": {
       "gradingStatusPlaceholder": "批改状态",
       "allGradingStatus": "全部批改状态",
-      "searchPlaceholder": "按任务名称搜索",
-      "purposePlaceholder": "任务类型",
+      "searchPlaceholder": "按名称搜索",
+      "purposePlaceholder": "类型",
       "allPurposes": "全部类型"
     },
-    "loadFailed": "加载任务列表失败",
+    "loadFailed": "加载作业与考试失败",
     "retry": "重试",
-    "emptyNoSessions": "还没有布置任务",
-    "emptyNoMatches": "没有匹配的任务",
+    "emptyNoSessions": "还没有布置过作业或考试",
+    "emptyNoMatches": "没有匹配的作业或考试",
     "table": {
       "name": "名称",
       "gradingStatus": "批改状态",
@@ -3565,7 +3565,7 @@
     }
   },
   "assessmentSession": {
-    "defaultTitle": "评测详情",
+    "defaultTitle": "作业与考试详情",
     "metaLine": "版本 v{version} · 总分 {totalScore} · {itemCount} 题",
     "attendance": {
       "present": "出席",
@@ -3582,7 +3582,7 @@
       "reopen": "重新打开批改",
       "reopenTitle": "撤销“完成批改”，继续修改成绩"
     },
-    "loadFailed": "加载评测失败",
+    "loadFailed": "加载详情失败",
     "retry": "重试",
     "tabs": {
       "overview": "概览",
@@ -3591,7 +3591,7 @@
       "knowledgePoints": "知识点诊断"
     },
     "overview": {
-      "participants": "参与人数",
+      "participants": "学生人数",
       "items": "题目数",
       "totalScore": "总分",
       "createdAt": "创建时间",
@@ -3599,7 +3599,7 @@
       "name": "姓名",
       "attendance": "出勤",
       "graded": "已评分",
-      "emptyParticipants": "该场次暂无参与者。",
+      "emptyParticipants": "还没有学生。",
       "group": "班级"
     },
     "gradebook": {
@@ -3610,7 +3610,7 @@
       "questionHeader": "第 {index} 题",
       "totalScore": "总分",
       "maxScoreTitle": "满分 {score}",
-      "emptyParticipants": "该场次暂无参与者。",
+      "emptyParticipants": "还没有学生。",
       "pagination": "第 {page} / {totalPages} 页 · 共 {total} 人",
       "prevPage": "上一页",
       "nextPage": "下一页",
@@ -3662,7 +3662,7 @@
     "importDialog": {
       "title": "导入成绩预检",
       "validating": "正在校验成绩文件",
-      "changedRows": "变更参与者",
+      "changedRows": "变更学生",
       "changedScores": "变更分数",
       "unchangedRows": "无变化",
       "errorLine": "第 {row} 行 · {field}：{message}",
@@ -3678,14 +3678,14 @@
       "saveConflict": "保存冲突：{detail}，正在刷新",
       "dataChanged": "数据已变更",
       "saveFailed": "保存失败",
-      "defaultFilename": "评测成绩",
+      "defaultFilename": "成绩表",
       "exported": "成绩表已导出",
       "exportFailed": "导出成绩表失败",
       "selectXlsx": "请选择 .xlsx 成绩文件",
       "fileTooLarge": "文件过大，请确保文件小于 5MB",
       "previewFailed": "预检成绩文件失败",
       "importReplayed": "该文件已导入过，未重复写入",
-      "imported": "已导入 {rows} 名参与者的 {scores} 项成绩",
+      "imported": "已导入 {rows} 名学生的 {scores} 项成绩",
       "importConflict": "导入冲突：{detail}",
       "importFailed": "导入成绩失败",
       "scoreChanged": "已将 {name} 第 {index} 题从 {from} 改为 {to}",
@@ -3693,7 +3693,7 @@
       "undo": "撤销",
       "reopened": "已重新打开批改，可以继续修改成绩"
     },
-    "back": "返回任务列表",
+    "back": "返回作业与考试",
     "groups": {
       "filterLabel": "按班级筛选",
       "all": "全部学生",
@@ -3748,7 +3748,7 @@
     "switcherLabel": "切换空间"
   },
   "assignDialog": {
-    "title": "布置任务",
+    "title": "布置作业或考试",
     "reassignTitle": "再布置",
     "description": "把一份已定稿的稿件作为考试、作业或练习布置给班级或学生。",
     "reassignDescription": "复用“{title}”的同一份定稿，布置给其他班级或补考学生。",
@@ -3757,9 +3757,7 @@
     "searchCompositions": "搜索稿件，回车确认",
     "noCompositions": "没有可布置的稿件",
     "noVersions": "该稿件还没有定稿版本，请先在稿件中定稿",
-    "titleLabel": "任务标题",
-    "titlePlaceholder": "例如：第一次月考",
-    "purpose": "任务类型",
+    "purpose": "布置为",
     "audience": "布置给谁",
     "byClasses": "按班级",
     "byStudents": "指定学生",
@@ -3768,7 +3766,8 @@
     "searchStudents": "搜索学生（学号或姓名）",
     "noStudents": "没有匹配的学生",
     "audienceCount": "去重后共 {count} 名学生",
-    "sessionName": "任务名称",
+    "sessionName": "名称",
+    "sessionNamePlaceholder": "例如：第一次月考",
     "more": "更多设置",
     "recordMistakes": "计入错题本",
     "recordMistakesHint": "只影响错题本，成绩与学情分析始终完整统计。练习默认不计入。",
@@ -3781,22 +3780,30 @@
     "bulkExclude": "批量不计入",
     "itemLabel": "第 {index} 题",
     "itemScore": "{score} 分",
-    "submit": "布置",
+    "submit": {
+      "exam": "布置考试",
+      "homework": "布置作业",
+      "practice": "布置练习"
+    },
     "nameManyClasses": "{first} 等 {count} 个班",
     "nameStudents": "{count} 名学生",
     "toast": {
       "versionsFailed": "加载定稿版本失败",
       "rosterFailed": "加载班级与学生失败",
-      "created": "任务已布置",
+      "created": {
+        "exam": "考试已布置",
+        "homework": "作业已布置",
+        "practice": "练习已布置"
+      },
       "createFailed": "布置失败"
     }
   },
   "studentProfile": {
     "title": "学情",
-    "allPurposes": "全部任务类型",
-    "hint": "汇总该学生所有已批改任务中的全部题目，不受错题本设置影响。",
+    "allPurposes": "全部类型",
+    "hint": "汇总该学生所有已批改的作业、考试与练习中的全部题目，不受错题本设置影响。",
     "loadFailed": "加载学情失败",
-    "empty": "还没有已批改的任务。",
+    "empty": "还没有已批改的作业或考试。",
     "hiddenNotice": "有 {count} 道题所在题库你无权查看，未计入下方统计。",
     "knowledgePoints": "知识点掌握",
     "noKnowledgePoints": "题目尚未关联知识点。",

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 教学闭环空间切换器:我的 / 团队名。仅当用户加入了团队时显示(单人模式零噪音)。
-// 状态由 useTeachingSpace 在“任务与批改”和“班级与学生”两页之间共享并同步到 URL。
+// 状态由 useTeachingSpace 在“作业与考试”和“班级与学生”两页之间共享并同步到 URL。
 import { Users } from '@lucide/vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { SpaceKey } from '@/types/assessment'

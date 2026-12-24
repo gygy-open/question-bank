@@ -730,7 +730,7 @@ async def update_session_settings(
     if session is None:
         raise NotFound("Assessment session not found")
     if session.grading_status != GradingStatus.NOT_STARTED.value:
-        raise Conflict("已录入成绩的任务不能再修改错题本设置")
+        raise Conflict("已录入成绩,不能再修改错题本设置")
 
     merged = _merge_settings(
         _settings_for(session),
@@ -753,7 +753,7 @@ async def update_session_settings(
             )
         )
         if upd.rowcount == 0:
-            raise Conflict("任务状态已变更,请刷新后重试")
+            raise Conflict("批改状态已变更,请刷新后重试")
         await _write_event(
             db,
             session_id=session.id,
@@ -796,7 +796,7 @@ def _extract_scored_items(version: Any) -> Tuple[List[Dict[str, Any]], Decimal]:
     if not isinstance(snapshot, dict):
         raise Unprocessable("组稿定稿快照损坏")
     if not snapshot.get("scoring_enabled"):
-        raise Invalid("组稿定稿版本未启用赋分,无法创建评测")
+        raise Invalid("稿件的这个定稿版本没有设置分值,无法布置")
     return _extract_items(snapshot)
 
 
@@ -874,7 +874,7 @@ async def _create_session_rows(
     不 commit,由调用方负责事务。
     """
     if purpose not in _PURPOSE_PRESETS:
-        raise Invalid("非法的任务类型")
+        raise Invalid("不支持的类型,只能是考试、作业或练习")
     preset = _PURPOSE_PRESETS[purpose]
 
     # settings:purpose 预设 + 按标签推导的默认排除条目 + 教师覆盖
@@ -1177,7 +1177,7 @@ async def _transition_grading(
         )
     )
     if upd.rowcount == 0:
-        raise Conflict("评测状态已变更,请刷新后重试")
+        raise Conflict("批改状态已变更,请刷新后重试")
 
 
 async def _ensure_grading_started(
@@ -1220,7 +1220,7 @@ async def _ensure_grading_started(
         )
     ).scalar_one()
     if current == GradingStatus.FINALIZED.value:
-        raise Conflict("评测已定稿,不能再修改成绩")
+        raise Conflict("已完成批改,不能再修改成绩")
 
 
 async def start_grading(
@@ -1323,7 +1323,7 @@ async def finalize_grading(
         if _attempt_graded_count(attempt, items) < item_count:
             incomplete.append(participation.participant_key)
     if incomplete:
-        raise Conflict(f"仍有 {len(incomplete)} 名应评参与者未完整评分,无法定稿")
+        raise Conflict(f"还有 {len(incomplete)} 名学生没有录完分,无法完成批改")
 
     new_revision = session.revision + 1
     try:
@@ -1372,7 +1372,7 @@ async def reopen_grading(
     if session is None:
         raise NotFound("Assessment session not found")
     if session.grading_status != GradingStatus.FINALIZED.value:
-        raise Conflict("只有已完成批改的任务可以重新打开")
+        raise Conflict("只有完成批改后才能重新打开")
 
     new_revision = session.revision + 1
     try:
@@ -1632,7 +1632,7 @@ async def append_grades(
     session = attempt.participation.session
     version = session.version
     if session.grading_status == GradingStatus.FINALIZED.value:
-        raise Conflict("评测已定稿,不能再修改成绩")
+        raise Conflict("已完成批改,不能再修改成绩")
 
     item_map = {item.id: item for item in version.items}
 
@@ -3098,7 +3098,7 @@ async def apply_grade_import(
     if session is None:
         raise NotFound("Assessment session not found")
     if session.grading_status == GradingStatus.FINALIZED.value:
-        raise Conflict("评测已定稿,不能再修改成绩")
+        raise Conflict("已完成批改,不能再修改成绩")
 
     file_sha256 = hashlib.sha256(file_bytes).hexdigest()
 

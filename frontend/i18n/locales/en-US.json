@@ -353,7 +353,7 @@
       "user_not_found": "User not found.",
       "user_inactive": "Deactivated users cannot be added to a team.",
       "last_manager": "A team must have at least one administrator.",
-      "has_content": "This team still has compositions, folders, rosters, or assessments. Move or remove them before deleting the team.",
+      "has_content": "This team still has compositions, folders, rosters, homework, or exams. Transfer or remove them before deleting the team.",
       "member_lacks_source_access": "This member lacks access to some source question banks and cannot be added to the team.",
       "invalid_role": "Invalid team role."
     },
@@ -395,7 +395,7 @@
     "compositionWorkbench": "Compositions",
     "assessmentInsights": "Assessment & Insights",
     "rosters": "Classes & Students",
-    "assessments": "Assignments & Grading",
+    "assessments": "Homework & Exams",
     "sharedSpace": "Shared",
     "personalSpace": "Personal",
     "import": "Import Queue",
@@ -3525,8 +3525,8 @@
     }
   },
   "assessments": {
-    "title": "Assessments & Grading",
-    "create": "Assign Task",
+    "title": "Homework & Exams",
+    "create": "Assign Homework or Exam",
     "gradingStatus": {
       "not_started": "Not Graded",
       "in_progress": "Grading",
@@ -3535,14 +3535,14 @@
     "filters": {
       "gradingStatusPlaceholder": "Grading Status",
       "allGradingStatus": "All Grading Statuses",
-      "searchPlaceholder": "Search by task name",
-      "purposePlaceholder": "Task Type",
+      "searchPlaceholder": "Search by name",
+      "purposePlaceholder": "Type",
       "allPurposes": "All Types"
     },
-    "loadFailed": "Failed to load tasks.",
+    "loadFailed": "Failed to load homework and exams.",
     "retry": "Retry",
-    "emptyNoSessions": "No tasks assigned yet",
-    "emptyNoMatches": "No matching tasks",
+    "emptyNoSessions": "No homework or exams assigned yet.",
+    "emptyNoMatches": "No matching homework or exams.",
     "table": {
       "name": "Name",
       "gradingStatus": "Grading Status",
@@ -3565,7 +3565,7 @@
     }
   },
   "assessmentSession": {
-    "defaultTitle": "Assessment Details",
+    "defaultTitle": "Homework & Exam Details",
     "metaLine": "Version v{version} · Total Score: {totalScore} · Questions: {itemCount}",
     "attendance": {
       "present": "Present",
@@ -3582,7 +3582,7 @@
       "reopen": "Reopen Grading",
       "reopenTitle": "Undo \"Finish Grading\" and continue editing scores"
     },
-    "loadFailed": "Failed to load assessment.",
+    "loadFailed": "Failed to load details.",
     "retry": "Retry",
     "tabs": {
       "overview": "Overview",
@@ -3591,7 +3591,7 @@
       "knowledgePoints": "Knowledge Point Diagnostics"
     },
     "overview": {
-      "participants": "Participants",
+      "participants": "Students",
       "items": "Questions",
       "totalScore": "Total Score",
       "createdAt": "Created At",
@@ -3599,7 +3599,7 @@
       "name": "Name",
       "attendance": "Attendance",
       "graded": "Graded",
-      "emptyParticipants": "No participants in this session yet.",
+      "emptyParticipants": "No students yet.",
       "group": "Class"
     },
     "gradebook": {
@@ -3610,7 +3610,7 @@
       "questionHeader": "Q{index}",
       "totalScore": "Total Score",
       "maxScoreTitle": "Max Score: {score}",
-      "emptyParticipants": "No participants in this session yet.",
+      "emptyParticipants": "No students yet.",
       "pagination": "Page {page} / {totalPages} · Total: {total}",
       "prevPage": "Previous",
       "nextPage": "Next",
@@ -3662,7 +3662,7 @@
     "importDialog": {
       "title": "Import Preview",
       "validating": "Validating grade file...",
-      "changedRows": "Updated Participants",
+      "changedRows": "Students Changed",
       "changedScores": "Updated Scores",
       "unchangedRows": "Unchanged",
       "errorLine": "Row {row} · {field}: {message}",
@@ -3678,14 +3678,14 @@
       "saveConflict": "Save conflict: {detail}. Refreshing...",
       "dataChanged": "Data has changed.",
       "saveFailed": "Failed to save.",
-      "defaultFilename": "Assessment Grades",
+      "defaultFilename": "Gradebook",
       "exported": "Gradebook exported.",
       "exportFailed": "Failed to export gradebook.",
       "selectXlsx": "Please select a .xlsx grade file.",
       "fileTooLarge": "File is too large. Please keep it under 5MB.",
       "previewFailed": "Failed to validate grade file.",
       "importReplayed": "This file was already imported. No duplicate changes were applied.",
-      "imported": "Import complete (Participants: {rows}, Scores: {scores}).",
+      "imported": "Import complete. Students: {rows}, scores: {scores}.",
       "importConflict": "Import conflict: {detail}",
       "importFailed": "Failed to import grades.",
       "scoreChanged": "Changed {name}'s Q{index} from {from} to {to}",
@@ -3693,7 +3693,7 @@
       "undo": "Undo",
       "reopened": "Grading reopened. You can continue editing scores."
     },
-    "back": "Back to Tasks",
+    "back": "Back to Homework & Exams",
     "groups": {
       "filterLabel": "Filter by Class",
       "all": "All Students",
@@ -3748,7 +3748,7 @@
     "switcherLabel": "Switch Space"
   },
   "assignDialog": {
-    "title": "Assign Task",
+    "title": "Assign Homework or Exam",
     "reassignTitle": "Reassign",
     "description": "Assign a finalized composition to classes or students as an exam, homework, or practice.",
     "reassignDescription": "Reuse the same final version of \"{title}\" for other classes or make-up students.",
@@ -3757,9 +3757,7 @@
     "searchCompositions": "Search compositions, press Enter",
     "noCompositions": "No compositions available to assign",
     "noVersions": "This composition has no final version yet. Finalize it first.",
-    "titleLabel": "Task Title",
-    "titlePlaceholder": "e.g. First Monthly Exam",
-    "purpose": "Task Type",
+    "purpose": "Assign As",
     "audience": "Assign To",
     "byClasses": "By Class",
     "byStudents": "Select Students",
@@ -3768,7 +3766,8 @@
     "searchStudents": "Search students (ID or name)",
     "noStudents": "No matching students",
     "audienceCount": "Total students (deduplicated): {count}",
-    "sessionName": "Task Name",
+    "sessionName": "Name",
+    "sessionNamePlaceholder": "e.g., First Monthly Exam",
     "more": "More Settings",
     "recordMistakes": "Add to Mistake Book",
     "recordMistakesHint": "Only affects the mistake book; scores and learning analytics always include everything. Off by default for practice.",
@@ -3781,22 +3780,30 @@
     "bulkExclude": "Exclude All",
     "itemLabel": "Question {index}",
     "itemScore": "{score} pts",
-    "submit": "Assign",
+    "submit": {
+      "exam": "Assign Exam",
+      "homework": "Assign Homework",
+      "practice": "Assign Practice"
+    },
     "nameManyClasses": "{first} and more (Classes: {count})",
     "nameStudents": "Students: {count}",
     "toast": {
       "versionsFailed": "Failed to load final versions.",
       "rosterFailed": "Failed to load classes and students.",
-      "created": "Task assigned.",
+      "created": {
+        "exam": "Exam assigned.",
+        "homework": "Homework assigned.",
+        "practice": "Practice assigned."
+      },
       "createFailed": "Failed to assign task."
     }
   },
   "studentProfile": {
     "title": "Learning Profile",
-    "allPurposes": "All Task Types",
-    "hint": "Summarizes every question across all of this student's graded tasks, regardless of mistake book settings.",
+    "allPurposes": "All Types",
+    "hint": "Includes every question from this student's graded homework, exams, and practice, regardless of mistake book settings.",
     "loadFailed": "Failed to load learning profile.",
-    "empty": "No graded tasks yet.",
+    "empty": "No graded homework or exams yet.",
     "hiddenNotice": "Questions excluded from the stats below because you can't access their question bank: {count}.",
     "knowledgePoints": "Knowledge Point Mastery",
     "noKnowledgePoints": "Questions aren't linked to any knowledge points yet.",
