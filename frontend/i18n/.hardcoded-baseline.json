@@ -107,6 +107,9 @@
     "single_choice: '单选题',",
     "true_false: '判断题',"
   ],
+  "app/lib/assessments.ts": [
+    "if (rows.length === 0 && studentNo === '学号') return"
+  ],
   "app/lib/compositionDocument.ts": [
     "heading.content = headingTextToDoc('参考答案')"
   ],

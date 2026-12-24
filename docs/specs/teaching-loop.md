@@ -79,10 +79,13 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 路由不带 `/subjects/{subject_id}` 前缀，与 `/api/v1/compositions` 同构，使用 `?owner=me|team:{id}` 指定空间（默认 `me`）：
 
 ### 5.1 名册与错题本
-- `GET / POST /api/v1/students?owner=me|team:{id}`
+- `GET / POST /api/v1/students?owner=me|team:{id}`（列表支持 `keyword`、`classroom_id`、`unassigned=true` 筛选，每名学生附带所在的全部班级）
+- `PATCH / DELETE /api/v1/students/{student_id}`（删除规则见 §7.11）
 - `POST /api/v1/students/batch?owner=me|team:{id}`（支持批量导入/粘贴名单，消除逐个录入痛点）
 - `GET / POST /api/v1/classrooms?owner=me|team:{id}`
-- `GET / PUT /api/v1/classrooms/{classroom_id}/students`
+- `PATCH / DELETE /api/v1/classrooms/{classroom_id}`（改名 / 删除，见 §7.11）
+- `GET / POST /api/v1/classrooms/{classroom_id}/students`（读取 / 加入已有学生，已在班内的跳过）
+- `DELETE /api/v1/classrooms/{classroom_id}/students/{student_id}`（移出班级，幂等）
 - `GET /api/v1/students/{student_id}/mistakes?status=...&subject_id=...&knowledge_point_id=...`（按知识点筛选只含直接关联的题，与个人学情口径一致）
 - `PATCH /api/v1/students/{student_id}/mistakes/{mistake_id}`
 - `POST /api/v1/students/{student_id}/remedial-composition`（候选题 = 错题本原题 + 个人学情薄弱知识点补充，见 §7.10）
@@ -153,8 +156,10 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
   - 多班联考时，顶部自动展示 **“各班对比”** 卡片（各班均分、满分率、已评人数），支持切换按全员或单个班级查看薄弱点，并针对全员或特定薄弱班一键生成巩固卷。
 
 ### 6.4 “班级与学生”页（`/rosters`）
-- 采用 Template B 左右分栏布局（左侧班级/分组列表，右侧成员管理 + 完整名册）。
-- 提供 **“批量导入学生”** 弹窗（支持粘贴 `学号 姓名` 文本行，批量创建并可选直接加入当前选中班级）。
+- 页面首先用来**看学生**，其次才是维护名单。采用 Template B 左右分栏：左侧选“全部学生 / 未分班 / 某个班级”（窄屏收成下拉），右侧只列所选范围的学生，点整行进入学生详情。当前班级写入 `?class=`。
+- 主操作只有 **“添加学生”**，弹窗内三种方式：粘贴名单（默认，可直接从 Excel 复制两列）、从已有学生中选、单个添加，都直接加入目标班级（默认当前班级）。学号已存在时沿用原档案，姓名不一致须提示。
+- 成员增减即时生效，“移出本班”可撤销，不设“勾选成员 → 保存”的编辑态。修改、删除、改名等低频操作收进行尾和班级标题旁的“⋯”。
+- 还没有班级和学生时只引导一步“新建班级”，建好后自动打开“添加学生”。
 - 点击学生姓名进入学生详情（`/rosters/students/[id]`），分两个平级 Tab：**“学情”**（默认，跨场次知识点与成绩走势，见 §7.10）与 **“错题本”**（`?tab=mistakes`，跨题库订正清单，可按状态筛选）。两个 Tab 共用题库筛选（选项为查看者可访问的全部题库），并可一键生成个人巩固练习。
 - 学情里有失分的知识点可点击，切到错题本并只看该知识点的错题（`?tab=mistakes&kp=...`）。练习和不计入错题本的题只在学情统计，因此可能没有对应错题，空状态须说明原因。
 - 学情与错题本不拆成独立页面或导航入口：两者都针对同一个学生，个人巩固卷也同时用到两边的数据。
@@ -275,6 +280,15 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
   - 知识点归属题库，跨题库时按 `subject_id` 分组返回；题目可见性过滤同 §7.2。
 - **个人巩固卷配题**：`POST /students/{student_id}/remedial-composition` 的候选题由两部分合并：错题本中 `active` / `practicing` 的原题 + 个人学情中得分率低于阈值的薄弱知识点补充题。作文这类不适合重做原题的条目，由其关联知识点补充同类题。
 - **前端**：学生详情分为两个 Tab —— **“学情”**（默认；知识点排行 + 成绩走势 + 按题型 + 大题逐次得分）与 **“错题本”**（订正清单与状态流转）。
+
+### 7.11 学生与班级的修改和删除
+
+- **问题**：学生和班级会被历史作业、考试引用，随意删除会让成绩失去归属。
+- **决策**：
+  - 学生只要被布置过作业、考试或练习（存在 `AssessmentParticipation`，不论是否录分）就不能删除，返回 `409 assessment.student_has_records`；不再带的学生应移出班级。从未布置过的学生可以直接删除。
+  - 删除班级只解除成员关系，学生档案和历史成绩都保留。
+  - 修改姓名、学号或班级名不影响已布置的作业和考试，它们继续显示布置时冻结的快照；界面在修改弹窗里说明这一点。
+  - 班级成员按单条增减，不提供整体替换接口，避免两位老师同时编辑时互相覆盖。
 
 ---
 

@@ -67,6 +67,8 @@ class StudentBatchCreateInput(OwnerScopedInput):
 
 class StudentListInput(OwnerScopedInput):
     keyword: Optional[str] = None
+    classroom_id: Optional[int] = None
+    unassigned: bool = False
     page: int = 1
     page_size: int = 50
 
@@ -83,8 +85,16 @@ class ClassroomRefInput(BaseModel):
     classroom_id: int
 
 
-class ClassroomMembersReplaceInput(ClassroomRefInput):
+class ClassroomUpdateInput(ClassroomRefInput):
+    name: str
+
+
+class ClassroomStudentsAddInput(ClassroomRefInput):
     student_ids: List[int] = Field(default_factory=list)
+
+
+class ClassroomStudentRemoveInput(ClassroomRefInput):
+    student_id: int
 
 
 class AudienceInput(BaseModel):
@@ -166,6 +176,11 @@ class ApplyGradeImportInput(SessionRefInput):
 
 class StudentRefInput(BaseModel):
     student_id: int
+
+
+class StudentUpdateInput(StudentRefInput):
+    student_no: Optional[str] = None
+    name: Optional[str] = None
 
 
 class StudentMistakesListInput(StudentRefInput):
@@ -272,6 +287,20 @@ class _StudentCapability(Capability[Any, Any]):
     async def authorize(self, ctx: ExecutionContext, inp: Any, target: Student) -> None:
         await _require(ctx, OwnerRef.of(target), self.minimum, "Student not found")
 
+
+class _ClassroomCapability(Capability[Any, Any]):
+    """按 classroom_id 定位并按班级归属判权的能力基类。"""
+
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    minimum: AssessmentAccess = AssessmentAccess.VIEW
+
+    async def load(self, ctx: ExecutionContext, inp: Any) -> Classroom:
+        return await _load_classroom(ctx, inp.classroom_id)
+
+    async def authorize(self, ctx: ExecutionContext, inp: Any, target: Classroom) -> None:
+        await _require(ctx, OwnerRef.of(target), self.minimum, "Classroom not found")
+
 # endregion
 
 
@@ -344,14 +373,41 @@ class ListStudents(Capability[StudentListInput, Dict[str, Any]]):
     async def execute(
         self, ctx: ExecutionContext, inp: StudentListInput, target: Any
     ) -> Dict[str, Any]:
-        students, total = await crud_assessment.assessment.list_students(
+        return await assessment_service.list_students(
             ctx.db,
             owner=inp.owner(ctx),
             keyword=inp.keyword,
+            classroom_id=inp.classroom_id,
+            unassigned=inp.unassigned,
             page=inp.page,
             page_size=inp.page_size,
         )
-        return {"items": students, "total": total, "page": inp.page, "page_size": inp.page_size}
+
+
+@register
+class UpdateStudent(_StudentCapability):
+    name = "assessment.update_student"
+    description = "Update a student's number or name; already assigned work keeps the frozen values."
+    input_model = StudentUpdateInput
+    mutating = True
+    minimum = AssessmentAccess.MANAGE
+
+    async def execute(self, ctx: ExecutionContext, inp: StudentUpdateInput, target: Student) -> Any:
+        return await assessment_service.update_student(
+            ctx.db, student=target, student_no=inp.student_no, name=inp.name, actor=ctx.actor
+        )
+
+
+@register
+class DeleteStudent(_StudentCapability):
+    name = "assessment.delete_student"
+    description = "Delete a student who has never been assigned any exam, homework or practice."
+    input_model = StudentRefInput
+    mutating = True
+    minimum = AssessmentAccess.MANAGE
+
+    async def execute(self, ctx: ExecutionContext, inp: StudentRefInput, target: Student) -> None:
+        await assessment_service.delete_student(ctx.db, student=target)
 
 
 @register
@@ -389,21 +445,11 @@ class ListClassrooms(Capability[ClassroomListInput, Any]):
 
 
 @register
-class ListClassroomStudents(Capability[ClassroomRefInput, Any]):
+class ListClassroomStudents(_ClassroomCapability):
     name = "assessment.list_classroom_students"
     description = "List the students of a classroom."
     input_model = ClassroomRefInput
-    authz = Authz.CUSTOM
-    scope = Scope.GLOBAL
     mutating = False
-
-    async def load(self, ctx: ExecutionContext, inp: ClassroomRefInput) -> Classroom:
-        return await _load_classroom(ctx, inp.classroom_id)
-
-    async def authorize(
-        self, ctx: ExecutionContext, inp: ClassroomRefInput, target: Classroom
-    ) -> None:
-        await _require(ctx, OwnerRef.of(target), AssessmentAccess.VIEW, "Classroom not found")
 
     async def execute(self, ctx: ExecutionContext, inp: ClassroomRefInput, target: Classroom) -> Any:
         return await crud_assessment.assessment.list_classroom_students(
@@ -412,31 +458,62 @@ class ListClassroomStudents(Capability[ClassroomRefInput, Any]):
 
 
 @register
-class ReplaceClassroomMembers(Capability[ClassroomMembersReplaceInput, Any]):
-    name = "assessment.replace_classroom_members"
-    description = "Replace the full member list of a classroom."
-    input_model = ClassroomMembersReplaceInput
-    authz = Authz.CUSTOM
-    scope = Scope.GLOBAL
+class UpdateClassroom(_ClassroomCapability):
+    name = "assessment.update_classroom"
+    description = "Rename a classroom; already assigned work keeps the frozen class name."
+    input_model = ClassroomUpdateInput
     mutating = True
-
-    async def load(self, ctx: ExecutionContext, inp: ClassroomMembersReplaceInput) -> Classroom:
-        return await _load_classroom(ctx, inp.classroom_id)
-
-    async def authorize(
-        self, ctx: ExecutionContext, inp: ClassroomMembersReplaceInput, target: Classroom
-    ) -> None:
-        await _require(ctx, OwnerRef.of(target), AssessmentAccess.MANAGE, "Classroom not found")
+    minimum = AssessmentAccess.MANAGE
 
     async def execute(
-        self, ctx: ExecutionContext, inp: ClassroomMembersReplaceInput, target: Classroom
+        self, ctx: ExecutionContext, inp: ClassroomUpdateInput, target: Classroom
     ) -> Any:
-        return await assessment_service.replace_classroom_members(
-            ctx.db,
-            owner=OwnerRef.of(target),
-            classroom_id=target.id,
-            student_ids=inp.student_ids,
-            actor=ctx.actor,
+        return await assessment_service.update_classroom(
+            ctx.db, classroom=target, name=inp.name, actor=ctx.actor
+        )
+
+
+@register
+class DeleteClassroom(_ClassroomCapability):
+    name = "assessment.delete_classroom"
+    description = "Delete a classroom; its students and past results are kept."
+    input_model = ClassroomRefInput
+    mutating = True
+    minimum = AssessmentAccess.MANAGE
+
+    async def execute(self, ctx: ExecutionContext, inp: ClassroomRefInput, target: Classroom) -> None:
+        await assessment_service.delete_classroom(ctx.db, classroom=target)
+
+
+@register
+class AddClassroomStudents(_ClassroomCapability):
+    name = "assessment.add_classroom_students"
+    description = "Add existing students to a classroom (current members are skipped)."
+    input_model = ClassroomStudentsAddInput
+    mutating = True
+    minimum = AssessmentAccess.MANAGE
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: ClassroomStudentsAddInput, target: Classroom
+    ) -> Any:
+        return await assessment_service.add_classroom_students(
+            ctx.db, classroom=target, student_ids=inp.student_ids, actor=ctx.actor
+        )
+
+
+@register
+class RemoveClassroomStudent(_ClassroomCapability):
+    name = "assessment.remove_classroom_student"
+    description = "Remove a student from a classroom without deleting the student."
+    input_model = ClassroomStudentRemoveInput
+    mutating = True
+    minimum = AssessmentAccess.MANAGE
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: ClassroomStudentRemoveInput, target: Classroom
+    ) -> None:
+        await assessment_service.remove_classroom_student(
+            ctx.db, classroom=target, student_id=inp.student_id, actor=ctx.actor
         )
 
 # endregion

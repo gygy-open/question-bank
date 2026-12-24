@@ -42,6 +42,11 @@ export function studentsPath(): string {
   return '/students'
 }
 
+/** 单个学生路径(修改 / 删除)。 */
+export function studentPath(studentId: number): string {
+  return `/students/${studentId}`
+}
+
 /** 批量导入学生路径。 */
 export function studentsBatchPath(): string {
   return '/students/batch'
@@ -52,7 +57,12 @@ export function classroomsPath(): string {
   return '/classrooms'
 }
 
-/** 班级成员整体替换 / 当前成员读取路径。 */
+/** 单个班级路径(改名 / 删除)。 */
+export function classroomPath(classroomId: number): string {
+  return `/classrooms/${classroomId}`
+}
+
+/** 班级成员路径(读取 / 加入;移出为其下的 `/{studentId}`)。 */
 export function classroomStudentsPath(classroomId: number): string {
   return `/classrooms/${classroomId}/students`
 }
@@ -218,7 +228,7 @@ export const ASSESSMENT_PURPOSES: readonly AssessmentPurpose[] = ['exam', 'homew
 
 /**
  * 解析粘贴的名单文本:每行“学号 姓名”,分隔符可为空格、Tab、逗号(中英文)或顿号。
- * - 空行忽略;
+ * - 空行忽略;从表格复制时带上的“学号 姓名”表头行也忽略;
  * - 只有一个字段或学号 / 姓名为空的行记为无效(返回 1 起始行号);
  * - 姓名中可含空格(取第一个字段为学号,其余拼回为姓名)。
  */
@@ -237,6 +247,7 @@ export function parseStudentLines(text: string): {
       return
     }
     const [studentNo, ...nameParts] = parts
+    if (rows.length === 0 && studentNo === '学号') return
     rows.push({ student_no: studentNo!, name: nameParts.join(' ') })
   })
   return { rows, invalidLines }

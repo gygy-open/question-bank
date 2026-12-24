@@ -24,8 +24,9 @@ from app.schemas.assessment import (
     AssignmentPreview,
     AttemptGradeResult,
     ClassroomCreateRequest,
-    ClassroomMembersReplaceRequest,
     ClassroomRead,
+    ClassroomStudentsAddRequest,
+    ClassroomUpdateRequest,
     GradeAppendRequest,
     GradebookRead,
     ItemStatisticsRead,
@@ -47,6 +48,7 @@ from app.schemas.assessment import (
     StudentMistakeUpdateRequest,
     StudentPage,
     StudentRead,
+    StudentUpdateRequest,
 )
 
 router = APIRouter()
@@ -139,6 +141,8 @@ async def list_students(
     db: deps.SessionDep,
     owner: str = Query("me"),
     keyword: Optional[str] = None,
+    classroom_id: Optional[int] = Query(default=None),
+    unassigned: bool = Query(default=False),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     current_user: models.User = Depends(deps.get_current_active_user),
@@ -151,9 +155,40 @@ async def list_students(
             owner_type=owner_type,
             owner_id=owner_id,
             keyword=keyword,
+            classroom_id=classroom_id,
+            unassigned=unassigned,
             page=page,
             page_size=page_size,
         ),
+    )
+
+
+@router.patch("/students/{student_id}", response_model=StudentRead)
+async def update_student(
+    student_id: int,
+    payload: StudentUpdateRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.update_student",
+        _ctx(db, current_user),
+        assessment_caps.StudentUpdateInput(
+            student_id=student_id, student_no=payload.student_no, name=payload.name
+        ),
+    )
+
+
+@router.delete("/students/{student_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_student(
+    student_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> None:
+    await capabilities.run(
+        "assessment.delete_student",
+        _ctx(db, current_user),
+        assessment_caps.StudentRefInput(student_id=student_id),
     )
 
 # endregion
@@ -205,18 +240,63 @@ async def list_classroom_students(
     )
 
 
-@router.put("/classrooms/{classroom_id}/students", response_model=List[StudentRead])
-async def replace_classroom_members(
+@router.patch("/classrooms/{classroom_id}", response_model=ClassroomRead)
+async def update_classroom(
     classroom_id: int,
-    payload: ClassroomMembersReplaceRequest,
+    payload: ClassroomUpdateRequest,
     db: deps.SessionDep,
     current_user: models.User = Depends(deps.get_current_active_user),
 ) -> Any:
     return await capabilities.run(
-        "assessment.replace_classroom_members",
+        "assessment.update_classroom",
         _ctx(db, current_user),
-        assessment_caps.ClassroomMembersReplaceInput(
+        assessment_caps.ClassroomUpdateInput(classroom_id=classroom_id, name=payload.name),
+    )
+
+
+@router.delete("/classrooms/{classroom_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_classroom(
+    classroom_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> None:
+    await capabilities.run(
+        "assessment.delete_classroom",
+        _ctx(db, current_user),
+        assessment_caps.ClassroomRefInput(classroom_id=classroom_id),
+    )
+
+
+@router.post("/classrooms/{classroom_id}/students", response_model=ClassroomRead)
+async def add_classroom_students(
+    classroom_id: int,
+    payload: ClassroomStudentsAddRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.add_classroom_students",
+        _ctx(db, current_user),
+        assessment_caps.ClassroomStudentsAddInput(
             classroom_id=classroom_id, student_ids=payload.student_ids
+        ),
+    )
+
+
+@router.delete(
+    "/classrooms/{classroom_id}/students/{student_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def remove_classroom_student(
+    classroom_id: int,
+    student_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> None:
+    await capabilities.run(
+        "assessment.remove_classroom_student",
+        _ctx(db, current_user),
+        assessment_caps.ClassroomStudentRemoveInput(
+            classroom_id=classroom_id, student_id=student_id
         ),
     )
 

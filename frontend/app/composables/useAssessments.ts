@@ -8,7 +8,6 @@ import type {
   AttemptGradeResult,
   Classroom,
   ClassroomCreateRequest,
-  ClassroomMembersReplaceRequest,
   GradeAppendRequest,
   Gradebook,
   GradingStatus,
@@ -32,6 +31,7 @@ import type {
   StudentMistakeUpdateRequest,
   StudentPage,
   StudentMistakePage,
+  StudentUpdateRequest,
 } from '@/types/assessment'
 import {
   assessmentItemPath,
@@ -41,6 +41,7 @@ import {
   assessmentSessionsPath,
   assignmentPreviewPath,
   attemptGradesPath,
+  classroomPath,
   classroomStudentsPath,
   classroomsPath,
   gradebookExcelPath,
@@ -57,6 +58,7 @@ import {
   studentLearningProfilePath,
   studentMistakeItemPath,
   studentMistakesPath,
+  studentPath,
   studentRemedialCompositionPath,
   studentsBatchPath,
   studentsPath,
@@ -135,10 +137,12 @@ export function useAssessments() {
 
   const listStudents = (
     space: SpaceKey,
-    opts: { keyword?: string; page?: number; pageSize?: number } = {},
+    opts: { keyword?: string; classroomId?: number; unassigned?: boolean; page?: number; pageSize?: number } = {},
   ) => {
     const query: Record<string, string | number> = { owner: space }
     if (opts.keyword) query.keyword = opts.keyword
+    if (opts.classroomId != null) query.classroom_id = opts.classroomId
+    if (opts.unassigned) query.unassigned = 'true'
     if (opts.page != null) query.page = opts.page
     if (opts.pageSize != null) query.page_size = opts.pageSize
     return $api<StudentPage>(studentsPath(), { query })
@@ -150,6 +154,13 @@ export function useAssessments() {
       query: { owner: space },
       body: payload,
     }).catch(mapConflict)
+
+  // 名册的修改 / 删除不映射冲突:后端返回稳定错误码,由 getApiErrorDetail 转成本地化提示
+  const updateStudent = (studentId: number, payload: StudentUpdateRequest) =>
+    $api<Student>(studentPath(studentId), { method: 'PATCH', body: payload })
+
+  const deleteStudent = (studentId: number) =>
+    $api<void>(studentPath(studentId), { method: 'DELETE' })
 
   /** 批量导入 / 粘贴名单:已存在学号复用原档案,可选一并加入班级。 */
   const createStudentsBatch = (space: SpaceKey, payload: StudentBatchCreateRequest) =>
@@ -171,16 +182,27 @@ export function useAssessments() {
       method: 'POST',
       query: { owner: space },
       body: payload,
-    }).catch(mapConflict)
+    })
+
+  const renameClassroom = (classroomId: number, name: string) =>
+    $api<Classroom>(classroomPath(classroomId), { method: 'PATCH', body: { name } })
+
+  /** 删除班级:学生档案与以往成绩都保留。 */
+  const deleteClassroom = (classroomId: number) =>
+    $api<void>(classroomPath(classroomId), { method: 'DELETE' })
 
   const listClassroomStudents = (classroomId: number) =>
     $api<Student[]>(classroomStudentsPath(classroomId))
 
-  const replaceClassroomMembers = (classroomId: number, payload: ClassroomMembersReplaceRequest) =>
-    $api<Student[]>(classroomStudentsPath(classroomId), {
-      method: 'PUT',
-      body: payload,
-    }).catch(mapConflict)
+  /** 把已有学生加入班级(已在班内的跳过)。 */
+  const addClassroomStudents = (classroomId: number, studentIds: number[]) =>
+    $api<Classroom>(classroomStudentsPath(classroomId), {
+      method: 'POST',
+      body: { student_ids: studentIds },
+    })
+
+  const removeClassroomStudent = (classroomId: number, studentId: number) =>
+    $api<void>(`${classroomStudentsPath(classroomId)}/${studentId}`, { method: 'DELETE' })
 
   // endregion
 
@@ -363,11 +385,16 @@ export function useAssessments() {
   return {
     listStudents,
     createStudent,
+    updateStudent,
+    deleteStudent,
     createStudentsBatch,
     listClassrooms,
     createClassroom,
+    renameClassroom,
+    deleteClassroom,
     listClassroomStudents,
-    replaceClassroomMembers,
+    addClassroomStudents,
+    removeClassroomStudent,
     listAssessments,
     previewAssignment,
     createAssessment,

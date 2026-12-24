@@ -54,6 +54,16 @@ class StudentCreateRequest(BaseModel):
     user_id: Optional[int] = None
 
 
+class StudentUpdateRequest(BaseModel):
+    student_no: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    name: Optional[str] = Field(default=None, min_length=1, max_length=255)
+
+
+class ClassroomBrief(BaseModel):
+    id: int
+    name: str
+
+
 class StudentRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -78,14 +88,23 @@ class StudentBatchResult(BaseModel):
     items: List[StudentRead] = Field(default_factory=list)
 
 
+class StudentListItem(StudentRead):
+    # 学生所在的全部班级(可同时在行政班、走班等多个班);空列表即“未分班”。
+    classrooms: List[ClassroomBrief] = Field(default_factory=list)
+
+
 class StudentPage(BaseModel):
-    items: List[StudentRead]
+    items: List[StudentListItem]
     total: int
     page: int
     page_size: int
 
 
 class ClassroomCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+
+
+class ClassroomUpdateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=255)
 
 
@@ -99,8 +118,8 @@ class ClassroomRead(BaseModel):
     member_count: int = 0
 
 
-class ClassroomMembersReplaceRequest(BaseModel):
-    student_ids: List[int] = Field(default_factory=list)
+class ClassroomStudentsAddRequest(BaseModel):
+    student_ids: List[int] = Field(min_length=1, max_length=500)
 
 
 # --------------------------------------------------------------------------- #

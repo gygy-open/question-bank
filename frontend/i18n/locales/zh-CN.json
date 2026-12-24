@@ -139,7 +139,10 @@
       "outline_convert_failed": "整卷结构无法转换为稿件：{error}"
     },
     "assessment": {
-      "source_not_shared": "该稿件尚未共享给目标团队，请先将稿件共享给该团队后再布置"
+      "source_not_shared": "该稿件尚未共享给目标团队，请先将稿件共享给该团队后再布置",
+      "student_no_exists": "这个学号已经有学生在用了",
+      "classroom_name_exists": "已经有同名的班级了，换个名称试试",
+      "student_has_records": "该学生已有作业或考试记录，不能删除。如果不再带这名学生，可以把他移出班级。"
     },
     "composition": {
       "not_found": "稿件不存在",
@@ -3446,82 +3449,95 @@
   },
   "rosters": {
     "title": "班级与学生",
-    "createClassroom": "创建班级",
-    "createStudent": "创建学生",
-    "loadFailed": "加载名册失败",
     "retry": "重试",
-    "classrooms": "班级",
-    "classroomCount": "{count} 个",
-    "noClassrooms": "还没有班级",
-    "goCreate": "去创建",
-    "unsaved": "未保存",
-    "selectClassroomPrompt": "请选择一个班级查看成员",
-    "classroomMembersTitle": "{name} · 成员",
-    "selectedStudentsCount": "已选 {selected} / {total} 名学生",
-    "membersCount": "{count} 名成员",
-    "reset": "重置",
-    "saveMembers": "保存成员",
-    "loadMembersFailed": "加载班级成员失败",
-    "searchStudentPlaceholder": "搜索学生（学号或姓名）",
-    "noStudentsCreateFirst": "当前空间还没有学生，请先创建或批量导入学生。",
-    "noMatchingStudents": "没有匹配的学生",
-    "membersTruncatedHint": "当前仅支持从前 {shown} 名学生中选择成员（共 {total} 名）。",
-    "noMembersInClassroom": "该班级还没有成员",
-    "studentRoster": "学生名册",
-    "totalStudentsCount": "共 {count} 名学生",
-    "noStudentsInSubject": "当前空间还没有学生",
+    "loadFailed": "加载班级与学生失败",
+    "viewStudent": "查看学情与错题",
+    "nav": {
+      "label": "选择班级",
+      "all": "全部学生",
+      "unassigned": "未分班",
+      "classrooms": "班级",
+      "create": "新建班级"
+    },
+    "list": {
+      "count": "{count} 名学生",
+      "hint": "点击学生查看学情与错题",
+      "search": "搜索姓名或学号",
+      "alsoIn": "也在 {names}",
+      "loadMore": "加载更多",
+      "empty": "还没有学生",
+      "emptyClassroom": "这个班还没有学生",
+      "emptyClassroomHint": "把学生名单粘贴进来，就可以给这个班布置作业、录成绩了。",
+      "noMatch": "没有找到匹配的学生"
+    },
     "table": {
+      "classrooms": "所在班级",
+      "actions": "更多操作"
+    },
+    "start": {
+      "title": "先建一个班级",
+      "description": "建好班级、粘贴学生名单，就可以布置作业和录成绩了。"
+    },
+    "actions": {
+      "addStudents": "添加学生",
+      "editStudent": "修改姓名或学号",
+      "joinClassroom": "加入班级",
+      "removeFromClassroom": "移出本班",
+      "deleteStudent": "删除学生",
+      "classroomMenu": "班级操作",
+      "renameClassroom": "重命名",
+      "deleteClassroom": "删除班级"
+    },
+    "confirm": {
+      "deleteStudentTitle": "删除学生“{name}”？",
+      "deleteStudentDescription": "删除后无法恢复。",
+      "deleteClassroomTitle": "删除班级“{name}”？",
+      "deleteClassroomDescription": "只删除班级，班里的学生和以往的成绩都会保留。"
+    },
+    "add": {
+      "title": "添加学生",
+      "target": "加入班级",
+      "noTarget": "暂不分班",
+      "modePaste": "粘贴名单",
+      "modeExisting": "从已有学生中选",
+      "modeSingle": "单个添加",
+      "pasteHint": "每行一名学生：先学号，后姓名。可以直接从 Excel 复制这两列。",
+      "pastePlaceholder": "20240001 张三\n20240002 李四",
+      "parsed": "识别到 {count} 名学生，请核对：",
+      "invalidLines": "第 {lines} 行缺少学号或姓名，不会添加。",
+      "tooMany": "一次最多添加 {max} 名学生，请分批粘贴。",
+      "existingEmpty": "没有可以添加的学生",
+      "existingTruncated": "只显示前 {count} 名，可以用搜索缩小范围。",
+      "submit": "添加",
+      "submitCount": "添加 {count} 名学生",
+      "doneClassroom": "已把 {count} 名学生加入“{name}”",
+      "done": "已添加 {count} 名学生",
+      "keptNames": "有些学号已经有学生在用，沿用原来的姓名：{names}",
+      "failed": "添加学生失败"
+    },
+    "student": {
+      "title": "修改学生信息",
       "studentNo": "学号",
       "name": "姓名",
-      "selectedClassroom": "当前选中班级",
-      "actions": "操作"
+      "frozenHint": "之前布置的作业和考试里，仍显示原来的姓名和学号。"
     },
-    "studentsTruncatedHint": "当前仅显示前 {shown} 名学生（共 {total} 名）。",
-    "switchConfirm": {
-      "title": "切换班级",
-      "description": "当前班级成员有未保存的更改，切换将丢失。是否继续？",
-      "confirm": "继续切换"
-    },
-    "studentDialog": {
-      "title": "创建学生",
-      "description": "创建后可继续添加，学号在当前空间内需唯一。",
-      "studentNoLabel": "学号",
-      "studentNoPlaceholder": "例如：20240001",
-      "nameLabel": "姓名",
-      "namePlaceholder": "学生姓名",
-      "done": "完成",
-      "createAndContinue": "创建并继续"
-    },
-    "classroomDialog": {
-      "title": "创建班级",
-      "description": "创建后将自动选中该班级以便编辑成员。",
-      "nameLabel": "班级名称",
+    "classroom": {
+      "createTitle": "新建班级",
+      "createDescription": "建好后接着添加学生。",
+      "renameTitle": "重命名班级",
+      "renameDescription": "之前布置的作业和考试里，仍显示原来的班级名称。",
+      "name": "班级名称",
       "namePlaceholder": "例如：高三（1）班",
-      "cancel": "取消",
-      "create": "创建"
+      "create": "新建"
     },
     "toast": {
-      "membersSaved": "班级成员已保存",
-      "saveFailed": "保存失败",
-      "studentNoRequired": "请填写学号",
-      "studentNameRequired": "请填写姓名",
-      "studentCreated": "学生已创建",
-      "classroomNameRequired": "请填写班级名称",
-      "classroomCreated": "班级已创建",
-      "createFailed": "创建失败"
-    },
-    "batchImport": "批量导入",
-    "viewStudent": "学情与错题",
-    "batchDialog": {
-      "title": "批量导入学生",
-      "description": "每行一名学生，格式为“学号 姓名”，可用空格、Tab 或逗号分隔。已存在的学号会直接复用原档案。",
-      "placeholder": "20240001 张三\n20240002 李四",
-      "parsed": "识别到 {count} 名学生",
-      "invalid": "（第 {lines} 行格式不正确，已跳过）",
-      "joinClassroom": "同时加入“{name}”",
-      "submit": "导入",
-      "empty": "请先粘贴学生名单",
-      "done": "导入完成：新建 {created} 名，复用已有 {existing} 名"
+      "studentUpdated": "学生信息已更新",
+      "studentDeleted": "已删除学生“{name}”",
+      "removed": "已把{name}移出“{classroom}”",
+      "joined": "已把{name}加入“{classroom}”",
+      "classroomRenamed": "班级已重命名",
+      "classroomDeleted": "已删除班级“{name}”",
+      "failed": "操作失败，请重试"
     }
   },
   "assessments": {

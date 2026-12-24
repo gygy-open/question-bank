@@ -58,4 +58,11 @@ describe('名单粘贴解析', () => {
     ])
     expect(invalidLines).toEqual([5])
   })
+
+  it('跳过从表格复制时带上的表头', () => {
+    expect(parseStudentLines('学号\t姓名\n001\t张三')).toEqual({
+      rows: [{ student_no: '001', name: '张三' }],
+      invalidLines: [],
+    })
+  })
 })

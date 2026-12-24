@@ -82,6 +82,11 @@ export interface Student {
   name: string
 }
 
+/** 学生列表项:附带所在的全部班级,空数组即“未分班”。 */
+export interface StudentListItem extends Student {
+  classrooms: Array<{ id: number; name: string }>
+}
+
 export interface Classroom {
   id: number
   owner_type: OwnerType
@@ -96,6 +101,11 @@ export interface StudentCreateRequest {
   user_id?: number | null
 }
 
+export interface StudentUpdateRequest {
+  student_no?: string
+  name?: string
+}
+
 export interface StudentBatchCreateRequest {
   students: Array<{ student_no: string; name: string }>
   classroom_id?: number | null
@@ -108,7 +118,7 @@ export interface StudentBatchResult {
 }
 
 export interface StudentPage {
-  items: Student[]
+  items: StudentListItem[]
   total: number
   page: number
   page_size: number
@@ -116,10 +126,6 @@ export interface StudentPage {
 
 export interface ClassroomCreateRequest {
   name: string
-}
-
-export interface ClassroomMembersReplaceRequest {
-  student_ids: number[]
 }
 
 // --------------------------------------------------------------------------- //

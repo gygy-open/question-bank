@@ -724,6 +724,101 @@ async def test_batch_import_students_reuses_existing_and_joins_classroom(client,
     assert r.json()[0]["member_count"] == 2
 
 
+async def test_roster_views_and_membership(client, ctx, db_session):
+    """按班级 / 未分班筛选学生;加入与移出班级幂等,移出后学生仍在名单里。"""
+    mgr = ctx["manager"]
+    h = _auth(mgr)
+    first = await _seed_classroom(db_session, owner_id=mgr.id, name="一班", students=2)
+    second = await _seed_classroom(db_session, owner_id=mgr.id, name="二班", students=1)
+
+    async def listed(**params) -> dict[str, list[str]]:
+        r = await client.get(f"{API}/students", params=params, headers=h)
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["total"] == len(body["items"])
+        return {s["student_no"]: [c["name"] for c in s["classrooms"]] for s in body["items"]}
+
+    assert await listed(classroom_id=first.id) == {"一班-000": ["一班"], "一班-001": ["一班"]}
+    assert await listed(classroom_id=first.id, keyword="001") == {"一班-001": ["一班"]}
+    assert await listed(unassigned=True) == {}
+
+    r = await client.get(f"{API}/students", params={"keyword": "一班-000"}, headers=h)
+    sid = r.json()["items"][0]["id"]
+    for _ in range(2):
+        r = await client.post(
+            f"{API}/classrooms/{second.id}/students", json={"student_ids": [sid]}, headers=h
+        )
+        assert r.status_code == 200 and r.json()["member_count"] == 2, r.text
+    assert (await listed(classroom_id=second.id))["一班-000"] == ["一班", "二班"]
+
+    for classroom in (first, second, second):
+        r = await client.delete(f"{API}/classrooms/{classroom.id}/students/{sid}", headers=h)
+        assert r.status_code == 204, r.text
+    assert await listed(unassigned=True) == {"一班-000": []}
+
+    # 其他空间的学生不能加入本班
+    foreign = Student(owner_type="user", owner_id=ctx["editor"].id, student_no="X1", name="外部")
+    db_session.add(foreign)
+    await db_session.commit()
+    r = await client.post(
+        f"{API}/classrooms/{first.id}/students", json={"student_ids": [foreign.id]}, headers=h
+    )
+    assert r.status_code == 422
+
+
+async def test_edit_and_delete_student_and_classroom(client, ctx, db_session):
+    """改名查重;布置过的学生不能删;删除班级保留学生与历史成绩里的班级名。"""
+    _sid, h, _qs, _version, session = await _make_session(client, ctx, db_session)
+    classroom_id = (await client.get(f"{API}/classrooms", headers=h)).json()[0]["id"]
+    assigned = session["participants"][0]["student_id"]
+    r = await client.post(f"{API}/students", json={"student_no": "N1", "name": "新生"}, headers=h)
+    fresh = r.json()["id"]
+
+    r = await client.patch(f"{API}/students/{fresh}", json={"student_no": "一班-000"}, headers=h)
+    assert r.status_code == 409 and r.json()["code"] == "assessment.student_no_exists"
+    r = await client.patch(f"{API}/students/{fresh}", json={"name": " 新同学 "}, headers=h)
+    assert r.status_code == 200 and (r.json()["student_no"], r.json()["name"]) == ("N1", "新同学")
+
+    r = await client.delete(f"{API}/students/{assigned}", headers=h)
+    assert r.status_code == 409 and r.json()["code"] == "assessment.student_has_records"
+    r = await client.delete(f"{API}/students/{fresh}", headers=h)
+    assert r.status_code == 204
+
+    await client.post(f"{API}/classrooms", json={"name": "二班"}, headers=h)
+    r = await client.patch(f"{API}/classrooms/{classroom_id}", json={"name": "二班"}, headers=h)
+    assert r.status_code == 409 and r.json()["code"] == "assessment.classroom_name_exists"
+    r = await client.patch(f"{API}/classrooms/{classroom_id}", json={"name": "三班"}, headers=h)
+    assert r.status_code == 200 and (r.json()["name"], r.json()["member_count"]) == ("三班", 2)
+
+    r = await client.delete(f"{API}/classrooms/{classroom_id}", headers=h)
+    assert r.status_code == 204
+    r = await client.get(f"{API}/students", params={"unassigned": True}, headers=h)
+    assert r.json()["total"] == 2
+    db_session.expire_all()
+    r = await client.get(f"{API}/assessment-sessions/{session['id']}", headers=h)
+    assert {p["group_label"] for p in r.json()["participants"]} == {"一班"}
+
+
+async def test_team_viewer_cannot_change_roster(client, ctx, db_session):
+    """团队 viewer 对改名 / 删除 / 成员增减一律 403,非成员 404。"""
+    team = await _seed_team(db_session, ctx, {"manager": "manager", "viewer": "viewer"})
+    classroom = await _seed_team_roster(db_session, team)
+    r = await client.get(f"{API}/students?owner=team:{team.id}", headers=_auth(ctx["viewer"]))
+    sid = r.json()["items"][0]["id"]
+    calls = [
+        ("PATCH", f"/students/{sid}", {"name": "x"}),
+        ("DELETE", f"/students/{sid}", None),
+        ("PATCH", f"/classrooms/{classroom.id}", {"name": "x"}),
+        ("DELETE", f"/classrooms/{classroom.id}", None),
+        ("POST", f"/classrooms/{classroom.id}/students", {"student_ids": [sid]}),
+        ("DELETE", f"/classrooms/{classroom.id}/students/{sid}", None),
+    ]
+    for actor, expected in (("viewer", 403), ("outsider", 404)):
+        for method, path, body in calls:
+            r = await client.request(method, f"{API}{path}", json=body, headers=_auth(ctx[actor]))
+            assert r.status_code == expected, (actor, method, path, r.text)
+
+
 # --------------------------------------------------------------------------- #
 # 首次录分自动开始批改
 # --------------------------------------------------------------------------- #

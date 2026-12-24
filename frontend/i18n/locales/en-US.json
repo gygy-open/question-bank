@@ -139,7 +139,10 @@
       "outline_convert_failed": "The full-paper outline could not be converted to a composition: {error}"
     },
     "assessment": {
-      "source_not_shared": "This composition hasn't been shared with the target team. Share it with the team before assigning."
+      "source_not_shared": "This composition hasn't been shared with the target team. Share it with the team before assigning.",
+      "student_no_exists": "Another student is already using this student number.",
+      "classroom_name_exists": "A class with this name already exists. Try a different name.",
+      "student_has_records": "This student already has homework or exam results and can't be deleted. If you no longer teach this student, you can remove them from the class."
     },
     "composition": {
       "not_found": "Composition not found.",
@@ -3446,82 +3449,95 @@
   },
   "rosters": {
     "title": "Classes & Students",
-    "createClassroom": "Create Class",
-    "createStudent": "Create Student",
-    "loadFailed": "Failed to load roster.",
     "retry": "Retry",
-    "classrooms": "Classes",
-    "classroomCount": "Total: {count}",
-    "noClassrooms": "No classes yet.",
-    "goCreate": "Create",
-    "unsaved": "Unsaved",
-    "selectClassroomPrompt": "Select a class to view members.",
-    "classroomMembersTitle": "{name} · Members",
-    "selectedStudentsCount": "Selected: {selected} / {total}",
-    "membersCount": "Members: {count}",
-    "reset": "Reset",
-    "saveMembers": "Save Members",
-    "loadMembersFailed": "Failed to load class members.",
-    "searchStudentPlaceholder": "Search students by ID or name",
-    "noStudentsCreateFirst": "No students in this space yet. Create or batch import students first.",
-    "noMatchingStudents": "No matching students.",
-    "membersTruncatedHint": "Selection is limited to the first {shown} of {total} students.",
-    "noMembersInClassroom": "No members in this class yet.",
-    "studentRoster": "Student Roster",
-    "totalStudentsCount": "Total: {count}",
-    "noStudentsInSubject": "No students in this space yet",
+    "loadFailed": "Couldn't load classes and students.",
+    "viewStudent": "View profile and mistakes",
+    "nav": {
+      "label": "Choose a Class",
+      "all": "All Students",
+      "unassigned": "No Class",
+      "classrooms": "Classes",
+      "create": "New Class"
+    },
+    "list": {
+      "count": "Students: {count}",
+      "hint": "Click a student to see their profile and mistakes.",
+      "search": "Search by name or student no.",
+      "alsoIn": "Also in {names}",
+      "loadMore": "Load More",
+      "empty": "No students yet",
+      "emptyClassroom": "No students in this class yet",
+      "emptyClassroomHint": "Paste in your student list, and you can start assigning homework and entering scores for this class.",
+      "noMatch": "No matching students found"
+    },
     "table": {
-      "studentNo": "Student ID",
+      "classrooms": "Classes",
+      "actions": "More Actions"
+    },
+    "start": {
+      "title": "Start by creating a class",
+      "description": "Create a class and paste in your student list, and you can start assigning homework and entering scores."
+    },
+    "actions": {
+      "addStudents": "Add Students",
+      "editStudent": "Edit Name or Student No.",
+      "joinClassroom": "Add to Class",
+      "removeFromClassroom": "Remove from Class",
+      "deleteStudent": "Delete Student",
+      "classroomMenu": "Class Actions",
+      "renameClassroom": "Rename",
+      "deleteClassroom": "Delete Class"
+    },
+    "confirm": {
+      "deleteStudentTitle": "Delete student \"{name}\"?",
+      "deleteStudentDescription": "This can't be undone.",
+      "deleteClassroomTitle": "Delete class \"{name}\"?",
+      "deleteClassroomDescription": "Only the class will be deleted. Its students and their past scores will be kept."
+    },
+    "add": {
+      "title": "Add Students",
+      "target": "Add to Class",
+      "noTarget": "No class for now",
+      "modePaste": "Paste List",
+      "modeExisting": "From Existing",
+      "modeSingle": "Add One",
+      "pasteHint": "One student per line: student number first, then name. You can copy these two columns straight from Excel.",
+      "pastePlaceholder": "20240001 Alex Chen\n20240002 Mia Li",
+      "parsed": "Students found: {count}. Please check:",
+      "invalidLines": "Lines missing a student number or name won't be added: {lines}.",
+      "tooMany": "You can add up to {max} students at a time. Please paste them in batches.",
+      "existingEmpty": "No students available to add",
+      "existingTruncated": "Showing only the first {count}. Use search to narrow the list.",
+      "submit": "Add",
+      "submitCount": "Add Students ({count})",
+      "doneClassroom": "Students added to \"{name}\": {count}",
+      "done": "Students added: {count}",
+      "keptNames": "Some student numbers were already in use, so the original names were kept: {names}",
+      "failed": "Couldn't add students."
+    },
+    "student": {
+      "title": "Edit Student Info",
+      "studentNo": "Student No.",
       "name": "Name",
-      "selectedClassroom": "Selected Class",
-      "actions": "Actions"
+      "frozenHint": "Homework and exams you've already assigned will still show the original name and student number."
     },
-    "studentsTruncatedHint": "Showing the first {shown} of {total} students.",
-    "switchConfirm": {
-      "title": "Switch Class",
-      "description": "You have unsaved changes to class members. Switching classes will discard them. Continue?",
-      "confirm": "Switch Anyway"
-    },
-    "studentDialog": {
-      "title": "Create Student",
-      "description": "You can keep adding students after creating one. Student IDs must be unique within this space.",
-      "studentNoLabel": "Student ID",
-      "studentNoPlaceholder": "e.g., 20240001",
-      "nameLabel": "Name",
-      "namePlaceholder": "Student name",
-      "done": "Done",
-      "createAndContinue": "Create & Continue"
-    },
-    "classroomDialog": {
-      "title": "Create Class",
-      "description": "The new class will be selected automatically so you can manage its members.",
-      "nameLabel": "Class Name",
-      "namePlaceholder": "e.g., Grade 12 Class 1",
-      "cancel": "Cancel",
+    "classroom": {
+      "createTitle": "New Class",
+      "createDescription": "You can add students right after creating the class.",
+      "renameTitle": "Rename Class",
+      "renameDescription": "Homework and exams you've already assigned will still show the original class name.",
+      "name": "Class Name",
+      "namePlaceholder": "e.g., Grade 12, Class 1",
       "create": "Create"
     },
     "toast": {
-      "membersSaved": "Class members saved.",
-      "saveFailed": "Failed to save.",
-      "studentNoRequired": "Please enter a student ID.",
-      "studentNameRequired": "Please enter a student name.",
-      "studentCreated": "Student created.",
-      "classroomNameRequired": "Please enter a class name.",
-      "classroomCreated": "Class created.",
-      "createFailed": "Failed to create."
-    },
-    "batchImport": "Batch Import",
-    "viewStudent": "Profile & Mistakes",
-    "batchDialog": {
-      "title": "Batch Import Students",
-      "description": "One student per line in the format \"ID Name\", separated by a space, tab, or comma. Existing student IDs reuse their current records.",
-      "placeholder": "20240001 Alex Chen\n20240002 Emma Li",
-      "parsed": "Students detected: {count}",
-      "invalid": "(Invalid lines skipped: {lines})",
-      "joinClassroom": "Also add to \"{name}\"",
-      "submit": "Import",
-      "empty": "Paste a student list first.",
-      "done": "Import complete: {created} created, {existing} existing reused."
+      "studentUpdated": "Student info updated.",
+      "studentDeleted": "Student \"{name}\" deleted.",
+      "removed": "{name} was removed from \"{classroom}\".",
+      "joined": "{name} was added to \"{classroom}\".",
+      "classroomRenamed": "Class renamed.",
+      "classroomDeleted": "Class \"{name}\" deleted.",
+      "failed": "Something went wrong. Please try again."
     }
   },
   "assessments": {

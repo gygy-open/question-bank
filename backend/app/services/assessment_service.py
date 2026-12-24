@@ -966,7 +966,7 @@ async def create_student(
     if await crud_assessment.assessment.get_student_by_no(
         db, owner=owner, student_no=student_no
     ):
-        raise Conflict("学号在该空间内已存在")
+        raise Conflict("学号已存在", ErrorCode.ASSESSMENT_STUDENT_NO_EXISTS)
     if user_id is not None:
         if await db.get(User, user_id) is None:
             raise Invalid("绑定的用户不存在")
@@ -987,6 +987,92 @@ async def create_student(
     await db.commit()
     await db.refresh(student)
     return student
+
+
+async def list_students(
+    db: AsyncSession,
+    *,
+    owner: OwnerRef,
+    keyword: Optional[str] = None,
+    classroom_id: Optional[int] = None,
+    unassigned: bool = False,
+    page: int = 1,
+    page_size: int = 50,
+) -> Dict[str, Any]:
+    """分页列出空间内学生,并附上每名学生所在的班级。"""
+    students, total = await crud_assessment.assessment.list_students(
+        db,
+        owner=owner,
+        keyword=keyword,
+        classroom_id=classroom_id,
+        unassigned=unassigned,
+        page=page,
+        page_size=page_size,
+    )
+    classrooms = await crud_assessment.assessment.classrooms_by_student(
+        db, student_ids=[s.id for s in students]
+    )
+    return {
+        "items": [
+            {
+                "id": s.id,
+                "owner_type": s.owner_type,
+                "owner_id": s.owner_id,
+                "user_id": s.user_id,
+                "student_no": s.student_no,
+                "name": s.name,
+                "classrooms": [{"id": c.id, "name": c.name} for c in classrooms.get(s.id, [])],
+            }
+            for s in students
+        ],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+async def update_student(
+    db: AsyncSession,
+    *,
+    student: Student,
+    student_no: Optional[str],
+    name: Optional[str],
+    actor: User,
+) -> Student:
+    """修改学号 / 姓名。已布置的作业和考试保留布置时冻结的姓名学号,不随之改变。"""
+    if student_no is not None:
+        student_no = student_no.strip()
+        if not student_no:
+            raise Invalid("学号不能为空")
+        if student_no != student.student_no:
+            if await crud_assessment.assessment.get_student_by_no(
+                db, owner=OwnerRef.of(student), student_no=student_no
+            ):
+                raise Conflict("学号已存在", ErrorCode.ASSESSMENT_STUDENT_NO_EXISTS)
+            student.student_no = student_no
+    if name is not None:
+        name = name.strip()
+        if not name:
+            raise Invalid("姓名不能为空")
+        student.name = name
+    student.updated_by = actor.id
+    await db.commit()
+    await db.refresh(student)
+    return student
+
+
+async def delete_student(db: AsyncSession, *, student: Student) -> None:
+    """删除学生档案(班级成员关系随之级联删除)。
+
+    只要布置过作业 / 考试 / 练习就拒绝:删除会让历史成绩失去归属、错题本丢失,
+    这类学生应当移出班级而不是删除。
+    """
+    if await crud_assessment.assessment.student_has_participations(db, student_id=student.id):
+        raise Conflict(
+            "该学生已有作业或考试记录,不能删除", ErrorCode.ASSESSMENT_STUDENT_HAS_RECORDS
+        )
+    await db.delete(student)
+    await db.commit()
 
 
 async def create_students_batch(
@@ -1077,7 +1163,7 @@ async def create_classroom(
 ) -> Dict[str, Any]:
     """在空间内新建班级 / 分组(名称空间内唯一)。"""
     if await crud_assessment.assessment.get_classroom_by_name(db, owner=owner, name=name):
-        raise Conflict("班级名在该空间内已存在")
+        raise Conflict("班级名称已存在", ErrorCode.ASSESSMENT_CLASSROOM_NAME_EXISTS)
     classroom = Classroom(
         owner_type=owner.owner_type,
         owner_id=owner.owner_id,
@@ -1110,46 +1196,78 @@ def _classroom_read(classroom: Classroom, member_count: int) -> Dict[str, Any]:
     }
 
 
-async def replace_classroom_members(
-    db: AsyncSession,
-    *,
-    owner: OwnerRef,
-    classroom_id: int,
-    student_ids: Sequence[int],
-    actor: User,
-) -> List[Student]:
-    """整体替换班级成员;成员必须与班级属于同一空间(不变量)。"""
-    classroom = await crud_assessment.assessment.get_classroom(
-        db, classroom_id=classroom_id
-    )
-    if classroom is None or not owner.matches(classroom):
-        raise NotFound("Classroom not found")
+async def update_classroom(
+    db: AsyncSession, *, classroom: Classroom, name: str, actor: User
+) -> Dict[str, Any]:
+    """班级改名(名称空间内唯一)。已布置的作业和考试保留布置时冻结的班级名。"""
+    name = name.strip()
+    if not name:
+        raise Invalid("班级名称不能为空")
+    if name != classroom.name and await crud_assessment.assessment.get_classroom_by_name(
+        db, owner=OwnerRef.of(classroom), name=name
+    ):
+        raise Conflict("班级名称已存在", ErrorCode.ASSESSMENT_CLASSROOM_NAME_EXISTS)
+    classroom.name = name
+    classroom.updated_by = actor.id
+    await db.commit()
+    await db.refresh(classroom)
+    return await _classroom_read_with_count(db, classroom)
 
+
+async def delete_classroom(db: AsyncSession, *, classroom: Classroom) -> None:
+    """删除班级:只解除成员关系,学生档案与历史成绩(含冻结的班级名)都保留。"""
+    await db.delete(classroom)
+    await db.commit()
+
+
+async def add_classroom_students(
+    db: AsyncSession, *, classroom: Classroom, student_ids: Sequence[int], actor: User
+) -> Dict[str, Any]:
+    """把已有学生加入班级(已在班内的跳过);学生必须与班级属于同一空间(不变量)。"""
+    owner = OwnerRef.of(classroom)
     unique_ids = list(dict.fromkeys(student_ids))
-    students = await crud_assessment.assessment.list_students_by_ids(
-        db, student_ids=unique_ids
-    )
-    found = {s.id: s for s in students}
+    found = {
+        s.id: s
+        for s in await crud_assessment.assessment.list_students_by_ids(db, student_ids=unique_ids)
+    }
     for sid in unique_ids:
         student = found.get(sid)
         if student is None or not owner.matches(student):
             raise Unprocessable("学生不存在或不属于该空间")
-
-    try:
-        await db.execute(
-            delete(ClassroomStudent).where(
-                ClassroomStudent.classroom_id == classroom_id
-            )
+    member_ids = {
+        m.student_id
+        for m in await crud_assessment.assessment.list_classroom_members(
+            db, classroom_id=classroom.id
         )
-        for sid in unique_ids:
-            db.add(ClassroomStudent(classroom_id=classroom_id, student_id=sid))
-        classroom.updated_by = actor.id
-        await db.commit()
-    except Exception:
-        await db.rollback()
-        raise
+    }
+    for sid in unique_ids:
+        if sid not in member_ids:
+            db.add(ClassroomStudent(classroom_id=classroom.id, student_id=sid))
+    classroom.updated_by = actor.id
+    await db.commit()
+    await db.refresh(classroom)
+    return await _classroom_read_with_count(db, classroom)
 
-    return [found[sid] for sid in unique_ids]
+
+async def remove_classroom_student(
+    db: AsyncSession, *, classroom: Classroom, student_id: int, actor: User
+) -> None:
+    """把学生移出班级(幂等);学生档案与成绩不受影响。"""
+    await db.execute(
+        delete(ClassroomStudent).where(
+            ClassroomStudent.classroom_id == classroom.id,
+            ClassroomStudent.student_id == student_id,
+        )
+    )
+    classroom.updated_by = actor.id
+    await db.commit()
+
+
+async def _classroom_read_with_count(db: AsyncSession, classroom: Classroom) -> Dict[str, Any]:
+    counts = await crud_assessment.assessment.classroom_member_counts(
+        db, classroom_ids=[classroom.id]
+    )
+    return _classroom_read(classroom, counts.get(classroom.id, 0))
 
 
 # --------------------------------------------------------------------------- #

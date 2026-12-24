@@ -111,6 +111,9 @@ class ErrorCode(StrEnum):
     COMPOSITION_GRANT_PRINCIPAL_INVALID = "composition.grant_principal_invalid"
     # assessment (teaching loop)
     ASSESSMENT_SOURCE_NOT_SHARED = "assessment.source_not_shared"
+    ASSESSMENT_STUDENT_NO_EXISTS = "assessment.student_no_exists"
+    ASSESSMENT_CLASSROOM_NAME_EXISTS = "assessment.classroom_name_exists"
+    ASSESSMENT_STUDENT_HAS_RECORDS = "assessment.student_has_records"
     # common / question / stimulus / question_relation
     SUBJECT_NOT_FOUND = "subject.not_found"
     SUBJECT_HAS_LEGACY_TEAM = "subject.has_legacy_team"

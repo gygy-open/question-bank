@@ -71,10 +71,23 @@ class CRUDAssessment:
         *,
         owner: OwnerRef,
         keyword: Optional[str] = None,
+        classroom_id: Optional[int] = None,
+        unassigned: bool = False,
         page: int = 1,
         page_size: int = 50,
     ) -> tuple[list[Student], int]:
+        """分页列出空间内学生;classroom_id 只看某班成员,unassigned 只看不属于任何班级的学生。"""
         base = select(Student).where(owner.clause(Student))
+        if classroom_id is not None:
+            base = base.where(
+                Student.id.in_(
+                    select(ClassroomStudent.student_id).where(
+                        ClassroomStudent.classroom_id == classroom_id
+                    )
+                )
+            )
+        if unassigned:
+            base = base.where(Student.id.not_in(select(ClassroomStudent.student_id)))
         if keyword:
             like = f"%{keyword}%"
             base = base.where(
@@ -84,7 +97,9 @@ class CRUDAssessment:
             select(func.count()).select_from(base.order_by(None).subquery())
         )
         rows = await db.execute(
-            base.order_by(Student.id).offset((page - 1) * page_size).limit(page_size)
+            base.order_by(Student.student_no, Student.id)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
         )
         return list(rows.scalars().all()), int(total or 0)
 
@@ -97,6 +112,32 @@ class CRUDAssessment:
             select(Student).where(Student.id.in_(list(student_ids)))
         )
         return list(result.scalars().all())
+
+    async def student_has_participations(self, db: AsyncSession, *, student_id: int) -> bool:
+        """学生是否被布置过作业 / 考试 / 练习(不论是否已录分)。"""
+        found = await db.scalar(
+            select(AssessmentParticipation.id)
+            .where(AssessmentParticipation.student_id == student_id)
+            .limit(1)
+        )
+        return found is not None
+
+    async def classrooms_by_student(
+        self, db: AsyncSession, *, student_ids: Sequence[int]
+    ) -> dict[int, list[Classroom]]:
+        """各学生所在的班级(一次批量查询,避免 N+1)。"""
+        if not student_ids:
+            return {}
+        rows = await db.execute(
+            select(ClassroomStudent.student_id, Classroom)
+            .join(Classroom, Classroom.id == ClassroomStudent.classroom_id)
+            .where(ClassroomStudent.student_id.in_(list(student_ids)))
+            .order_by(Classroom.id)
+        )
+        result: dict[int, list[Classroom]] = {}
+        for student_id, classroom in rows.all():
+            result.setdefault(int(student_id), []).append(classroom)
+        return result
 
     # ----------------------------------------------------------------- #
     # 班级名册
