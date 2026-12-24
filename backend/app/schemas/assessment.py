@@ -20,11 +20,12 @@ PurposeLiteral = Literal["exam", "homework", "practice"]
 # 投放 settings(强类型,禁止未声明的键)
 # --------------------------------------------------------------------------- #
 class AssessmentSessionSettings(BaseModel):
-    """投放行为设置。本轮三项均只控制错题本(订正清单)的沉淀,不影响成绩册与任何学情统计。
+    """投放行为设置。前三项只控制错题本(订正清单)的沉淀,不影响成绩册与任何学情统计。
 
     - record_mistakes:本任务是否沉淀错题(按 purpose 预设:练习默认关闭);
     - mistake_threshold:单题得分率**低于**该值才记为错题,(0, 1],默认 1(未满分即记);
-    - mistake_excluded_item_keys:不计入错题本的条目 item_key(如作文、开放探究题)。
+    - mistake_excluded_item_keys:不计入错题本的条目 item_key(如作文、开放探究题);
+    - ai_grading:收卷后是否自动交给 AI 给出建议分。照片会发送给所配置的 AI 服务商,默认关闭。
     后续新增行为项一律以字段形式加入本模型。
     """
 
@@ -33,6 +34,7 @@ class AssessmentSessionSettings(BaseModel):
     record_mistakes: bool = True
     mistake_threshold: Decimal = Field(default=Decimal("1"), gt=Decimal("0"), le=Decimal("1"))
     mistake_excluded_item_keys: List[str] = Field(default_factory=list)
+    ai_grading: bool = False
 
 
 class AssessmentSessionSettingsPatch(BaseModel):
@@ -43,6 +45,7 @@ class AssessmentSessionSettingsPatch(BaseModel):
     record_mistakes: Optional[bool] = None
     mistake_threshold: Optional[Decimal] = Field(default=None, gt=Decimal("0"), le=Decimal("1"))
     mistake_excluded_item_keys: Optional[List[str]] = None
+    ai_grading: Optional[bool] = None
 
 
 # --------------------------------------------------------------------------- #

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from app.crud import crud_assessment
 from app.models.assessment import AssessmentSession, OwnerRef
 from app.models.submission import SubmissionPage, SubmissionSource
-from app.services import assessment_authz, submission_service
+from app.services import assessment_authz, recognition_service, submission_service
 from app.services.assessment_authz import AssessmentAccess
 
 from .base import Authz, Capability, Scope
@@ -27,6 +27,12 @@ from .registry import register
 
 class SessionInput(BaseModel):
     session_id: int
+
+
+class SuggestionConfirmInput(SessionInput):
+    # 为空表示全班。
+    attempt_id: Optional[int] = None
+    through_id: int = Field(ge=0)
 
 
 class AttemptInput(BaseModel):
@@ -179,6 +185,41 @@ class ClearSubmissions(_SessionCapability):
     ) -> int:
         return await submission_service.clear_pages(ctx.db, session=target, actor=ctx.actor)
 
+
+
+@register
+class RecognizeSession(_SessionCapability):
+    name = "submission.recognize_session"
+    description = "Queue AI recognition for every collected answer sheet that has not been read yet."
+    input_model = SessionInput
+    mutating = True
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SessionInput, target: AssessmentSession
+    ) -> int:
+        return await recognition_service.request_recognition(
+            ctx.db, session=target, attempt_id=None, actor=ctx.actor
+        )
+
+
+@register
+class ConfirmSuggestions(_SessionCapability):
+    name = "submission.confirm_suggestions"
+    description = "Turn suggested scores that need no individual review into grades."
+    input_model = SuggestionConfirmInput
+    mutating = True
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SuggestionConfirmInput, target: AssessmentSession
+    ) -> Dict[str, int]:
+        return await recognition_service.confirm(
+            ctx.db,
+            session=target,
+            attempt_id=inp.attempt_id,
+            through_id=inp.through_id,
+            actor=ctx.actor,
+        )
+
 # endregion
 
 
@@ -208,7 +249,24 @@ class SubmitAttempt(_AttemptCapability):
     mutating = True
 
     async def execute(self, ctx: ExecutionContext, inp: AttemptInput, target: AssessmentSession) -> Any:
-        return await submission_service.submit(ctx.db, session=target, attempt_id=inp.attempt_id)
+        return await submission_service.submit(
+            ctx.db, session=target, attempt_id=inp.attempt_id, actor=ctx.actor
+        )
+
+
+@register
+class RecognizeAttempt(_AttemptCapability):
+    name = "submission.recognize_attempt"
+    description = "Queue AI recognition for one attempt, replacing its unconfirmed suggestions."
+    input_model = AttemptInput
+    mutating = True
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: AttemptInput, target: AssessmentSession
+    ) -> int:
+        return await recognition_service.request_recognition(
+            ctx.db, session=target, attempt_id=inp.attempt_id, actor=ctx.actor
+        )
 
 
 @register

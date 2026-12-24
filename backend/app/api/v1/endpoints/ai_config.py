@@ -36,20 +36,21 @@ logger = logging.getLogger(__name__)
 
 
 async def _resume_paused_imports(request: Request, db: deps.SessionDep) -> AsyncIterator[None]:
-    """AI 设置改动成功后,把因 Key/模型问题暂停的导入放回队列;仍不可用时 worker 会再次暂停它们。"""
+    """AI 设置改动成功后,把因 Key/模型问题暂停的导入与阅卷任务放回队列;仍不可用时 worker 会再次暂停它们。"""
     yield
     if request.method in ("GET", "HEAD", "OPTIONS") or request.url.path.endswith("/discover-models"):
         return
-    from app.services.import_task_service import resume_after_ai_config_change
+    from app.services import import_task_service, recognition_service
 
     try:
-        resumed = await resume_after_ai_config_change(db)
+        resumed = await import_task_service.resume_after_ai_config_change(db)
+        resumed += await recognition_service.resume_after_ai_config_change(db)
         await db.commit()
     except Exception:  # noqa: BLE001 - 恢复失败不影响设置本身已保存
-        logger.warning("Failed to resume paused imports after an AI config change", exc_info=True)
+        logger.warning("Failed to resume paused tasks after an AI config change", exc_info=True)
         return
     if resumed:
-        logger.info("AI config changed; re-queued %d paused import task(s)", resumed)
+        logger.info("AI config changed; re-queued %d paused task(s)", resumed)
 
 
 router = APIRouter(dependencies=[Depends(_resume_paused_imports)])

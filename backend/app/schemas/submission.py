@@ -1,11 +1,60 @@
-"""答卷采集的请求 / 响应模型。"""
+"""答卷采集与 AI 阅卷的请求 / 响应模型,以及模型输出结构。"""
 from datetime import datetime
 from decimal import Decimal
-from typing import List, Optional
+from typing import Any, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.assessment import AttemptGradeResult
+
+
+# region 模型输出
+
+class AnswerReading(BaseModel):
+    """模型对一道题的识别结果。字段不设默认值以兼容 Gemini 的 schema 限制,缺项由校验器补齐。"""
+
+    ref: str
+    state: Literal["answered", "blank", "unreadable"]
+    # 学生作答的原样转写,供老师核对。
+    answer: str
+    # 选择 / 判断题选中的选项。
+    choices: List[str]
+    # 填空 / 匹配题逐空的内容,没写的空为 ""。
+    parts: List[str]
+    # 仅解答题给分。
+    score: Optional[float]
+    reason: str
+    confidence: Literal["high", "medium", "low"]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fill_missing(cls, data: Any) -> Any:
+        """兼容接口不一定严格遵守 schema:补齐缺项,无法识别的取值按最保守的处理。"""
+        if not isinstance(data, dict):
+            return data
+        out = dict(data)
+        out["ref"] = str(out.get("ref") or "")
+        out["answer"] = str(out.get("answer") or "")
+        out["reason"] = str(out.get("reason") or "")
+        for key in ("choices", "parts"):
+            value = out.get(key)
+            if isinstance(value, str):
+                value = [value] if value else []
+            out[key] = ["" if v is None else str(v) for v in value] if isinstance(value, list) else []
+        if out.get("state") not in ("answered", "blank", "unreadable"):
+            out["state"] = "unreadable"
+        if out.get("confidence") not in ("high", "medium", "low"):
+            out["confidence"] = "low"
+        score = out.get("score")
+        if isinstance(score, bool) or not isinstance(score, (int, float)):
+            out["score"] = None
+        return out
+
+
+class SubmissionReading(BaseModel):
+    items: List[AnswerReading]
+
+# endregion
 
 
 class CaptureTicketCreated(BaseModel):
@@ -47,10 +96,33 @@ class _ParticipantBase(BaseModel):
     submitted_at: Optional[datetime] = None
 
 
+class RecognitionRead(BaseModel):
+    status: str
+    paused_reason: Optional[str] = None
+
+
+class SuggestionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_id: int
+    recognized_answer: Optional[str] = None
+    method: str
+    score: Optional[Decimal] = None
+    max_score: Decimal
+    rationale: Optional[str] = None
+    confidence: str
+    review_reason: Optional[str] = None
+
+
 class SubmissionParticipant(_ParticipantBase):
     identifier: Optional[str] = None
     graded_count: int
     total_score: Optional[Decimal] = None
+    recognition: Optional[RecognitionRead] = None
+    # 还没打分的题里:可一键确认的建议数 / 需要老师单独处理的建议数。
+    confirmable_count: int = 0
+    review_count: int = 0
 
 
 class SubmissionOverview(BaseModel):
@@ -59,6 +131,9 @@ class SubmissionOverview(BaseModel):
     grading_status: str
     item_count: int
     active_ticket_count: int
+    ai_grading: bool
+    # 一键确认时回传,只确认老师已经看到的建议。
+    latest_suggestion_id: int = 0
     participants: List[SubmissionParticipant] = Field(default_factory=list)
 
 
@@ -66,6 +141,24 @@ class SubmissionDetail(BaseModel):
     attempt: AttemptGradeResult
     submitted_at: Optional[datetime] = None
     pages: List[SubmissionPageRead] = Field(default_factory=list)
+    recognition: Optional[RecognitionRead] = None
+    suggestions: List[SuggestionRead] = Field(default_factory=list)
+
+
+class RecognitionQueued(BaseModel):
+    queued: int
+
+
+class SuggestionConfirmRequest(BaseModel):
+    """确认建议分:attempt_id 为空表示全班;through_id 之后才出现的建议不会被确认。"""
+
+    attempt_id: Optional[int] = None
+    through_id: int = Field(ge=0)
+
+
+class SuggestionConfirmed(BaseModel):
+    attempts: int
+    items: int
 
 
 class SubmissionCleared(BaseModel):

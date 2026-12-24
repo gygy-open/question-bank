@@ -22,6 +22,8 @@ export interface AssessmentSessionSettings {
   record_mistakes: boolean
   mistake_threshold: string
   mistake_excluded_item_keys: string[]
+  /** 收卷后是否自动交给 AI 给出建议分。 */
+  ai_grading: boolean
 }
 
 /** settings 局部覆盖:未提供的字段沿用 purpose 预设或当前值。 */
@@ -29,6 +31,7 @@ export interface AssessmentSessionSettingsPatch {
   record_mistakes?: boolean
   mistake_threshold?: number | string
   mistake_excluded_item_keys?: string[]
+  ai_grading?: boolean
 }
 
 /** 评测身份生命周期。 */

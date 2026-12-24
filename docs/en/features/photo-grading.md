@@ -1,6 +1,6 @@
 # Collect and Grade by Photo
 
-Photograph each student's answer sheet with your phone, then grade question by question on your computer. No AI model is needed, and the phone doesn't have to sign in.
+Photograph each student's answer sheet with your phone, then grade question by question on your computer. The phone doesn't have to sign in. You can grade everything yourself, or let AI suggest scores first and confirm them in one click.
 
 ## Before You Start
 
@@ -32,6 +32,22 @@ Click **Grade** on the homework or exam page. Students are listed on the left, a
 | `Esc` | Restore the original score |
 
 If a page was collected for the wrong student, open the **⋯** menu on that page and choose **Move to Another Student…**.
+
+## AI Grading
+
+AI only suggests scores. **They don't count until you confirm them.** Before you start, add a model that supports images in the AI settings.
+
+1. Turn on AI grading below the QR code, or click **AI Grading** on the grading page.
+2. Collect answer sheets as usual. Each student's sheet is read in the background as soon as you finish photographing it.
+3. On the grading page, handle the questions marked for review, then confirm the remaining suggestions for the whole class at once.
+
+Choice, true/false, and matching questions are checked against the answer key by the program. Free-response questions are scored by AI against the reference answer and explanation, with a reason. These cases are never included in one-click confirmation and need your review: no answer found, unreadable, low AI confidence, a fill-in-the-blank answer that doesn't match the key, and questions without an answer key.
+
+Scores you've already entered are never overwritten, and you can change confirmed scores at any time.
+
+::: warning Photos are sent to the AI service
+Answer sheet photos may show student names. AI grading is off by default and must be turned on for each homework or exam. Once you turn it off, photos are no longer sent.
+:::
 
 ## Clear Answer Sheet Photos
 

@@ -150,6 +150,9 @@
       "too_many_pages": "Maximum pages per student: {limit}.",
       "grading_finalized": "Grading is finished for this homework or exam, so answer sheets can't be changed. To make changes, reopen grading first."
     },
+    "ai_grading": {
+      "no_model": "No AI model with image support is configured yet. Add one in Settings first."
+    },
     "composition": {
       "not_found": "Composition not found.",
       "folder_not_found": "Folder not found.",
@@ -3980,6 +3983,66 @@
       "saveFailed": "The score wasn't saved. Please try again.",
       "reloadFailed": "Couldn't refresh the answer sheet photos.",
       "pageFailed": "Something went wrong. Please try again."
+    }
+  },
+  "aiGrading": {
+    "title": "AI Grading",
+    "enable": {
+      "title": "Turn on AI Grading?",
+      "hint": "Answer sheet photos will be sent to {destination} and may include student names. AI only suggests scores; they count only after you confirm them. Answer sheets already collected will start being read right away.",
+      "noModelHint": "Answer sheet photos will be sent to the AI service you configure and may include student names. AI only suggests scores; they count only after you confirm them. There's no model with image support yet, so add one in Settings after turning this on.",
+      "confirm": "Turn On"
+    },
+    "auto": {
+      "title": "Send to AI Grading After Taking Photos",
+      "hint": "AI suggests scores, which take effect after you confirm them on your computer."
+    },
+    "disable": "Turn Off AI Grading",
+    "more": "More AI Grading Actions",
+    "openSettings": "AI Settings",
+    "resume": "Resume Reading",
+    "running": "Reading answer sheets: {count}",
+    "recognizeWaiting": "Read Answer Sheets ({count})",
+    "retryWaiting": "Reread Answer Sheets ({count})",
+    "recognizeAgain": "Reread This Answer Sheet",
+    "idle": "Answer sheets are read automatically once collected. Suggested scores will appear here.",
+    "review": "Needs review: {count}",
+    "confirmAll": "Confirm for Whole Class ({items})",
+    "confirmStudent": "Confirm This Student's Suggested Scores ({count})",
+    "status": {
+      "running": "Reading",
+      "failed": "Reading Failed",
+      "confirmable": "To confirm: {count}"
+    },
+    "paused": {
+      "quota": "The AI service quota is exhausted. Top up, then click “Resume Reading”.",
+      "auth": "The AI service API Key is invalid or lacks permission. Reading will resume automatically once you update the settings.",
+      "model": "No vision model is available. Reading will resume automatically once one is configured.",
+      "unavailable": "Can't reach the AI service right now. Retrying automatically every 5 minutes."
+    },
+    "suggested": "Suggested: {score} pts",
+    "noSuggestion": "No suggested score",
+    "accept": "Accept",
+    "recognized": "Read as: {answer}",
+    "reason": {
+      "blank": "No answer found. Check whether it was left blank or missed in the photos.",
+      "unreadable": "Unclear or can't be judged. Check the photo.",
+      "low_confidence": "AI isn't sure about this one. Please check it.",
+      "mismatch": "Doesn't match the answer key. Check whether it's an equivalent form.",
+      "no_answer": "This question has no answer key. Please score it yourself.",
+      "no_score": "AI didn't return a valid score. Please score it yourself."
+    },
+    "confirmDialog": {
+      "title": "Confirm suggested scores? (Students: {students}, questions: {items})",
+      "hint": "Once confirmed, these scores will count, and the mistake book and learning profiles will be updated. You can still change scores question by question later.",
+      "hintWithReview": "Once confirmed, these scores will count, and the mistake book and learning profiles will be updated. You can still change scores question by question later. Questions that need separate review and won't be included: {count}.",
+      "confirm": "Confirm Scores"
+    },
+    "toast": {
+      "confirmed": "Suggested scores confirmed. Students: {students}, questions: {items}.",
+      "confirmFailed": "Couldn't confirm the scores. Nothing was changed. Please try again.",
+      "recognizeFailed": "Couldn't start reading. Please try again.",
+      "switchFailed": "The setting wasn't saved. Please try again."
     }
   }
 }

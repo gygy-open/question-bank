@@ -99,6 +99,9 @@ EXCLUDED_CAPABILITIES: frozenset[str] = frozenset({
     "submission.update_page",
     "submission.delete_page",
     "submission.read_page",
+    "submission.recognize_session",
+    "submission.recognize_attempt",
+    "submission.confirm_suggestions",
 })
 
 # capability → 输出类型,与对应 REST 端点的 response_model 一致;None 表示无返回体。

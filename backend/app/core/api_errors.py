@@ -119,6 +119,8 @@ class ErrorCode(StrEnum):
     CAPTURE_NO_PAGES = "capture.no_pages"
     CAPTURE_TOO_MANY_PAGES = "capture.too_many_pages"
     CAPTURE_GRADING_FINALIZED = "capture.grading_finalized"
+    # AI grading
+    AI_GRADING_NO_MODEL = "ai_grading.no_model"
     # common / question / stimulus / question_relation
     SUBJECT_NOT_FOUND = "subject.not_found"
     SUBJECT_HAS_LEGACY_TEAM = "subject.has_legacy_team"

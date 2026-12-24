@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
+import { Switch } from '@/components/ui/switch'
 import { getApiErrorDetail } from '@/lib/apiErrors'
 import { formatDateTime } from '@/lib/locale'
 import { captureUrl, collectState } from '@/lib/submissions'
@@ -27,6 +28,12 @@ const ticket = ref<CaptureTicket | null>(null)
 const status = ref<'loading' | 'ready' | 'unreachable' | 'failed' | 'stopped'>('loading')
 const overview = ref<SubmissionOverview | null>(null)
 const stopping = ref(false)
+
+// 拍完自动交给 AI:关闭时只收照片,由老师打分
+const aiSwitch = useAiGradingSwitch(() => props.sessionId)
+async function toggleAi(on: boolean) {
+  if (await (on ? aiSwitch.enable() : aiSwitch.disable())) await poll()
+}
 
 const url = computed(() => (ticket.value ? captureUrl(ticket.value.token, window.location, info.value?.lan_url ?? null) : null))
 // 二维码固定黑白:深色模式下反色会让部分手机识别失败
@@ -117,6 +124,18 @@ onBeforeUnmount(stopPolling)
         <div class="space-y-1.5">
           <Progress :model-value="total ? (done / total) * 100 : 0" />
           <p class="text-center text-callout" aria-live="polite">{{ t('captureDialog.progress', { done, total }) }}</p>
+        </div>
+        <div v-if="overview" class="flex items-center gap-3 rounded-xl border px-3 py-2.5">
+          <label for="capture-ai-grading" class="flex-1">
+            <span class="block text-callout font-medium">{{ t('aiGrading.auto.title') }}</span>
+            <span class="block text-footnote text-muted-foreground">{{ t('aiGrading.auto.hint') }}</span>
+          </label>
+          <Switch
+            id="capture-ai-grading"
+            :model-value="overview.ai_grading"
+            :disabled="aiSwitch.switching.value"
+            @update:model-value="toggleAi"
+          />
         </div>
         <ul class="list-disc space-y-1 pl-5 text-footnote text-muted-foreground">
           <li>{{ t('captureDialog.tips.network') }}</li>

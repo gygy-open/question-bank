@@ -1,12 +1,15 @@
 <script setup lang="ts">
 // 批改页:左侧学生名单与收卷 / 批改进度,中间答卷照片,右侧逐题给分。
+// 开启 AI 阅卷后显示逐题建议分,老师采纳、改分或一键确认后才成为成绩。
 // 没有照片也可以直接打分。成绩仍经 grades 接口追加写入(attempt.revision 乐观锁),
 // 离开输入框或切换学生时自动保存;同一份答卷的保存请求串行发出。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Camera, ChevronLeft, ChevronRight, Ellipsis, Eraser, ImagePlus, ZoomIn, ZoomOut } from '@lucide/vue'
+import { Camera, CheckCheck, ChevronLeft, ChevronRight, Ellipsis, Eraser, ImagePlus, ScanText, Sparkles, ZoomIn, ZoomOut } from '@lucide/vue'
 import { toast } from 'vue-sonner'
+import AiGradingBar from '~/components/assessments/AiGradingBar.vue'
 import AnswerSheetPage from '~/components/assessments/AnswerSheetPage.vue'
 import CaptureDialog from '~/components/assessments/CaptureDialog.vue'
+import SuggestionHint from '~/components/assessments/SuggestionHint.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import StatusGlyph from '~/components/StatusGlyph.vue'
 import { Badge } from '@/components/ui/badge'
@@ -19,10 +22,17 @@ import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorDetail, isRevisionConflict } from '@/lib/apiErrors'
 import { questionTypeDisplayLabel } from '@/lib/answerFormat'
 import { generateNodeId } from '@/lib/compositionDocument'
-import { collectState, isScoreInputValid, PhotoDecodeError, preparePhoto } from '@/lib/submissions'
+import {
+  collectState,
+  isScoreInputValid,
+  nextNeedingReview,
+  PhotoDecodeError,
+  preparePhoto,
+  summarizeAiGrading,
+} from '@/lib/submissions'
 import type { StatusKind } from '@/lib/status'
 import type { AttemptGradeResult, SessionDetail } from '@/types/assessment'
-import type { SubmissionDetail, SubmissionOverview, SubmissionPage, SubmissionParticipant } from '@/types/submission'
+import type { GradeSuggestion, SubmissionDetail, SubmissionOverview, SubmissionPage, SubmissionParticipant } from '@/types/submission'
 
 definePageMeta({ documentLayout: true, keepalive: false })
 
@@ -64,6 +74,11 @@ function glyph(p: SubmissionParticipant): StatusKind {
 
 function participantMeta(p: SubmissionParticipant): string {
   if (p.attendance_status !== 'present') return t(`assessmentSession.attendance.${p.attendance_status}`)
+  if (p.review_count > 0) return t('aiGrading.review', { count: p.review_count })
+  const recognition = p.recognition?.status
+  if (recognition === 'pending' || recognition === 'processing') return t('aiGrading.status.running')
+  if (recognition === 'failed') return t('aiGrading.status.failed')
+  if (p.confirmable_count > 0) return t('aiGrading.status.confirmable', { count: p.confirmable_count })
   const state = collectState(p)
   return state === 'none' ? t('capture.state.none') : t(`capture.state.${state}`, { count: p.page_count })
 }
@@ -131,7 +146,12 @@ async function reloadPages() {
   if (attemptId == null) return
   try {
     const result = await submissions.getSubmission(attemptId)
-    if (currentId.value === attemptId && detail.value) detail.value.pages = result.pages
+    // 只更新照片与识别结果,不动正在输入的分数
+    if (currentId.value === attemptId && detail.value) {
+      detail.value.pages = result.pages
+      detail.value.recognition = result.recognition
+      detail.value.suggestions = result.suggestions
+    }
   } catch (error) {
     toast.error(getApiErrorDetail(error, t('grading.toast.reloadFailed')))
   }
@@ -209,6 +229,10 @@ async function save(ids: number[]): Promise<boolean> {
     })
     revision.value = result.revision
     for (const [id, value] of sent) saved.value[id] = value
+    if (detail.value?.suggestions.length && currentId.value === attemptId) {
+      detail.value.suggestions = detail.value.suggestions.filter((s) => !sent.get(s.item_id))
+      void refreshOverview()
+    }
     const row = participants.value.find((p) => p.attempt_id === attemptId)
     if (row) {
       row.graded_count = result.graded_count
@@ -289,6 +313,103 @@ onBeforeRouteLeave(async () => {
 
 // endregion
 
+// region AI 阅卷
+
+const AI_POLL_MS = 5000
+const aiBusy = ref(false)
+const aiSwitch = useAiGradingSwitch(() => sessionId)
+const aiSummary = computed(() => summarizeAiGrading(participants.value))
+const suggestionByItem = computed(() => new Map((detail.value?.suggestions ?? []).map((s) => [s.item_id, s])))
+const recognizing = computed(() => ['pending', 'processing'].includes(detail.value?.recognition?.status ?? ''))
+/** 当前学生可直接确认的建议:没有疑点,且该题还没有分数。 */
+const confirmableHere = computed(() =>
+  (detail.value?.suggestions ?? []).filter((s) => s.review_reason == null && s.score != null && (saved.value[s.item_id] ?? '') === ''),
+)
+
+/** 已有分数的题只在建议与成绩不同时才显示,供老师对照。 */
+function visibleSuggestion(itemId: number): GradeSuggestion | null {
+  const suggestion = suggestionByItem.value.get(itemId)
+  if (!suggestion) return null
+  const score = saved.value[itemId] ?? ''
+  return score === '' || (suggestion.score != null && Number(suggestion.score) !== Number(score)) ? suggestion : null
+}
+
+async function toggleAi(on: boolean) {
+  if (await (on ? aiSwitch.enable() : aiSwitch.disable())) await reloadPages()
+}
+
+async function runAi(action: () => Promise<unknown>, failed: string) {
+  aiBusy.value = true
+  try {
+    await action()
+  } catch (error) {
+    toast.error(getApiErrorDetail(error, t(failed)))
+  } finally {
+    aiBusy.value = false
+  }
+  await reloadPages()
+}
+
+const recognizeAll = () => runAi(() => submissions.recognizeAll(sessionId), 'aiGrading.toast.recognizeFailed')
+
+async function recognizeCurrent() {
+  const attemptId = currentId.value
+  if (attemptId != null) await runAi(() => submissions.recognizeAttempt(attemptId), 'aiGrading.toast.recognizeFailed')
+}
+
+async function confirmSuggestions(attemptId: number | null) {
+  // 先存完手动输入的分数,避免与建议同时写同一份答卷
+  if (!(await flush())) {
+    toast.error(t('grading.toast.unsaved'))
+    return
+  }
+  // 只确认界面上已经显示的建议;刚识别出来、还没看到的留到下一次
+  const shown = attemptId == null
+    ? overview.value?.latest_suggestion_id ?? 0
+    : Math.max(0, ...confirmableHere.value.map((s) => s.id))
+  aiBusy.value = true
+  try {
+    const result = await submissions.confirmSuggestions(sessionId, shown, attemptId)
+    toast.success(t('aiGrading.toast.confirmed', { items: result.items, students: result.attempts }))
+  } catch (error) {
+    toast.error(getApiErrorDetail(error, t('aiGrading.toast.confirmFailed')))
+  } finally {
+    aiBusy.value = false
+  }
+  if (currentId.value != null) await reloadGrades(currentId.value)
+}
+
+async function confirmClass() {
+  const { confirmableItems, confirmableStudents, reviewItems } = aiSummary.value
+  const ok = await confirmAction({
+    title: t('aiGrading.confirmDialog.title', { items: confirmableItems, students: confirmableStudents }),
+    description: t(reviewItems ? 'aiGrading.confirmDialog.hintWithReview' : 'aiGrading.confirmDialog.hint', { count: reviewItems }),
+    confirmLabel: t('aiGrading.confirmDialog.confirm'),
+  })
+  if (ok) await confirmSuggestions(null)
+}
+
+async function goToReview() {
+  const target = nextNeedingReview(participants.value, currentId.value)
+  if (!target) return
+  await select(target.attempt_id)
+  await nextTick()
+  const flagged = items.value.findIndex((i) => suggestionByItem.value.get(i.id)?.review_reason && !saved.value[i.id])
+  if (flagged >= 0) scoreInputs()[flagged]?.focus()
+}
+
+/** 识别在后台进行,定时刷新名单;当前学生的识别状态变化时一并取回建议。 */
+async function pollAi() {
+  if (!overview.value?.ai_grading || finalized.value || captureOpen.value || aiBusy.value || document.hidden) return
+  await refreshOverview()
+  const row = current.value
+  if (row && detail.value && row.recognition?.status !== detail.value.recognition?.status) await reloadPages()
+}
+const aiTimer = setInterval(() => void pollAi(), AI_POLL_MS)
+onBeforeUnmount(() => clearInterval(aiTimer))
+
+// endregion
+
 // region 答卷照片
 
 const ZOOM_STEPS = [50, 75, 100, 150, 200, 300]
@@ -321,7 +442,9 @@ async function onUpload(event: Event) {
     )
   } finally {
     uploading.value = false
-    await reloadPages()
+    // 电脑补传没有“完成”这一步,传完即可识别
+    if (overview.value?.ai_grading) await recognizeCurrent()
+    else await reloadPages()
   }
 }
 
@@ -398,6 +521,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         </span>
       </template>
       <template #actions>
+        <Button v-if="canEdit && overview && !overview.ai_grading" variant="outline" size="sm" :disabled="aiSwitch.switching.value" @click="toggleAi(true)">
+          <Sparkles class="size-4" /><span class="hidden sm:inline">{{ t('aiGrading.title') }}</span>
+        </Button>
         <Button v-if="canEdit" variant="outline" size="sm" @click="captureOpen = true">
           <Camera class="size-4" /><span class="hidden sm:inline">{{ t('assessmentSession.actions.capture') }}</span>
         </Button>
@@ -411,6 +537,16 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         </DropdownMenu>
       </template>
     </PageHeader>
+
+    <AiGradingBar
+      v-if="canEdit && overview?.ai_grading"
+      :summary="aiSummary"
+      :busy="aiBusy"
+      @confirm="confirmClass"
+      @review="goToReview"
+      @recognize="recognizeAll"
+      @disable="toggleAi(false)"
+    />
 
     <div v-if="loadFailed" class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
       <StatusGlyph kind="attention" :size="24" />
@@ -470,6 +606,17 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           </Button>
           <Button v-if="canEdit" variant="ghost" size="icon-sm" :disabled="uploading || !detail" :aria-label="t('grading.upload')" :title="t('grading.upload')" @click="fileInput?.click()">
             <Spinner v-if="uploading" class="size-4" /><ImagePlus v-else class="size-4" />
+          </Button>
+          <Button
+            v-if="canEdit && overview.ai_grading && detail?.pages.length"
+            variant="ghost"
+            size="icon-sm"
+            :disabled="aiBusy || recognizing"
+            :aria-label="t('aiGrading.recognizeAgain')"
+            :title="t('aiGrading.recognizeAgain')"
+            @click="recognizeCurrent"
+          >
+            <Spinner v-if="recognizing" class="size-4" /><ScanText v-else class="size-4" />
           </Button>
           <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onUpload">
         </div>
@@ -542,8 +689,19 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               <Button variant="ghost" size="sm" tabindex="-1" :disabled="!canScore || !detail" @click="setScore(item.id, 0, index)">{{ t('grading.zero') }}</Button>
               <Button variant="outline" size="sm" tabindex="-1" :disabled="!canScore || !detail" @click="setScore(item.id, Number(item.max_score), index)">{{ t('grading.full') }}</Button>
             </div>
+            <SuggestionHint
+              v-if="visibleSuggestion(item.id)"
+              :suggestion="visibleSuggestion(item.id)!"
+              :editable="canScore"
+              @accept="(score) => setScore(item.id, score, index)"
+            />
           </li>
         </ol>
+        <div v-if="canScore && confirmableHere.length" class="border-t border-border/60 px-4 py-3">
+          <Button variant="outline" shape="rect" class="w-full" :disabled="aiBusy" @click="confirmSuggestions(currentId)">
+            <CheckCheck class="size-4" />{{ t('aiGrading.confirmStudent', { count: confirmableHere.length }) }}
+          </Button>
+        </div>
         <p v-if="canScore" class="border-t border-border/60 px-4 py-2 text-caption text-muted-foreground">{{ t('grading.keyboardHint') }}</p>
       </section>
     </div>

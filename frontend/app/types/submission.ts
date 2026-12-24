@@ -25,8 +25,30 @@ interface ParticipantProgress {
   submitted_at: string | null
 }
 
+export interface Recognition {
+  status: 'pending' | 'processing' | 'paused' | 'completed' | 'failed'
+  paused_reason: 'quota' | 'auth' | 'model' | 'unavailable' | null
+}
+
+/** 一道题的 AI 建议分;确认前不计入成绩。 */
+export interface GradeSuggestion {
+  id: number
+  item_id: number
+  recognized_answer: string | null
+  method: 'rule' | 'ai'
+  score: ScoreValue | null
+  max_score: ScoreValue
+  rationale: string | null
+  confidence: 'high' | 'medium' | 'low'
+  /** 非空表示需要老师单独处理,不参与一键确认。 */
+  review_reason: 'blank' | 'unreadable' | 'low_confidence' | 'mismatch' | 'no_answer' | 'no_score' | null
+}
+
 /** 老师端:一名学生的收卷与批改进度。 */
 export interface SubmissionParticipant extends ParticipantProgress {
+  recognition: Recognition | null
+  confirmable_count: number
+  review_count: number
   identifier: string | null
   graded_count: number
   total_score: ScoreValue | null
@@ -38,6 +60,8 @@ export interface SubmissionOverview {
   grading_status: GradingStatus | string
   item_count: number
   active_ticket_count: number
+  ai_grading: boolean
+  latest_suggestion_id: number
   participants: SubmissionParticipant[]
 }
 
@@ -45,6 +69,8 @@ export interface SubmissionDetail {
   attempt: AttemptGradeResult
   submitted_at: string | null
   pages: SubmissionPage[]
+  recognition: Recognition | null
+  suggestions: GradeSuggestion[]
 }
 
 /** 手机端名单项:不含完整学号与成绩。 */

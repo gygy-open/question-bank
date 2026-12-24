@@ -18,6 +18,7 @@ from app.models.import_task import ImportMethod, ImportPauseReason, ImportTask, 
 from app.models.user import User
 from app.services import data_migrations
 from app.services import import_task_service as tasks_svc
+from app.services import recognition_runner
 from app.services.ai_errors import classify_ai_error
 from app.services.ai_resolver import resolve_provider_id
 from app.services.doc_processor import doc_processor
@@ -428,6 +429,11 @@ async def worker():
     use_row_lock = not get_db_url().startswith("sqlite")
     if not use_row_lock:
         await _requeue_interrupted_tasks()
+
+    # AI 阅卷走独立循环,一份长试卷的导入不会挡住它;熔断计数也各自独立。
+    recognition_task = asyncio.create_task(  # noqa: F841 - 保留引用防止任务被回收
+        recognition_runner.run_forever(SessionLocal, ProviderBreaker(), single_worker=not use_row_lock)
+    )
 
     breaker = ProviderBreaker()
     while True:

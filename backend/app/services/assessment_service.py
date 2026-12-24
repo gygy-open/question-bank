@@ -76,6 +76,7 @@ from app.models.assessment import (
     Student,
     StudentMistake,
 )
+from app.models.submission import GradeSuggestion, SuggestionStatus
 from app.models.user import User
 from app.schemas.assessment import AssessmentSessionSettings, AssessmentSessionSettingsPatch
 from app.services import assessment_authz, assessment_excel, composition_authz
@@ -113,6 +114,7 @@ def _settings_json(settings: AssessmentSessionSettings) -> Dict[str, Any]:
         "record_mistakes": settings.record_mistakes,
         "mistake_threshold": str(settings.mistake_threshold),
         "mistake_excluded_item_keys": list(settings.mistake_excluded_item_keys),
+        "ai_grading": settings.ai_grading,
     }
 
 
@@ -197,6 +199,12 @@ def _extract_items(snapshot: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Deci
     if not question_nodes:
         raise Invalid("组稿定稿版本没有任何题目")
 
+    # 题组的共享材料挂在父节点上,题目快照里没有;AI 阅卷需要它才能看懂小题。
+    stimulus_by_group = {
+        n.get("id"): n.get("content")
+        for n in nodes
+        if isinstance(n, dict) and n.get("node_type") == "question_group"
+    }
     items: List[Dict[str, Any]] = []
     total = Decimal("0")
     for position, node in enumerate(question_nodes):
@@ -226,13 +234,33 @@ def _extract_items(snapshot: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Deci
                 "prompt_snapshot": prompt,
                 "response_spec": {"kind": q_type},
                 "scoring_spec": scoring,
-                "metadata_snapshot": None,
+                "metadata_snapshot": grading_context_of(node, stimulus_by_group),
             }
         )
 
     if total <= 0:
         raise Invalid("组稿定稿版本的题目总分必须大于 0")
     return items, total
+
+
+def grading_context_of(
+    node: Dict[str, Any], stimulus_by_group: Dict[Any, Any]
+) -> Optional[Dict[str, Any]]:
+    """题目快照之外、阅卷所需的内容:选项匹配题的小题分与题组共享材料;都没有时为 None。"""
+    context: Dict[str, Any] = {}
+    slots = (node.get("props") or {}).get("slots")
+    if isinstance(slots, dict):
+        scores = {
+            slot_id: values["score"]
+            for slot_id, values in slots.items()
+            if isinstance(values, dict) and values.get("score") is not None
+        }
+        if scores:
+            context["slot_scores"] = scores
+    stimulus = stimulus_by_group.get(node.get("parent_id"))
+    if stimulus:
+        context["stimulus"] = stimulus
+    return context or None
 
 
 def _item_stem(item: AssessmentItem, max_len: int = 60) -> str:
@@ -722,14 +750,17 @@ async def update_session_settings(
     """修改投放 settings。
 
     错题相关设置在录入第一个分数后锁定(首次录分会自动进入 in_progress):
-    已沉淀的错题与设置必须一致,否则需要回溯重算。
+    已沉淀的错题与设置必须一致,否则需要回溯重算。AI 阅卷开关不影响已有成绩,随时可改。
     """
     session = await crud_assessment.assessment.get_session_detail(
         db, session_id=session_id, owner=owner
     )
     if session is None:
         raise NotFound("Assessment session not found")
-    if session.grading_status != GradingStatus.NOT_STARTED.value:
+    touches_mistakes = bool(
+        settings_patch.model_dump(exclude_unset=True, exclude_none=True).keys() - {"ai_grading"}
+    )
+    if touches_mistakes and session.grading_status != GradingStatus.NOT_STARTED.value:
         raise Conflict("已录入成绩,不能再修改错题本设置")
 
     merged = _merge_settings(
@@ -738,13 +769,13 @@ async def update_session_settings(
         item_keys=[item.item_key for item in session.version.items],
     )
     try:
-        # 条件更新:与 start_grading 的 revision CAS 互斥,避免批改开始后设置仍被改写
+        # 条件更新:与 start_grading 的 revision CAS 互斥,避免批改开始后错题设置仍被改写
         upd = await db.execute(
             update(AssessmentSession)
             .where(
                 AssessmentSession.id == session.id,
                 AssessmentSession.revision == session.revision,
-                AssessmentSession.grading_status == GradingStatus.NOT_STARTED.value,
+                AssessmentSession.grading_status == session.grading_status,
             )
             .values(
                 settings=_settings_json(merged),
@@ -1687,6 +1718,9 @@ async def _apply_grades_to_attempt(
         )
 
     await db.flush()
+    await _resolve_suggestions(
+        db, attempt_id=attempt.id, grades=new_grade_by_item, actor=actor
+    )
 
     # 重算 attempt 缓存:仅统计已 GRADED 且有分的最新评分。
     graded_total = Decimal("0")
@@ -1728,6 +1762,39 @@ async def _apply_grades_to_attempt(
         attempt.status = AttemptStatus.IN_PROGRESS.value
 
     return changes
+
+
+async def _resolve_suggestions(
+    db: AsyncSession,
+    *,
+    attempt_id: int,
+    grades: Dict[int, ResponseGrade],
+    actor: User,
+) -> None:
+    """成绩写入后了结对应的 AI 建议:分数一致记为采纳,不同记为修改。
+
+    放在唯一的写分路径里,一键确认、逐题录分、Excel 导入都能统计到建议的采纳情况。
+    清除分数(score 为空)不算处理,建议保留待用。
+    """
+    scored = {item_id: grade for item_id, grade in grades.items() if grade.score is not None}
+    if not scored:
+        return
+    suggestions = await db.scalars(
+        select(GradeSuggestion).where(
+            GradeSuggestion.attempt_id == attempt_id,
+            GradeSuggestion.status == SuggestionStatus.PENDING.value,
+            GradeSuggestion.item_id.in_(scored),
+        )
+    )
+    now = datetime.utcnow()
+    for suggestion in suggestions:
+        grade = scored[suggestion.item_id]
+        same = suggestion.score is not None and suggestion.score == grade.score
+        suggestion.status = (SuggestionStatus.ACCEPTED if same else SuggestionStatus.MODIFIED).value
+        suggestion.grade_id = grade.id
+        suggestion.resolved_by = actor.id
+        suggestion.resolved_at = now
+    await db.flush()
 
 
 async def append_grades(

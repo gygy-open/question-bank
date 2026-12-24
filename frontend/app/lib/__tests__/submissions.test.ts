@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { captureUrl, collectState, fitWithin, isScoreInputValid, nextUncollected } from '@/lib/submissions'
+import type { SubmissionParticipant } from '@/types/submission'
+import { captureUrl, collectState, fitWithin, isScoreInputValid, nextNeedingReview, nextUncollected, summarizeAiGrading } from '@/lib/submissions'
 
 const student = (id: number, pages: number, submitted: boolean, attendance = 'present') => ({
   attempt_id: id,
@@ -46,4 +47,28 @@ it('照片按长边缩小,小图不放大', () => {
 it('分数允许留空,拒绝超过满分、负数与三位小数', () => {
   for (const ok of ['', ' 3 ', '2.5', '10']) expect(isScoreInputValid(ok, 10)).toBe(true)
   for (const bad of ['10.5', '-1', '1.234', '1e1', 'abc']) expect(isScoreInputValid(bad, 10)).toBe(false)
+})
+
+describe('AI 阅卷汇总', () => {
+  const row = (id: number, status: string | null, confirmable = 0, review = 0, attendance = 'present'): SubmissionParticipant => ({
+    attempt_id: id, display_name: null, group_label: null, identifier: null, attendance_status: attendance,
+    page_count: 1, submitted_at: '2026-12-24T08:00:00', graded_count: 0, total_score: null,
+    recognition: status ? { status, paused_reason: status === 'paused' ? 'quota' : null } as SubmissionParticipant['recognition'] : null,
+    confirmable_count: confirmable, review_count: review,
+  })
+
+  it('缺席学生不计入可确认数,失败的算作待识别', () => {
+    const list = [row(1, 'completed', 5, 1), row(2, 'processing'), row(3, 'failed'), row(4, null), row(5, 'completed', 9, 9, 'absent')]
+    expect(summarizeAiGrading(list)).toEqual({
+      running: 1, waiting: 2, failed: 1, pausedReason: null, confirmableItems: 5, confirmableStudents: 1, reviewItems: 1,
+    })
+    expect(summarizeAiGrading([row(1, 'paused')])).toMatchObject({ pausedReason: 'quota', waiting: 0 })
+  })
+
+  it('下一个需处理的学生循环查找,跳过缺席', () => {
+    const list = [row(1, 'completed', 0, 1), row(2, 'completed'), row(3, 'completed', 0, 2, 'absent')]
+    expect(nextNeedingReview(list, 2)?.attempt_id).toBe(1)
+    expect(nextNeedingReview(list, 1)?.attempt_id).toBe(1)
+    expect(nextNeedingReview([row(2, 'completed')], 2)).toBeNull()
+  })
 })
