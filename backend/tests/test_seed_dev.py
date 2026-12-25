@@ -2,11 +2,18 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.models.ai_config import AIModel, AIProvider
-from app.models.assessment import AssessmentParticipation, AssessmentSession, ResponseGrade, StudentMistake
+from app.models.assessment import (
+    AssessmentParticipation,
+    AssessmentSession,
+    LearningRecord,
+    ResponseGrade,
+    StudentMistake,
+    assessment_item_knowledge_points,
+)
 from app.models.composition import Composition, CompositionNode, CompositionVersion
 from app.models.question import Question
 from app.models.system_setting import SystemSetting
-from scripts.seed import SeedAIEnv, resolve_sections, seed
+from scripts.seed import SeedAIEnv, data, resolve_sections, seed
 
 
 def _ai_env() -> SeedAIEnv:
@@ -61,8 +68,14 @@ async def test_seed_assessments_cover_each_grading_state(db_session):
     report = await seed(db_session, only=["assessments"])
     assert report.notes == []
 
-    # 考试已完成批改,班级作业批改中,个别辅导尚未录分
-    sessions = {s.grading_status: s for s in await db_session.scalars(select(AssessmentSession))}
+    # 从稿件布置的三个任务:考试已完成批改,班级作业批改中,个别辅导尚未录分
+    paper_names = [item["name"] for item in data.SESSIONS]
+    sessions = {
+        s.grading_status: s
+        for s in await db_session.scalars(
+            select(AssessmentSession).where(AssessmentSession.name.in_(paper_names))
+        )
+    }
     assert {status: s.purpose for status, s in sessions.items()} == {
         "finalized": "exam",
         "in_progress": "homework",
@@ -85,6 +98,29 @@ async def test_seed_assessments_cover_each_grading_state(db_session):
     assert await _count(db_session, StudentMistake) > 0
 
 
+async def test_seed_homework_covers_marked_not_submitted_and_ungraded(db_session):
+    """平时作业:已批、未交、还没批三种学生都有,且带知识点,能直接看到统计与学情。"""
+    await seed(db_session, only=["assessments"])
+    item = data.HOMEWORK[0]
+    session = await db_session.scalar(select(AssessmentSession).where(AssessmentSession.name == item["name"]))
+    rows = await db_session.execute(
+        select(AssessmentParticipation.attendance_status, func.count(LearningRecord.id.distinct()))
+        .outerjoin(
+            LearningRecord,
+            (LearningRecord.session_id == AssessmentParticipation.session_id)
+            & (LearningRecord.student_id == AssessmentParticipation.student_id),
+        )
+        .where(AssessmentParticipation.session_id == session.id)
+        .group_by(AssessmentParticipation.id)
+    )
+    full = len(item["labels"])
+    assert sorted(rows.tuples().all()) == sorted(
+        [("present", full)] * 4 + [("not_submitted", 0), ("present", 0)]
+    )
+    tagged = await db_session.scalar(select(func.count()).select_from(assessment_item_knowledge_points))
+    assert tagged == full
+
+
 async def test_seed_assessments_skips_modified_composition(db_session):
     await seed(db_session, only=["compositions"])
     node = await db_session.scalar(
@@ -98,7 +134,8 @@ async def test_seed_assessments_skips_modified_composition(db_session):
 
     report = await seed(db_session, only=["assessments"])
     assert any("sample composition was modified" in note for note in report.notes)
-    assert await _count(db_session, AssessmentSession) == 0
+    # 平时作业不依赖稿件,仍然写入
+    assert [s.name for s in await db_session.scalars(select(AssessmentSession))] == [data.HOMEWORK[0]["name"]]
 
 
 def test_resolve_sections_adds_prerequisites():

@@ -461,6 +461,18 @@ class SeedSession(TypedDict):
     finalize: bool  # 录分后是否“完成批改”
 
 
+class SeedHomework(TypedDict):
+    """题目不在系统里的作业:只有题目编号,记谁错了哪题。"""
+
+    name: str
+    classrooms: List[str]
+    labels: List[str]  # 题目编号
+    knowledge_points: List[str]  # 标在全部题目上的知识点(取 ASSESSMENT_PAPER 所在学科)
+    # 学号 -> (做错的题, 半对的题),其余算对;未列出的学生还没批。
+    marks: Dict[str, Tuple[List[str], List[str]]]
+    not_submitted: List[str]  # 未交的学号
+
+
 # 布置用的示例组卷: (学科 slug, 组卷标题),须与 COMPOSITIONS 中的条目一致。
 ASSESSMENT_PAPER: Tuple[str, str] = ("math", "【示例】九年级数学单元测试")
 
@@ -532,5 +544,22 @@ SESSIONS: List[SeedSession] = [
         "students": ["S2026009", "S2026011", "S2026012"],
         "scores": {},
         "finalize": False,
+    },
+]
+
+HOMEWORK: List[SeedHomework] = [
+    {
+        # 练习册作业:4 人已批、1 人未交、1 人还没批;第 3 题错得最多。
+        "name": "【示例】练习册 P23 · 九年级(1)班",
+        "classrooms": ["【示例】九年级(1)班"],
+        "labels": ["1", "2", "3", "4", "5", "6", "7(1)", "7(2)"],
+        "knowledge_points": ["二次函数"],
+        "marks": {
+            "S2026001": ([], []),
+            "S2026002": (["3"], []),
+            "S2026003": (["3", "7(2)"], ["5"]),
+            "S2026004": (["7(2)"], ["3"]),
+        },
+        "not_submitted": ["S2026005"],
     },
 ]

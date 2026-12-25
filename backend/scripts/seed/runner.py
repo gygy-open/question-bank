@@ -20,6 +20,7 @@ from app.capabilities import ExecutionContext, Surface, run
 from app.capabilities.assessments import (
     AssessmentCreateInput,
     AssignmentPreviewInput,
+    AttendanceUpdateInput,
     ClassroomCreateInput,
     GradeAppendInput,
     SessionCreateInput,
@@ -37,7 +38,7 @@ from app.capabilities.errors import DuplicateSuspected
 from app.capabilities.library import KnowledgePointCreateInput
 from app.crud.crud_user import user as crud_user
 from app.models.ai_config import AIModel, AIProvider
-from app.models.assessment import AssessmentSession, AssessmentVersion, Classroom
+from app.models.assessment import AssessmentSession, AssessmentVersion, AttendanceStatus, Classroom
 from app.models.composition import Composition, CompositionNodeKind, CompositionVersion, OwnerType
 from app.models.knowledge_point import KnowledgePoint
 from app.models.question import Question, QuestionStatus
@@ -488,7 +489,7 @@ class Seeder:
         return nodes
 
     async def seed_assessments(self) -> None:
-        """教学闭环示例:名册 → 示例组卷定稿 → 布置三个任务 → 录分。
+        """教学闭环示例:名册 → 平时作业(记错题)→ 示例组卷定稿 → 布置三个任务 → 录分。
 
         错题本、统计与个人学情都由录分流程实时产生,这里不直接写入。
         """
@@ -501,6 +502,8 @@ class Seeder:
         team_id = comp.owner_id
         students = await self._seed_students(team_id)
         classrooms = await self._seed_classrooms(team_id)
+        # 平时作业不依赖稿件,示例组卷被改过也照常写入。
+        await self._seed_homework(team_id, classrooms)
 
         # 按任务名判重;全部已存在时不再定稿,避免重复执行产生多余的版本。
         existing: Dict[str, AssessmentSession] = {
@@ -565,6 +568,76 @@ class Seeder:
                 )
             await self._seed_grades(session, item)
             self.report.add("assessment_session", True)
+
+    async def _seed_homework(self, team_id: int, classrooms: Dict[str, int]) -> None:
+        """题目不在系统里的平时作业:按编号布置,再记错题与未交。按名称判重。"""
+        subject_id = self.subjects[data.ASSESSMENT_PAPER[0]].id
+        for item in data.HOMEWORK:
+            existing = await self.db.scalar(
+                select(AssessmentSession.id).where(
+                    AssessmentSession.owner_type == OwnerType.TEAM.value,
+                    AssessmentSession.owner_id == team_id,
+                    AssessmentSession.name == item["name"],
+                )
+            )
+            self.report.add("homework", existing is None)
+            if existing is not None:
+                continue
+            knowledge_point_ids = await self.db.scalars(
+                select(KnowledgePoint.id).where(
+                    KnowledgePoint.subject_id == subject_id,
+                    KnowledgePoint.name.in_(item["knowledge_points"]),
+                )
+            )
+            session = await run(
+                "assessment.create_assessment",
+                self.ctx(),
+                AssessmentCreateInput(
+                    owner_type=OwnerType.TEAM,
+                    owner_id=team_id,
+                    title=item["name"],
+                    question_labels=item["labels"],
+                    knowledge_point_ids=list(knowledge_point_ids),
+                    purpose="homework",
+                    classroom_ids=[classrooms[name] for name in item["classrooms"]],
+                    session_name=item["name"],
+                ),
+            )
+            await self._seed_marks(session, item)
+
+    async def _seed_marks(self, session: Dict[str, Any], item: data.SeedHomework) -> None:
+        for participant in session["participants"]:
+            student_no = participant["identifier"]
+            if student_no in item["not_submitted"]:
+                await run(
+                    "assessment.set_attendance",
+                    self.ctx(),
+                    AttendanceUpdateInput(
+                        participation_id=participant["id"],
+                        attendance_status=AttendanceStatus.NOT_SUBMITTED,
+                    ),
+                )
+                continue
+            marks = item["marks"].get(student_no)
+            if marks is None:
+                continue
+            wrong, half = marks
+            attempt = participant["attempts"][-1]
+            await run(
+                "assessment.append_grades",
+                self.ctx(),
+                GradeAppendInput(
+                    attempt_id=attempt["attempt_id"],
+                    expected_revision=attempt["revision"],
+                    items=[
+                        {
+                            "item_id": question["id"],
+                            "score": 0 if question["label"] in wrong else 0.5 if question["label"] in half else 1,
+                        }
+                        for question in session["items"]
+                    ],
+                ),
+            )
 
     async def _assessment_composition(self) -> Optional[Composition]:
         """定位布置用的示例组卷(与 seed_compositions 的判重条件一致)。"""
