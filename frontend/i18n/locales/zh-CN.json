@@ -138,6 +138,11 @@
       "stimulus_invalid": "材料 {ref} 内容无效：{error}",
       "outline_convert_failed": "整卷结构无法转换为稿件：{error}"
     },
+    "assessment": {
+      "student_no_exists": "这个学号已经有学生在用了",
+      "classroom_name_exists": "已经有同名的班级了，换个名称试试",
+      "student_has_records": "该学生已有作业或考试记录，不能删除。如果不再带这名学生，可以把他移出班级。"
+    },
     "composition": {
       "not_found": "稿件不存在",
       "folder_not_found": "文件夹不存在",
@@ -350,7 +355,7 @@
       "user_not_found": "用户不存在",
       "user_inactive": "不能将已停用的用户加入团队",
       "last_manager": "团队至少需要保留一名管理员",
-      "has_content": "团队下仍有稿件或文件夹，请先转移或清理后再删除",
+      "has_content": "团队下仍有稿件、文件夹、名册、作业或考试，请先转移或清理后再删除",
       "member_lacks_source_access": "该成员缺少部分来源题库的访问权限，无法加入团队",
       "invalid_role": "无效的团队角色"
     },
@@ -390,6 +395,8 @@
     "materials": "材料题",
     "questionBank": "题库",
     "compositionWorkbench": "组稿工作台",
+    "assessmentInsights": "测评与学情",
+    "rosters": "班级与学生",
     "sharedSpace": "共享空间",
     "personalSpace": "个人空间",
     "import": "导入队列",
@@ -3430,5 +3437,101 @@
       "roleUpdated": "成员角色已更新",
       "memberRemoved": "已移除成员 {name}"
     }
+  },
+  "rosters": {
+    "title": "班级与学生",
+    "retry": "重试",
+    "loadFailed": "加载班级与学生失败",
+    "nav": {
+      "label": "选择班级",
+      "all": "全部学生",
+      "unassigned": "未分班",
+      "classrooms": "班级",
+      "create": "新建班级"
+    },
+    "list": {
+      "count": "{count} 名学生",
+      "hint": "点击学生查看学情与错题",
+      "search": "搜索姓名或学号",
+      "alsoIn": "也在 {names}",
+      "loadMore": "加载更多",
+      "empty": "还没有学生",
+      "emptyClassroom": "这个班还没有学生",
+      "emptyClassroomHint": "把学生名单粘贴进来，就可以给这个班布置作业、录成绩了。",
+      "noMatch": "没有找到匹配的学生"
+    },
+    "table": {
+      "classrooms": "所在班级",
+      "actions": "更多操作"
+    },
+    "start": {
+      "title": "先建一个班级",
+      "description": "建好班级、粘贴学生名单，就可以布置作业和录成绩了。"
+    },
+    "actions": {
+      "addStudents": "添加学生",
+      "editStudent": "修改姓名或学号",
+      "joinClassroom": "加入班级",
+      "removeFromClassroom": "移出本班",
+      "deleteStudent": "删除学生",
+      "classroomMenu": "班级操作",
+      "renameClassroom": "重命名",
+      "deleteClassroom": "删除班级"
+    },
+    "confirm": {
+      "deleteStudentTitle": "删除学生“{name}”？",
+      "deleteStudentDescription": "删除后无法恢复。",
+      "deleteClassroomTitle": "删除班级“{name}”？",
+      "deleteClassroomDescription": "只删除班级，班里的学生和以往的成绩都会保留。"
+    },
+    "add": {
+      "title": "添加学生",
+      "target": "加入班级",
+      "noTarget": "暂不分班",
+      "modePaste": "粘贴名单",
+      "modeExisting": "从已有学生中选",
+      "modeSingle": "单个添加",
+      "pasteHint": "每行一名学生：先学号，后姓名。可以直接从 Excel 复制这两列。",
+      "pastePlaceholder": "20240001 张三\n20240002 李四",
+      "parsed": "识别到 {count} 名学生，请核对：",
+      "invalidLines": "第 {lines} 行缺少学号或姓名，不会添加。",
+      "tooMany": "一次最多添加 {max} 名学生，请分批粘贴。",
+      "existingEmpty": "没有可以添加的学生",
+      "existingTruncated": "只显示前 {count} 名，可以用搜索缩小范围。",
+      "submit": "添加",
+      "submitCount": "添加 {count} 名学生",
+      "doneClassroom": "已把 {count} 名学生加入“{name}”",
+      "done": "已添加 {count} 名学生",
+      "keptNames": "有些学号已经有学生在用，沿用原来的姓名：{names}",
+      "failed": "添加学生失败"
+    },
+    "student": {
+      "title": "修改学生信息",
+      "studentNo": "学号",
+      "name": "姓名",
+      "frozenHint": "之前布置的作业和考试里，仍显示原来的姓名和学号。"
+    },
+    "classroom": {
+      "createTitle": "新建班级",
+      "createDescription": "建好后接着添加学生。",
+      "renameTitle": "重命名班级",
+      "renameDescription": "之前布置的作业和考试里，仍显示原来的班级名称。",
+      "name": "班级名称",
+      "namePlaceholder": "例如：高三（1）班",
+      "create": "新建"
+    },
+    "toast": {
+      "studentUpdated": "学生信息已更新",
+      "studentDeleted": "已删除学生“{name}”",
+      "removed": "已把{name}移出“{classroom}”",
+      "joined": "已把{name}加入“{classroom}”",
+      "classroomRenamed": "班级已重命名",
+      "classroomDeleted": "已删除班级“{name}”",
+      "failed": "操作失败，请重试"
+    }
+  },
+  "teachingSpace": {
+    "personal": "我的",
+    "switcherLabel": "切换空间"
   }
 }

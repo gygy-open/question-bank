@@ -39,7 +39,11 @@ class Permission(str, enum.Enum):
 ROLE_PERMISSIONS: dict[SubjectRole, frozenset[Permission]] = {
     SubjectRole.VIEWER: frozenset({Permission.VIEW_QUESTION}),
     SubjectRole.EDITOR: frozenset(
-        {Permission.VIEW_QUESTION, Permission.EDIT_QUESTION, Permission.EDIT_TAXONOMY}
+        {
+            Permission.VIEW_QUESTION,
+            Permission.EDIT_QUESTION,
+            Permission.EDIT_TAXONOMY,
+        }
     ),
     SubjectRole.MANAGER: frozenset(
         {

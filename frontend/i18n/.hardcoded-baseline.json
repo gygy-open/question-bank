@@ -80,11 +80,15 @@
   "app/composables/useAiClientTools.ts": [
     "if (!handler) return { ok: false, content: `前端没有实现工具 ${name}。` }",
     "return { ok: false, content: 'composition_id 不是有效的稿件 id。' }",
-    "return { ok: false, content: 'scope 只能是 shared 或 personal。' }",
     "return { ok: false, content: `前端执行失败：${e?.message ?? e}` }",
     "return { ok: false, content: `未知的页面标识：${page}` }",
     "return { ok: true, content: '已在浏览器中打开该稿件。', data: { composition_id: id } }",
     "return { ok: true, content: '已在浏览器中打开该页面。', data: { page } }"
+  ],
+  "app/composables/useAssessments.ts": [
+    "else if (/只有|已定稿|状态|不能再修改/i.test(detail)) this.kind = 'status'",
+    "else if (/已存在|绑定/i.test(detail)) this.kind = 'duplicate'",
+    "if (/版本冲突|已变更|revision/i.test(detail)) this.kind = 'revision'"
   ],
   "app/composables/useCompositionAiTools.ts": [
     ": '这批操作没有产生任何实际变化。'",
@@ -102,6 +106,9 @@
     "return answer.correct ? '正确' : '错误'",
     "single_choice: '单选题',",
     "true_false: '判断题',"
+  ],
+  "app/lib/assessments.ts": [
+    "if (rows.length === 0 && studentNo === '学号') return"
   ],
   "app/lib/compositionDocument.ts": [
     "heading.content = headingTextToDoc('参考答案')"

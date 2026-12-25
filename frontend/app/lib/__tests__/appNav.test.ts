@@ -19,7 +19,7 @@ describe('isNavItemActive', () => {
   it('lists every destination exactly once', () => {
     const paths = APP_NAV.flatMap((g) => g.items.map((i) => i.to))
     expect(new Set(paths).size).toBe(paths.length)
-    expect(paths).toHaveLength(9)
+    expect(paths).toHaveLength(10)
   })
 
   it('places the subject selector on the bank group and absorbs syllabus items', () => {

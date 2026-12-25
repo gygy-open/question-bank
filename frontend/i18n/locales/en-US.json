@@ -138,6 +138,11 @@
       "stimulus_invalid": "Material {ref} is invalid: {error}",
       "outline_convert_failed": "The full-paper outline could not be converted to a composition: {error}"
     },
+    "assessment": {
+      "student_no_exists": "Another student is already using this student number.",
+      "classroom_name_exists": "A class with this name already exists. Try a different name.",
+      "student_has_records": "This student already has homework or exam results and can't be deleted. If you no longer teach this student, you can remove them from the class."
+    },
     "composition": {
       "not_found": "Composition not found.",
       "folder_not_found": "Folder not found.",
@@ -350,7 +355,7 @@
       "user_not_found": "User not found.",
       "user_inactive": "Deactivated users cannot be added to a team.",
       "last_manager": "A team must have at least one administrator.",
-      "has_content": "This team still has compositions or folders. Please transfer or remove them before deleting.",
+      "has_content": "This team still has compositions, folders, rosters, homework, or exams. Transfer or remove them before deleting the team.",
       "member_lacks_source_access": "This member lacks access to some source question banks and cannot be added to the team.",
       "invalid_role": "Invalid team role."
     },
@@ -390,6 +395,8 @@
     "materials": "Material Questions",
     "questionBank": "Question Bank",
     "compositionWorkbench": "Compositions",
+    "assessmentInsights": "Assessment & Insights",
+    "rosters": "Classes & Students",
     "sharedSpace": "Shared",
     "personalSpace": "Personal",
     "import": "Import Queue",
@@ -3430,5 +3437,101 @@
       "roleUpdated": "Member role updated.",
       "memberRemoved": "Removed member {name}."
     }
+  },
+  "rosters": {
+    "title": "Classes & Students",
+    "retry": "Retry",
+    "loadFailed": "Couldn't load classes and students.",
+    "nav": {
+      "label": "Choose a Class",
+      "all": "All Students",
+      "unassigned": "No Class",
+      "classrooms": "Classes",
+      "create": "New Class"
+    },
+    "list": {
+      "count": "Students: {count}",
+      "hint": "Click a student to see their profile and mistakes.",
+      "search": "Search by name or student no.",
+      "alsoIn": "Also in {names}",
+      "loadMore": "Load More",
+      "empty": "No students yet",
+      "emptyClassroom": "No students in this class yet",
+      "emptyClassroomHint": "Paste in your student list, and you can start assigning homework and entering scores for this class.",
+      "noMatch": "No matching students found"
+    },
+    "table": {
+      "classrooms": "Classes",
+      "actions": "More Actions"
+    },
+    "start": {
+      "title": "Start by creating a class",
+      "description": "Create a class and paste in your student list, and you can start assigning homework and entering scores."
+    },
+    "actions": {
+      "addStudents": "Add Students",
+      "editStudent": "Edit Name or Student No.",
+      "joinClassroom": "Add to Class",
+      "removeFromClassroom": "Remove from Class",
+      "deleteStudent": "Delete Student",
+      "classroomMenu": "Class Actions",
+      "renameClassroom": "Rename",
+      "deleteClassroom": "Delete Class"
+    },
+    "confirm": {
+      "deleteStudentTitle": "Delete student \"{name}\"?",
+      "deleteStudentDescription": "This can't be undone.",
+      "deleteClassroomTitle": "Delete class \"{name}\"?",
+      "deleteClassroomDescription": "Only the class will be deleted. Its students and their past scores will be kept."
+    },
+    "add": {
+      "title": "Add Students",
+      "target": "Add to Class",
+      "noTarget": "No class for now",
+      "modePaste": "Paste List",
+      "modeExisting": "From Existing",
+      "modeSingle": "Add One",
+      "pasteHint": "One student per line: student number first, then name. You can copy these two columns straight from Excel.",
+      "pastePlaceholder": "20240001 Alex Chen\n20240002 Mia Li",
+      "parsed": "Students found: {count}. Please check:",
+      "invalidLines": "Lines missing a student number or name won't be added: {lines}.",
+      "tooMany": "You can add up to {max} students at a time. Please paste them in batches.",
+      "existingEmpty": "No students available to add",
+      "existingTruncated": "Showing only the first {count}. Use search to narrow the list.",
+      "submit": "Add",
+      "submitCount": "Add Students ({count})",
+      "doneClassroom": "Students added to \"{name}\": {count}",
+      "done": "Students added: {count}",
+      "keptNames": "Some student numbers were already in use, so the original names were kept: {names}",
+      "failed": "Couldn't add students."
+    },
+    "student": {
+      "title": "Edit Student Info",
+      "studentNo": "Student No.",
+      "name": "Name",
+      "frozenHint": "Homework and exams you've already assigned will still show the original name and student number."
+    },
+    "classroom": {
+      "createTitle": "New Class",
+      "createDescription": "You can add students right after creating the class.",
+      "renameTitle": "Rename Class",
+      "renameDescription": "Homework and exams you've already assigned will still show the original class name.",
+      "name": "Class Name",
+      "namePlaceholder": "e.g., Grade 12, Class 1",
+      "create": "Create"
+    },
+    "toast": {
+      "studentUpdated": "Student info updated.",
+      "studentDeleted": "Student \"{name}\" deleted.",
+      "removed": "{name} was removed from \"{classroom}\".",
+      "joined": "{name} was added to \"{classroom}\".",
+      "classroomRenamed": "Class renamed.",
+      "classroomDeleted": "Class \"{name}\" deleted.",
+      "failed": "Something went wrong. Please try again."
+    }
+  },
+  "teachingSpace": {
+    "personal": "Mine",
+    "switcherLabel": "Switch Space"
   }
 }

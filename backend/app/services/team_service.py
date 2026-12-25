@@ -16,9 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.api_errors import ApiError, ErrorCode
-from app.core.permissions import SubjectRole, role_in_subject
+from app.core.permissions import role_in_subject
+from app.models.assessment import Assessment, Classroom, Student
 from app.models.composition import Composition, CompositionGrant, Folder, OwnerType
-from app.models.subject import Subject
 from app.models.subject_member import SubjectMember
 from app.models.team import Team, TeamMember, TeamRole
 from app.models.user import User
@@ -217,7 +217,7 @@ async def update_team(
 
 
 async def delete_team(db: AsyncSession, *, actor: User, team_id: int) -> None:
-    """软删除团队(仅团队 manager 或超管;若仍持有未删除或软删除组稿/文件夹则拒绝,并撤销协作者授权)。"""
+    """软删除团队(仅团队 manager 或超管;若仍持有组稿/文件夹/名册/评测则拒绝,并撤销协作者授权)。"""
     team = await _get_active_team(db, team_id)
     await _require_manager(db, actor, team)
 
@@ -237,11 +237,24 @@ async def delete_team(db: AsyncSession, *, actor: User, team_id: int) -> None:
             )
         )
     ).scalar_one()
-    if comp_cnt > 0 or folder_cnt > 0:
+    # 教学闭环资源(学生 / 班级 / 评测)也以 owner_id 无外键方式归属团队,删除前必须清空,
+    # 否则会变成无归属的孤儿数据(docs/specs/teaching-loop.md §7.3)。
+    teaching_cnt = 0
+    for model in (Student, Classroom, Assessment):
+        teaching_cnt += (
+            await db.execute(
+                select(func.count(model.id)).where(
+                    model.owner_type == OwnerType.TEAM.value,
+                    model.owner_id == team.id,
+                )
+            )
+        ).scalar_one()
+    if comp_cnt > 0 or folder_cnt > 0 or teaching_cnt > 0:
         raise ApiError(
             409,
             ErrorCode.TEAM_HAS_CONTENT,
-            "Team still owns compositions or folders; transfer or remove them first",
+            "Team still owns compositions, folders, rosters or assessments; "
+            "transfer or remove them first",
         )
 
     # 同步撤销该团队作为协作者的全部授权

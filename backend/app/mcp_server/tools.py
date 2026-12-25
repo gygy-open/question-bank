@@ -32,7 +32,6 @@ from app.core.api_errors import ErrorCode
 from app.core.permissions import Permission
 from app.crud import crud_composition
 from app.crud.crud_question import is_question_visible
-from app.models.composition import Composition, Folder
 from app.models.knowledge_point import KnowledgePoint
 from app.models.question import QuestionType
 from app.models.subject import Subject
@@ -51,10 +50,22 @@ from app.schemas.composition import (
 
 logger = logging.getLogger(__name__)
 
-# 依赖前置的文件抽取流程,外部客户端无法独立构造合法输入,第一期不暴露。
+# 依赖前置的文件抽取流程或教学闭环内部编排能力,第一期不直接暴露为 MCP 工具。
 EXCLUDED_CAPABILITIES: frozenset[str] = frozenset({
     "paper_import.preview",
     "paper_import.commit",
+    "assessment.create_student",
+    "assessment.create_students_batch",
+    "assessment.list_students",
+    "assessment.update_student",
+    "assessment.delete_student",
+    "assessment.create_classroom",
+    "assessment.list_classrooms",
+    "assessment.list_classroom_students",
+    "assessment.update_classroom",
+    "assessment.delete_classroom",
+    "assessment.add_classroom_students",
+    "assessment.remove_classroom_student",
 })
 
 # capability → 输出类型,与对应 REST 端点的 response_model 一致;None 表示无返回体。
