@@ -53,13 +53,14 @@ import {
   Ellipsis,
   FileDown,
   Upload,
+  Sparkles,
   Send,
 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import AssignCompositionDialog, { type ReassignTarget } from '~/components/assessments/AssignCompositionDialog.vue'
 import AttendanceMenu from '~/components/assessments/AttendanceMenu.vue'
 import { useAssessments, AssessmentConflictError } from '~/composables/useAssessments'
-import { ALL_GROUPS_FILTER, spaceOf, UNGROUPED_FILTER } from '~/lib/assessments'
+import { ALL_GROUPS_FILTER, groupFilterQuery, spaceOf, UNGROUPED_FILTER } from '~/lib/assessments'
 import { questionTypeDisplayLabel } from '~/lib/answerFormat'
 import { getApiErrorDetail } from '~/lib/apiErrors'
 import { formatDateTime } from '~/lib/locale'
@@ -625,6 +626,27 @@ const kpStatistics = ref<KnowledgePointStatistics | null>(null)
 const kpStatisticsLoading = ref(false)
 const kpStatisticsError = ref(false)
 const kpStatisticsLoaded = ref(false)
+const generatingRemedial = ref(false)
+
+async function generateClassRemedial() {
+  if (generatingRemedial.value) return
+  generatingRemedial.value = true
+  try {
+    // 选中某个班级时只针对该班的薄弱点出卷
+    const result = await api.generateSessionRemedialComposition(sessionId.value, {
+      max_questions: 10,
+      ...groupFilterQuery(groupFilter.value),
+      ungrouped: groupFilter.value === UNGROUPED_FILTER,
+    })
+    toast.success(t('assessmentSession.kpStats.remedialGenerated', { count: result.question_count }))
+    router.push(result.edit_path)
+  } catch (err) {
+    toast.error((err as { data?: { detail?: string } })?.data?.detail || t('assessmentSession.kpStats.remedialFailed'))
+  } finally {
+    generatingRemedial.value = false
+  }
+}
+
 async function loadKpStatistics() {
   if (!Number.isFinite(sessionId.value)) return
   kpStatisticsLoading.value = true
@@ -1243,6 +1265,15 @@ async function applyImport() {
                   {{ t('assessmentSession.kpStats.untaggedNotice', { count: kpStatistics.untagged_item_count }) }}
                 </Badge>
               </div>
+              <Button
+                size="sm"
+                :disabled="generatingRemedial"
+                @click="generateClassRemedial"
+              >
+                <Loader2 v-if="generatingRemedial" class="mr-2 h-4 w-4 animate-spin" />
+                <Sparkles v-else class="mr-2 h-4 w-4" />
+                {{ groupFilter !== ALL_GROUPS_FILTER ? t('assessmentSession.kpStats.generateGroupRemedial') : t('assessmentSession.kpStats.generateRemedial') }}
+              </Button>
             </div>
             <div class="overflow-x-auto rounded-md border">
               <Table class="min-w-max">

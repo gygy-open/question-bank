@@ -14,6 +14,9 @@ import type {
   GradingStatus,
   ItemStatistics,
   KnowledgePointStatistics,
+  MistakeStatus,
+  RemedialCompositionRequest,
+  RemedialCompositionResult,
   ScoreImportPreview,
   ScoreImportResult,
   Session,
@@ -24,7 +27,11 @@ import type {
   StudentBatchCreateRequest,
   StudentBatchResult,
   StudentCreateRequest,
+  StudentLearningProfile,
+  StudentMistake,
+  StudentMistakeUpdateRequest,
   StudentPage,
+  StudentMistakePage,
   StudentUpdateRequest,
 } from '@/types/assessment'
 import {
@@ -48,8 +55,13 @@ import {
   groupFilterQuery,
   itemStatisticsPath,
   knowledgePointStatisticsPath,
+  sessionRemedialCompositionPath,
   sessionSettingsPath,
+  studentLearningProfilePath,
+  studentMistakeItemPath,
+  studentMistakesPath,
   studentPath,
+  studentRemedialCompositionPath,
   studentsBatchPath,
   studentsPath,
 } from '@/lib/assessments'
@@ -286,6 +298,60 @@ export function useAssessments() {
 
   // endregion
 
+  // region 错题本 / 个人学情 / 巩固卷
+
+  const listStudentMistakes = (
+    studentId: number,
+    opts: { status?: MistakeStatus; subjectId?: number | null; knowledgePointId?: number | null } = {},
+  ) => {
+    const query: Record<string, string | number> = {}
+    if (opts.status) query.status = opts.status
+    if (opts.subjectId != null) query.subject_id = opts.subjectId
+    if (opts.knowledgePointId != null) query.knowledge_point_id = opts.knowledgePointId
+    return $api<StudentMistakePage>(studentMistakesPath(studentId), { query })
+  }
+
+  const updateStudentMistake = (
+    studentId: number,
+    mistakeId: number,
+    payload: StudentMistakeUpdateRequest,
+  ) =>
+    $api<StudentMistake>(studentMistakeItemPath(studentId, mistakeId), {
+      method: 'PATCH',
+      body: payload,
+    })
+
+  /** 学生个人学情(跨场次;默认统计全部任务类型)。 */
+  const getStudentLearningProfile = (
+    studentId: number,
+    opts: { subjectId?: number | null; purpose?: AssessmentPurpose | null } = {},
+  ) => {
+    const query: Record<string, string | number> = {}
+    if (opts.subjectId != null) query.subject_id = opts.subjectId
+    if (opts.purpose) query.purpose = opts.purpose
+    return $api<StudentLearningProfile>(studentLearningProfilePath(studentId), { query })
+  }
+
+  const generateSessionRemedialComposition = (
+    sessionId: number,
+    payload: RemedialCompositionRequest = {},
+  ) =>
+    $api<RemedialCompositionResult>(sessionRemedialCompositionPath(sessionId), {
+      method: 'POST',
+      body: payload,
+    })
+
+  const generateStudentRemedialComposition = (
+    studentId: number,
+    payload: RemedialCompositionRequest = {},
+  ) =>
+    $api<RemedialCompositionResult>(studentRemedialCompositionPath(studentId), {
+      method: 'POST',
+      body: payload,
+    })
+
+  // endregion
+
   // region Excel / 录分
 
   const exportGradebook = (sessionId: number) =>
@@ -352,6 +418,11 @@ export function useAssessments() {
     getGradebook,
     getItemStatistics,
     getKnowledgePointStatistics,
+    listStudentMistakes,
+    updateStudentMistake,
+    getStudentLearningProfile,
+    generateSessionRemedialComposition,
+    generateStudentRemedialComposition,
     exportGradebook,
     previewGradeImport,
     applyGradeImport,

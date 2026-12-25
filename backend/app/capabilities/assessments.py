@@ -13,6 +13,8 @@
 """
 from __future__ import annotations
 
+from datetime import datetime
+from decimal import Decimal
 from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -26,6 +28,8 @@ from app.services import (
     assessment_service,
     assessment_statistics,
     grading_service,
+    learning_service,
+    remedial_service,
     roster_service,
     composition_authz,
 )
@@ -33,7 +37,7 @@ from app.services.assessment_authz import AssessmentAccess
 
 from .base import Authz, Capability, Scope
 from .context import ExecutionContext
-from .errors import NotFound
+from .errors import Invalid, NotFound
 from .registry import register
 
 PurposeLiteral = Literal["exam", "homework"]
@@ -192,6 +196,38 @@ class StudentUpdateInput(StudentRefInput):
     student_no: Optional[str] = None
     name: Optional[str] = None
 
+
+class StudentMistakesListInput(StudentRefInput):
+    status: Optional[str] = None
+    subject_id: Optional[int] = None
+    knowledge_point_id: Optional[int] = None
+
+
+class StudentMistakeUpdateInput(StudentRefInput):
+    mistake_id: int
+    status: Optional[str] = None
+    notes: Optional[str] = None
+    notes_provided: bool = False
+
+
+class StudentLearningProfileInput(StudentRefInput):
+    subject_id: Optional[int] = None
+    purpose: Optional[PurposeLiteral] = None
+    date_from: Optional[datetime] = None
+    date_to: Optional[datetime] = None
+
+
+class RemedialCompositionInput(BaseModel):
+    session_id: Optional[int] = None
+    student_id: Optional[int] = None
+    group_label: Optional[str] = None
+    ungrouped: bool = False
+    title: Optional[str] = None
+    max_questions: int = 10
+    score_rate_threshold: Decimal = Decimal("0.8")
+    knowledge_point_ids: Optional[List[int]] = None
+    include_variants: bool = True
+    include_originals: Optional[bool] = None
 
 # endregion
 
@@ -836,6 +872,122 @@ class KnowledgePointStatistics(_SessionCapability):
 
 
 # region 学生错题本与个人学情
+
+@register
+class ListStudentMistakes(_StudentCapability):
+    name = "assessment.list_student_mistakes"
+    description = (
+        "List a student's cross-question-bank mistake book; mistakes from banks the viewer "
+        "cannot access are only counted in hidden_count."
+    )
+    input_model = StudentMistakesListInput
+    mutating = False
+    minimum = AssessmentAccess.VIEW
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: StudentMistakesListInput, target: Student
+    ) -> Dict[str, Any]:
+        return await learning_service.list_student_mistakes(
+            ctx.db,
+            student=target,
+            viewer=ctx.actor,
+            status=inp.status,
+            subject_id=inp.subject_id,
+            knowledge_point_id=inp.knowledge_point_id,
+        )
+
+
+@register
+class UpdateStudentMistake(_StudentCapability):
+    name = "assessment.update_student_mistake"
+    description = "Update the mastery status and notes of a student's mistake record."
+    input_model = StudentMistakeUpdateInput
+    mutating = True
+    minimum = AssessmentAccess.EDIT
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: StudentMistakeUpdateInput, target: Student
+    ) -> Dict[str, Any]:
+        return await learning_service.update_student_mistake(
+            ctx.db,
+            student=target,
+            viewer=ctx.actor,
+            mistake_id=inp.mistake_id,
+            status=inp.status,
+            notes=inp.notes,
+            notes_provided=inp.notes_provided,
+        )
+
+
+@register
+class StudentLearningProfile(_StudentCapability):
+    name = "assessment.student_learning_profile"
+    description = (
+        "Aggregate a student's cross-session learning profile (knowledge points, score trend, "
+        "per item type, free-response trend); includes every graded item regardless of "
+        "mistake-book settings."
+    )
+    input_model = StudentLearningProfileInput
+    mutating = False
+    minimum = AssessmentAccess.VIEW
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: StudentLearningProfileInput, target: Student
+    ) -> Dict[str, Any]:
+        return await learning_service.get_student_learning_profile(
+            ctx.db,
+            student=target,
+            viewer=ctx.actor,
+            subject_id=inp.subject_id,
+            purpose=inp.purpose,
+            date_from=inp.date_from,
+            date_to=inp.date_to,
+        )
+
+
+@register
+class GenerateRemedialComposition(Capability[RemedialCompositionInput, Dict[str, Any]]):
+    name = "assessment.generate_remedial_composition"
+    description = (
+        "Generate a remedial/variant composition draft from a session's weak items "
+        "(optionally for one class group) or from a student's mistakes and weak knowledge points."
+    )
+    input_model = RemedialCompositionInput
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    mutating = True
+
+    async def load(self, ctx: ExecutionContext, inp: RemedialCompositionInput) -> OwnerRef:
+        # 恰好一个来源;定位来源实体后用其归属空间判权
+        if inp.session_id is not None and inp.student_id is None:
+            return OwnerRef.of(await _load_session(ctx, inp.session_id))
+        if inp.student_id is not None and inp.session_id is None:
+            return OwnerRef.of(await _load_student(ctx, inp.student_id))
+        raise Invalid("Provide exactly one of session_id or student_id")
+
+    async def authorize(
+        self, ctx: ExecutionContext, inp: RemedialCompositionInput, target: OwnerRef
+    ) -> None:
+        detail = "Assessment session not found" if inp.session_id else "Student not found"
+        await _require(ctx, target, AssessmentAccess.VIEW, detail)
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: RemedialCompositionInput, target: OwnerRef
+    ) -> Dict[str, Any]:
+        return await remedial_service.generate_remedial_composition(
+            ctx,
+            owner=target,
+            session_id=inp.session_id,
+            student_id=inp.student_id,
+            group_label=inp.group_label,
+            ungrouped=inp.ungrouped,
+            title=inp.title,
+            max_questions=inp.max_questions,
+            score_rate_threshold=inp.score_rate_threshold,
+            knowledge_point_ids=inp.knowledge_point_ids,
+            include_variants=inp.include_variants,
+            include_originals=inp.include_originals,
+        )
 
 # endregion
 

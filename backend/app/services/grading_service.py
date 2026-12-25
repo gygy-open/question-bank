@@ -39,6 +39,7 @@ from app.services import (
     assessment_common,
     assessment_excel,
     assessment_service,
+    learning_record_service,
 )
 
 # region 公开方法
@@ -207,7 +208,7 @@ async def set_attendance(
 ) -> AssessmentParticipation:
     """设置出席 / 缺席 / 请假 / 未交。后三者不参与得分统计,也不影响完成批改。
 
-    已有的分数保留:误标后改回出席即可恢复。
+    已有的分数保留:误标后改回出席即可恢复。学习记录(学情与错题)随之更新。
     """
     if session.grading_status == GradingStatus.FINALIZED.value:
         raise Conflict("已完成批改,不能再修改出席状态")
@@ -224,6 +225,7 @@ async def set_attendance(
 
     try:
         participation.attendance_status = attendance_status.value
+        await learning_record_service.sync_participation(db, participation.id)
         await assessment_common.write_event(
             db,
             session_id=loaded.id,
@@ -759,6 +761,8 @@ async def apply_grades(
     else:
         attempt.status = AttemptStatus.IN_PROGRESS.value
 
+    # 学情与错题只读学习记录,成绩变化后在同一事务内更新
+    await learning_record_service.sync_participation(db, attempt.participation_id)
     return changes
 
 # endregion

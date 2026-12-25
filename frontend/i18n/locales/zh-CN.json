@@ -3451,6 +3451,7 @@
     "title": "班级与学生",
     "retry": "重试",
     "loadFailed": "加载班级与学生失败",
+    "viewStudent": "查看学情与错题",
     "nav": {
       "label": "选择班级",
       "all": "全部学生",
@@ -3667,7 +3668,11 @@
       "earnedPossible": "累计得分 / 满分",
       "errorRate": "失分率",
       "gradedInstances": "评分人次",
-      "empty": "暂无知识点诊断数据，请先为题目关联知识点并录入成绩。"
+      "empty": "暂无知识点诊断数据，请先为题目关联知识点并录入成绩。",
+      "generateRemedial": "一键生成班级巩固卷",
+      "remedialGenerated": "已生成包含 {count} 道题的班级巩固卷",
+      "remedialFailed": "生成巩固卷失败",
+      "generateGroupRemedial": "为该班生成巩固卷"
     },
     "finalizeDialog": {
       "title": "完成批改并锁定成绩？",
@@ -3722,6 +3727,47 @@
     "liveHint": "实时统计：已完整录分 {graded} / {total} 人，随录分自动更新。",
     "paper": "{title} 定稿 v{version}"
   },
+  "studentMistakes": {
+    "title": "错题本",
+    "subtitle": "学情汇总全部作答，包括不计入错题本的题；错题本只收录需要订正的题。",
+    "status": {
+      "all": "全部状态",
+      "active": "待巩固",
+      "practicing": "巩固中",
+      "mastered": "已掌握"
+    },
+    "loadFailed": "加载错题本失败",
+    "retry": "重试",
+    "empty": "暂无符合条件的错题。",
+    "emptyForKnowledgePoint": "错题本里没有这个知识点的题。",
+    "emptyForKnowledgePointHint": "布置时可能设置了整份或部分题不计入错题本；这些题只在学情里统计。",
+    "showAll": "查看全部错题",
+    "table": {
+      "question": "题目摘要",
+      "knowledgePoints": "知识点",
+      "lastSession": "最近来源",
+      "lastScore": "最近得分",
+      "mistakeCount": "出错次数",
+      "status": "状态",
+      "actions": "操作"
+    },
+    "actions": {
+      "markPracticing": "标为巩固中",
+      "markMastered": "标为已掌握",
+      "markActive": "重回待巩固"
+    },
+    "generateRemedial": "一键生成个人巩固卷",
+    "toast": {
+      "updated": "错题状态已更新",
+      "updateFailed": "更新状态失败",
+      "remedialGenerated": "已生成包含 {count} 道题的个人巩固卷",
+      "remedialFailed": "生成个人巩固卷失败"
+    },
+    "back": "返回班级与学生",
+    "subjectFilter": "按题库筛选",
+    "allSubjects": "全部题库",
+    "hiddenNotice": "有 {count} 道错题所在题库你无权查看，已隐藏。"
+  },
   "teachingSpace": {
     "personal": "我的",
     "switcherLabel": "切换空间"
@@ -3774,6 +3820,24 @@
       },
       "createFailed": "布置失败"
     }
+  },
+  "studentProfile": {
+    "title": "学情",
+    "allPurposes": "全部类型",
+    "hint": "汇总该学生所有已批改的作业与考试中的全部题目，不受错题本设置影响。",
+    "loadFailed": "加载学情失败",
+    "empty": "还没有已批改的作业或考试。",
+    "hiddenNotice": "有 {count} 道题所在题库你无权查看，未计入下方统计。",
+    "knowledgePoints": "知识点掌握",
+    "viewMistakes": "查看“{name}”的错题",
+    "noKnowledgePoints": "题目尚未关联知识点。",
+    "latest": "最近 {rate}",
+    "sessions": "成绩走势",
+    "itemTypes": "按题型",
+    "itemCount": "{count} 题次",
+    "freeResponse": "解答题逐次得分",
+    "freeResponseHint": "作文等不计入错题本的大题，也在这里跟踪。",
+    "noFreeResponse": "暂无解答题记录。"
   },
   "attendance": {
     "change": "{name}：{status}，点击修改",

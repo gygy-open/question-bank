@@ -138,6 +138,17 @@ describe('useAssessments 请求构建', () => {
     expect(calls[2]!.opts.query).toEqual({})
   })
 
+  it('错题本 / 个人学情按学生 id 访问', async () => {
+    const api = useAssessments()
+    await api.listStudentMistakes(5, { status: 'active', subjectId: 2, knowledgePointId: 9 })
+    expect(calls[0]!.url).toBe('/students/5/mistakes')
+    expect(calls[0]!.opts.query).toEqual({ status: 'active', subject_id: 2, knowledge_point_id: 9 })
+
+    await api.getStudentLearningProfile(5, { purpose: 'exam' })
+    expect(calls[1]!.url).toBe('/students/5/learning-profile')
+    expect(calls[1]!.opts.query).toEqual({ purpose: 'exam' })
+  })
+
   it('appendGrades PATCH body', async () => {
     const api = useAssessments()
     const payload = { expected_revision: 1, batch_id: 'b-1', items: [{ item_id: 11, score: 10 }] }

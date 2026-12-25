@@ -17,8 +17,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import crud, schemas
 from app.capabilities import ExecutionContext, Surface, run
+from app.capabilities.assessments import (
+    AssessmentCreateInput,
+    AssignmentPreviewInput,
+    ClassroomCreateInput,
+    GradeAppendInput,
+    SessionCreateInput,
+    SessionRefInput,
+    StudentBatchCreateInput,
+    StudentBatchRow,
+)
 from app.capabilities.compositions import (
     CompositionCreateInput,
+    CompositionFinalizeInput,
     CompositionReplaceNodesInput,
     CompositionUpdateInput,
 )
@@ -26,7 +37,8 @@ from app.capabilities.errors import DuplicateSuspected
 from app.capabilities.library import KnowledgePointCreateInput
 from app.crud.crud_user import user as crud_user
 from app.models.ai_config import AIModel, AIProvider
-from app.models.composition import Composition, CompositionNodeKind, OwnerType
+from app.models.assessment import AssessmentSession, AssessmentVersion, Classroom
+from app.models.composition import Composition, CompositionNodeKind, CompositionVersion, OwnerType
 from app.models.knowledge_point import KnowledgePoint
 from app.models.question import Question, QuestionStatus
 from app.models.stimulus import Stimulus
@@ -42,13 +54,17 @@ from . import data
 
 logger = logging.getLogger("seed")
 
-SECTIONS: tuple[str, ...] = ("admin", "subjects", "users", "ai", "taxonomy", "questions", "compositions")
+SECTIONS: tuple[str, ...] = (
+    "admin", "subjects", "users", "ai", "taxonomy", "questions", "compositions", "assessments",
+)
 # --only 某段时自动带上它依赖的段(都是幂等的,重复执行无副作用)。
 SECTION_DEPS: Dict[str, tuple[str, ...]] = {
     "users": ("subjects",),
     "taxonomy": ("subjects",),
     "questions": ("subjects", "taxonomy"),
     "compositions": ("subjects", "taxonomy", "questions"),
+    # users:测试账号经题库成员身份获得团队角色,带上它们才能用 teacher 等账号查看任务。
+    "assessments": ("users", "compositions"),
 }
 SOURCE_PREFIX = "seed:"
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -470,6 +486,213 @@ class Seeder:
                     raise RuntimeError(f"Seed question '{key}' not found")
                 nodes.append(question_node(question))
         return nodes
+
+    async def seed_assessments(self) -> None:
+        """教学闭环示例:名册 → 示例组卷定稿 → 布置三个任务 → 录分。
+
+        错题本、统计与个人学情都由录分流程实时产生,这里不直接写入。
+        """
+        await self._load_subjects()
+        comp = await self._assessment_composition()
+        if comp is None:
+            self.report.notes.append("assessments skipped: sample composition not found")
+            return
+        # 名册与任务归属组卷所在的团队空间,满足“稿件须对目标团队可读”的布置前提。
+        team_id = comp.owner_id
+        students = await self._seed_students(team_id)
+        classrooms = await self._seed_classrooms(team_id)
+
+        # 按任务名判重;全部已存在时不再定稿,避免重复执行产生多余的版本。
+        existing: Dict[str, AssessmentSession] = {
+            s.name: s
+            for s in await self.db.scalars(
+                select(AssessmentSession)
+                .where(
+                    AssessmentSession.owner_type == OwnerType.TEAM.value,
+                    AssessmentSession.owner_id == team_id,
+                    AssessmentSession.name.in_([item["name"] for item in data.SESSIONS]),
+                )
+                .order_by(AssessmentSession.id)
+            )
+        }
+        pending = [item for item in data.SESSIONS if item["name"] not in existing]
+        for _ in range(len(data.SESSIONS) - len(pending)):
+            self.report.add("assessment_session", False)
+        if not pending:
+            return
+
+        # 复用已有示例任务的评测;一个都没有时由第一个待建任务新建。
+        assessment_id: Optional[int] = None
+        if existing:
+            assessment_id = await self.db.scalar(
+                select(AssessmentVersion.assessment_id).where(
+                    AssessmentVersion.id == next(iter(existing.values())).version_id
+                )
+            )
+        version_id: Optional[int] = None
+        if assessment_id is None:
+            version_id = await self._assessment_version(comp)
+            if version_id is None:
+                self.report.notes.append("assessments skipped: sample composition was modified")
+                return
+
+        for item in pending:
+            audience: Dict[str, Any] = {
+                "purpose": item["purpose"],
+                "classroom_ids": [classrooms[name] for name in item["classrooms"]],
+                "student_ids": [students[no] for no in item["students"]],
+                "session_name": item["name"],
+            }
+            if assessment_id is None:
+                assert version_id is not None
+                session = await run(
+                    "assessment.create_assessment",
+                    self.ctx(),
+                    AssessmentCreateInput(
+                        owner_type=OwnerType.TEAM,
+                        owner_id=team_id,
+                        title=comp.title,
+                        composition_version_id=version_id,
+                        **audience,
+                    ),
+                )
+                assessment_id = session["assessment_id"]
+            else:
+                session = await run(
+                    "assessment.create_session",
+                    self.ctx(),
+                    SessionCreateInput(assessment_id=assessment_id, **audience),
+                )
+            await self._seed_grades(session, item)
+            self.report.add("assessment_session", True)
+
+    async def _assessment_composition(self) -> Optional[Composition]:
+        """定位布置用的示例组卷(与 seed_compositions 的判重条件一致)。"""
+        from app.models.team import Team
+
+        slug, title = data.ASSESSMENT_PAPER
+        return await self.db.scalar(
+            select(Composition)
+            .join(Team, Team.id == Composition.owner_id)
+            .where(
+                Composition.owner_type == OwnerType.TEAM.value,
+                Composition.title == title,
+                Composition.deleted_at.is_(None),
+                Team.legacy_subject_id == self.subjects[slug].id,
+                Team.deleted_at.is_(None),
+            )
+            .order_by(Composition.id)
+            .limit(1)
+        )
+
+    async def _seed_students(self, team_id: int) -> Dict[str, int]:
+        """补齐示例学生,返回 学号 -> student id。"""
+        result = await run(
+            "assessment.create_students_batch",
+            self.ctx(),
+            StudentBatchCreateInput(
+                owner_type=OwnerType.TEAM,
+                owner_id=team_id,
+                students=[StudentBatchRow(**row) for row in data.STUDENTS],
+            ),
+        )
+        for index in range(len(data.STUDENTS)):
+            self.report.add("student", index < result["created_count"])
+        return {student.student_no: student.id for student in result["items"]}
+
+    async def _seed_classrooms(self, team_id: int) -> Dict[str, int]:
+        """新建缺少的示例班级并加入成员,返回 班级名 -> classroom id;已有班级的成员保持原样。"""
+        names = {row["student_no"]: row["name"] for row in data.STUDENTS}
+        ids: Dict[str, int] = {}
+        for classroom_name, member_nos in data.CLASSROOMS.items():
+            classroom_id = await self.db.scalar(
+                select(Classroom.id).where(
+                    Classroom.owner_type == OwnerType.TEAM.value,
+                    Classroom.owner_id == team_id,
+                    Classroom.name == classroom_name,
+                )
+            )
+            created = classroom_id is None
+            if classroom_id is None:
+                classroom = await run(
+                    "assessment.create_classroom",
+                    self.ctx(),
+                    ClassroomCreateInput(owner_type=OwnerType.TEAM, owner_id=team_id, name=classroom_name),
+                )
+                classroom_id = classroom["id"]
+                # 学号已存在时批量接口会复用原档案,这里只起“加入班级”的作用。
+                await run(
+                    "assessment.create_students_batch",
+                    self.ctx(),
+                    StudentBatchCreateInput(
+                        owner_type=OwnerType.TEAM,
+                        owner_id=team_id,
+                        students=[StudentBatchRow(student_no=no, name=names[no]) for no in member_nos],
+                        classroom_id=classroom_id,
+                    ),
+                )
+            self.report.add("classroom", created)
+            ids[classroom_name] = classroom_id
+        return ids
+
+    async def _assessment_version(self, comp: Composition) -> Optional[int]:
+        """取示例组卷的最新定稿(没有则定稿);题目或分值与 seed 数据不一致时返回 None。
+
+        示例成绩按题目顺序写死,组卷被手动改过后就对不上了,此时跳过而不是写入错位的分数。
+        """
+        version_id = await self.db.scalar(
+            select(CompositionVersion.id)
+            .where(CompositionVersion.composition_id == comp.id)
+            .order_by(CompositionVersion.version_no.desc())
+            .limit(1)
+        )
+        if version_id is None:
+            version = await run(
+                "composition.finalize_version",
+                self.ctx(),
+                CompositionFinalizeInput(composition_id=comp.id, expected_revision=comp.revision),
+            )
+            version_id = version.id
+
+        slug, title = data.ASSESSMENT_PAPER
+        paper = next(c for c in data.COMPOSITIONS[slug] if c["title"] == title)
+        expected: List[tuple[int, int]] = []
+        for _, keys in paper["sections"]:
+            for key in keys:
+                question = await self.find_question(self.subjects[slug].id, key)
+                if question is None:
+                    return None
+                expected.append((question.id, data.SCORE_BY_TYPE[question.q_type]))
+        preview = await run(
+            "assessment.preview_assignment",
+            self.ctx(),
+            AssignmentPreviewInput(composition_version_id=version_id),
+        )
+        actual = [(row["source_question_id"], row["max_score"]) for row in preview["items"]]
+        return version_id if actual == expected else None
+
+    async def _seed_grades(self, session: Dict[str, Any], item: data.SeedSession) -> None:
+        """按学号录入一个任务的成绩;首次录分会自动进入“录分中”。"""
+        for participant in session["participants"]:
+            row = item["scores"].get(participant["identifier"])
+            if row is None:
+                continue
+            attempt = participant["attempts"][-1]
+            await run(
+                "assessment.append_grades",
+                self.ctx(),
+                GradeAppendInput(
+                    attempt_id=attempt["attempt_id"],
+                    expected_revision=attempt["revision"],
+                    items=[
+                        {"item_id": question["id"], "score": score}
+                        for question, score in zip(session["items"], row, strict=True)
+                        if score is not None
+                    ],
+                ),
+            )
+        if item["finalize"]:
+            await run("assessment.finalize_grading", self.ctx(), SessionRefInput(session_id=session["id"]))
 
     async def seed_ai(self, env: SeedAIEnv) -> None:
         providers = [

@@ -29,6 +29,7 @@ from app.models.assessment import (
     ClassroomStudent,
     ResponseGrade,
     Student,
+    StudentMistake,
 )
 from app.models.composition import Composition, CompositionGrant
 from app.models.question import Question, QuestionType
@@ -943,3 +944,37 @@ async def test_ungraded_attendance_does_not_block_finalizing(client, ctx, db_ses
     assert counts == [2, 1, 1]
     assert (await client.post(f"{url}/grading/finalize", headers=h)).status_code == 200
     assert (await _set_attendance(client, h, second["id"], "present")).status_code == 409
+
+
+async def test_attendance_syncs_statistics_and_mistakes(client, ctx, db_session):
+    """误打的 0 分在标为缺席后不计入统计和错题本;改回出席时一并恢复。"""
+    sid, h, _qs, _v, session = await _make_session(client, ctx, db_session, students=1, scores=(10,))
+    participant = session["participants"][0]
+    await _grade_attempt(client, sid, h, participant["attempts"][0], [(session["items"][0]["id"], 0)])
+
+    async def state():
+        db_session.expire_all()
+        r = await client.get(f"{API}/students/{participant['student_id']}/mistakes", headers=h)
+        mistakes = len(r.json()["items"])
+        stats = (await client.get(f"{API}/assessment-sessions/{session['id']}/item-statistics", headers=h)).json()
+        return mistakes, stats["items"][0]["graded_count"]
+
+    assert await state() == (1, 1)
+    await _set_attendance(client, h, participant["id"], "excused")
+    assert await state() == (0, 0)
+    await _set_attendance(client, h, participant["id"], "present")
+    assert await state() == (1, 1)
+
+
+async def test_attendance_keeps_mistakes_from_other_sessions(client, ctx, db_session):
+    sid, h, _qs, _v, session = await _make_session(client, ctx, db_session, students=1, scores=(10,))
+    participant = session["participants"][0]
+    r = await client.post(
+        f"{API}/assessments/{session['assessment_id']}/sessions",
+        json={"student_ids": [participant["student_id"]]}, headers=h,
+    )
+    again = r.json()
+    for s in (session, again):
+        await _grade_attempt(client, sid, h, s["participants"][0]["attempts"][0], [(s["items"][0]["id"], 0)])
+    await _set_attendance(client, h, again["participants"][0]["id"], "absent")
+    assert await db_session.scalar(select(func.count(StudentMistake.id))) == 1

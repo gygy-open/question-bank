@@ -6,6 +6,7 @@
 业务逻辑全部经 capability 入口,端点只做请求收敛与响应投影。
 """
 
+from datetime import datetime
 from typing import Any, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
@@ -32,6 +33,8 @@ from app.schemas.assessment import (
     GradebookRead,
     ItemStatisticsRead,
     KnowledgePointStatisticsRead,
+    RemedialCompositionRequest,
+    RemedialCompositionResult,
     ScoreImportPreview,
     ScoreImportResult,
     SessionCreateRequest,
@@ -41,6 +44,10 @@ from app.schemas.assessment import (
     StudentBatchCreateRequest,
     StudentBatchResult,
     StudentCreateRequest,
+    StudentLearningProfile,
+    StudentMistakePage,
+    StudentMistakeRead,
+    StudentMistakeUpdateRequest,
     StudentPage,
     StudentRead,
     StudentUpdateRequest,
@@ -300,6 +307,98 @@ async def remove_classroom_student(
 
 # region 学生错题本 / 个人学情 / 个人巩固卷
 
+@router.get("/students/{student_id}/mistakes", response_model=StudentMistakePage)
+async def list_student_mistakes(
+    student_id: int,
+    db: deps.SessionDep,
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    subject_id: Optional[int] = Query(default=None),
+    knowledge_point_id: Optional[int] = Query(default=None),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.list_student_mistakes",
+        _ctx(db, current_user),
+        assessment_caps.StudentMistakesListInput(
+            student_id=student_id,
+            status=status_filter,
+            subject_id=subject_id,
+            knowledge_point_id=knowledge_point_id,
+        ),
+    )
+
+
+@router.patch(
+    "/students/{student_id}/mistakes/{mistake_id}", response_model=StudentMistakeRead
+)
+async def update_student_mistake(
+    student_id: int,
+    mistake_id: int,
+    payload: StudentMistakeUpdateRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.update_student_mistake",
+        _ctx(db, current_user),
+        assessment_caps.StudentMistakeUpdateInput(
+            student_id=student_id,
+            mistake_id=mistake_id,
+            status=payload.status,
+            notes=payload.notes,
+            notes_provided="notes" in payload.model_fields_set,
+        ),
+    )
+
+
+@router.get("/students/{student_id}/learning-profile", response_model=StudentLearningProfile)
+async def get_student_learning_profile(
+    student_id: int,
+    db: deps.SessionDep,
+    subject_id: Optional[int] = Query(default=None),
+    purpose: Optional[str] = Query(default=None, pattern="^(exam|homework)$"),
+    date_from: Optional[datetime] = Query(default=None, alias="from"),
+    date_to: Optional[datetime] = Query(default=None, alias="to"),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.student_learning_profile",
+        _ctx(db, current_user),
+        assessment_caps.StudentLearningProfileInput(
+            student_id=student_id,
+            subject_id=subject_id,
+            purpose=purpose,
+            date_from=date_from,
+            date_to=date_to,
+        ),
+    )
+
+
+@router.post(
+    "/students/{student_id}/remedial-composition",
+    response_model=RemedialCompositionResult,
+    status_code=status.HTTP_201_CREATED,
+)
+async def generate_student_remedial_composition(
+    student_id: int,
+    payload: RemedialCompositionRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.generate_remedial_composition",
+        _ctx(db, current_user),
+        assessment_caps.RemedialCompositionInput(
+            student_id=student_id,
+            title=payload.title,
+            max_questions=payload.max_questions,
+            score_rate_threshold=payload.score_rate_threshold,
+            knowledge_point_ids=payload.knowledge_point_ids,
+            include_variants=payload.include_variants,
+            include_originals=payload.include_originals,
+        ),
+    )
+
 # endregion
 
 
@@ -553,6 +652,33 @@ async def get_knowledge_point_statistics(
         ),
     )
 
+
+@router.post(
+    "/assessment-sessions/{session_id}/remedial-composition",
+    response_model=RemedialCompositionResult,
+    status_code=status.HTTP_201_CREATED,
+)
+async def generate_session_remedial_composition(
+    session_id: int,
+    payload: RemedialCompositionRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.generate_remedial_composition",
+        _ctx(db, current_user),
+        assessment_caps.RemedialCompositionInput(
+            session_id=session_id,
+            group_label=payload.group_label,
+            ungrouped=payload.ungrouped,
+            title=payload.title,
+            max_questions=payload.max_questions,
+            score_rate_threshold=payload.score_rate_threshold,
+            knowledge_point_ids=payload.knowledge_point_ids,
+            include_variants=payload.include_variants,
+            include_originals=payload.include_originals,
+        ),
+    )
 
 # endregion
 

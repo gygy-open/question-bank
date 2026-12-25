@@ -2,7 +2,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.models.ai_config import AIModel, AIProvider
-from app.models.composition import Composition, CompositionNode
+from app.models.assessment import AssessmentParticipation, AssessmentSession, ResponseGrade, StudentMistake
+from app.models.composition import Composition, CompositionNode, CompositionVersion
 from app.models.question import Question
 from app.models.system_setting import SystemSetting
 from scripts.seed import SeedAIEnv, resolve_sections, seed
@@ -26,7 +27,13 @@ async def test_seed_is_idempotent(db_session):
     assert first.created["subject"] == 3
     assert first.created["composition"] == 3
     assert first.created["ai_active_model"] == 3  # gpt-4o-mini fills text + vision, plus embedding
-    counts = {m: await _count(db_session, m) for m in (Question, Composition, CompositionNode, AIProvider, AIModel)}
+    counts = {
+        m: await _count(db_session, m)
+        for m in (
+            Question, Composition, CompositionNode, CompositionVersion, AIProvider, AIModel,
+            AssessmentSession, ResponseGrade, StudentMistake,
+        )
+    }
 
     question = await db_session.scalar(
         select(Question)
@@ -50,6 +57,53 @@ async def test_seed_skips_ai_without_key(db_session):
     assert any("ai skipped" in note for note in report.notes)
 
 
+async def test_seed_assessments_cover_each_grading_state(db_session):
+    report = await seed(db_session, only=["assessments"])
+    assert report.notes == []
+
+    # 考试已完成批改,班级作业批改中,个别辅导尚未录分
+    sessions = {s.grading_status: s for s in await db_session.scalars(select(AssessmentSession))}
+    assert {status: s.purpose for status, s in sessions.items()} == {
+        "finalized": "exam",
+        "in_progress": "homework",
+        "not_started": "homework",
+    }
+    # 三个任务复用同一份定稿
+    assert len({s.version_id for s in sessions.values()}) == 1
+
+    async def groups(status: str) -> dict:
+        rows = await db_session.execute(
+            select(AssessmentParticipation.group_label, func.count())
+            .where(AssessmentParticipation.session_id == sessions[status].id)
+            .group_by(AssessmentParticipation.group_label)
+        )
+        return dict(rows.tuples().all())
+
+    # 同时在两个班的学生只计入第一个班;仅指定学生时没有班级归属
+    assert await groups("finalized") == {"【示例】九年级(1)班": 6, "【示例】九年级(2)班": 5}
+    assert await groups("not_started") == {None: 3}
+    assert await _count(db_session, StudentMistake) > 0
+
+
+async def test_seed_assessments_skips_modified_composition(db_session):
+    await seed(db_session, only=["compositions"])
+    node = await db_session.scalar(
+        select(CompositionNode)
+        .join(Composition, Composition.id == CompositionNode.composition_id)
+        .where(Composition.title == "【示例】九年级数学单元测试", CompositionNode.node_type == "question")
+        .limit(1)
+    )
+    node.props = {**node.props, "score": 1}
+    await db_session.commit()
+
+    report = await seed(db_session, only=["assessments"])
+    assert any("sample composition was modified" in note for note in report.notes)
+    assert await _count(db_session, AssessmentSession) == 0
+
+
 def test_resolve_sections_adds_prerequisites():
     assert resolve_sections(["compositions"]) == ["subjects", "taxonomy", "questions", "compositions"]
+    assert resolve_sections(["assessments"]) == [
+        "subjects", "users", "taxonomy", "questions", "compositions", "assessments",
+    ]
     assert resolve_sections(["admin"]) == ["admin"]

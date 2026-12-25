@@ -185,6 +185,14 @@ onActivated(() => {
 
 const isFirstRun = computed(() => classrooms.value.length === 0 && allCount.value === 0)
 
+/** 学生详情页链接;带上姓名与所属空间,供详情页显示标题和判断写权限。 */
+function studentLink(s: Student) {
+  return {
+    path: `/rosters/students/${s.id}`,
+    query: { name: s.name, space: space.value === 'me' ? undefined : space.value },
+  }
+}
+
 function classroomNames(list: Array<{ name: string }>): string {
   return list.map((c) => c.name).join('、')
 }
@@ -430,9 +438,9 @@ async function deleteClassroom(classroom: Classroom) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                <TableRow v-for="s in students" :key="s.id">
+                <TableRow v-for="s in students" :key="s.id" class="cursor-pointer" @click="navigateTo(studentLink(s))">
                   <TableCell>
-                    <span class="font-medium">{{ s.name }}</span>
+                    <NuxtLink :to="studentLink(s)" class="font-medium hover:underline" :title="t('rosters.viewStudent')" @click.stop>{{ s.name }}</NuxtLink>
                     <span v-if="currentClassroom && otherClassrooms(s).length" class="ml-2 text-footnote text-muted-foreground">
                       {{ t('rosters.list.alsoIn', { names: classroomNames(otherClassrooms(s)) }) }}
                     </span>

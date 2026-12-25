@@ -482,6 +482,128 @@ class KnowledgePointStatisticsRead(BaseModel):
 
 
 # --------------------------------------------------------------------------- #
+# 学生个人错题本
+# --------------------------------------------------------------------------- #
+class StudentMistakeRead(BaseModel):
+    id: int
+    # 题目所属题库(跨题库错题本按此筛选/分组)。
+    subject_id: Optional[int] = None
+    student_id: int
+    question_id: int
+    status: str
+    mistake_count: int
+    last_session_id: Optional[int] = None
+    last_session_name: Optional[str] = None
+    last_score: Optional[Decimal] = None
+    last_max_score: Optional[Decimal] = None
+    last_mistake_at: datetime
+    mastered_at: Optional[datetime] = None
+    notes: Optional[str] = None
+    q_type: Optional[str] = None
+    difficulty: Optional[int] = None
+    stem_preview: str = ""
+    knowledge_point_names: List[str] = Field(default_factory=list)
+    created_at: datetime
+    updated_at: datetime
+
+
+class StudentMistakePage(BaseModel):
+    items: List[StudentMistakeRead] = Field(default_factory=list)
+    # 因查看者无对应题库权限而隐藏的错题数(仅计数,不返回明细)。
+    hidden_count: int = 0
+
+
+class StudentMistakeUpdateRequest(BaseModel):
+    status: Optional[str] = Field(default=None, pattern="^(active|practicing|mastered)$")
+    notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+# --------------------------------------------------------------------------- #
+# 一键生成巩固/变式卷
+# --------------------------------------------------------------------------- #
+class RemedialCompositionRequest(BaseModel):
+    title: Optional[str] = Field(default=None, max_length=255)
+    # 仅对场次巩固卷生效:只按某个班级(group_label)的薄弱点出卷;ungrouped=True 表示“未分班”。
+    group_label: Optional[str] = Field(default=None, max_length=255)
+    ungrouped: bool = False
+    max_questions: int = Field(default=10, ge=1, le=50)
+    score_rate_threshold: Decimal = Field(
+        default=Decimal("0.8"), ge=Decimal("0"), le=Decimal("1")
+    )
+    knowledge_point_ids: Optional[List[int]] = None
+    include_variants: bool = True
+    include_originals: Optional[bool] = None
+
+
+class RemedialCompositionResult(BaseModel):
+    composition_id: int
+    title: str
+    question_count: int
+    variant_count: int
+    kp_supplement_count: int
+    original_count: int
+    owner_type: str
+    owner_id: int
+    edit_path: str
+
+
+# --------------------------------------------------------------------------- #
+# 学生个人学情(跨场次聚合,全部条目计入,不受错题本设置影响)
+# --------------------------------------------------------------------------- #
+class ProfileKnowledgePoint(BaseModel):
+    knowledge_point_id: int
+    name: str
+    subject_id: int
+    item_count: int
+    earned_score: Decimal
+    possible_score: Decimal
+    score_rate: Optional[Decimal] = None
+    # 最近一次涉及该知识点的场次得分率(看趋势)。
+    latest_score_rate: Optional[Decimal] = None
+
+
+class ProfileSessionPoint(BaseModel):
+    session_id: int
+    session_name: str
+    purpose: str
+    created_at: datetime
+    earned_score: Decimal
+    possible_score: Decimal
+    score_rate: Optional[Decimal] = None
+
+
+class ProfileItemTypeStat(BaseModel):
+    item_type: str
+    item_count: int
+    earned_score: Decimal
+    possible_score: Decimal
+    score_rate: Optional[Decimal] = None
+
+
+class ProfileFreeResponsePoint(BaseModel):
+    """解答题(如作文)逐次得分率曲线上的一个点。"""
+
+    session_id: int
+    session_name: str
+    created_at: datetime
+    item_key: str
+    position: int
+    score: Decimal
+    max_score: Decimal
+    score_rate: Decimal
+
+
+class StudentLearningProfile(BaseModel):
+    student_id: int
+    session_count: int
+    knowledge_points: List[ProfileKnowledgePoint] = Field(default_factory=list)
+    sessions: List[ProfileSessionPoint] = Field(default_factory=list)
+    items_by_type: List[ProfileItemTypeStat] = Field(default_factory=list)
+    free_response_trend: List[ProfileFreeResponsePoint] = Field(default_factory=list)
+    hidden_count: int = 0
+
+
+# --------------------------------------------------------------------------- #
 # 成绩册 Excel 导入
 # --------------------------------------------------------------------------- #
 class ScoreImportError(BaseModel):

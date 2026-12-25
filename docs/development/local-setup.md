@@ -35,7 +35,7 @@ uv run fastapi dev app/main.py
 | 命令 | 作用 |
 |------|------|
 | `uv run python -m scripts.seed` | 补齐示例数据，不删除任何东西 |
-| `uv run python -m scripts.seed --only questions` | 只写入某一段及其依赖。可选段：`admin`、`subjects`、`users`、`ai`、`taxonomy`、`questions`、`compositions` |
+| `uv run python -m scripts.seed --only questions` | 只写入某一段及其依赖。可选段：`admin`、`subjects`、`users`、`ai`、`taxonomy`、`questions`、`compositions`、`assessments` |
 | `uv run python -m scripts.reset_dev_db` | **仅限开发**：清空数据库、向量库、媒体与上传文件，迁移后执行 seed。加 `--yes` 跳过确认，`--no-seed` 只建空库，`--keep-files` 保留文件 |
 
 示例数据包括：
@@ -43,6 +43,7 @@ uv run fastapi dev app/main.py
 - 超管 `admin`，以及 `teacher`、`editor`、`viewer`、`outsider` 四个测试账号（分别是题库负责人、编辑、只读、未加入题库），密码都是 `password`
 - 数学、语文、英语三个题库，每个题库配知识点树、标签和覆盖各题型的示例题（含公式和材料题组）
 - 每个题库一份示例组卷
+- 数学团队下的两个班级和 12 名学生，以及用示例数学卷布置的考试（已完成批改）、作业（录分中）和练习（未录分）；错题本与学情由示例成绩生成
 
 AI 服务商默认跳过。在 `backend/.env` 中设置 `SEED_OPENAI_API_KEY`（OpenAI 兼容接口，可配 `SEED_OPENAI_BASE_URL`、`SEED_OPENAI_MODELS`）或 `SEED_GEMINI_API_KEY` 后，seed 会创建全局服务商和模型，并在尚未配置时设置默认的文本、识图和向量模型，变量说明见 `.env.example`。
 

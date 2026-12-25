@@ -67,6 +67,26 @@ export function classroomStudentsPath(classroomId: number): string {
   return `/classrooms/${classroomId}/students`
 }
 
+/** 学生个人错题本列表路径。 */
+export function studentMistakesPath(studentId: number): string {
+  return `/students/${studentId}/mistakes`
+}
+
+/** 单条学生错题路径。 */
+export function studentMistakeItemPath(studentId: number, mistakeId: number): string {
+  return `${studentMistakesPath(studentId)}/${mistakeId}`
+}
+
+/** 学生个人学情路径。 */
+export function studentLearningProfilePath(studentId: number): string {
+  return `/students/${studentId}/learning-profile`
+}
+
+/** 学生个人巩固卷生成路径。 */
+export function studentRemedialCompositionPath(studentId: number): string {
+  return `/students/${studentId}/remedial-composition`
+}
+
 // endregion
 
 // region 评测(布置 / 再布置)
@@ -138,6 +158,11 @@ export function itemStatisticsPath(sessionId: number): string {
 /** 知识点学情诊断统计路径。 */
 export function knowledgePointStatisticsPath(sessionId: number): string {
   return `${assessmentSessionItemPath(sessionId)}/knowledge-point-statistics`
+}
+
+/** 场次(或某班)巩固卷生成路径。 */
+export function sessionRemedialCompositionPath(sessionId: number): string {
+  return `${assessmentSessionItemPath(sessionId)}/remedial-composition`
 }
 
 /** 带隐藏并发元数据的 Excel 成绩表导出。 */

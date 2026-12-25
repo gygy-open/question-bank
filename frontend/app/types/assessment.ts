@@ -452,6 +452,125 @@ export interface KnowledgePointStatistics {
 }
 
 // --------------------------------------------------------------------------- //
+// 学生个人错题本 (B2)
+// --------------------------------------------------------------------------- //
+export type MistakeStatus = 'active' | 'practicing' | 'mastered'
+
+export interface StudentMistake {
+  id: number
+  /** 题目所属题库(错题本跨题库,按此筛选)。 */
+  subject_id: number | null
+  student_id: number
+  question_id: number
+  status: MistakeStatus | string
+  mistake_count: number
+  last_session_id: number | null
+  last_session_name: string | null
+  last_score: ScoreValue | null
+  last_max_score: ScoreValue | null
+  last_mistake_at: string
+  mastered_at: string | null
+  notes: string | null
+  q_type: string | null
+  difficulty: number | null
+  stem_preview: string
+  knowledge_point_names: string[]
+  created_at: string
+  updated_at: string
+}
+
+export interface StudentMistakePage {
+  items: StudentMistake[]
+  /** 因查看者无对应题库权限而隐藏的错题数。 */
+  hidden_count: number
+}
+
+export interface StudentMistakeUpdateRequest {
+  status?: MistakeStatus
+  notes?: string | null
+}
+
+// --------------------------------------------------------------------------- //
+// 一键生成巩固/变式卷 (B3)
+// --------------------------------------------------------------------------- //
+export interface RemedialCompositionRequest {
+  title?: string | null
+  /** 仅场次巩固卷:只按某个班级的薄弱点出卷;ungrouped=true 表示“未分班”。 */
+  group_label?: string | null
+  ungrouped?: boolean
+  max_questions?: number
+  score_rate_threshold?: number
+  knowledge_point_ids?: number[] | null
+  include_variants?: boolean
+  include_originals?: boolean | null
+}
+
+export interface RemedialCompositionResult {
+  composition_id: number
+  title: string
+  question_count: number
+  variant_count: number
+  kp_supplement_count: number
+  original_count: number
+  owner_type: OwnerType
+  owner_id: number
+  edit_path: string
+}
+
+// --------------------------------------------------------------------------- //
+// 学生个人学情(跨场次聚合,全部条目计入,不受错题本设置影响)
+// --------------------------------------------------------------------------- //
+export interface ProfileKnowledgePoint {
+  knowledge_point_id: number
+  name: string
+  subject_id: number
+  item_count: number
+  earned_score: ScoreValue
+  possible_score: ScoreValue
+  score_rate: ScoreValue | null
+  latest_score_rate: ScoreValue | null
+}
+
+export interface ProfileSessionPoint {
+  session_id: number
+  session_name: string
+  purpose: AssessmentPurpose
+  created_at: string
+  earned_score: ScoreValue
+  possible_score: ScoreValue
+  score_rate: ScoreValue | null
+}
+
+export interface ProfileItemTypeStat {
+  item_type: string
+  item_count: number
+  earned_score: ScoreValue
+  possible_score: ScoreValue
+  score_rate: ScoreValue | null
+}
+
+export interface ProfileFreeResponsePoint {
+  session_id: number
+  session_name: string
+  created_at: string
+  item_key: string
+  position: number
+  score: ScoreValue
+  max_score: ScoreValue
+  score_rate: ScoreValue
+}
+
+export interface StudentLearningProfile {
+  student_id: number
+  session_count: number
+  knowledge_points: ProfileKnowledgePoint[]
+  sessions: ProfileSessionPoint[]
+  items_by_type: ProfileItemTypeStat[]
+  free_response_trend: ProfileFreeResponsePoint[]
+  hidden_count: number
+}
+
+// --------------------------------------------------------------------------- //
 // 成绩册 Excel 导入
 // --------------------------------------------------------------------------- //
 export interface ScoreImportError {

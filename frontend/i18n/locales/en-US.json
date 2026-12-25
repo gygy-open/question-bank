@@ -3451,6 +3451,7 @@
     "title": "Classes & Students",
     "retry": "Retry",
     "loadFailed": "Couldn't load classes and students.",
+    "viewStudent": "View profile and mistakes",
     "nav": {
       "label": "Choose a Class",
       "all": "All Students",
@@ -3667,7 +3668,11 @@
       "earnedPossible": "Earned / Possible",
       "errorRate": "Error Rate",
       "gradedInstances": "Graded Count",
-      "empty": "No knowledge point diagnostics available yet. Link questions to knowledge points and enter scores first."
+      "empty": "No knowledge point diagnostics available yet. Link questions to knowledge points and enter scores first.",
+      "generateRemedial": "Generate Class Remedial Paper",
+      "remedialGenerated": "Class remedial paper generated (Questions: {count}).",
+      "remedialFailed": "Failed to generate remedial paper.",
+      "generateGroupRemedial": "Generate Review Paper for Class"
     },
     "finalizeDialog": {
       "title": "Finish grading and lock scores?",
@@ -3722,6 +3727,47 @@
     "liveHint": "Live stats: {graded} / {total} students fully scored. Updates automatically as scores are entered.",
     "paper": "{title} · Final v{version}"
   },
+  "studentMistakes": {
+    "title": "Mistake Book",
+    "subtitle": "The learning profile summarizes all answers, including questions not added to the mistake book. The mistake book only includes questions that need correction.",
+    "status": {
+      "all": "All Statuses",
+      "active": "Needs Practice",
+      "practicing": "Practicing",
+      "mastered": "Mastered"
+    },
+    "loadFailed": "Failed to load mistake book.",
+    "retry": "Retry",
+    "empty": "No mistakes match the current filters.",
+    "emptyForKnowledgePoint": "No questions for this knowledge point in the mistake book.",
+    "emptyForKnowledgePointHint": "The whole homework or exam, or some of its questions, may have been excluded from the mistake book when assigned. These questions only count toward the learning profile.",
+    "showAll": "View All Mistakes",
+    "table": {
+      "question": "Question Summary",
+      "knowledgePoints": "Knowledge Points",
+      "lastSession": "Last Source",
+      "lastScore": "Last Score",
+      "mistakeCount": "Mistake Count",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "actions": {
+      "markPracticing": "Mark as Practicing",
+      "markMastered": "Mark as Mastered",
+      "markActive": "Move to Needs Practice"
+    },
+    "generateRemedial": "Generate Personal Remedial Paper",
+    "toast": {
+      "updated": "Mistake status updated.",
+      "updateFailed": "Failed to update status.",
+      "remedialGenerated": "Personal remedial paper generated (Questions: {count}).",
+      "remedialFailed": "Failed to generate personal remedial paper."
+    },
+    "back": "Back to Classes & Students",
+    "subjectFilter": "Filter by Question Bank",
+    "allSubjects": "All Question Banks",
+    "hiddenNotice": "Mistakes hidden because you can't access their question bank: {count}."
+  },
   "teachingSpace": {
     "personal": "Mine",
     "switcherLabel": "Switch Space"
@@ -3774,6 +3820,24 @@
       },
       "createFailed": "Failed to assign task."
     }
+  },
+  "studentProfile": {
+    "title": "Learning Profile",
+    "allPurposes": "All Types",
+    "hint": "Includes every question from this student's graded homework and exams, regardless of mistake book settings.",
+    "loadFailed": "Failed to load learning profile.",
+    "empty": "No graded homework or exams yet.",
+    "hiddenNotice": "Questions excluded from the stats below because you can't access their question bank: {count}.",
+    "knowledgePoints": "Knowledge Point Mastery",
+    "viewMistakes": "View mistakes for \"{name}\"",
+    "noKnowledgePoints": "Questions aren't linked to any knowledge points yet.",
+    "latest": "Latest: {rate}",
+    "sessions": "Score Trend",
+    "itemTypes": "By Question Type",
+    "itemCount": "Attempts: {count}",
+    "freeResponse": "Free-Response Scores by Attempt",
+    "freeResponseHint": "Long questions excluded from the mistake book, such as essays, are also tracked here.",
+    "noFreeResponse": "No free-response records yet."
   },
   "attendance": {
     "change": "{name}: {status}. Click to change",
