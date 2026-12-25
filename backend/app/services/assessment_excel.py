@@ -21,6 +21,7 @@ from openpyxl.utils import get_column_letter
 
 from app.models.assessment import (
     SCORE_SCALE,
+    AssessmentItem,
     AssessmentResponse,
     AssessmentSession,
     GradeStatus,
@@ -73,8 +74,19 @@ def _fmt(value: Decimal) -> str:
     return format(value, "f")
 
 
-def _field_label(position: int, item_key: str) -> str:
-    return f"第 {position + 1} 题"
+def _field_label(position: int, label: Optional[str]) -> str:
+    return f"第 {label or position + 1} 题"
+
+
+def _column_title(position: int, item: AssessmentItem) -> str:
+    """成绩列表头:老师填过编号的用编号,否则用顺序加条目键。"""
+    label = _item_label(item)
+    return _field_label(position, label) if label else f"{position + 1}. {item.item_key}"
+
+
+def _item_label(item: AssessmentItem) -> Optional[str]:
+    prompt = item.prompt_snapshot if isinstance(item.prompt_snapshot, dict) else {}
+    return prompt.get("label")
 
 
 def _latest_grade(response: AssessmentResponse) -> Optional[ResponseGrade]:
@@ -127,7 +139,7 @@ def generate_gradebook(session: AssessmentSession) -> bytes:
     total_col = _FIRST_ITEM_COL + len(items)  # 1-based:总分列
     headers: List[str] = ["标识", "姓名"]
     for position, item in enumerate(items):
-        headers.append(f"{position + 1}. {item.item_key}（满分 {_fmt(item.max_score)}）")
+        headers.append(f"{_column_title(position, item)}（满分 {_fmt(item.max_score)}）")
     headers.append("总分")
     sheet.append(headers)
 
@@ -340,7 +352,7 @@ def parse_gradebook(file_bytes: bytes, session: AssessmentSession) -> ParsedImpo
         row_has_error = False
         for col in item_cols:
             item = item_by_id[col["item_id"]]
-            label = _field_label(item.position, item.item_key)
+            label = _field_label(item.position, _item_label(item))
             try:
                 score = _decimal(sheet.cell(excel_row, col["column"]).value)
             except (InvalidOperation, ValueError):

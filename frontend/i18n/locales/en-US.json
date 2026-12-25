@@ -3795,8 +3795,8 @@
   "assignDialog": {
     "title": "Assign Homework or Exam",
     "reassignTitle": "Reassign",
-    "description": "Assign a finalized composition to classes or students as an exam or homework.",
-    "reassignDescription": "Reuse the same final version of \"{title}\" for other classes or make-up students.",
+    "description": "Assign to classes or students, then collect, grade, and review statistics.",
+    "reassignDescription": "Assign the same questions from “{title}” to other classes or make-up students.",
     "source": "Composition",
     "lockedVersion": "{title} · Final v{version}",
     "searchCompositions": "Search compositions, press Enter",
@@ -3839,6 +3839,29 @@
         "homework": "Homework assigned."
       },
       "createFailed": "Failed to assign task."
+    },
+    "where": {
+      "label": "Where are the questions?",
+      "paper": {
+        "title": "In a workbook, on the board, or on your own sheet",
+        "hint": "No need to enter questions. Just record who got which ones wrong"
+      },
+      "composition": {
+        "title": "In a composition here",
+        "hint": "AI grading is available, and mistakes go into the mistake book"
+      }
+    },
+    "paper": {
+      "defaultName": "{date} Homework",
+      "namePlaceholder": "For example: Workbook p. 23",
+      "count": "Number of Questions",
+      "customize": "Numbers skip or have parts?",
+      "labels": "Which Questions",
+      "total": "{count} questions in total",
+      "invalid": "Can't read these: {list}. Try a format like 1-8, 9(1), 9(2)",
+      "duplicate": "These numbers are repeated: {list}",
+      "tooMany": "Up to {max} questions at a time",
+      "knowledgePoints": "Knowledge Points (Optional)"
     }
   },
   "studentProfile": {
@@ -4091,5 +4114,44 @@
       "hint": "This student already has scores. Once marked, those scores won't count toward statistics or learning profiles, and mistakes from this homework or exam will be removed from the mistake book. The scores are kept, and changing back to present restores everything.",
       "action": "Confirm"
     }
+  },
+  "homework": {
+    "tab": "Mark Mistakes",
+    "itemType": "Homework question",
+    "hint": "Click the questions a student got wrong; the rest count as right. Click again for half right. Students you haven't clicked don't count as graded.",
+    "search": "Search name or number",
+    "progress": "{done} / {total} graded",
+    "missed": "Most missed: {list}",
+    "missedItem": "question {label} ({count} students)",
+    "separator": ", ",
+    "allRight": "All Right",
+    "wrongCount": "{count} wrong",
+    "halfCount": "{count} half right",
+    "notCounted": "Not counted in statistics",
+    "clear": "Clear {name}'s marks",
+    "unsaved": "Not saved",
+    "retry": "Retry",
+    "noStudents": "No students found.",
+    "conflict": "Another teacher just changed {name}'s marks. The latest version is shown; please check it.",
+    "saveFailed": "{name}'s marks weren't saved. Please try again.",
+    "subject": "Question bank",
+    "chip": {
+      "none": "Question {label}: not graded. Click to mark wrong",
+      "right": "Question {label}: right. Click to mark wrong",
+      "wrong": "Question {label}: wrong. Click to mark half right",
+      "half": "Question {label}: half right. Click to mark right"
+    },
+    "knowledgePoints": {
+      "edit": "Set Knowledge Points",
+      "title": "Set Knowledge Points",
+      "description": "Tag questions with knowledge points to see where students are weak. Past results are updated too.",
+      "questions": "Questions",
+      "selectAll": "Select All",
+      "label": "Knowledge Points",
+      "failed": "Knowledge points weren't saved. Please try again."
+    },
+    "wrongPeople": "Wrong",
+    "rightPeople": "Right",
+    "missRate": "Not fully right"
   }
 }

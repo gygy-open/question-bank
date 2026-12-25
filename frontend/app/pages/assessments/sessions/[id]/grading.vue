@@ -10,6 +10,7 @@ import AiGradingBar from '~/components/assessments/AiGradingBar.vue'
 import AnswerSheetPage from '~/components/assessments/AnswerSheetPage.vue'
 import AttendanceMenu from '~/components/assessments/AttendanceMenu.vue'
 import CaptureDialog from '~/components/assessments/CaptureDialog.vue'
+import MarkChips from '~/components/assessments/MarkChips.vue'
 import SuggestionHint from '~/components/assessments/SuggestionHint.vue'
 import GradingItemReference from '~/components/assessments/GradingItemReference.vue'
 import PageHeader from '~/components/PageHeader.vue'
@@ -24,6 +25,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { getApiErrorDetail, isRevisionConflict } from '@/lib/apiErrors'
 import { questionTypeDisplayLabel } from '@/lib/answerFormat'
 import { generateNodeId } from '@/lib/compositionDocument'
+import { fillMarks, isMarkedHomework, toMark, type Marks } from '@/lib/homework'
 import {
   collectState,
   isScoreInputValid,
@@ -62,6 +64,9 @@ const finalized = computed(() => overview.value?.grading_status === 'finalized')
 const canEdit = computed(() => canManageOwner(session.value) && !finalized.value)
 const canScore = computed(() => canEdit.value && current.value?.attendance_status === 'present')
 const items = computed(() => session.value?.items ?? [])
+/** 题目不在系统里的作业:点题号记对错,不逐题打分,也没有 AI 阅卷。 */
+const isMarkedWork = computed(() => isMarkedHomework(items.value))
+const marks = computed<Marks>(() => Object.fromEntries(items.value.map((i) => [i.id, toMark(values.value[i.id] ?? null)])))
 const gradable = computed(() => participants.value.filter((p) => p.attendance_status === 'present'))
 const gradedCount = computed(() => gradable.value.filter((p) => isGraded(p)).length)
 const pageCount = computed(() => participants.value.reduce((sum, p) => sum + p.page_count, 0))
@@ -317,6 +322,11 @@ function setScore(itemId: number, score: number, index: number) {
   scoreInputs()[index + 1]?.focus()
 }
 
+function setMarks(next: Marks) {
+  for (const [id, mark] of Object.entries(next)) values.value[Number(id)] = mark == null ? '' : String(mark)
+  void flush()
+}
+
 function onBeforeUnload(event: BeforeUnloadEvent) {
   if (!canScore.value || changedIds().length === 0) return
   void flush()
@@ -552,7 +562,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         </span>
       </template>
       <template #actions>
-        <Button v-if="canEdit && overview && !overview.ai_grading" variant="outline" size="sm" :disabled="aiSwitch.switching.value" @click="toggleAi(true)">
+        <Button v-if="canEdit && !isMarkedWork && overview && !overview.ai_grading" variant="outline" size="sm" :disabled="aiSwitch.switching.value" @click="toggleAi(true)">
           <Sparkles class="size-4" /><span class="hidden sm:inline">{{ t('aiGrading.title') }}</span>
         </Button>
         <Button v-if="canEdit" variant="outline" size="sm" @click="captureOpen = true">
@@ -715,7 +725,12 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         <p v-else-if="current && current.attendance_status !== 'present'" class="border-b border-border/60 bg-muted px-4 py-2 text-footnote text-muted-foreground">
           {{ t('grading.notPresent') }}
         </p>
-        <ol class="qb-scroll min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto">
+        <div v-if="isMarkedWork" class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+          <p v-if="canScore" class="text-footnote text-muted-foreground">{{ t('homework.hint') }}</p>
+          <MarkChips :items="items" :marks="marks" :disabled="!canScore || !detail" @change="setMarks" />
+          <Button v-if="canScore" variant="outline" size="sm" :disabled="!detail" @click="setMarks(fillMarks(marks, 1))">{{ t('homework.allRight') }}</Button>
+        </div>
+        <ol v-else class="qb-scroll min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto">
           <li v-for="(item, index) in items" :key="item.id" class="space-y-1.5 px-4 py-2.5">
             <label :for="`score-${item.id}`" class="flex items-center gap-2 text-footnote text-muted-foreground">
               <Badge variant="secondary">{{ index + 1 }}</Badge>
@@ -754,11 +769,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             <CheckCheck class="size-4" />{{ t('aiGrading.confirmStudent', { count: confirmableHere.length }) }}
           </Button>
         </div>
-        <p v-if="canScore" class="border-t border-border/60 px-4 py-2 text-caption text-muted-foreground">{{ t('grading.keyboardHint') }}</p>
+        <p v-if="canScore && !isMarkedWork" class="border-t border-border/60 px-4 py-2 text-caption text-muted-foreground">{{ t('grading.keyboardHint') }}</p>
       </section>
     </div>
 
-    <CaptureDialog v-model:open="captureOpen" :session-id="sessionId" @progress="onCaptureProgress" />
+    <CaptureDialog v-model:open="captureOpen" :session-id="sessionId" :ai-available="!isMarkedWork" @progress="onCaptureProgress" />
 
     <Dialog :open="reassigning != null" @update:open="(v) => { if (!v) reassigning = null }">
       <DialogContent class="sm:max-w-sm">

@@ -164,6 +164,8 @@ export interface AssessmentItem {
   id: number
   item_key: string
   position: number
+  /** 老师填写的题目编号;从稿件布置的没有,按顺序显示。 */
+  label: string | null
   item_type: string
   /** 题干纯文本摘要(来自冻结快照)。 */
   stem_preview: string
@@ -191,7 +193,11 @@ export interface AudienceRequest {
 export interface AssessmentCreateRequest extends AudienceRequest {
   owner: SpaceKey
   title: string
-  composition_version_id: number
+  /** 题目来源二选一:稿件定稿,或只有编号(题目在练习册、黑板等处)。 */
+  composition_version_id?: number
+  question_labels?: string[]
+  /** 只用于 question_labels:给全部题目标注的知识点。 */
+  knowledge_point_ids?: number[]
 }
 
 /** 复用同一份定稿再布置。 */
@@ -420,6 +426,8 @@ export interface ItemStatistic {
   item_id: number
   item_key: string
   position: number
+  /** 老师填写的题目编号;从稿件布置的没有,按顺序显示。 */
+  label: string | null
   item_type: string
   stem_preview: string
   max_score: ScoreValue
@@ -444,6 +452,7 @@ export interface KnowledgePointStatistic {
   knowledge_point_id: number
   name: string
   slug: string
+  subject_id: number
   parent_id: number | null
   question_count: number
   item_ids: number[]

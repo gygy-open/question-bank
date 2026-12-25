@@ -123,7 +123,10 @@ class AssignmentPreviewInput(BaseModel):
 
 class AssessmentCreateInput(OwnerScopedInput, AudienceInput):
     title: str
-    composition_version_id: int
+    # 题目来源二选一,由接口层校验。
+    composition_version_id: Optional[int] = None
+    question_labels: Optional[List[str]] = None
+    knowledge_point_ids: List[int] = Field(default_factory=list)
 
 
 class SessionCreateInput(AudienceInput):
@@ -158,6 +161,11 @@ class GroupFilterInput(SessionRefInput):
 class GradebookInput(GroupFilterInput):
     page: int = 1
     page_size: int = 50
+
+
+class ItemKnowledgePointsInput(SessionRefInput):
+    item_ids: List[int]
+    knowledge_point_ids: List[int] = Field(default_factory=list)
 
 
 class SessionSettingsUpdateInput(SessionRefInput):
@@ -573,8 +581,8 @@ class PreviewAssignment(Capability[AssignmentPreviewInput, Dict[str, Any]]):
 class CreateAssessment(Capability[AssessmentCreateInput, Dict[str, Any]]):
     name = "assessment.create_assessment"
     description = (
-        "Assign a finalized composition version as an exam/homework task to classrooms "
-        "and/or students (creates the assessment, version 1 and the first session atomically)."
+        "Assign an exam/homework to classrooms and/or students, either from a finalized composition "
+        "version or from question labels only (homework whose questions live outside the system)."
     )
     input_model = AssessmentCreateInput
     authz = Authz.CUSTOM
@@ -587,17 +595,27 @@ class CreateAssessment(Capability[AssessmentCreateInput, Dict[str, Any]]):
     async def execute(
         self, ctx: ExecutionContext, inp: AssessmentCreateInput, target: Any
     ) -> Dict[str, Any]:
+        common: Dict[str, Any] = {
+            "owner": inp.owner(ctx),
+            "title": inp.title,
+            "purpose": inp.purpose,
+            "classroom_ids": inp.classroom_ids,
+            "student_ids": inp.student_ids,
+            "session_name": inp.session_name,
+            "settings_patch": inp.settings,
+            "actor": ctx.actor,
+        }
+        if inp.question_labels:
+            return await assessment_service.assign_marked_homework(
+                ctx.db,
+                question_labels=inp.question_labels,
+                knowledge_point_ids=inp.knowledge_point_ids,
+                **common,
+            )
+        if inp.composition_version_id is None:
+            raise Invalid("请选择稿件,或填写有几道题")
         return await assessment_service.assign_composition(
-            ctx.db,
-            owner=inp.owner(ctx),
-            composition_version_id=inp.composition_version_id,
-            title=inp.title,
-            purpose=inp.purpose,
-            classroom_ids=inp.classroom_ids,
-            student_ids=inp.student_ids,
-            session_name=inp.session_name,
-            settings_patch=inp.settings,
-            actor=ctx.actor,
+            ctx.db, composition_version_id=inp.composition_version_id, **common
         )
 
 
@@ -753,6 +771,26 @@ class UpdateSessionSettings(_SessionCapability):
             owner=OwnerRef.of(target),
             session_id=target.id,
             settings_patch=inp.settings,
+            actor=ctx.actor,
+        )
+
+
+@register
+class SetItemKnowledgePoints(_SessionCapability):
+    name = "assessment.set_item_knowledge_points"
+    description = "Replace the knowledge points tagged on some questions of a session."
+    input_model = ItemKnowledgePointsInput
+    minimum = AssessmentAccess.EDIT
+    mutating = True
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: ItemKnowledgePointsInput, target: AssessmentSession
+    ) -> None:
+        await assessment_service.set_item_knowledge_points(
+            ctx.db,
+            session=target,
+            item_ids=inp.item_ids,
+            knowledge_point_ids=inp.knowledge_point_ids,
             actor=ctx.actor,
         )
 

@@ -16,7 +16,11 @@ import type { CaptureTicket, SubmissionOverview } from '@/types/submission'
 
 const POLL_MS = 4000
 
-const props = defineProps<{ sessionId: number }>()
+const props = withDefaults(defineProps<{
+  sessionId: number
+  /** 题目不在系统里的作业不能用 AI 阅卷。 */
+  aiAvailable?: boolean
+}>(), { aiAvailable: true })
 const emit = defineEmits<{ progress: [overview: SubmissionOverview] }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -125,7 +129,7 @@ onBeforeUnmount(stopPolling)
           <Progress :model-value="total ? (done / total) * 100 : 0" />
           <p class="text-center text-callout" aria-live="polite">{{ t('captureDialog.progress', { done, total }) }}</p>
         </div>
-        <div v-if="overview" class="flex items-center gap-3 rounded-xl border px-3 py-2.5">
+        <div v-if="overview && aiAvailable" class="flex items-center gap-3 rounded-xl border px-3 py-2.5">
           <label for="capture-ai-grading" class="flex-1">
             <span class="block text-callout font-medium">{{ t('aiGrading.auto.title') }}</span>
             <span class="block text-footnote text-muted-foreground">{{ t('aiGrading.auto.hint') }}</span>

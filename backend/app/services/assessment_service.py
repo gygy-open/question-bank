@@ -14,11 +14,12 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.capabilities.errors import Conflict, Invalid, NotFound, Unprocessable
 from app.core.api_errors import ErrorCode
+from app.core.permissions import accessible_subject_ids
 from app.crud import crud_assessment
 from app.models.assessment import (
     Assessment,
@@ -37,8 +38,11 @@ from app.models.assessment import (
     OwnerRef,
     ParticipationStatus,
     Student,
+    MARK_ITEM_TYPE,
+    assessment_item_knowledge_points,
 )
 from app.models.composition import CompositionVersion
+from app.models.knowledge_point import KnowledgePoint
 from app.models.question import (
     question_tags,
 )
@@ -138,71 +142,130 @@ async def assign_composition(
         db, owner=owner, classroom_ids=classroom_ids, student_ids=student_ids
     )
 
-    try:
-        assessment = Assessment(
-            owner_type=owner.owner_type,
-            owner_id=owner.owner_id,
-            title=title,
-            status=AssessmentStatus.ACTIVE.value,
-            created_by=actor.id,
-            updated_by=actor.id,
-        )
-        db.add(assessment)
-        await db.flush()
-
-        version_row = AssessmentVersion(
-            assessment_id=assessment.id,
-            version_no=1,
-            composition_version_id=version.id,
-            source_type="composition",
-            source_ref={
+    return await _create_assessment(
+        db,
+        owner=owner,
+        source={
+            "composition_version_id": version.id,
+            "source_type": "composition",
+            "source_ref": {
                 "composition_id": version.composition_id,
                 "composition_version_id": version.id,
                 "version_no": version.version_no,
             },
-            snapshot={"total_score": str(total_score), "item_count": len(item_specs)},
-            total_score=total_score,
-            item_count=len(item_specs),
-            created_by=actor.id,
+        },
+        item_specs=item_specs,
+        total_score=total_score,
+        knowledge_point_ids=[],
+        title=title,
+        purpose=purpose,
+        classroom_ids=classroom_ids,
+        student_ids=student_ids,
+        audience=audience,
+        session_name=session_name,
+        settings_patch=settings_patch,
+        actor=actor,
+        event_summary=f"Assigned composition version {version.version_no}",
+    )
+
+
+async def assign_marked_homework(
+    db: AsyncSession,
+    *,
+    owner: OwnerRef,
+    question_labels: Sequence[str],
+    knowledge_point_ids: Sequence[int],
+    title: str,
+    purpose: str,
+    classroom_ids: Sequence[int],
+    student_ids: Sequence[int],
+    session_name: Optional[str],
+    settings_patch: Optional[AssessmentSessionSettingsPatch],
+    actor: User,
+) -> Dict[str, Any]:
+    """布置题目不在系统里的作业(练习册、黑板、自己的卷子):只有题目编号,每题记对 / 半对 / 错。"""
+    _reject_ai_grading(settings_patch)
+    await _require_knowledge_points(db, knowledge_point_ids, actor)
+    audience = await _resolve_audience(
+        db, owner=owner, classroom_ids=classroom_ids, student_ids=student_ids
+    )
+    item_specs = [
+        {
+            "item_key": str(position + 1),
+            "position": position,
+            "item_type": MARK_ITEM_TYPE,
+            "max_score": Decimal("1"),
+            "prompt_snapshot": {"label": label},
+            "response_spec": {"kind": MARK_ITEM_TYPE},
+            "scoring_spec": {"score": "1"},
+        }
+        for position, label in enumerate(question_labels)
+    ]
+    return await _create_assessment(
+        db,
+        owner=owner,
+        source={"source_type": "labels"},
+        item_specs=item_specs,
+        total_score=Decimal(len(item_specs)),
+        knowledge_point_ids=knowledge_point_ids,
+        title=title,
+        purpose=purpose,
+        classroom_ids=classroom_ids,
+        student_ids=student_ids,
+        audience=audience,
+        session_name=session_name,
+        settings_patch=settings_patch,
+        actor=actor,
+        event_summary="Assigned homework without question content",
+    )
+
+
+async def set_item_knowledge_points(
+    db: AsyncSession,
+    *,
+    session: AssessmentSession,
+    item_ids: Sequence[int],
+    knowledge_point_ids: Sequence[int],
+    actor: User,
+) -> None:
+    """替换若干题目的知识点标注。
+
+    标注不属于冻结内容,完成批改后也可修改;学情在读取时取知识点,因此以往记录随之更新。
+    同一份作业再布置给其他班级时共用题目,标注对各次布置都生效。
+    """
+    await _require_knowledge_points(db, knowledge_point_ids, actor)
+    ids = set(item_ids)
+    found = set(
+        await db.scalars(
+            select(AssessmentItem.id).where(
+                AssessmentItem.id.in_(ids), AssessmentItem.version_id == session.version_id
+            )
         )
-        db.add(version_row)
-        await db.flush()
-
-        items: List[AssessmentItem] = []
-        for spec in item_specs:
-            item = AssessmentItem(version_id=version_row.id, **spec)
-            db.add(item)
-            items.append(item)
-        await db.flush()
-
-        session = await _create_session_rows(
+    )
+    if found != ids:
+        raise NotFound("Assessment item not found")
+    try:
+        await db.execute(
+            delete(assessment_item_knowledge_points).where(
+                assessment_item_knowledge_points.c.item_id.in_(ids)
+            )
+        )
+        await _tag_items(db, sorted(ids), knowledge_point_ids)
+        await assessment_common.write_event(
             db,
-            owner=owner,
-            version_row=version_row,
-            items=items,
-            purpose=purpose,
-            audience=audience,
-            session_name=session_name or title,
-            settings_patch=settings_patch,
-            actor=actor,
-            event_payload={
-                "assessment_id": assessment.id,
-                "composition_version_id": version.id,
-                "classroom_ids": list(dict.fromkeys(classroom_ids)),
-                "student_ids": list(dict.fromkeys(student_ids)),
+            session_id=session.id,
+            actor_id=actor.id,
+            event_type="knowledge_points_updated",
+            summary="Updated question knowledge points",
+            payload={
+                "item_ids": sorted(ids),
+                "knowledge_point_ids": sorted(set(knowledge_point_ids)),
             },
-            event_summary=f"Assigned composition version {version.version_no}",
         )
         await db.commit()
     except Exception:
         await db.rollback()
         raise
-
-    detail = await crud_assessment.assessment.get_session_detail(
-        db, session_id=session.id, owner=owner
-    )
-    assert detail is not None
-    return session_detail(detail)
 
 
 async def create_session(
@@ -288,6 +351,9 @@ async def update_session_settings(
     )
     if touches_mistakes and session.grading_status != GradingStatus.NOT_STARTED.value:
         raise Conflict("已录入成绩,不能再修改错题本设置")
+
+    if any(item.item_type == MARK_ITEM_TYPE for item in session.version.items):
+        _reject_ai_grading(settings_patch)
 
     merged = assessment_common.merge_settings(
         assessment_common.settings_for(session),
@@ -834,6 +900,119 @@ async def _resolve_audience(
     if not audience:
         raise Invalid("请至少选择一个有学生的班级或指定学生")
     return audience
+
+
+async def _create_assessment(
+    db: AsyncSession,
+    *,
+    owner: OwnerRef,
+    source: Dict[str, Any],
+    item_specs: Sequence[Dict[str, Any]],
+    total_score: Decimal,
+    knowledge_point_ids: Sequence[int],
+    title: str,
+    purpose: str,
+    classroom_ids: Sequence[int],
+    student_ids: Sequence[int],
+    audience: Sequence[Tuple[Student, Optional[Classroom]]],
+    session_name: Optional[str],
+    settings_patch: Optional[AssessmentSessionSettingsPatch],
+    actor: User,
+    event_summary: str,
+) -> Dict[str, Any]:
+    """单事务写入 Assessment + v1 + 条目 + 首次投放;source 为版本的来源字段。校验由调用方先完成。"""
+    try:
+        assessment = Assessment(
+            owner_type=owner.owner_type,
+            owner_id=owner.owner_id,
+            title=title,
+            status=AssessmentStatus.ACTIVE.value,
+            created_by=actor.id,
+            updated_by=actor.id,
+        )
+        db.add(assessment)
+        await db.flush()
+
+        version_row = AssessmentVersion(
+            assessment_id=assessment.id,
+            version_no=1,
+            **source,
+            snapshot={"total_score": str(total_score), "item_count": len(item_specs)},
+            total_score=total_score,
+            item_count=len(item_specs),
+            created_by=actor.id,
+        )
+        db.add(version_row)
+        await db.flush()
+
+        items: List[AssessmentItem] = []
+        for spec in item_specs:
+            item = AssessmentItem(version_id=version_row.id, **spec)
+            db.add(item)
+            items.append(item)
+        await db.flush()
+        await _tag_items(db, [item.id for item in items], knowledge_point_ids)
+
+        session = await _create_session_rows(
+            db,
+            owner=owner,
+            version_row=version_row,
+            items=items,
+            purpose=purpose,
+            audience=audience,
+            session_name=session_name or title,
+            settings_patch=settings_patch,
+            actor=actor,
+            event_payload={
+                "assessment_id": assessment.id,
+                "composition_version_id": version_row.composition_version_id,
+                "classroom_ids": list(dict.fromkeys(classroom_ids)),
+                "student_ids": list(dict.fromkeys(student_ids)),
+            },
+            event_summary=event_summary,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    detail = await crud_assessment.assessment.get_session_detail(
+        db, session_id=session.id, owner=owner
+    )
+    assert detail is not None
+    return session_detail(detail)
+
+
+async def _tag_items(
+    db: AsyncSession, item_ids: Sequence[int], knowledge_point_ids: Sequence[int]
+) -> None:
+    rows = [
+        {"item_id": item_id, "knowledge_point_id": kp_id}
+        for item_id in item_ids
+        for kp_id in sorted(set(knowledge_point_ids))
+    ]
+    if rows:
+        await db.execute(assessment_item_knowledge_points.insert(), rows)
+
+
+async def _require_knowledge_points(
+    db: AsyncSession, knowledge_point_ids: Sequence[int], actor: User
+) -> None:
+    """知识点须存在,且所在题库对操作人可见;否则一律 404,不透露是否存在。"""
+    ids = set(knowledge_point_ids)
+    if not ids:
+        return
+    stmt = select(KnowledgePoint.id).where(KnowledgePoint.id.in_(ids))
+    allowed = accessible_subject_ids(actor)
+    if allowed is not None:
+        stmt = stmt.where(KnowledgePoint.subject_id.in_(allowed))
+    if set(await db.scalars(stmt)) != ids:
+        raise NotFound("Knowledge point not found")
+
+
+def _reject_ai_grading(patch: Optional[AssessmentSessionSettingsPatch]) -> None:
+    if patch is not None and patch.ai_grading:
+        raise Invalid("这份作业没有题目内容,不能使用 AI 阅卷")
 
 
 async def _create_session_rows(

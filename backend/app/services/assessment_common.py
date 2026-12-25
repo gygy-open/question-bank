@@ -193,12 +193,20 @@ def item_stem(item: AssessmentItem, max_len: int = 60) -> str:
     return extract_stem_preview(raw, max_len=max_len)
 
 
+def item_label(item: AssessmentItem) -> Optional[str]:
+    """老师填写的题目编号(只记对错的作业);从稿件布置的条目没有,按顺序显示。"""
+    prompt = item.prompt_snapshot if isinstance(item.prompt_snapshot, dict) else {}
+    label = prompt.get("label")
+    return label if isinstance(label, str) else None
+
+
 def item_read(item: AssessmentItem) -> Dict[str, Any]:
     """公开条目投影 —— 不含私有 scoring_spec。"""
     return {
         "id": item.id,
         "item_key": item.item_key,
         "position": item.position,
+        "label": item_label(item),
         "item_type": item.item_type,
         "stem_preview": item_stem(item),
         "max_score": item.max_score,

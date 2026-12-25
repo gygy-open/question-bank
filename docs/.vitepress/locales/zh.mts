@@ -89,6 +89,7 @@ export const zh: LocaleEntry = {
             { text: '题库管理', link: '/features/questions' },
             { text: '知识点体系', link: '/features/knowledge-points' },
             { text: '审核工作流', link: '/features/review-workflow' },
+            { text: '平时作业', link: '/features/homework' },
             { text: '拍照收卷与批改', link: '/features/photo-grading' },
             { text: 'AI 对话', link: '/features/chat' },
             { text: '题库与标签', link: '/features/subjects-and-tags' },

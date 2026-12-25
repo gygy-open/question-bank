@@ -379,6 +379,10 @@ class AssessmentVersion(Base):
     )
 
 
+# 只记对错、没有题目内容的条目类型(不建题库的作业);满分固定为 1,半对记 0.5。
+MARK_ITEM_TYPE = "mark"
+
+
 # 条目自己标注的知识点:没有标注时沿用所关联题目的知识点。
 assessment_item_knowledge_points = Table(
     "assessment_item_knowledge_points",

@@ -8,9 +8,16 @@ gradebook / 统计 / 分班对比、错题本与学生个人学情。
 """
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.models.assessment import AttendanceStatus
 
@@ -140,16 +147,41 @@ class AudienceRequest(BaseModel):
     settings: Optional[AssessmentSessionSettingsPatch] = None
 
 
+QuestionLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16)]
+
+
 class AssessmentCreateRequest(AudienceRequest):
-    """一键布置:同时创建 Assessment + v1 + 首次投放。owner 为 'me' 或 'team:{id}'。"""
+    """一键布置:同时创建 Assessment + v1 + 首次投放。owner 为 'me' 或 'team:{id}'。
+
+    题目来源二选一:composition_version_id(稿件定稿),或 question_labels(题目在练习册、黑板等处,
+    只提供编号,如 ["1", "2(1)", "2(2)"],之后只记对错)。
+    """
 
     owner: str = "me"
     title: str = Field(min_length=1, max_length=255)
-    composition_version_id: int
+    composition_version_id: Optional[int] = None
+    question_labels: Optional[List[QuestionLabel]] = Field(default=None, min_length=1, max_length=200)
+    # 只用于 question_labels:给全部题目标注的知识点。
+    knowledge_point_ids: List[int] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def _exactly_one_source(self) -> "AssessmentCreateRequest":
+        if (self.composition_version_id is None) == (self.question_labels is None):
+            raise ValueError("composition_version_id and question_labels are mutually exclusive")
+        if self.question_labels and len(set(self.question_labels)) != len(self.question_labels):
+            raise ValueError("question_labels must be unique")
+        return self
 
 
 class SessionCreateRequest(AudienceRequest):
     """复用同一份定稿再布置(其他班级 / 补考学生)。"""
+
+
+class ItemKnowledgePointsRequest(BaseModel):
+    """设置若干题目的知识点(整体替换);留空表示清除标注,恢复为所关联题目的知识点。"""
+
+    item_ids: List[int] = Field(min_length=1, max_length=200)
+    knowledge_point_ids: List[int] = Field(default_factory=list, max_length=20)
 
 
 class SessionSettingsUpdateRequest(BaseModel):
@@ -212,6 +244,8 @@ class AssessmentItemRead(BaseModel):
     id: int
     item_key: str
     position: int
+    # 没有题目内容的作业:老师填写的编号,如“2(1)”。
+    label: Optional[str] = None
     item_type: str
     # 题干纯文本摘要(来自冻结快照),用于成绩册表头提示与统计列表。
     stem_preview: str = ""
@@ -446,6 +480,7 @@ class ItemStatistic(BaseModel):
     item_id: int
     item_key: str
     position: int
+    label: Optional[str] = None
     item_type: str = ""
     stem_preview: str = ""
     max_score: Decimal
@@ -471,6 +506,7 @@ class KnowledgePointStatistic(BaseModel):
     knowledge_point_id: int
     name: str
     slug: str
+    subject_id: int
     parent_id: Optional[int] = None
     question_count: int
     item_ids: List[int] = Field(default_factory=list)

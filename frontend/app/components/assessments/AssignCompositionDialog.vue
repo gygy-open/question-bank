@@ -1,18 +1,21 @@
 <script setup lang="ts">
 // 统一布置弹窗:把评测快照 / 投放 / 受众这些底层概念翻译成教师的自然动作。
-// 界面上不出现“任务”一词:动作叫“布置”,对象直接叫考试 / 作业 / 练习。
+// 界面上不出现“任务”一词:动作叫“布置”,对象直接叫考试 / 作业。
+//
+// 题目来源有两种:题目在练习册、黑板等处(只填有几道题,之后记错题),或系统里的稿件。
 //
 // 三种入口共用:
 // 1. “作业与考试”列表页“布置作业或考试”:先在可搜索的稿件选择器里挑一个已定稿版本;
 // 2. 稿件定稿 / 版本预览页“布置”:通过 prefillVersionId 锁定该定稿;
 // 3. 列表行 / 详情页“再布置给其他班级 / 学生”:通过 reassign 复用同一评测版本。
 //
-// 表单三步:布置为(考试 / 作业 / 练习)→ 布置给谁(班级多选 / 指定学生,实时显示去重人数)
+// 表单三步:布置为(考试 / 作业)→ 布置给谁(班级多选 / 指定学生,实时显示去重人数)
 // → 名称(按“稿件名 · 班级 / 人数”自动预填)。错题本相关规则折叠在“更多设置”里。
 import { computed, ref, watch } from 'vue'
 import { ChevronDown, Search } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
+import SubjectKnowledgePointsField from '~/components/assessments/SubjectKnowledgePointsField.vue'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
@@ -25,6 +28,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -32,7 +36,8 @@ import { AssessmentConflictError } from '@/composables/useAssessments'
 import { questionTypeDisplayLabel } from '@/lib/answerFormat'
 import { getApiErrorDetail } from '@/lib/apiErrors'
 import { ASSESSMENT_PURPOSES, defaultSessionName } from '@/lib/assessments'
-import { translate } from '@/lib/locale'
+import { formatDate, translate } from '@/lib/locale'
+import { MAX_QUESTIONS, numberedLabels, parseQuestionLabels } from '@/lib/homework'
 import type { CompositionTarget } from '@/composables/useCompositionTargets'
 import type { CompositionVersionSummary } from '@/types/composition'
 import type {
@@ -50,6 +55,8 @@ export interface ReassignTarget {
   assessmentId: number
   title: string
   compositionVersionId: number | null
+  /** 题目不在系统里的作业:没有错题本相关设置。 */
+  marked?: boolean
 }
 
 const props = defineProps<{
@@ -87,6 +94,46 @@ const recordMistakes = ref(true)
 const thresholdPercent = ref(100)
 const includedItemKeys = ref<string[]>([])
 const bulkScoreLine = ref<number | undefined>(undefined)
+
+// endregion
+
+// region 题目在哪
+
+type QuestionSource = 'paper' | 'composition'
+
+const source = ref<QuestionSource>('composition')
+/** 用户自己选过后,不再随考试 / 作业切换默认值。 */
+const sourceTouched = ref(false)
+/** 题目不在系统里:只填有几道题,之后记谁错了哪题。 */
+const isPaper = computed(() => props.reassign?.marked ?? (!versionLocked.value && source.value === 'paper'))
+const questionCount = ref<number | undefined>(undefined)
+const customLabels = ref(false)
+const labelsText = ref('')
+const knowledgePointIds = ref<number[]>([])
+
+const parsedLabels = computed(() => parseQuestionLabels(labelsText.value))
+const questionLabels = computed(() =>
+  customLabels.value ? parsedLabels.value.labels : numberedLabels(Number(questionCount.value)),
+)
+const labelsError = computed(() => {
+  if (!customLabels.value) return Number(questionCount.value) > MAX_QUESTIONS ? t('assignDialog.paper.tooMany', { max: MAX_QUESTIONS }) : ''
+  const { invalid, duplicates, tooMany } = parsedLabels.value
+  if (invalid.length) return t('assignDialog.paper.invalid', { list: invalid.join(', ') })
+  if (duplicates.length) return t('assignDialog.paper.duplicate', { list: duplicates.join(', ') })
+  return tooMany ? t('assignDialog.paper.tooMany', { max: MAX_QUESTIONS }) : ''
+})
+
+function selectSource(next: unknown) {
+  source.value = next as QuestionSource
+  sourceTouched.value = true
+}
+
+/** 展开自定义题号时,把已填的题数带过去接着改。 */
+function customizeLabels() {
+  const count = questionLabels.value.length
+  labelsText.value = count > 1 ? `1-${count}` : ''
+  customLabels.value = true
+}
 
 // endregion
 
@@ -275,12 +322,17 @@ function excludeLargeFreeResponse() {
 
 /** 单选组再次点击已选项会清空选中值;类型必选,忽略清空。 */
 function selectPurpose(next: unknown) {
-  if (next) purpose.value = next as AssessmentPurpose
+  if (!next) return
+  purpose.value = next as AssessmentPurpose
+  // 作业多数写在练习册或本子上,考试多数用系统里的稿件
+  if (!sourceTouched.value) source.value = next === 'homework' ? 'paper' : 'composition'
 }
 
 // 名称按“稿件名 · 班级 / 人数”自动预填,用户手改后不再覆盖;还没选稿件时留空显示占位提示
 const autoSessionName = computed(() =>
-  title.value
+  isPaper.value && !props.reassign
+    ? t('assignDialog.paper.defaultName', { date: formatDate(new Date(), { month: 'long', day: 'numeric' }) })
+    : title.value
     ? defaultSessionName(title.value, selectedClassNames.value, submitStudentIds.value.length, {
         manyClasses: (first, count) => translate('assignDialog.nameManyClasses', { first, count }),
         students: (count) => translate('assignDialog.nameStudents', { count }),
@@ -296,7 +348,13 @@ watch(autoSessionName, (next) => {
 // region 打开 / 提交
 
 function resetForm() {
-  purpose.value = 'exam'
+  sourceTouched.value = false
+  // 从列表进来多数是布置日常作业;从稿件进来多数是考试
+  selectPurpose(versionLocked.value && !props.reassign?.marked ? 'exam' : 'homework')
+  questionCount.value = undefined
+  customLabels.value = false
+  labelsText.value = ''
+  knowledgePointIds.value = []
   audienceMode.value = 'classes'
   classroomIds.value = []
   studentIds.value = []
@@ -327,7 +385,10 @@ const canSubmit = computed(
   () =>
     !submitting.value &&
     submitClassroomIds.value.length + submitStudentIds.value.length > 0 &&
-    (props.reassign != null || (previewVersionId.value != null && title.value.length > 0)),
+    (props.reassign != null
+      || (isPaper.value
+        ? sessionName.value.trim().length > 0 && questionLabels.value.length > 0 && !labelsError.value
+        : previewVersionId.value != null && title.value.length > 0)),
 )
 
 function buildSettings(): AssessmentSessionSettingsPatch {
@@ -352,7 +413,7 @@ async function submit() {
     classroom_ids: submitClassroomIds.value,
     student_ids: submitStudentIds.value,
     session_name: sessionName.value.trim() || null,
-    settings: buildSettings(),
+    ...(isPaper.value ? {} : { settings: buildSettings() }),
   }
   try {
     const created = props.reassign
@@ -360,8 +421,13 @@ async function submit() {
       : await api.createAssessment({
           ...audience,
           owner: props.space,
-          title: title.value,
-          composition_version_id: previewVersionId.value!,
+          ...(isPaper.value
+            ? {
+                title: sessionName.value.trim(),
+                question_labels: questionLabels.value,
+                knowledge_point_ids: knowledgePointIds.value,
+              }
+            : { title: title.value, composition_version_id: previewVersionId.value! }),
         })
     open.value = false
     toast.success(t(`assignDialog.toast.created.${created.purpose}`))
@@ -391,8 +457,44 @@ async function submit() {
       </DialogHeader>
 
       <div class="space-y-5 py-1">
+        <!-- 1. 布置为 -->
+        <section class="space-y-2">
+          <Label>{{ t('assignDialog.purpose') }}</Label>
+          <ToggleGroup
+            :model-value="purpose"
+            type="single"
+            variant="outline"
+            class="w-full"
+            :aria-label="t('assignDialog.purpose')"
+            @update:model-value="selectPurpose"
+          >
+            <ToggleGroupItem v-for="p in ASSESSMENT_PURPOSES" :key="p" :value="p" class="flex-1">
+              {{ t(`assessments.purpose.${p}`) }}
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </section>
+
+        <!-- 2. 题目在哪 -->
+        <section v-if="!versionLocked" class="space-y-2">
+          <Label id="assign-source">{{ t('assignDialog.where.label') }}</Label>
+          <RadioGroup :model-value="source" class="gap-2" aria-labelledby="assign-source" @update:model-value="selectSource">
+            <label
+              v-for="option in (['paper', 'composition'] as const)"
+              :key="option"
+              class="flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5"
+              :class="source === option ? 'border-tint bg-tint-soft' : 'hover:bg-muted'"
+            >
+              <RadioGroupItem :value="option" class="mt-0.5" />
+              <span>
+                <span class="block text-callout font-medium">{{ t(`assignDialog.where.${option}.title`) }}</span>
+                <span class="block text-footnote text-muted-foreground">{{ t(`assignDialog.where.${option}.hint`) }}</span>
+              </span>
+            </label>
+          </RadioGroup>
+        </section>
+
         <!-- 稿件定稿 -->
-        <section v-if="!reassign" class="space-y-2">
+        <section v-if="!reassign && !isPaper" class="space-y-2">
           <Label>{{ t('assignDialog.source') }}</Label>
           <p v-if="versionLocked && preview" class="text-callout">
             {{ t('assignDialog.lockedVersion', { title: preview.composition_title, version: preview.version_no }) }}
@@ -443,24 +545,30 @@ async function submit() {
           </template>
         </section>
 
-        <!-- 1. 布置为 -->
-        <section class="space-y-2">
-          <Label>{{ t('assignDialog.purpose') }}</Label>
-          <ToggleGroup
-            :model-value="purpose"
-            type="single"
-            variant="outline"
-            class="w-full"
-            :aria-label="t('assignDialog.purpose')"
-            @update:model-value="selectPurpose"
-          >
-            <ToggleGroupItem v-for="p in ASSESSMENT_PURPOSES" :key="p" :value="p" class="flex-1">
-              {{ t(`assessments.purpose.${p}`) }}
-            </ToggleGroupItem>
-          </ToggleGroup>
+        <!-- 题目不在系统里:只填有几道题 -->
+        <section v-if="isPaper && !reassign" class="space-y-2">
+          <Label :for="customLabels ? 'assign-labels' : 'assign-count'">{{ t(customLabels ? 'assignDialog.paper.labels' : 'assignDialog.paper.count') }}</Label>
+          <div v-if="!customLabels" class="flex flex-wrap items-center gap-2">
+            <Input
+              id="assign-count"
+              v-model.number="questionCount"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              :max="MAX_QUESTIONS"
+              class="w-24"
+              :aria-invalid="!!labelsError"
+              aria-describedby="assign-questions-hint"
+            />
+            <Button variant="link" size="sm" @click="customizeLabels">{{ t('assignDialog.paper.customize') }}</Button>
+          </div>
+          <Input v-else id="assign-labels" v-model="labelsText" placeholder="1-8, 9(1), 9(2)" :aria-invalid="!!labelsError" aria-describedby="assign-questions-hint" />
+          <p id="assign-questions-hint" class="text-footnote" :class="labelsError ? 'text-destructive' : 'text-muted-foreground'" aria-live="polite">
+            {{ labelsError || (customLabels && questionLabels.length ? t('assignDialog.paper.total', { count: questionLabels.length }) : '') }}
+          </p>
         </section>
 
-        <!-- 2. 布置给谁 -->
+        <!-- 3. 布置给谁 -->
         <section class="space-y-2">
           <div class="flex items-center justify-between gap-2">
             <Label>{{ t('assignDialog.audience') }}</Label>
@@ -513,20 +621,26 @@ async function submit() {
           </p>
         </section>
 
-        <!-- 3. 名称 -->
+        <!-- 4. 名称 -->
         <section class="space-y-2">
           <Label for="assign-session-name">{{ t('assignDialog.sessionName') }}</Label>
           <Input
             id="assign-session-name"
             v-model="sessionName"
             maxlength="255"
-            :placeholder="t('assignDialog.sessionNamePlaceholder')"
+            :placeholder="t(isPaper ? 'assignDialog.paper.namePlaceholder' : 'assignDialog.sessionNamePlaceholder')"
             @input="sessionNameTouched = true"
           />
         </section>
 
+        <!-- 知识点(选填) -->
+        <section v-if="isPaper && !reassign" class="space-y-2">
+          <Label>{{ t('assignDialog.paper.knowledgePoints') }}</Label>
+          <SubjectKnowledgePointsField v-if="open" v-model="knowledgePointIds" />
+        </section>
+
         <!-- 更多设置:错题本规则 -->
-        <Collapsible v-model:open="moreOpen">
+        <Collapsible v-if="!isPaper" v-model:open="moreOpen">
           <CollapsibleTrigger as-child>
             <Button variant="ghost" size="sm" class="-ml-2">
               <ChevronDown class="mr-1 size-4 transition-transform" :class="moreOpen ? 'rotate-180' : ''" />

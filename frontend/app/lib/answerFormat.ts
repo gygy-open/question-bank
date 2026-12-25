@@ -95,6 +95,8 @@ export function questionTypeLabelKey(qType: QuestionType | string): string | nul
 
 /** 题型的界面显示名（随界面语言），供组件模板直接调用。 */
 export function questionTypeDisplayLabel(qType: QuestionType | string): string {
+    // 不建题库的作业只记对错,没有题型
+    if (qType === 'mark') return translate('homework.itemType')
     const key = questionTypeLabelKey(qType)
     return key ? translate(key) : String(qType)
 }

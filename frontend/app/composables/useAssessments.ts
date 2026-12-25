@@ -55,6 +55,7 @@ import {
   gradingReopenPath,
   gradingStartPath,
   groupFilterQuery,
+  itemKnowledgePointsPath,
   itemStatisticsPath,
   knowledgePointStatisticsPath,
   sessionRemedialCompositionPath,
@@ -298,6 +299,13 @@ export function useAssessments() {
       query: groupFilterQuery(opts.group),
     })
 
+  /** 替换若干题目的知识点标注。 */
+  const setItemKnowledgePoints = (sessionId: number, itemIds: number[], knowledgePointIds: number[]) =>
+    $api<void>(itemKnowledgePointsPath(sessionId), {
+      method: 'PUT',
+      body: { item_ids: itemIds, knowledge_point_ids: knowledgePointIds },
+    })
+
   // endregion
 
   // region 错题本 / 个人学情 / 巩固卷
@@ -423,6 +431,7 @@ export function useAssessments() {
     getGradebook,
     getItemStatistics,
     getKnowledgePointStatistics,
+    setItemKnowledgePoints,
     listStudentMistakes,
     updateStudentMistake,
     getStudentLearningProfile,

@@ -32,6 +32,7 @@ from app.schemas.assessment import (
     GradeAppendRequest,
     GradebookRead,
     GradingItemRead,
+    ItemKnowledgePointsRequest,
     ItemStatisticsRead,
     KnowledgePointStatisticsRead,
     RemedialCompositionRequest,
@@ -450,6 +451,8 @@ async def create_assessment(
             owner_id=owner_id,
             title=payload.title,
             composition_version_id=payload.composition_version_id,
+            question_labels=payload.question_labels,
+            knowledge_point_ids=payload.knowledge_point_ids,
             purpose=payload.purpose,
             classroom_ids=payload.classroom_ids,
             student_ids=payload.student_ids,
@@ -549,6 +552,26 @@ async def update_session_settings(
         _ctx(db, current_user),
         assessment_caps.SessionSettingsUpdateInput(
             session_id=session_id, settings=payload.settings
+        ),
+    )
+
+
+@router.put(
+    "/assessment-sessions/{session_id}/knowledge-points", status_code=status.HTTP_204_NO_CONTENT
+)
+async def set_item_knowledge_points(
+    session_id: int,
+    payload: ItemKnowledgePointsRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> None:
+    await capabilities.run(
+        "assessment.set_item_knowledge_points",
+        _ctx(db, current_user),
+        assessment_caps.ItemKnowledgePointsInput(
+            session_id=session_id,
+            item_ids=payload.item_ids,
+            knowledge_point_ids=payload.knowledge_point_ids,
         ),
     )
 

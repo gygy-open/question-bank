@@ -3795,8 +3795,8 @@
   "assignDialog": {
     "title": "布置作业或考试",
     "reassignTitle": "再布置",
-    "description": "把一份已定稿的稿件作为考试或作业布置给班级或学生。",
-    "reassignDescription": "复用“{title}”的同一份定稿，布置给其他班级或补考学生。",
+    "description": "布置给班级或学生，之后就能收卷、批改和看统计。",
+    "reassignDescription": "把“{title}”的同一套题布置给其他班级或补考学生。",
     "source": "稿件",
     "lockedVersion": "{title} · 定稿 v{version}",
     "searchCompositions": "搜索稿件，回车确认",
@@ -3839,6 +3839,29 @@
         "homework": "作业已布置"
       },
       "createFailed": "布置失败"
+    },
+    "where": {
+      "label": "题目在哪？",
+      "paper": {
+        "title": "练习册、黑板或自己的卷子上",
+        "hint": "不用录题，批完记下谁错了哪题"
+      },
+      "composition": {
+        "title": "系统里的稿件",
+        "hint": "可以用 AI 阅卷，错题会进错题本"
+      }
+    },
+    "paper": {
+      "defaultName": "{date}作业",
+      "namePlaceholder": "例如：练习册 P23",
+      "count": "一共几题",
+      "customize": "题号不连续或有小题？",
+      "labels": "有哪些题",
+      "total": "共 {count} 题",
+      "invalid": "看不懂这几处：{list}。可以这样写：1-8, 9(1), 9(2)",
+      "duplicate": "题号重复了：{list}",
+      "tooMany": "一次最多 {max} 题",
+      "knowledgePoints": "练的知识点（选填）"
     }
   },
   "studentProfile": {
@@ -4091,5 +4114,44 @@
       "hint": "这名学生已有分数。标记后，这些分数不计入统计和学情，本次的错题也会从错题本移除。分数会保留，改回出席即可恢复。",
       "action": "确认标记"
     }
+  },
+  "homework": {
+    "tab": "记错题",
+    "itemType": "作业题",
+    "hint": "点一下做错的题，其余算对；再点一次是半对。没点过的学生不算批过。",
+    "search": "搜索姓名或学号",
+    "progress": "已批 {done} / {total} 人",
+    "missed": "错得最多：{list}",
+    "missedItem": "第 {label} 题 {count} 人",
+    "separator": "、",
+    "allRight": "全对",
+    "wrongCount": "错 {count} 题",
+    "halfCount": "半对 {count} 题",
+    "notCounted": "不计入统计",
+    "clear": "清除 {name} 的记录",
+    "unsaved": "没有保存",
+    "retry": "重试",
+    "noStudents": "没有找到学生。",
+    "conflict": "{name} 的记录刚被其他老师改过，已显示最新内容，请核对。",
+    "saveFailed": "{name} 的记录没有保存成功，请重试",
+    "subject": "题库",
+    "chip": {
+      "none": "第 {label} 题，还没批，点一下记为错",
+      "right": "第 {label} 题：对，点一下改为错",
+      "wrong": "第 {label} 题：错，点一下改为半对",
+      "half": "第 {label} 题：半对，点一下改为对"
+    },
+    "knowledgePoints": {
+      "edit": "设置知识点",
+      "title": "设置知识点",
+      "description": "标上知识点，学情里就能看到学生哪里薄弱。以前的记录也会一起更新。",
+      "questions": "哪些题",
+      "selectAll": "全选",
+      "label": "知识点",
+      "failed": "知识点没有保存成功，请重试"
+    },
+    "wrongPeople": "做错人数",
+    "rightPeople": "做对人数",
+    "missRate": "没全对的比例"
   }
 }

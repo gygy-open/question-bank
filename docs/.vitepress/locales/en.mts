@@ -90,6 +90,7 @@ export const en: LocaleEntry = {
             { text: 'Question Bank', link: '/en/features/questions' },
             { text: 'Knowledge Points', link: '/en/features/knowledge-points' },
             { text: 'Review Workflow', link: '/en/features/review-workflow' },
+            { text: 'Everyday Homework', link: '/en/features/homework' },
             { text: 'Collect and Grade by Photo', link: '/en/features/photo-grading' },
             { text: 'AI Assistant', link: '/en/features/chat' },
             { text: 'Question Banks & Tags', link: '/en/features/subjects-and-tags' },

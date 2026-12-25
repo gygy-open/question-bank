@@ -57,14 +57,18 @@ import {
   Upload,
   Sparkles,
   Send,
+  Tags,
 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import AssignCompositionDialog, { type ReassignTarget } from '~/components/assessments/AssignCompositionDialog.vue'
 import AttendanceMenu from '~/components/assessments/AttendanceMenu.vue'
+import HomeworkMarkPanel from '~/components/assessments/HomeworkMarkPanel.vue'
+import KnowledgePointsDialog from '~/components/assessments/KnowledgePointsDialog.vue'
 import CaptureDialog from '~/components/assessments/CaptureDialog.vue'
 import { useAssessments, AssessmentConflictError } from '~/composables/useAssessments'
 import { ALL_GROUPS_FILTER, groupFilterQuery, spaceOf, UNGROUPED_FILTER } from '~/lib/assessments'
 import { questionTypeDisplayLabel } from '~/lib/answerFormat'
+import { isMarkedHomework, questionLabel } from '~/lib/homework'
 import { getApiErrorDetail } from '~/lib/apiErrors'
 import { formatDateTime } from '~/lib/locale'
 import type {
@@ -118,6 +122,14 @@ function attendanceMeta(status: string) {
   return { label: status in ATTENDANCE_VARIANTS ? t(`assessmentSession.attendance.${status}`) : status, variant }
 }
 
+/** 题目不在系统里的作业:用“记错题”代替成绩册,不显示分数。 */
+const isMarked = computed(() => isMarkedHomework(session.value?.items ?? []))
+const knowledgePointsOpen = ref(false)
+async function onKnowledgePointsSaved() {
+  kpStatisticsLoaded.value = false
+  await loadKpStatistics()
+}
+
 const gradingStatus = computed<string | null>(() => session.value?.grading_status ?? null)
 const isNotStarted = computed(() => gradingStatus.value === 'not_started')
 const isInProgress = computed(() => gradingStatus.value === 'in_progress')
@@ -150,8 +162,11 @@ async function loadSession(opts: { silent?: boolean } = {}) {
   if (!opts.silent) loading.value = true
   error.value = false
   try {
+    const first = session.value == null
     session.value = await api.getSession(sessionId.value)
     overviewStale.value = false
+    // 作业打开后最常做的是记错题
+    if (first && isMarked.value && !isFinalized.value) activeTab.value = 'gradebook'
   } catch {
     if (!opts.silent) error.value = true
   } finally {
@@ -680,7 +695,15 @@ function scoreRateBarClass(v: string | null): string {
 }
 
 /** 出席状态影响统计口径与成绩册能否录分,全部重新取。 */
+const markPanel = ref<InstanceType<typeof HomeworkMarkPanel> | null>(null)
+/** 记错题后刷新概览人数;统计在切换过去时重新加载。 */
+function onMarksChanged() {
+  markDerivedStale()
+  void loadSession({ silent: true })
+}
+
 async function onAttendanceChanged() {
+  void markPanel.value?.reload()
   markDerivedStale()
   gradebookLoaded.value = false
   await loadSession({ silent: true })
@@ -695,9 +718,11 @@ function markDerivedStale() {
 }
 
 // 按需加载:进入对应 tab 时,首次或数据已过期才拉取。
-watch(activeTab, (tab) => {
+watch(activeTab, async (tab) => {
+  // 先存完刚点的错题,统计才是最新的
+  if (isMarked.value) await markPanel.value?.flush()
   if (tab === 'overview' && overviewStale.value) loadSession({ silent: true })
-  if (tab === 'gradebook' && !gradebookLoaded.value && !gradebookLoading.value) loadGradebook()
+  if (tab === 'gradebook' && !isMarked.value && !gradebookLoaded.value && !gradebookLoading.value) loadGradebook()
   if (tab === 'statistics' && !statisticsLoaded.value && !statisticsLoading.value) loadStatistics()
   if (tab === 'knowledge-points' && !kpStatisticsLoaded.value && !kpStatisticsLoading.value) loadKpStatistics()
 })
@@ -730,6 +755,7 @@ const reassignTarget = computed<ReassignTarget | null>(() =>
         assessmentId: session.value.assessment_id,
         title: session.value.assessment_title ?? session.value.name,
         compositionVersionId: session.value.composition_version_id,
+        marked: isMarked.value,
       }
     : null,
 )
@@ -866,7 +892,7 @@ async function applyImport() {
             >{{ t('assessmentSession.paper', { title: session.composition.title, version: session.composition.version_no }) }}</NuxtLink>
             ·
           </template>
-          {{ t('assessmentSession.metaLine', { totalScore: session.total_score ?? '—', itemCount: session.item_count ?? 0 }) }}
+          {{ isMarked ? t('assignDialog.paper.total', { count: session.item_count ?? session.items.length }) : t('assessmentSession.metaLine', { totalScore: session.total_score ?? '—', itemCount: session.item_count ?? 0 }) }}
         </p>
       </div>
       <template v-if="session">
@@ -900,7 +926,7 @@ async function applyImport() {
         <Camera class="h-4 w-4 sm:mr-2" />
         <span class="hidden sm:inline">{{ t('assessmentSession.actions.capture') }}</span>
       </Button>
-      <Button v-if="session" as-child size="sm" class="shrink-0" :title="t('assessmentSession.actions.gradeTitle')">
+      <Button v-if="session" as-child size="sm" :variant="isMarked ? 'outline' : 'default'" class="shrink-0" :title="t('assessmentSession.actions.gradeTitle')">
         <NuxtLink :to="`/assessments/sessions/${session.id}/grading`">
           <PenLine class="h-4 w-4 sm:mr-2" />
           <span class="hidden sm:inline">{{ t('assessmentSession.actions.grade') }}</span>
@@ -963,7 +989,7 @@ async function applyImport() {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <TabsList class="w-fit">
             <TabsTrigger value="overview">{{ t('assessmentSession.tabs.overview') }}</TabsTrigger>
-            <TabsTrigger value="gradebook">{{ t('assessmentSession.tabs.gradebook') }}</TabsTrigger>
+            <TabsTrigger value="gradebook">{{ t(isMarked ? 'homework.tab' : 'assessmentSession.tabs.gradebook') }}</TabsTrigger>
             <TabsTrigger value="statistics">{{ t('assessmentSession.tabs.statistics') }}</TabsTrigger>
             <TabsTrigger value="knowledge-points">{{ t('assessmentSession.tabs.knowledgePoints') }}</TabsTrigger>
           </TabsList>
@@ -991,7 +1017,7 @@ async function applyImport() {
               <p class="text-xs text-muted-foreground">{{ t('assessmentSession.overview.items') }}</p>
               <p class="text-lg font-semibold">{{ session.item_count ?? session.items.length }}</p>
             </div>
-            <div class="rounded-md border p-3">
+            <div v-if="!isMarked" class="rounded-md border p-3">
               <p class="text-xs text-muted-foreground">{{ t('assessmentSession.overview.totalScore') }}</p>
               <p class="text-lg font-semibold">{{ session.total_score ?? '—' }}</p>
             </div>
@@ -1043,8 +1069,18 @@ async function applyImport() {
         </TabsContent>
 
         <!-- 成绩册 -->
-        <TabsContent value="gradebook" class="flex-1">
-          <div v-if="gradebookLoading" class="flex justify-center py-16">
+        <!-- 记错题面板保持挂载:切到统计时不丢未保存的改动 -->
+        <TabsContent value="gradebook" class="flex-1" :class="activeTab === 'gradebook' ? '' : 'hidden'" :force-mount="isMarked || undefined">
+          <HomeworkMarkPanel
+            v-if="isMarked"
+            ref="markPanel"
+            :session-id="session.id"
+            :group="groupFilter"
+            :editable="canEditGrades"
+            :show-group="groupOptionCount > 1"
+            @changed="onMarksChanged"
+          />
+          <div v-else-if="gradebookLoading" class="flex justify-center py-16">
             <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
 
@@ -1210,25 +1246,25 @@ async function applyImport() {
                 <TableHeader>
                   <TableRow>
                     <TableHead class="w-20 text-center">{{ t('assessmentSession.statistics.index') }}</TableHead>
-                    <TableHead>{{ t('assessmentSession.statistics.question') }}</TableHead>
-                    <TableHead class="w-20 text-center">{{ t('assessmentSession.statistics.maxScore') }}</TableHead>
+                    <TableHead v-if="!isMarked">{{ t('assessmentSession.statistics.question') }}</TableHead>
+                    <TableHead v-if="!isMarked" class="w-20 text-center">{{ t('assessmentSession.statistics.maxScore') }}</TableHead>
                     <TableHead class="w-28 text-center">{{ t('assessmentSession.statistics.gradedRatio') }}</TableHead>
-                    <TableHead class="w-24 text-center">{{ t('assessmentSession.statistics.averageScore') }}</TableHead>
-                    <TableHead class="w-24 text-center">{{ t('assessmentSession.statistics.incorrectCount') }}</TableHead>
-                    <TableHead class="w-24 text-center">{{ t('assessmentSession.statistics.errorRate') }}</TableHead>
-                    <TableHead class="w-24 text-center">{{ t('assessmentSession.statistics.fullMarksCount') }}</TableHead>
+                    <TableHead v-if="!isMarked" class="w-24 text-center">{{ t('assessmentSession.statistics.averageScore') }}</TableHead>
+                    <TableHead class="w-24 text-center">{{ t(isMarked ? 'homework.wrongPeople' : 'assessmentSession.statistics.incorrectCount') }}</TableHead>
+                    <TableHead class="w-24 text-center">{{ t(isMarked ? 'homework.missRate' : 'assessmentSession.statistics.errorRate') }}</TableHead>
+                    <TableHead class="w-24 text-center">{{ t(isMarked ? 'homework.rightPeople' : 'assessmentSession.statistics.fullMarksCount') }}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   <TableRow v-for="(it, i) in statistics.items" :key="it.item_id">
-                    <TableCell class="text-center text-muted-foreground">{{ i + 1 }}</TableCell>
-                    <TableCell class="max-w-md">
+                    <TableCell class="text-center text-muted-foreground">{{ questionLabel(it, i) }}</TableCell>
+                    <TableCell v-if="!isMarked" class="max-w-md">
                       <p class="truncate text-sm" :title="it.stem_preview">{{ it.stem_preview || '—' }}</p>
                       <p v-if="it.item_type" class="text-xs text-muted-foreground">{{ questionTypeDisplayLabel(it.item_type) }}</p>
                     </TableCell>
-                    <TableCell class="text-center">{{ it.max_score }}</TableCell>
+                    <TableCell v-if="!isMarked" class="text-center">{{ it.max_score }}</TableCell>
                     <TableCell class="text-center">{{ it.graded_count }} / {{ statistics.participation_count }}</TableCell>
-                    <TableCell class="text-center font-medium">{{ it.average_score ?? '—' }}</TableCell>
+                    <TableCell v-if="!isMarked" class="text-center font-medium">{{ it.average_score ?? '—' }}</TableCell>
                     <TableCell class="text-center">{{ it.incorrect_count }}</TableCell>
                     <TableCell class="text-center">{{ formatRate(it.error_rate) }}</TableCell>
                     <TableCell class="text-center">{{ it.full_marks_count }}</TableCell>
@@ -1286,7 +1322,11 @@ async function applyImport() {
                   {{ t('assessmentSession.kpStats.untaggedNotice', { count: kpStatistics.untagged_item_count }) }}
                 </Badge>
               </div>
+              <Button v-if="isMarked && canEditScores" size="sm" variant="outline" class="ml-auto" @click="knowledgePointsOpen = true">
+                <Tags class="mr-2 h-4 w-4" />{{ t('homework.knowledgePoints.edit') }}
+              </Button>
               <Button
+                v-if="!isMarked"
                 size="sm"
                 :disabled="generatingRemedial"
                 @click="generateClassRemedial"
@@ -1341,7 +1381,15 @@ async function applyImport() {
       </Tabs>
     </div>
 
-    <CaptureDialog v-if="session" v-model:open="captureOpen" :session-id="session.id" />
+    <CaptureDialog v-if="session" v-model:open="captureOpen" :session-id="session.id" :ai-available="!isMarked" />
+    <KnowledgePointsDialog
+      v-if="session && isMarked && kpStatistics"
+      v-model:open="knowledgePointsOpen"
+      :session-id="session.id"
+      :items="session.items"
+      :current="kpStatistics.knowledge_points"
+      @saved="onKnowledgePointsSaved"
+    />
     <AssignCompositionDialog
       v-if="session"
       v-model:open="reassignOpen"

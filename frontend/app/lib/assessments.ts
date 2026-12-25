@@ -155,6 +155,11 @@ export function itemStatisticsPath(sessionId: number): string {
   return `${assessmentSessionItemPath(sessionId)}/item-statistics`
 }
 
+/** 题目的知识点标注。 */
+export function itemKnowledgePointsPath(sessionId: number): string {
+  return `/assessment-sessions/${sessionId}/knowledge-points`
+}
+
 /** 知识点学情诊断统计路径。 */
 export function knowledgePointStatisticsPath(sessionId: number): string {
   return `${assessmentSessionItemPath(sessionId)}/knowledge-point-statistics`

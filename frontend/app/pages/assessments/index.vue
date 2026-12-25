@@ -33,6 +33,7 @@ import TeachingSpaceSwitcher from '~/components/assessments/TeachingSpaceSwitche
 import AssignCompositionDialog, { type ReassignTarget } from '~/components/assessments/AssignCompositionDialog.vue'
 import { useAssessments } from '~/composables/useAssessments'
 import { ASSESSMENT_PURPOSES } from '~/lib/assessments'
+import { isMarkedHomework } from '~/lib/homework'
 import { aiProgressLabel } from '~/lib/submissions'
 import { formatDateTime } from '~/lib/locale'
 import type { AssessmentPurpose, GradingStatus, Session, SessionDetail } from '~/types/assessment'
@@ -168,6 +169,7 @@ async function openReassign(s: Session) {
       assessmentId: detail.assessment_id,
       title: detail.assessment_title ?? detail.name,
       compositionVersionId: detail.composition_version_id,
+      marked: isMarkedHomework(detail.items),
     }
     prefillVersionId.value = null
     prefillTitle.value = null

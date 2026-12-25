@@ -157,6 +157,9 @@
     "if (scores.length === slotCount && new Set(scores).size === 1) return `每空 ${scores[0]} 分`",
     "return `共 ${scores.reduce((sum, score) => sum + score, 0)} 分`"
   ],
+  "app/lib/homework.ts": [
+    ".replace(/\\s*[-~～—–至到]+\\s*/g, '-')"
+  ],
   "app/lib/importTasks.ts": [
     "return { key: 'imports.errors.noQuestionsStructured', params: { tag: '【题目】' } }"
   ],
