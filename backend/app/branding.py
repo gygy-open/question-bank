@@ -17,6 +17,10 @@ RGBA = Tuple[int, int, int, int]
 _STABLE = (0, 124, 132)  # #007C84, keep in sync with frontend/public/logo.svg
 _PREVIEW = (180, 83, 9)  # #B45309 (Tailwind amber-700)
 _RING_ALPHA = 77  # ring at ~0.3 opacity
+# PIL 的 arc / line / ellipse 没有抗锯齿,所以先按倍数放大绘制再缩小,由缩小过程产生平滑边缘。
+_SUPERSAMPLE = 8
+_SUPERSAMPLE_LARGE = 4  # 大图本身像素足够,用较小的倍数控制内存与耗时
+_LARGE_ICON = 256
 
 
 def _palette(preview: bool) -> Tuple[RGBA, RGBA]:
@@ -36,10 +40,13 @@ def make_icon(size: int = 256, preview: Optional[bool] = None) -> "Image.Image":
     """Draw the logo; ``preview`` defaults to the running channel (``app.channel.PREVIEW``)."""
     preview = _resolve(preview)
     solid, faded = _palette(preview)
-    scale = size / 100.0  # logo is authored in a 100x100 viewBox
-    width = max(2, round(10 * scale))  # stroke-width: 10
+    factor = _SUPERSAMPLE_LARGE if size > _LARGE_ICON else _SUPERSAMPLE
+    canvas = size * factor
+    scale = canvas / 100.0  # logo is authored in a 100x100 viewBox
+    # stroke-width: 10;最终图上至少 2px,保证 16px 小图标的线条仍然清楚。
+    width = max(2 * factor, round(10 * scale))
 
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    img = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
     def pt(x: float, y: float) -> "tuple[float, float]":
@@ -60,7 +67,8 @@ def make_icon(size: int = 256, preview: Optional[bool] = None) -> "Image.Image":
     for cx, cy in (points[0], points[2]):
         dot(cx, cy, width / 2)
 
-    return img
+    # reduce 会按透明度加权平均,边缘不会混入透明像素的黑色。
+    return img.reduce(factor)
 
 
 def save_ico(path: str, sizes=(16, 24, 32, 48, 64, 128, 256), preview: Optional[bool] = None) -> None:

@@ -102,6 +102,29 @@ def close_splash() -> None:
         pass
 
 
+def enable_high_dpi() -> None:
+    """声明当前线程自己处理高 DPI,让它创建的菜单、对话框按屏幕缩放比例原生渲染。
+
+    打包后的 exe 没有声明 DPI 感知,缩放大于 100% 时 Windows 会把整个界面当位图拉大,文字发虚。
+    只设置线程而不改 exe 清单:启动画面是固定像素的图片,由 bootloader 在另一个线程显示,
+    整个进程都声明的话它在高分屏上会变得很小。非 Windows 平台什么都不做。
+    """
+    if os.name != "nt":
+        return
+    import ctypes
+
+    try:
+        set_context = ctypes.WinDLL("user32").SetThreadDpiAwarenessContext
+    except AttributeError:
+        return  # Windows 10 1607 之前没有该接口
+    set_context.restype = ctypes.c_void_p
+    set_context.argtypes = [ctypes.c_void_p]
+    # -4 = PER_MONITOR_AWARE_V2(1703 起),-3 = PER_MONITOR_AWARE;不支持时返回 NULL,换下一个。
+    for context in (-4, -3):
+        if set_context(context):
+            return
+
+
 def message_box(text: str, flags: int = MB_ICONINFO) -> int:
     """原生对话框(Windows: MessageBoxW;macOS: osascript)。其他平台返回 0。"""
     if sys.platform == "darwin":
@@ -109,6 +132,7 @@ def message_box(text: str, flags: int = MB_ICONINFO) -> int:
     if os.name != "nt":
         return 0
     close_splash()  # 启动画面会盖住对话框
+    enable_high_dpi()  # 可能在后台线程弹出,DPI 设置是按线程的
     import ctypes
 
     from app.desktop_i18n import display_name

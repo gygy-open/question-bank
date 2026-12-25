@@ -95,6 +95,22 @@ def test_find_app_browser_windows_prefers_edge_over_chrome(
     assert desktop_browser.find_app_browser(platform="win32") == str(chrome)
 
 
+@pytest.mark.parametrize("size", [16, 20, 32, 256])
+def test_make_icon_has_smooth_edges(size: int) -> None:
+    """图标边缘应有抗锯齿过渡，且缩小时不能混入透明像素的黑色。"""
+    img = branding.make_icon(size, preview=False)
+    assert img.size == (size, size)
+
+    # 没有抗锯齿时只会出现 透明 / 圆环 / 对勾 三种不透明度。
+    alphas = {alpha for _count, alpha in img.getchannel("A").getcolors()}
+    assert alphas - {0, branding._RING_ALPHA, 255}
+
+    # 较不透明的像素都应接近品牌色；低透明度像素受 8 位取整影响较大，不参与比较。
+    for _count, (r, g, b, alpha) in img.getcolors(maxcolors=size * size):
+        if alpha >= branding._RING_ALPHA:
+            assert all(abs(got - want) <= 3 for got, want in zip((r, g, b), branding._STABLE))
+
+
 def test_save_splash_generates_branded_card(tmp_path: Path) -> None:
     """静态启动图应生成带顶部品牌色条与浅灰边框的 460x220 PNG。"""
     stable_path = tmp_path / "splash-stable.png"

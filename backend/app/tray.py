@@ -465,6 +465,17 @@ def _make_image():
     return make_icon(64)
 
 
+def _icon_class() -> type:
+    """Windows 用增强清晰度的子类(见 app.win_tray),其他平台直接用 pystray 自带实现。"""
+    if sys.platform == "win32":
+        from app.win_tray import CrispIcon
+
+        return CrispIcon
+    import pystray
+
+    return pystray.Icon
+
+
 def run_tray(silent: bool = False) -> None:
     """启动系统托盘与本地服务。
 
@@ -473,7 +484,9 @@ def run_tray(silent: bool = False) -> None:
     """
     global PORT
 
-    import pystray
+    # 必须早于托盘窗口创建:窗口和菜单的 DPI 模式在创建时就固定下来。
+    channel.enable_high_dpi()
+
     from pystray import Menu, MenuItem
 
     from app import desktop_i18n
@@ -549,7 +562,7 @@ def run_tray(silent: bool = False) -> None:
             return f"http://{_lan_ip()}:{PORT}/"
         return _url()
 
-    icon = pystray.Icon("question-bank", _make_image(), _title())
+    icon = _icon_class()("question-bank", _make_image(), _title())
 
     def _notify(message: str) -> None:
         try:
