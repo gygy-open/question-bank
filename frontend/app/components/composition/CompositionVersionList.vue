@@ -69,8 +69,7 @@ watch(() => props.active, (isActive) => {
 defineExpose({ refresh: load })
 
 function formatTime(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : formatDateTime(d)
+  return formatDateTime(iso)
 }
 </script>
 

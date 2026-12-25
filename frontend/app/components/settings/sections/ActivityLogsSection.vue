@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/select'
 import { X } from '@lucide/vue'
 import { format } from 'date-fns'
+import { parseServerTime } from '@/lib/locale'
 
 const { t, te } = useI18n()
 
@@ -63,7 +64,7 @@ const resetFilter = () => {
 
 const formatDate = (dateStr: string) => {
   if (!dateStr) return '-'
-  return format(new Date(dateStr), 'yyyy-MM-dd HH:mm:ss')
+  return format(parseServerTime(dateStr), 'yyyy-MM-dd HH:mm:ss')
 }
 
 const formatDetails = (details: any) => {

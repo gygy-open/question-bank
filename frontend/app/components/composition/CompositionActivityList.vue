@@ -53,8 +53,7 @@ function actorLabel(e: CompositionEvent): string {
 }
 
 function formatTime(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : formatDateTime(d)
+  return formatDateTime(iso)
 }
 
 async function load() {

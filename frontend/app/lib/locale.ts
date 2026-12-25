@@ -58,8 +58,21 @@ export function getDateFnsLocale(): Locale {
 
 type DateInput = Date | string | number
 
+// 带时间、但没有 Z 或 ±hh:mm 时区后缀的 ISO 字符串
+const NAIVE_DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/
+
+/**
+ * 解析后端返回的时间。后端统一存 UTC,序列化时不带时区;浏览器会把这种字符串当成本地时间,
+ * 在东八区就会早 8 小时,因此补上 Z。已带时区的字符串与纯日期按原样解析。
+ * 页面里不要自己写 new Date(后端时间),直接把字符串传给 formatDateTime 等函数。
+ */
+export function parseServerTime(value: string): Date {
+  return new Date(NAIVE_DATE_TIME.test(value) ? `${value.replace(' ', 'T')}Z` : value)
+}
+
 function toDate(value: DateInput): Date {
-  return value instanceof Date ? value : new Date(value)
+  if (value instanceof Date) return value
+  return typeof value === 'string' ? parseServerTime(value) : new Date(value)
 }
 
 export function formatDateTime(value: DateInput, options?: Intl.DateTimeFormatOptions): string {
