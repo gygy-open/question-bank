@@ -150,6 +150,9 @@
       "too_many_pages": "每名学生最多 {limit} 页",
       "grading_finalized": "这份作业或考试已完成批改，答卷不能再修改。需要修改时请先重新打开批改。"
     },
+    "ai_grading": {
+      "no_model": "还没有配置支持图片的 AI 模型，请先在设置中添加"
+    },
     "composition": {
       "not_found": "稿件不存在",
       "folder_not_found": "文件夹不存在",
@@ -3587,6 +3590,13 @@
     "downloadPaper": {
       "word": "下载试卷（Word）",
       "latex": "下载试卷（LaTeX）"
+    },
+    "aiProgress": {
+      "paused": "AI 识别已暂停",
+      "recognizing": "AI 识别中 {count} 份",
+      "review": "{count} 题需处理",
+      "confirm": "{count} 题待确认",
+      "failed": "{count} 份识别失败"
     }
   },
   "assessmentSession": {
@@ -3995,6 +4005,82 @@
       "collapse": "收起",
       "loadFailed": "没能加载标准答案，不影响打分，刷新页面可重试",
       "expandTitle": "显示完整题干、选项和解析"
+    }
+  },
+  "aiGrading": {
+    "title": "AI 阅卷",
+    "enable": {
+      "title": "开启 AI 阅卷？",
+      "hint": "答卷照片会发送给 {destination}，照片里可能有学生姓名。AI 只给建议分，由你确认后才计入成绩。已收的答卷会马上开始识别。",
+      "noModelHint": "答卷照片会发送给你配置的 AI 服务，照片里可能有学生姓名。AI 只给建议分，由你确认后才计入成绩。现在还没有支持图片的模型，开启后请先到设置中添加。",
+      "confirm": "开启"
+    },
+    "auto": {
+      "title": "拍完自动交给 AI 阅卷",
+      "hint": "AI 给出建议分，由你在电脑上确认后生效。"
+    },
+    "disable": "关闭 AI 阅卷",
+    "more": "AI 阅卷的更多操作",
+    "openSettings": "AI 设置",
+    "resume": "继续识别",
+    "recognizeWaiting": "识别 {count} 份答卷",
+    "retryWaiting": "重新识别 {count} 份答卷",
+    "recognizeAgain": "重新识别这份答卷",
+    "idle": "收卷后会自动识别，建议分会显示在这里。",
+    "review": "{count} 题需要处理",
+    "confirmAll": "确认已识别的 {items} 题（{students} 人）",
+    "uncollected": "还有 {count} 人未收",
+    "confirmStudent": "确认这名学生的 {count} 题建议分",
+    "status": {
+      "queued": "排队中",
+      "running": "正在识别",
+      "failed": "识别失败",
+      "confirmable": "{count} 题待确认"
+    },
+    "paused": {
+      "quota": "AI 服务额度已用尽，充值后点“继续识别”。",
+      "auth": "AI 服务的 API Key 无效或没有权限，修改设置后会自动继续。",
+      "model": "没有可用的图片识别模型，配置后会自动继续。",
+      "unavailable": "暂时连不上 AI 服务，每隔 5 分钟自动重试。"
+    },
+    "suggested": "建议 {score} 分",
+    "noSuggestion": "没有建议分",
+    "accept": "采纳",
+    "recognized": "识别到：{answer}",
+    "reason": {
+      "blank": "没找到作答，请确认是没写还是漏拍了",
+      "unreadable": "看不清或无法判断，请看照片",
+      "low_confidence": "AI 把握不大，请核对",
+      "mismatch": "和标准答案不一致，请看是否为等价写法",
+      "no_answer": "这道题没有标准答案，请自行打分",
+      "no_score": "AI 没有给出有效分数，请自行打分"
+    },
+    "confirmDialog": {
+      "title": "确认 {students} 名学生的 {items} 题建议分？",
+      "hint": "确认后计入成绩，并更新错题本和学情。之后仍可以逐题修改。",
+      "hintWithReview": "确认后计入成绩，并更新错题本和学情。之后仍可以逐题修改。另有 {count} 题需要单独处理，不会包含在内。",
+      "confirm": "确认计入成绩"
+    },
+    "toast": {
+      "confirmed": "已确认 {students} 名学生的 {items} 题",
+      "confirmFailed": "没有确认成功，成绩没有变化，请重试",
+      "recognizeFailed": "没能开始识别，请重试",
+      "switchFailed": "设置没有保存，请重试",
+      "stopped": "已停止排队 {count} 份，识别完的结果都保留。之后新拍的答卷仍会自动识别。",
+      "stopFailed": "没有停止成功，请重试"
+    },
+    "processing": "正在识别 {count} 份",
+    "queued": "排队中 {count} 份",
+    "queuedBehind": "排队中 {count} 份（前面还有 {ahead} 份）",
+    "stop": "停止排队",
+    "retryOne": "重新识别",
+    "stalled": "排队有一会儿了还没开始，识别服务可能没有运行。桌面版请重启应用；服务器部署请管理员检查 worker 是否在运行。期间可以照常人工打分。",
+    "failure": {
+      "photo_missing": "识别失败：照片文件找不到了。请删除这一页后重新拍照。",
+      "too_long": "识别失败：题目太多或作答太长，AI 没能一次答完。可以换用输出上限更高的模型再试，或直接人工打分。",
+      "bad_output": "识别失败：AI 返回的结果无法使用。可以重新识别；多次失败时请换个模型或人工打分。",
+      "rejected": "识别失败：AI 服务拒绝处理这份答卷。请检查照片是否清晰、是否拍错，也可以换个模型再试。",
+      "unknown": "识别失败：出现了意外错误。可以重新识别，或直接人工打分。"
     }
   },
   "attendance": {

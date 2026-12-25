@@ -16,9 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.api_errors import ApiError, ErrorCode
-from app.core.permissions import role_in_subject
+from app.core.permissions import SubjectRole, role_in_subject
 from app.models.assessment import Assessment, Classroom, Student
 from app.models.composition import Composition, CompositionGrant, Folder, OwnerType
+from app.models.subject import Subject
 from app.models.subject_member import SubjectMember
 from app.models.team import Team, TeamMember, TeamRole
 from app.models.user import User

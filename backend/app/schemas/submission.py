@@ -1,4 +1,4 @@
-"""答卷采集的请求 / 响应模型。"""
+"""答卷采集与 AI 阅卷的请求 / 响应模型,以及模型输出结构。"""
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, List, Literal, Optional
@@ -96,11 +96,35 @@ class _ParticipantBase(BaseModel):
     submitted_at: Optional[datetime] = None
 
 
+class RecognitionRead(BaseModel):
+    status: str
+    paused_reason: Optional[str] = None
+    error_code: Optional[str] = None
+
+
+class SuggestionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_id: int
+    recognized_answer: Optional[str] = None
+    method: str
+    score: Optional[Decimal] = None
+    max_score: Decimal
+    rationale: Optional[str] = None
+    confidence: str
+    review_reason: Optional[str] = None
+
+
 class SubmissionParticipant(_ParticipantBase):
     participation_id: int
     identifier: Optional[str] = None
     graded_count: int
     total_score: Optional[Decimal] = None
+    recognition: Optional[RecognitionRead] = None
+    # 还没打分的题里:可一键确认的建议数 / 需要老师单独处理的建议数。
+    confirmable_count: int = 0
+    review_count: int = 0
 
 
 class SubmissionOverview(BaseModel):
@@ -109,6 +133,12 @@ class SubmissionOverview(BaseModel):
     grading_status: str
     item_count: int
     active_ticket_count: int
+    ai_grading: bool
+    # 一键确认时回传,只确认老师已经看到的建议。
+    latest_suggestion_id: int = 0
+    # 排在本作业之前的其他作业答卷数;队列长时间没有动静时 queue_stalled 为真。
+    queued_ahead: int = 0
+    queue_stalled: bool = False
     participants: List[SubmissionParticipant] = Field(default_factory=list)
 
 
@@ -116,6 +146,28 @@ class SubmissionDetail(BaseModel):
     attempt: AttemptGradeResult
     submitted_at: Optional[datetime] = None
     pages: List[SubmissionPageRead] = Field(default_factory=list)
+    recognition: Optional[RecognitionRead] = None
+    suggestions: List[SuggestionRead] = Field(default_factory=list)
+
+
+class RecognitionQueued(BaseModel):
+    queued: int
+
+
+class RecognitionStopped(BaseModel):
+    stopped: int
+
+
+class SuggestionConfirmRequest(BaseModel):
+    """确认建议分:attempt_id 为空表示全部已识别的答卷;through_id 之后才出现的建议不会被确认。"""
+
+    attempt_id: Optional[int] = None
+    through_id: int = Field(ge=0)
+
+
+class SuggestionConfirmed(BaseModel):
+    attempts: int
+    items: int
 
 
 class SubmissionCleared(BaseModel):

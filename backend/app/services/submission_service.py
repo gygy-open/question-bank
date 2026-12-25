@@ -34,6 +34,7 @@ from app.models.assessment import (
 )
 from app.models.submission import (
     CaptureTicket,
+    RecognitionTask,
     SubmissionPage,
     SubmissionSource,
 )
@@ -43,6 +44,7 @@ from app.services import (
     assessment_common,
     learning_record_service,
     media_service,
+    recognition_service,
 )
 from app.services.assessment_authz import AssessmentAccess
 
@@ -124,6 +126,8 @@ async def get_overview(db: AsyncSession, *, session: AssessmentSession) -> Dict[
     rows = await _participants(db, session.id)
     attempt_ids = [attempt.id for _p, attempt in rows]
     counts = await _page_counts(db, attempt_ids)
+    tasks = await recognition_service.current_tasks(db, attempt_ids)
+    stats, latest_suggestion_id = await recognition_service.suggestion_stats(db, attempt_ids)
     item_count = await _item_count(db, session)
     active_tickets = await db.scalar(
         select(func.count(CaptureTicket.id)).where(
@@ -138,6 +142,9 @@ async def get_overview(db: AsyncSession, *, session: AssessmentSession) -> Dict[
         "grading_status": session.grading_status,
         "item_count": item_count,
         "active_ticket_count": int(active_tickets or 0),
+        "ai_grading": assessment_common.settings_for(session).ai_grading,
+        "latest_suggestion_id": latest_suggestion_id,
+        **await recognition_service.queue_state(db, session.id),
         "participants": [
             {
                 **_participant_read(participation, attempt, counts),
@@ -145,6 +152,8 @@ async def get_overview(db: AsyncSession, *, session: AssessmentSession) -> Dict[
                 "identifier": participation.identifier,
                 "graded_count": attempt.graded_count,
                 "total_score": attempt.total_score,
+                "recognition": _recognition_read(tasks.get(attempt.id)),
+                **stats.get(attempt.id, {}),
             }
             for participation, attempt in rows
         ],
@@ -194,10 +203,13 @@ async def get_submission(
     if attempt is None:
         raise NotFound("Assessment attempt not found")
     pages = await _pages(db, attempt_id)
+    tasks = await recognition_service.current_tasks(db, [attempt_id])
     return {
         "attempt": assessment_common.attempt_read(attempt, attempt.participation.session.version.items),
         "submitted_at": attempt.submitted_at,
         "pages": pages,
+        "recognition": _recognition_read(tasks.get(attempt_id)),
+        "suggestions": await recognition_service.pending_suggestions(db, attempt_id),
     }
 
 # endregion
@@ -257,6 +269,7 @@ async def add_page(
     db.add(page)
     try:
         await db.flush()
+        await recognition_service.invalidate(db, [attempt_id])
         await _clear_not_submitted(db, attempt_id)
         if source is SubmissionSource.UPLOAD:
             await db.execute(
@@ -306,6 +319,7 @@ async def update_page(
         await db.flush()
         await _reset_if_empty(db, source_id)
         await _clear_not_submitted(db, target_id)
+        await recognition_service.invalidate(db, [source_id, target_id])
         _add_event(
             db,
             session_id=session.id,
@@ -333,6 +347,7 @@ async def delete_page(
     await db.delete(page)
     await db.flush()
     await _reset_if_empty(db, attempt_id)
+    await recognition_service.invalidate(db, [attempt_id])
     _add_event(
         db,
         session_id=session.id,
@@ -348,12 +363,19 @@ async def delete_page(
 async def submit(
     db: AsyncSession, *, session: AssessmentSession, attempt_id: int, actor: User
 ) -> AssessmentAttempt:
-    """标记一名学生收卷完成;至少要有一页。"""
+    """标记一名学生收卷完成;至少要有一页。开启了 AI 阅卷时随即排队识别。
+
+    这里不检查是否配置了模型:收卷不应因此失败,任务会暂停并在配置后自动继续。
+    """
     _ensure_editable(session)
     attempt = await _attempt_in_session(db, session.id, attempt_id)
     if not await _page_counts(db, [attempt_id]):
         raise Invalid("还没有拍照,不能完成收卷", ErrorCode.CAPTURE_NO_PAGES)
     attempt.submitted_at = _utcnow()
+    if assessment_common.settings_for(session).ai_grading:
+        await recognition_service.enqueue(
+            db, session=session, attempt_ids=[attempt_id], actor=actor
+        )
     await db.commit()
     return attempt
 
@@ -385,6 +407,9 @@ async def clear_pages(db: AsyncSession, *, session: AssessmentSession, actor: Us
         .execution_options(synchronize_session=False)
     )
     deleted = int(result.rowcount or 0)
+    await recognition_service.invalidate(
+        db, [attempt.id for _p, attempt in await _participants(db, session.id)]
+    )
     participation_ids = (
         select(AssessmentParticipation.id)
         .where(AssessmentParticipation.session_id == session.id)
@@ -496,6 +521,17 @@ def _participant_read(
         "attendance_status": participation.attendance_status,
         "page_count": counts.get(attempt.id, 0),
         "submitted_at": attempt.submitted_at,
+    }
+
+
+def _recognition_read(task: Optional[RecognitionTask]) -> Optional[Dict[str, Any]]:
+    # 原始错误信息可能包含服务商细节,只留在库中供排查,不返回给界面。
+    if task is None:
+        return None
+    return {
+        "status": task.status,
+        "paused_reason": task.paused_reason,
+        "error_code": task.error_code,
     }
 
 

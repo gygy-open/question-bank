@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 from app.crud import crud_assessment
-from app.models.assessment import Assessment, AssessmentSession, AttendanceStatus, Classroom, OwnerRef, Student
+from app.models.assessment import Assessment, AssessmentSession, AttendanceStatus, Classroom, GradingStatus, OwnerRef, Student
 from app.models.composition import OwnerType
 from app.schemas.assessment import AssessmentSessionSettingsPatch
 from app.services import (
@@ -32,6 +32,7 @@ from app.services import (
     remedial_service,
     roster_service,
     composition_authz,
+    recognition_service,
 )
 from app.services.assessment_authz import AssessmentAccess
 
@@ -699,13 +700,22 @@ class ListSessions(Capability[SessionListInput, Any]):
         await _require(ctx, inp.owner(ctx), AssessmentAccess.VIEW, "Space not found")
 
     async def execute(self, ctx: ExecutionContext, inp: SessionListInput, target: Any) -> Any:
-        return await assessment_service.list_sessions(
+        sessions = await assessment_service.list_sessions(
             ctx.db,
             owner=inp.owner(ctx),
             grading_status=inp.grading_status,
             assessment_id=inp.assessment_id,
             purpose=inp.purpose,
         )
+        progress = await recognition_service.session_progress(
+            ctx.db,
+            [
+                s["id"]
+                for s in sessions
+                if s["settings"].ai_grading and s["grading_status"] != GradingStatus.FINALIZED.value
+            ],
+        )
+        return [{**s, "ai_progress": progress.get(s["id"])} for s in sessions]
 
 
 @register

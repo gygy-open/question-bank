@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import List, Dict, Optional, AsyncGenerator, Any, Union
+from typing import List, Dict, Optional, AsyncGenerator, Any, Type, TypeVar, Union
 import json
 import logging
 import asyncio
@@ -7,6 +7,8 @@ from pydantic import BaseModel
 from app.schemas.ai import AIQuestion, QuestionList
 
 logger = logging.getLogger(__name__)
+
+TModel = TypeVar("TModel", bound=BaseModel)
 
 class ToolCall(BaseModel):
     id: str
@@ -92,6 +94,21 @@ class AIProvider(ABC):
             List of AIQuestion objects
         """
         pass
+
+    async def read_images(
+        self,
+        *,
+        system: str,
+        prompt: str,
+        images: List[bytes],
+        response_model: Type[TModel],
+        config: Dict[str, str],
+    ) -> TModel:
+        """看图并按 response_model 返回结构化结果。
+
+        调用失败或输出无法解析时一律抛出,由调用方按 ai_errors 分类处理,不返回空结果。
+        """
+        raise NotImplementedError
 
     @abstractmethod
     async def get_embeddings(self, texts: List[str], config: Dict[str, str] = None) -> List[List[float]]:
@@ -425,6 +442,41 @@ class GeminiProvider(AIProvider):
             logger.error(f"Gemini API error: {e}")
             raise e
         return []
+
+    async def read_images(
+        self,
+        *,
+        system: str,
+        prompt: str,
+        images: List[bytes],
+        response_model: Type[TModel],
+        config: Dict[str, str],
+    ) -> TModel:
+        from google import genai
+        from google.genai import types
+
+        client_kwargs: Dict[str, Any] = {"api_key": config["API_KEY"]}
+        if config.get("BASE_URL"):
+            client_kwargs["http_options"] = {"base_url": config["BASE_URL"]}
+        client = genai.Client(**client_kwargs)
+        response = await client.aio.models.generate_content(
+            model=config["MODEL_NAME"],
+            contents=[
+                prompt,
+                *[
+                    types.Part.from_bytes(data=img, mime_type=_detect_image_mime(img))
+                    for img in images
+                ],
+            ],
+            config=types.GenerateContentConfig(
+                system_instruction=system,
+                response_mime_type="application/json",
+                response_schema=response_model,
+            ),
+        )
+        if not response.text:
+            raise ValueError("AI provider returned an empty response")
+        return response_model.model_validate_json(self._clean_json_response(response.text))
 
     def _clean_json_response(self, text: str) -> str:
         text = text.strip()
@@ -818,6 +870,51 @@ class OpenAIProvider(AIProvider):
             # found" to callers, returning a silent 200 instead of a visible error.
             logger.exception(f"OpenAI API error: {e}")
             raise
+
+    async def read_images(
+        self,
+        *,
+        system: str,
+        prompt: str,
+        images: List[bytes],
+        response_model: Type[TModel],
+        config: Dict[str, str],
+    ) -> TModel:
+        import base64
+
+        from openai import AsyncOpenAI
+
+        client = AsyncOpenAI(api_key=config["API_KEY"], base_url=config.get("BASE_URL"))
+        user_content: List[Dict[str, Any]] = [{"type": "text", "text": prompt}]
+        for img in images:
+            encoded = base64.b64encode(img).decode("ascii")
+            user_content.append({
+                "type": "image_url",
+                "image_url": {"url": f"data:{_detect_image_mime(img)};base64,{encoded}"},
+            })
+        # 兼容接口普遍支持 json_object 而不支持 json_schema,因此把结构写进系统提示。
+        schema_json = json.dumps(response_model.model_json_schema(), ensure_ascii=False)
+        response = await client.chat.completions.create(
+            model=config["MODEL_NAME"],
+            messages=[
+                {
+                    "role": "system",
+                    "content": f"{system}\n\n只输出符合以下 JSON Schema 的数据,不要输出 Schema 本身:\n{schema_json}",
+                },
+                {"role": "user", "content": user_content},
+            ],
+            response_format={"type": "json_object"},
+        )
+        if not response.choices:
+            raise ValueError("AI provider returned no choices")
+        choice = response.choices[0]
+        _guard_truncated(choice)
+        text = (choice.message.content or "").strip()
+        if text.startswith("```"):
+            text = text.removeprefix("```json").removeprefix("```").removesuffix("```")
+        if not text:
+            raise ValueError("AI provider returned an empty response")
+        return response_model.model_validate_json(text)
 
     async def rerank_knowledge_points(self, question_content: str, candidates: List[str], config: Dict[str, str] = None) -> List[str]:
         try:

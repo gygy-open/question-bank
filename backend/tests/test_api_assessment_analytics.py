@@ -13,6 +13,7 @@ import json
 import uuid
 from decimal import Decimal
 
+import pytest
 from sqlalchemy import func, select, update
 
 from app.core.security import create_access_token

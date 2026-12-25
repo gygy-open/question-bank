@@ -276,14 +276,17 @@ async def update_session_settings(
     """修改投放 settings。
 
     错题相关设置在录入第一个分数后锁定(首次录分会自动进入 in_progress):
-    已沉淀的错题与设置必须一致,否则需要回溯重算。
+    已沉淀的错题与设置必须一致,否则需要回溯重算。AI 阅卷开关不影响已有成绩,随时可改。
     """
     session = await crud_assessment.assessment.get_session_detail(
         db, session_id=session_id, owner=owner
     )
     if session is None:
         raise NotFound("Assessment session not found")
-    if session.grading_status != GradingStatus.NOT_STARTED.value:
+    touches_mistakes = bool(
+        settings_patch.model_dump(exclude_unset=True, exclude_none=True).keys() - {"ai_grading"}
+    )
+    if touches_mistakes and session.grading_status != GradingStatus.NOT_STARTED.value:
         raise Conflict("已录入成绩,不能再修改错题本设置")
 
     merged = assessment_common.merge_settings(

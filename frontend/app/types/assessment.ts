@@ -25,6 +25,8 @@ export interface AssessmentSessionSettings {
   record_mistakes: boolean
   mistake_threshold: string
   mistake_excluded_item_keys: string[]
+  /** 收卷后是否自动交给 AI 给出建议分。 */
+  ai_grading: boolean
 }
 
 /** settings 局部覆盖:未提供的字段沿用 purpose 预设或当前值。 */
@@ -32,6 +34,7 @@ export interface AssessmentSessionSettingsPatch {
   record_mistakes?: boolean
   mistake_threshold?: number | string
   mistake_excluded_item_keys?: string[]
+  ai_grading?: boolean
 }
 
 /** 评测身份生命周期。 */
@@ -252,6 +255,16 @@ export interface SessionComposition {
   version_no: number
 }
 
+/** 开启 AI 阅卷的作业的识别进度:前四项为答卷数,后两项为未打分的题数。 */
+export interface SessionAiProgress {
+  queued: number
+  processing: number
+  paused: number
+  failed: number
+  confirmable_count: number
+  review_count: number
+}
+
 /** 批改用的完整题目(含答案与解析),均为布置时冻结的内容。 */
 export interface GradingItem {
   item_id: number
@@ -284,6 +297,8 @@ export interface Session {
   /** 应评人数:不含缺席、请假与已退出的学生。 */
   gradable_participant_count: number
   graded_participant_count: number
+  /** 未开启 AI 阅卷或已完成批改时为 null。 */
+  ai_progress: SessionAiProgress | null
   created_at: string
   updated_at: string
 }

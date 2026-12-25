@@ -65,6 +65,7 @@ def settings_json(settings: AssessmentSessionSettings) -> Dict[str, Any]:
         "record_mistakes": settings.record_mistakes,
         "mistake_threshold": str(settings.mistake_threshold),
         "mistake_excluded_item_keys": list(settings.mistake_excluded_item_keys),
+        "ai_grading": settings.ai_grading,
     }
 
 

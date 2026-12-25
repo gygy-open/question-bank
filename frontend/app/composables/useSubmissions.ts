@@ -1,8 +1,11 @@
 import type { CaptureTicket, SubmissionDetail, SubmissionOverview, SubmissionPage } from '@/types/submission'
 import {
   attemptPagesPath,
+  attemptRecognitionPath,
   captureTicketsPath,
+  confirmSuggestionsPath,
   photoForm,
+  sessionRecognitionPath,
   submissionPagePath,
   submissionPath,
   submissionsPath,
@@ -25,6 +28,19 @@ export function useSubmissions() {
       $api<SubmissionPage>(attemptPagesPath(attemptId), { method: 'POST', body: photoForm(photo, uploadId) }),
     updatePage: (pageId: number, body: { attempt_id?: number; position?: number }) =>
       $api<SubmissionPage>(submissionPagePath(pageId), { method: 'PATCH', body }),
+    recognizeAll: (sessionId: number) =>
+      $api<{ queued: number }>(sessionRecognitionPath(sessionId), { method: 'POST' }),
+    /** 停止排队中的识别;正在识别的会完成,已有结果保留。 */
+    stopRecognition: (sessionId: number) =>
+      $api<{ stopped: number }>(sessionRecognitionPath(sessionId), { method: 'DELETE' }),
+    recognizeAttempt: (attemptId: number) =>
+      $api<{ queued: number }>(attemptRecognitionPath(attemptId), { method: 'POST' }),
+    /** attemptId 为空表示全部已识别的答卷;throughId 之后才出现的建议不会被确认。 */
+    confirmSuggestions: (sessionId: number, throughId: number, attemptId: number | null = null) =>
+      $api<{ attempts: number; items: number }>(confirmSuggestionsPath(sessionId), {
+        method: 'POST',
+        body: { through_id: throughId, attempt_id: attemptId },
+      }),
     deletePage: (pageId: number) => $api<void>(submissionPagePath(pageId), { method: 'DELETE' }),
   }
 }

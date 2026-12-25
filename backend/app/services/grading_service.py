@@ -34,6 +34,7 @@ from app.models.assessment import (
     ResponseGrade,
     ResponseStatus,
 )
+from app.models.submission import GradeSuggestion, SuggestionStatus
 from app.models.user import User
 from app.services import (
     assessment_common,
@@ -721,6 +722,9 @@ async def apply_grades(
         )
 
     await db.flush()
+    await _resolve_suggestions(
+        db, attempt_id=attempt.id, grades=new_grade_by_item, actor=actor
+    )
 
     # 重算 attempt 缓存:仅统计已 GRADED 且有分的最新评分。
     graded_total = Decimal("0")
@@ -793,6 +797,39 @@ async def _transition_grading(
     )
     if upd.rowcount == 0:
         raise Conflict("批改状态已变更,请刷新后重试")
+
+
+async def _resolve_suggestions(
+    db: AsyncSession,
+    *,
+    attempt_id: int,
+    grades: Dict[int, ResponseGrade],
+    actor: User,
+) -> None:
+    """成绩写入后了结对应的 AI 建议:分数一致记为采纳,不同记为修改。
+
+    放在唯一的写分路径里,一键确认、逐题录分、Excel 导入都能统计到建议的采纳情况。
+    清除分数(score 为空)不算处理,建议保留待用。
+    """
+    scored = {item_id: grade for item_id, grade in grades.items() if grade.score is not None}
+    if not scored:
+        return
+    suggestions = await db.scalars(
+        select(GradeSuggestion).where(
+            GradeSuggestion.attempt_id == attempt_id,
+            GradeSuggestion.status == SuggestionStatus.PENDING.value,
+            GradeSuggestion.item_id.in_(scored),
+        )
+    )
+    now = datetime.utcnow()
+    for suggestion in suggestions:
+        grade = scored[suggestion.item_id]
+        same = suggestion.score is not None and suggestion.score == grade.score
+        suggestion.status = (SuggestionStatus.ACCEPTED if same else SuggestionStatus.MODIFIED).value
+        suggestion.grade_id = grade.id
+        suggestion.resolved_by = actor.id
+        suggestion.resolved_at = now
+    await db.flush()
 
 
 def _import_errors_payload(

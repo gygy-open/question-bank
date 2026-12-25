@@ -32,6 +32,7 @@ from app.core.api_errors import ErrorCode
 from app.core.permissions import Permission
 from app.crud import crud_composition
 from app.crud.crud_question import is_question_visible
+from app.models.composition import Composition, Folder
 from app.models.knowledge_point import KnowledgePoint
 from app.models.question import QuestionType
 from app.models.subject import Subject
@@ -100,6 +101,10 @@ EXCLUDED_CAPABILITIES: frozenset[str] = frozenset({
     "submission.update_page",
     "submission.delete_page",
     "submission.read_page",
+    "submission.recognize_session",
+    "submission.recognize_attempt",
+    "submission.stop_recognition",
+    "submission.confirm_suggestions",
 })
 
 # capability → 输出类型,与对应 REST 端点的 response_model 一致;None 表示无返回体。

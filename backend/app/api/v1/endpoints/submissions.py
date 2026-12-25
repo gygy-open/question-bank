@@ -18,11 +18,15 @@ from app.schemas.submission import (
     CaptureSubmitted,
     CaptureTicketCreated,
     CaptureView,
+    RecognitionQueued,
+    RecognitionStopped,
     SubmissionCleared,
     SubmissionDetail,
     SubmissionOverview,
     SubmissionPageRead,
     SubmissionPageUpdate,
+    SuggestionConfirmed,
+    SuggestionConfirmRequest,
 )
 from app.services import media_service, submission_service
 from app.services.submission_service import TicketGrant
@@ -126,6 +130,69 @@ async def clear_submissions(
         submission_caps.SessionInput(session_id=session_id),
     )
     return {"deleted": deleted}
+
+
+@router.post("/assessment-sessions/{session_id}/recognition", response_model=RecognitionQueued)
+async def recognize_session(
+    session_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    """识别全部已收但还没识别的答卷。"""
+    queued = await capabilities.run(
+        "submission.recognize_session",
+        deps.api_context(db, current_user),
+        submission_caps.SessionInput(session_id=session_id),
+    )
+    return {"queued": queued}
+
+
+@router.delete("/assessment-sessions/{session_id}/recognition", response_model=RecognitionStopped)
+async def stop_recognition(
+    session_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    """停止排队中的识别;正在识别的会完成,已有结果保留。"""
+    stopped = await capabilities.run(
+        "submission.stop_recognition",
+        deps.api_context(db, current_user),
+        submission_caps.SessionInput(session_id=session_id),
+    )
+    return {"stopped": stopped}
+
+
+@router.post(
+    "/assessment-sessions/{session_id}/suggestions/confirm", response_model=SuggestionConfirmed
+)
+async def confirm_suggestions(
+    session_id: int,
+    payload: SuggestionConfirmRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "submission.confirm_suggestions",
+        deps.api_context(db, current_user),
+        submission_caps.SuggestionConfirmInput(
+            session_id=session_id, attempt_id=payload.attempt_id, through_id=payload.through_id
+        ),
+    )
+
+
+@router.post("/assessment-attempts/{attempt_id}/recognition", response_model=RecognitionQueued)
+async def recognize_attempt(
+    attempt_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    """识别或重新识别一份答卷。"""
+    queued = await capabilities.run(
+        "submission.recognize_attempt",
+        deps.api_context(db, current_user),
+        submission_caps.AttemptInput(attempt_id=attempt_id),
+    )
+    return {"queued": queued}
 
 
 @router.get("/assessment-attempts/{attempt_id}/submission", response_model=SubmissionDetail)

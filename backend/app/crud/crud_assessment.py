@@ -15,6 +15,7 @@ from app.models.assessment import (
     Assessment,
     AssessmentAttempt,
     AssessmentEvent,
+    AssessmentItem,
     AssessmentParticipation,
     AssessmentResponse,
     AssessmentSession,

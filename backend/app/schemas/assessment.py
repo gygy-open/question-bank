@@ -8,7 +8,7 @@ gradebook / 统计 / 分班对比、错题本与学生个人学情。
 """
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -22,11 +22,12 @@ PurposeLiteral = Literal["exam", "homework"]
 # 投放 settings(强类型,禁止未声明的键)
 # --------------------------------------------------------------------------- #
 class AssessmentSessionSettings(BaseModel):
-    """投放行为设置。只控制错题本(订正清单)的沉淀,不影响成绩册与任何学情统计。
+    """投放行为设置。前三项只控制错题本(订正清单)的沉淀,不影响成绩册与任何学情统计。
 
     - record_mistakes:本任务是否沉淀错题(默认开启);
     - mistake_threshold:单题得分率**低于**该值才记为错题,(0, 1],默认 1(未满分即记);
     - mistake_excluded_item_keys:不计入错题本的条目 item_key(如作文、开放探究题);
+    - ai_grading:收卷后是否自动交给 AI 给出建议分。照片会发送给所配置的 AI 服务商,默认关闭。
     后续新增行为项一律以字段形式加入本模型。
     """
 
@@ -35,6 +36,7 @@ class AssessmentSessionSettings(BaseModel):
     record_mistakes: bool = True
     mistake_threshold: Decimal = Field(default=Decimal("1"), gt=Decimal("0"), le=Decimal("1"))
     mistake_excluded_item_keys: List[str] = Field(default_factory=list)
+    ai_grading: bool = False
 
 
 class AssessmentSessionSettingsPatch(BaseModel):
@@ -45,6 +47,7 @@ class AssessmentSessionSettingsPatch(BaseModel):
     record_mistakes: Optional[bool] = None
     mistake_threshold: Optional[Decimal] = Field(default=None, gt=Decimal("0"), le=Decimal("1"))
     mistake_excluded_item_keys: Optional[List[str]] = None
+    ai_grading: Optional[bool] = None
 
 
 # --------------------------------------------------------------------------- #
@@ -260,6 +263,17 @@ class SessionComposition(BaseModel):
     version_no: int
 
 
+class SessionAiProgress(BaseModel):
+    """开启 AI 阅卷的作业的识别进度:前四项为答卷数,后两项为未打分的题数。"""
+
+    queued: int = 0
+    processing: int = 0
+    paused: int = 0
+    failed: int = 0
+    confirmable_count: int = 0
+    review_count: int = 0
+
+
 class AttendanceUpdateRequest(BaseModel):
     attendance_status: AttendanceStatus
 
@@ -304,6 +318,8 @@ class SessionRead(BaseModel):
     # 应评人数:不含缺席、请假与已退出的学生。
     gradable_participant_count: int = 0
     graded_participant_count: int = 0
+    # 未开启 AI 阅卷或已完成批改时为空。
+    ai_progress: Optional[SessionAiProgress] = None
     created_at: datetime
     updated_at: datetime
 
