@@ -1,6 +1,24 @@
 import type {
+  AttendanceStatus,
+  Assessment,
+  AssessmentCreateRequest,
+  AssessmentDetail,
+  AssessmentPurpose,
+  AssessmentSessionSettingsPatch,
+  AssignmentPreview,
+  AttemptGradeResult,
   Classroom,
   ClassroomCreateRequest,
+  GradeAppendRequest,
+  Gradebook,
+  GradingStatus,
+  ItemStatistics,
+  KnowledgePointStatistics,
+  ScoreImportPreview,
+  ScoreImportResult,
+  Session,
+  SessionCreateRequest,
+  SessionDetail,
   SpaceKey,
   Student,
   StudentBatchCreateRequest,
@@ -10,9 +28,27 @@ import type {
   StudentUpdateRequest,
 } from '@/types/assessment'
 import {
+  assessmentItemPath,
+  assessmentsPath,
+  assessmentSessionItemPath,
+  assessmentSessionsCreatePath,
+  assessmentSessionsPath,
+  assignmentPreviewPath,
+  attemptGradesPath,
   classroomPath,
   classroomStudentsPath,
   classroomsPath,
+  gradebookExcelPath,
+  gradebookPath,
+  gradeImportPath,
+  participationAttendancePath,
+  gradingFinalizePath,
+  gradingReopenPath,
+  gradingStartPath,
+  groupFilterQuery,
+  itemStatisticsPath,
+  knowledgePointStatisticsPath,
+  sessionSettingsPath,
   studentPath,
   studentsBatchPath,
   studentsPath,
@@ -75,7 +111,15 @@ function mapConflict(err: unknown): never {
   throw err
 }
 
-/** 名册数据层(学生 / 班级 / 批量导入)。列表与新建以 `owner` 指定空间,实体按 id 访问。 */
+/**
+ * 教学闭环数据层:名册(学生 / 班级 / 批量导入)、布置(预览 / 一键布置 / 再布置)、
+ * 投放列表 / 详情 / 设置、评分状态流转、分页 gradebook、统计(支持按班级筛选)、
+ * 错题本、个人学情、巩固卷、追加式录分与成绩册 Excel。
+ *
+ * 空间级请求用 `space`(`me` | `team:{id}`)指定归属空间;实体级请求直接按 id。
+ * 分组筛选 `group` 取值见 {@link groupFilterQuery}('' 全部 / 班级名 / 未分班)。
+ * 409 统一映射为 {@link AssessmentConflictError};其余错误原样抛出。
+ */
 export function useAssessments() {
   const { $api } = useNuxtApp()
 
@@ -152,6 +196,135 @@ export function useAssessments() {
 
   // endregion
 
+  // region Assessments(布置)
+
+  const listAssessments = (space: SpaceKey, opts: { status?: string } = {}) => {
+    const query: Record<string, string> = { owner: space }
+    if (opts.status) query.status = opts.status
+    return $api<Assessment[]>(assessmentsPath(), { query })
+  }
+
+  /** 布置预览:定稿的可评分条目 + 默认“计入错题本”勾选。 */
+  const previewAssignment = (compositionVersionId: number) =>
+    $api<AssignmentPreview>(assignmentPreviewPath(), {
+      query: { composition_version_id: compositionVersionId },
+    })
+
+  /** 一键布置:同时创建评测 + v1 + 首次投放。 */
+  const createAssessment = (payload: AssessmentCreateRequest) =>
+    $api<SessionDetail>(assessmentsPath(), {
+      method: 'POST',
+      body: payload,
+    }).catch(mapConflict)
+
+  /** 复用同一份定稿再布置给其他班级 / 学生。 */
+  const createSession = (assessmentId: number, payload: SessionCreateRequest) =>
+    $api<SessionDetail>(assessmentSessionsCreatePath(assessmentId), {
+      method: 'POST',
+      body: payload,
+    }).catch(mapConflict)
+
+  const getAssessment = (assessmentId: number) =>
+    $api<AssessmentDetail>(assessmentItemPath(assessmentId))
+
+  // endregion
+
+  // region Sessions
+
+  const listSessions = (
+    space: SpaceKey,
+    opts: { gradingStatus?: GradingStatus; assessmentId?: number; purpose?: AssessmentPurpose } = {},
+  ) => {
+    const query: Record<string, string | number> = { owner: space }
+    if (opts.gradingStatus) query.grading_status = opts.gradingStatus
+    if (opts.assessmentId != null) query.assessment_id = opts.assessmentId
+    if (opts.purpose) query.purpose = opts.purpose
+    return $api<Session[]>(assessmentSessionsPath(), { query })
+  }
+
+  const getSession = (sessionId: number) =>
+    $api<SessionDetail>(assessmentSessionItemPath(sessionId))
+
+  /** 修改投放 settings;开始批改后错题相关设置锁定(409)。 */
+  const updateSessionSettings = (sessionId: number, settings: AssessmentSessionSettingsPatch) =>
+    $api<SessionDetail>(sessionSettingsPath(sessionId), {
+      method: 'PATCH',
+      body: { settings },
+    }).catch(mapConflict)
+
+  const startGrading = (sessionId: number) =>
+    $api<SessionDetail>(gradingStartPath(sessionId), { method: 'POST' }).catch(mapConflict)
+
+  const finalizeGrading = (sessionId: number) =>
+    $api<SessionDetail>(gradingFinalizePath(sessionId), { method: 'POST' }).catch(mapConflict)
+
+  /** 撤销“完成批改”,回到录分中以便继续改分。 */
+  const reopenGrading = (sessionId: number) =>
+    $api<SessionDetail>(gradingReopenPath(sessionId), { method: 'POST' }).catch(mapConflict)
+
+  // endregion
+
+  // region Gradebook / 统计
+
+  const getGradebook = (
+    sessionId: number,
+    opts: { page?: number; pageSize?: number; group?: string } = {},
+  ) => {
+    const query: Record<string, string | number> = { ...groupFilterQuery(opts.group) }
+    if (opts.page != null) query.page = opts.page
+    if (opts.pageSize != null) query.page_size = opts.pageSize
+    return $api<Gradebook>(gradebookPath(sessionId), { query })
+  }
+
+  const getItemStatistics = (sessionId: number, opts: { group?: string } = {}) =>
+    $api<ItemStatistics>(itemStatisticsPath(sessionId), { query: groupFilterQuery(opts.group) })
+
+  const getKnowledgePointStatistics = (sessionId: number, opts: { group?: string } = {}) =>
+    $api<KnowledgePointStatistics>(knowledgePointStatisticsPath(sessionId), {
+      query: groupFilterQuery(opts.group),
+    })
+
+  // endregion
+
+  // region Excel / 录分
+
+  const exportGradebook = (sessionId: number) =>
+    $api<Blob>(gradebookExcelPath(sessionId), { responseType: 'blob' })
+
+  const previewGradeImport = (sessionId: number, file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return $api<ScoreImportPreview>(gradeImportPath(sessionId, 'preview'), {
+      method: 'POST',
+      body,
+    })
+  }
+
+  const applyGradeImport = (sessionId: number, file: File, batchId?: string) => {
+    const body = new FormData()
+    body.append('file', file)
+    if (batchId != null) body.append('batch_id', batchId)
+    return $api<ScoreImportResult>(gradeImportPath(sessionId, 'apply'), {
+      method: 'POST',
+      body,
+    }).catch(mapConflict)
+  }
+
+  /** 标记出席 / 缺席 / 请假;后两者不需要录分,也不计入统计。 */
+  const setAttendance = (participationId: number, status: AttendanceStatus) =>
+    $api<{ id: number; attendance_status: AttendanceStatus }>(participationAttendancePath(participationId), {
+      method: 'PATCH',
+      body: { attendance_status: status },
+    }).catch(mapConflict)
+
+  const appendGrades = (attemptId: number, payload: GradeAppendRequest) =>
+    $api<AttemptGradeResult>(attemptGradesPath(attemptId), {
+      method: 'PATCH',
+      body: payload,
+    }).catch(mapConflict)
+
+  // endregion
+
   return {
     listStudents,
     createStudent,
@@ -165,5 +338,24 @@ export function useAssessments() {
     listClassroomStudents,
     addClassroomStudents,
     removeClassroomStudent,
+    listAssessments,
+    previewAssignment,
+    createAssessment,
+    createSession,
+    getAssessment,
+    listSessions,
+    getSession,
+    updateSessionSettings,
+    startGrading,
+    finalizeGrading,
+    reopenGrading,
+    getGradebook,
+    getItemStatistics,
+    getKnowledgePointStatistics,
+    exportGradebook,
+    previewGradeImport,
+    applyGradeImport,
+    appendGrades,
+    setAttendance,
   }
 }

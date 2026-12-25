@@ -139,6 +139,7 @@
       "outline_convert_failed": "整卷结构无法转换为稿件：{error}"
     },
     "assessment": {
+      "source_not_shared": "该稿件尚未共享给目标团队，请先将稿件共享给该团队后再布置",
       "student_no_exists": "这个学号已经有学生在用了",
       "classroom_name_exists": "已经有同名的班级了，换个名称试试",
       "student_has_records": "该学生已有作业或考试记录，不能删除。如果不再带这名学生，可以把他移出班级。"
@@ -397,6 +398,7 @@
     "compositionWorkbench": "组稿工作台",
     "assessmentInsights": "测评与学情",
     "rosters": "班级与学生",
+    "assessments": "作业与考试",
     "sharedSpace": "共享空间",
     "personalSpace": "个人空间",
     "import": "导入队列",
@@ -1534,6 +1536,12 @@
       "changeSeparator": "，",
       "moved": "移动 {node}",
       "removed": "删除 {node}"
+    },
+    "assign": {
+      "button": "布置",
+      "confirmTitle": "先定稿为 v{version} 再布置？",
+      "confirmDescription": "当前稿件有尚未定稿的改动。布置会冻结一份不可变的定稿，将先把当前稿件定稿为 v{version}，再进入布置。",
+      "confirm": "定稿并布置"
     }
   },
   "compositionVersions": {
@@ -1541,6 +1549,7 @@
       "notFound": "版本不存在或无权访问"
     },
     "previewTitle": "版本预览",
+    "createAssessment": "布置",
     "export": {
       "word": "导出 Word",
       "latex": "导出 LaTeX",
@@ -3530,8 +3539,249 @@
       "failed": "操作失败，请重试"
     }
   },
+  "assessments": {
+    "title": "作业与考试",
+    "create": "布置作业或考试",
+    "gradingStatus": {
+      "not_started": "未录分",
+      "in_progress": "录分中",
+      "finalized": "已完成批改"
+    },
+    "filters": {
+      "gradingStatusPlaceholder": "批改状态",
+      "allGradingStatus": "全部批改状态",
+      "searchPlaceholder": "按名称搜索",
+      "purposePlaceholder": "类型",
+      "allPurposes": "全部类型"
+    },
+    "loadFailed": "加载作业与考试失败",
+    "retry": "重试",
+    "emptyNoSessions": "还没有布置过作业或考试",
+    "emptyNoMatches": "没有匹配的作业或考试",
+    "table": {
+      "name": "名称",
+      "gradingStatus": "批改状态",
+      "createdAt": "创建时间",
+      "actions": "操作",
+      "purpose": "类型",
+      "audience": "布置给",
+      "progress": "已录分",
+      "progressValue": "{graded} / {total}"
+    },
+    "reassign": "再布置给其他班级 / 学生",
+    "purpose": {
+      "exam": "考试",
+      "homework": "作业"
+    },
+    "audience": {
+      "manyClasses": "{first} 等 {count} 个班",
+      "students": "{count} 名学生"
+    },
+    "downloadPaper": {
+      "word": "下载试卷（Word）",
+      "latex": "下载试卷（LaTeX）"
+    }
+  },
+  "assessmentSession": {
+    "defaultTitle": "作业与考试详情",
+    "metaLine": "总分 {totalScore} · {itemCount} 题",
+    "attendance": {
+      "present": "出席",
+      "absent": "缺席",
+      "excused": "请假",
+      "not_submitted": "未交",
+      "withdrawn": "已退出"
+    },
+    "actions": {
+      "export": "导出成绩",
+      "import": "导入成绩",
+      "finalize": "完成批改",
+      "reopen": "重新打开批改",
+      "reopenTitle": "撤销“完成批改”，继续修改成绩",
+      "downloadPaper": "下载试卷",
+      "downloadPaperTitle": "下载布置时使用的那一版试卷",
+      "more": "更多操作"
+    },
+    "loadFailed": "加载详情失败",
+    "retry": "重试",
+    "tabs": {
+      "overview": "概览",
+      "gradebook": "成绩册",
+      "statistics": "题目统计",
+      "knowledgePoints": "知识点诊断"
+    },
+    "overview": {
+      "participants": "学生人数",
+      "items": "题目数",
+      "totalScore": "总分",
+      "createdAt": "创建时间",
+      "identifier": "标识",
+      "name": "姓名",
+      "attendance": "出勤",
+      "graded": "已评分",
+      "emptyParticipants": "还没有学生。",
+      "group": "班级"
+    },
+    "gradebook": {
+      "loadFailed": "加载成绩册失败",
+      "finalizedHint": "已完成批改，成绩为只读。",
+      "identifier": "标识",
+      "name": "姓名",
+      "questionHeader": "第 {index} 题",
+      "totalScore": "总分",
+      "maxScoreTitle": "满分 {score}",
+      "emptyParticipants": "还没有学生。",
+      "pagination": "第 {page} / {totalPages} 页 · 共 {total} 人",
+      "prevPage": "上一页",
+      "nextPage": "下一页",
+      "autosaveHint": "成绩自动保存：离开单元格或停止输入约 1 秒后即保存，按回车跳到下一位学生。已录入的分数需双击或按回车才能修改，Esc 取消。",
+      "editHint": "双击或按回车修改",
+      "emptyScore": "空",
+      "statusHeader": "保存状态",
+      "statusSaving": "保存中",
+      "statusDirty": "待保存",
+      "statusSaved": "已保存",
+      "statusRetry": "保存失败，点击重试",
+      "finalizedHintEditable": "已完成批改，成绩为只读。如需修改，点击右上角“重新打开批改”。"
+    },
+    "statistics": {
+      "loadFailed": "加载题目统计失败",
+      "summaryHint": "参与人数 {count} · 各题“已评/参与”为统计分母。",
+      "index": "序号",
+      "question": "题目",
+      "maxScore": "满分",
+      "gradedRatio": "已评/参与",
+      "averageScore": "平均分",
+      "incorrectCount": "零分人数",
+      "errorRate": "失分率",
+      "fullMarksCount": "满分人数",
+      "empty": "暂无题目统计。"
+    },
+    "kpStats": {
+      "loadFailed": "加载知识点诊断失败",
+      "summaryHint": "按得分率由低到高排列，最薄弱的知识点优先展示（参与人数 {count}）。",
+      "untaggedNotice": "有 {count} 道题尚未关联知识点，未计入下方诊断。",
+      "name": "知识点",
+      "questionCount": "涉及题数",
+      "scoreRate": "得分率",
+      "earnedPossible": "累计得分 / 满分",
+      "errorRate": "失分率",
+      "gradedInstances": "评分人次",
+      "empty": "暂无知识点诊断数据，请先为题目关联知识点并录入成绩。"
+    },
+    "finalizeDialog": {
+      "title": "完成批改并锁定成绩？",
+      "description": "完成后成绩变为只读；之后如需修改，可随时“重新打开批改”。统计、知识点诊断和错题本在录分过程中已经实时更新，不需要完成批改也能查看；需要所有应考学生（缺席、请假、未交除外）都已录完分。",
+      "cancel": "取消",
+      "confirm": "完成批改"
+    },
+    "importDialog": {
+      "title": "导入成绩预检",
+      "validating": "正在校验成绩文件",
+      "changedRows": "变更学生",
+      "changedScores": "变更分数",
+      "unchangedRows": "无变化",
+      "errorLine": "第 {row} 行 · {field}：{message}",
+      "cancel": "取消",
+      "confirm": "确认导入"
+    },
+    "toast": {
+      "finalized": "已完成批改，成绩已锁定",
+      "conflict": "操作冲突：{detail}",
+      "statusChanged": "状态已变更",
+      "actionFailed": "操作失败",
+      "invalidScores": "存在无效分值，请检查后再保存",
+      "saveConflict": "保存冲突：{detail}，正在刷新",
+      "dataChanged": "数据已变更",
+      "saveFailed": "保存失败",
+      "defaultFilename": "成绩表",
+      "exported": "成绩表已导出",
+      "exportFailed": "导出成绩表失败",
+      "selectXlsx": "请选择 .xlsx 成绩文件",
+      "fileTooLarge": "文件过大，请确保文件小于 5MB",
+      "previewFailed": "预检成绩文件失败",
+      "importReplayed": "该文件已导入过，未重复写入",
+      "imported": "已导入 {rows} 名学生的 {scores} 项成绩",
+      "importConflict": "导入冲突：{detail}",
+      "importFailed": "导入成绩失败",
+      "scoreChanged": "已将 {name} 第 {index} 题从 {from} 改为 {to}",
+      "scoresChanged": "已修改 {name} 的 {count} 项成绩",
+      "undo": "撤销",
+      "reopened": "已重新打开批改，可以继续修改成绩"
+    },
+    "back": "返回作业与考试",
+    "groups": {
+      "filterLabel": "按班级筛选",
+      "all": "全部学生",
+      "ungrouped": "未分班",
+      "comparisonTitle": "各班对比",
+      "average": "均分 {score} · 得分率 {rate}",
+      "fullMarksRate": "满分率 {rate}",
+      "graded": "已评 {graded} / {total}"
+    },
+    "liveHint": "实时统计：已完整录分 {graded} / {total} 人，随录分自动更新。",
+    "paper": "{title} 定稿 v{version}"
+  },
   "teachingSpace": {
     "personal": "我的",
     "switcherLabel": "切换空间"
+  },
+  "assignDialog": {
+    "title": "布置作业或考试",
+    "reassignTitle": "再布置",
+    "description": "把一份已定稿的稿件作为考试或作业布置给班级或学生。",
+    "reassignDescription": "复用“{title}”的同一份定稿，布置给其他班级或补考学生。",
+    "source": "稿件",
+    "lockedVersion": "{title} · 定稿 v{version}",
+    "searchCompositions": "搜索稿件，回车确认",
+    "noCompositions": "没有可布置的稿件",
+    "noVersions": "该稿件还没有定稿版本，请先在稿件中定稿",
+    "purpose": "布置为",
+    "audience": "布置给谁",
+    "byClasses": "按班级",
+    "byStudents": "指定学生",
+    "noClassrooms": "当前空间还没有班级，",
+    "goRosters": "去创建班级",
+    "searchStudents": "搜索学生（学号或姓名）",
+    "noStudents": "没有匹配的学生",
+    "audienceCount": "去重后共 {count} 名学生",
+    "sessionName": "名称",
+    "sessionNamePlaceholder": "例如：第一次月考",
+    "more": "更多设置",
+    "recordMistakes": "计入错题本",
+    "recordMistakesHint": "只影响错题本，成绩与学情分析始终完整统计。",
+    "threshold": "得分率低于",
+    "thresholdHint": "% 时记为错题",
+    "items": "逐题设置",
+    "bulkExcludePrefix": "解答题分值不低于",
+    "bulkExcludeLabel": "分值线",
+    "bulkExcludeUnit": "分",
+    "bulkExclude": "批量不计入",
+    "itemLabel": "第 {index} 题",
+    "itemScore": "{score} 分",
+    "submit": {
+      "exam": "布置考试",
+      "homework": "布置作业"
+    },
+    "nameManyClasses": "{first} 等 {count} 个班",
+    "nameStudents": "{count} 名学生",
+    "toast": {
+      "versionsFailed": "加载定稿版本失败",
+      "rosterFailed": "加载班级与学生失败",
+      "created": {
+        "exam": "考试已布置",
+        "homework": "作业已布置"
+      },
+      "createFailed": "布置失败"
+    }
+  },
+  "attendance": {
+    "change": "{name}：{status}，点击修改",
+    "failed": "出席状态没有改成功，请重试",
+    "confirm": {
+      "title": "把 {name} 标为{status}？",
+      "hint": "这名学生已有分数。标记后，这些分数不计入统计和学情，本次的错题也会从错题本移除。分数会保留，改回出席即可恢复。",
+      "action": "确认标记"
+    }
   }
 }

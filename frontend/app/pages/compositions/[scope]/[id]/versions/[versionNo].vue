@@ -6,7 +6,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
-import { Download, AlertTriangle } from '@lucide/vue'
+import { Download, AlertTriangle, ClipboardCheck } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import SnapshotRenderer from '~/components/composition/SnapshotRenderer.vue'
 import { useCompositionExport } from '~/composables/useCompositionExport'
@@ -89,6 +89,20 @@ function doExport(format: CompositionExportFormat) {
     onNotFound: () => router.push(editorPath.value),
   })
 }
+
+/** 布置该定稿:跳到“作业与考试”并锁定该版本;团队稿件默认布置到该团队空间。 */
+function goCreateAssessment() {
+  if (!version.value) return
+  const comp = composition.value
+  router.push({
+    path: '/assessments',
+    query: {
+      compositionVersionId: String(version.value.id),
+      title: version.value.title,
+      ...(comp?.owner_type === 'team' ? { space: `team:${comp.owner_id}` } : {}),
+    },
+  })
+}
 </script>
 
 <template>
@@ -100,6 +114,14 @@ function doExport(format: CompositionExportFormat) {
     ]"
   >
     <template #actions>
+      <Button
+        v-if="version && version.snapshot?.scoring_enabled"
+        size="sm"
+        @click="goCreateAssessment"
+      >
+        <ClipboardCheck class="mr-2 h-4 w-4" />
+        {{ t('compositionVersions.createAssessment') }}
+      </Button>
       <Button
         v-if="version" size="sm" variant="outline"
         :disabled="exportApi.isExporting(compositionId, versionNo, 'docx') || exportApi.isExporting(compositionId, versionNo, 'latex')"

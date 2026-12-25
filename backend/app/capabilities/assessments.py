@@ -1,21 +1,33 @@
-"""名册(学生 / 班级)能力 —— API 与 AI 工具共用的唯一业务入口。
+"""教学闭环(名册 / 评测任务 / 成绩 / 学情)能力 —— API、AI 工具共用的唯一业务入口。
 
 归属与判权(docs/specs/teaching-loop.md §4):资源归属个人或团队空间(owner_type + owner_id),与题库权限无关。
-全部能力 `authz = Authz.CUSTOM`,由 `assessment_authz.require_owner_access` 判权:查看需 VIEW,维护需 MANAGE。
-实体级能力在 `load` 中仅按 id 定位实体,`authorize` 按实体自身归属判权(完全不可见统一 404 防枚举)。
+全部能力 `authz = Authz.CUSTOM`,由 `assessment_authz.require_owner_access` 判权:
+- VIEW:查看名册、任务、成绩册、统计、错题本、个人学情,以及生成巩固卷草稿;
+- EDIT:录分 / 导分 / 开始与定稿批改 / 改错题状态;
+- MANAGE:建学生 / 班级、维护成员、布置与再布置任务、改任务设置。
+
+三段式 `load → authorize → execute`:
+- 空间级能力(列表 / 新建):入参携带 owner_type + owner_id(缺省为操作人个人空间);
+- 实体级能力:`load` 仅按 id 定位实体,`authorize` 按实体自身归属判权
+  (完全不可见统一 404 防枚举),`execute` 再按同一 owner 做 scoped 查询。
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
 from app.crud import crud_assessment
-from app.models.assessment import Classroom, OwnerRef, Student
+from app.models.assessment import Assessment, AssessmentSession, AttendanceStatus, Classroom, OwnerRef, Student
 from app.models.composition import OwnerType
+from app.schemas.assessment import AssessmentSessionSettingsPatch
 from app.services import (
     assessment_authz,
+    assessment_service,
+    assessment_statistics,
+    grading_service,
     roster_service,
+    composition_authz,
 )
 from app.services.assessment_authz import AssessmentAccess
 
@@ -23,6 +35,9 @@ from .base import Authz, Capability, Scope
 from .context import ExecutionContext
 from .errors import NotFound
 from .registry import register
+
+PurposeLiteral = Literal["exam", "homework"]
+
 
 # region 输入模型
 
@@ -87,6 +102,88 @@ class ClassroomStudentRemoveInput(ClassroomRefInput):
     student_id: int
 
 
+class AudienceInput(BaseModel):
+    """多态受众 + 场景设置(一键布置与再布置共用)。"""
+
+    purpose: PurposeLiteral = "exam"
+    classroom_ids: List[int] = Field(default_factory=list)
+    student_ids: List[int] = Field(default_factory=list)
+    session_name: Optional[str] = None
+    settings: Optional[AssessmentSessionSettingsPatch] = None
+
+
+class AssignmentPreviewInput(BaseModel):
+    composition_version_id: int
+
+
+class AssessmentCreateInput(OwnerScopedInput, AudienceInput):
+    title: str
+    composition_version_id: int
+
+
+class SessionCreateInput(AudienceInput):
+    assessment_id: int
+
+
+class AssessmentListInput(OwnerScopedInput):
+    status: Optional[str] = None
+
+
+class AssessmentRefInput(BaseModel):
+    assessment_id: int
+
+
+class SessionListInput(OwnerScopedInput):
+    grading_status: Optional[str] = None
+    assessment_id: Optional[int] = None
+    purpose: Optional[PurposeLiteral] = None
+
+
+class SessionRefInput(BaseModel):
+    session_id: int
+
+
+class GroupFilterInput(SessionRefInput):
+    """按班级筛选:group_label 指定班级;ungrouped=True 只看“未分班”。"""
+
+    group_label: Optional[str] = None
+    ungrouped: bool = False
+
+
+class GradebookInput(GroupFilterInput):
+    page: int = 1
+    page_size: int = 50
+
+
+class SessionSettingsUpdateInput(SessionRefInput):
+    settings: AssessmentSessionSettingsPatch
+
+
+class AttendanceUpdateInput(BaseModel):
+    participation_id: int
+    attendance_status: AttendanceStatus
+
+
+class GradeAppendInput(BaseModel):
+    attempt_id: int
+    expected_revision: int
+    batch_id: Optional[str] = None
+    items: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class ExportGradebookInput(SessionRefInput):
+    pass
+
+
+class PreviewGradeImportInput(SessionRefInput):
+    file_bytes: bytes
+
+
+class ApplyGradeImportInput(SessionRefInput):
+    file_bytes: bytes
+    batch_id: Optional[str] = None
+
+
 class StudentRefInput(BaseModel):
     student_id: int
 
@@ -121,6 +218,38 @@ async def _load_student(ctx: ExecutionContext, student_id: int) -> Student:
     if student is None:
         raise NotFound("Student not found")
     return student
+
+
+async def _load_assessment(ctx: ExecutionContext, assessment_id: int) -> Assessment:
+    assessment = await crud_assessment.assessment.get_assessment_unscoped(
+        ctx.db, assessment_id=assessment_id
+    )
+    if assessment is None:
+        raise NotFound("Assessment not found")
+    return assessment
+
+
+async def _load_session(ctx: ExecutionContext, session_id: int) -> AssessmentSession:
+    session = await crud_assessment.assessment.get_session_unscoped(
+        ctx.db, session_id=session_id
+    )
+    if session is None:
+        raise NotFound("Assessment session not found")
+    return session
+
+
+class _SessionCapability(Capability[Any, Any]):
+    """按 session_id 定位并按投放归属判权的能力基类;子类声明 minimum 即可。"""
+
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    minimum: AssessmentAccess = AssessmentAccess.VIEW
+
+    async def load(self, ctx: ExecutionContext, inp: Any) -> AssessmentSession:
+        return await _load_session(ctx, inp.session_id)
+
+    async def authorize(self, ctx: ExecutionContext, inp: Any, target: AssessmentSession) -> None:
+        await _require(ctx, OwnerRef.of(target), self.minimum, "Assessment session not found")
 
 
 class _StudentCapability(Capability[Any, Any]):
@@ -370,10 +499,338 @@ class RemoveClassroomStudent(_ClassroomCapability):
 
 # region 布置(评测身份 + 投放)
 
+@register
+class PreviewAssignment(Capability[AssignmentPreviewInput, Dict[str, Any]]):
+    name = "assessment.preview_assignment"
+    description = (
+        "Preview the gradable items of a finalized composition version before assigning it "
+        "(with default 'record in mistake book' flags)."
+    )
+    input_model = AssignmentPreviewInput
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    mutating = False
+
+    async def load(self, ctx: ExecutionContext, inp: AssignmentPreviewInput) -> Any:
+        version = await crud_assessment.assessment.get_version_with_composition(
+            ctx.db, version_id=inp.composition_version_id
+        )
+        if version is None or version.composition is None or version.composition.deleted_at is not None:
+            raise NotFound("Composition version not found")
+        return version
+
+    async def authorize(self, ctx: ExecutionContext, inp: AssignmentPreviewInput, target: Any) -> None:
+        # 只要求操作人可读该组稿;不可读一律 404
+        if await composition_authz.composition_role(ctx.db, ctx.actor, target.composition) is None:
+            raise NotFound("Composition version not found")
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: AssignmentPreviewInput, target: Any
+    ) -> Dict[str, Any]:
+        return await assessment_service.preview_assignment(
+            ctx.db, composition_version_id=inp.composition_version_id, actor=ctx.actor
+        )
+
+
+@register
+class CreateAssessment(Capability[AssessmentCreateInput, Dict[str, Any]]):
+    name = "assessment.create_assessment"
+    description = (
+        "Assign a finalized composition version as an exam/homework task to classrooms "
+        "and/or students (creates the assessment, version 1 and the first session atomically)."
+    )
+    input_model = AssessmentCreateInput
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    mutating = True
+
+    async def authorize(self, ctx: ExecutionContext, inp: AssessmentCreateInput, target: Any) -> None:
+        await _require(ctx, inp.owner(ctx), AssessmentAccess.MANAGE, "Space not found")
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: AssessmentCreateInput, target: Any
+    ) -> Dict[str, Any]:
+        return await assessment_service.assign_composition(
+            ctx.db,
+            owner=inp.owner(ctx),
+            composition_version_id=inp.composition_version_id,
+            title=inp.title,
+            purpose=inp.purpose,
+            classroom_ids=inp.classroom_ids,
+            student_ids=inp.student_ids,
+            session_name=inp.session_name,
+            settings_patch=inp.settings,
+            actor=ctx.actor,
+        )
+
+
+@register
+class CreateSession(Capability[SessionCreateInput, Dict[str, Any]]):
+    name = "assessment.create_session"
+    description = (
+        "Reassign an existing assessment (its current version) to other classrooms or students "
+        "as a new session, e.g. for another class or a make-up exam."
+    )
+    input_model = SessionCreateInput
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    mutating = True
+
+    async def load(self, ctx: ExecutionContext, inp: SessionCreateInput) -> Assessment:
+        return await _load_assessment(ctx, inp.assessment_id)
+
+    async def authorize(
+        self, ctx: ExecutionContext, inp: SessionCreateInput, target: Assessment
+    ) -> None:
+        await _require(ctx, OwnerRef.of(target), AssessmentAccess.MANAGE, "Assessment not found")
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SessionCreateInput, target: Assessment
+    ) -> Dict[str, Any]:
+        return await assessment_service.create_session(
+            ctx.db,
+            owner=OwnerRef.of(target),
+            assessment_id=target.id,
+            purpose=inp.purpose,
+            classroom_ids=inp.classroom_ids,
+            student_ids=inp.student_ids,
+            session_name=inp.session_name,
+            settings_patch=inp.settings,
+            actor=ctx.actor,
+        )
+
+
+@register
+class ListAssessments(Capability[AssessmentListInput, Any]):
+    name = "assessment.list_assessments"
+    description = "List assessments in a personal or team space."
+    input_model = AssessmentListInput
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    mutating = False
+
+    async def authorize(self, ctx: ExecutionContext, inp: AssessmentListInput, target: Any) -> None:
+        await _require(ctx, inp.owner(ctx), AssessmentAccess.VIEW, "Space not found")
+
+    async def execute(self, ctx: ExecutionContext, inp: AssessmentListInput, target: Any) -> Any:
+        return await crud_assessment.assessment.list_assessments(
+            ctx.db, owner=inp.owner(ctx), status=inp.status
+        )
+
+
+@register
+class GetAssessment(Capability[AssessmentRefInput, Dict[str, Any]]):
+    name = "assessment.get_assessment"
+    description = "Get an assessment with its versions and current items."
+    input_model = AssessmentRefInput
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    mutating = False
+
+    async def load(self, ctx: ExecutionContext, inp: AssessmentRefInput) -> Assessment:
+        return await _load_assessment(ctx, inp.assessment_id)
+
+    async def authorize(
+        self, ctx: ExecutionContext, inp: AssessmentRefInput, target: Assessment
+    ) -> None:
+        await _require(ctx, OwnerRef.of(target), AssessmentAccess.VIEW, "Assessment not found")
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: AssessmentRefInput, target: Assessment
+    ) -> Dict[str, Any]:
+        return await assessment_service.get_assessment_detail(
+            ctx.db, owner=OwnerRef.of(target), assessment_id=target.id
+        )
+
 # endregion
 
 
 # region 投放 session
+
+@register
+class ListSessions(Capability[SessionListInput, Any]):
+    name = "assessment.list_sessions"
+    description = (
+        "List assessment sessions (tasks) in a personal or team space, filterable by purpose "
+        "and grading status."
+    )
+    input_model = SessionListInput
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    mutating = False
+
+    async def authorize(self, ctx: ExecutionContext, inp: SessionListInput, target: Any) -> None:
+        await _require(ctx, inp.owner(ctx), AssessmentAccess.VIEW, "Space not found")
+
+    async def execute(self, ctx: ExecutionContext, inp: SessionListInput, target: Any) -> Any:
+        return await assessment_service.list_sessions(
+            ctx.db,
+            owner=inp.owner(ctx),
+            grading_status=inp.grading_status,
+            assessment_id=inp.assessment_id,
+            purpose=inp.purpose,
+        )
+
+
+@register
+class GetSession(_SessionCapability):
+    name = "assessment.get_session"
+    description = "Get an assessment session with frozen items, participants and attempts."
+    input_model = SessionRefInput
+    mutating = False
+    minimum = AssessmentAccess.VIEW
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SessionRefInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await assessment_service.get_session_detail(
+            ctx.db, owner=OwnerRef.of(target), session_id=target.id
+        )
+
+
+@register
+class UpdateSessionSettings(_SessionCapability):
+    name = "assessment.update_session_settings"
+    description = (
+        "Update a session's settings (mistake-book recording, threshold and excluded items); "
+        "only allowed before grading starts."
+    )
+    input_model = SessionSettingsUpdateInput
+    mutating = True
+    minimum = AssessmentAccess.MANAGE
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SessionSettingsUpdateInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await assessment_service.update_session_settings(
+            ctx.db,
+            owner=OwnerRef.of(target),
+            session_id=target.id,
+            settings_patch=inp.settings,
+            actor=ctx.actor,
+        )
+
+
+@register
+class StartGrading(_SessionCapability):
+    name = "assessment.start_grading"
+    description = (
+        "Explicitly move a session's grading status from not_started to in_progress. "
+        "Optional: the first grade entry or import starts grading automatically."
+    )
+    input_model = SessionRefInput
+    mutating = True
+    minimum = AssessmentAccess.EDIT
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SessionRefInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await grading_service.start_grading(
+            ctx.db, owner=OwnerRef.of(target), session_id=target.id, actor=ctx.actor
+        )
+
+
+@register
+class FinalizeGrading(_SessionCapability):
+    name = "assessment.finalize_grading"
+    description = (
+        "Finish grading and lock the scores (read-only); every gradable participant must be "
+        "fully graded. Statistics and mistake books are already live and do not depend on this."
+    )
+    input_model = SessionRefInput
+    mutating = True
+    minimum = AssessmentAccess.EDIT
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SessionRefInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await grading_service.finalize_grading(
+            ctx.db, owner=OwnerRef.of(target), session_id=target.id, actor=ctx.actor
+        )
+
+
+@register
+class ReopenGrading(_SessionCapability):
+    name = "assessment.reopen_grading"
+    description = (
+        "Reopen a finished (finalized) session so scores can be edited again; "
+        "each reopen is recorded in the session's event log."
+    )
+    input_model = SessionRefInput
+    mutating = True
+    minimum = AssessmentAccess.EDIT
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SessionRefInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await grading_service.reopen_grading(
+            ctx.db, owner=OwnerRef.of(target), session_id=target.id, actor=ctx.actor
+        )
+
+
+@register
+class GetGradebook(_SessionCapability):
+    name = "assessment.get_gradebook"
+    description = "Read a session's gradebook matrix (paginated, optionally filtered by class group)."
+    input_model = GradebookInput
+    mutating = False
+    minimum = AssessmentAccess.VIEW
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: GradebookInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await grading_service.get_gradebook(
+            ctx.db,
+            owner=OwnerRef.of(target),
+            session_id=target.id,
+            page=inp.page,
+            page_size=inp.page_size,
+            group_label=inp.group_label,
+            ungrouped=inp.ungrouped,
+        )
+
+
+@register
+class ItemStatistics(_SessionCapability):
+    name = "assessment.item_statistics"
+    description = "Per-item score statistics of a session (optionally filtered by class group)."
+    input_model = GroupFilterInput
+    mutating = False
+    minimum = AssessmentAccess.VIEW
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: GroupFilterInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await assessment_statistics.get_item_statistics(
+            ctx.db,
+            owner=OwnerRef.of(target),
+            session_id=target.id,
+            group_label=inp.group_label,
+            ungrouped=inp.ungrouped,
+        )
+
+
+@register
+class KnowledgePointStatistics(_SessionCapability):
+    name = "assessment.knowledge_point_statistics"
+    description = (
+        "Knowledge-point mastery of a session sorted by score rate, with per-class comparisons "
+        "for multi-class sessions."
+    )
+    input_model = GroupFilterInput
+    mutating = False
+    minimum = AssessmentAccess.VIEW
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: GroupFilterInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await assessment_statistics.get_knowledge_point_statistics(
+            ctx.db,
+            owner=OwnerRef.of(target),
+            session_id=target.id,
+            group_label=inp.group_label,
+            ungrouped=inp.ungrouped,
+        )
 
 # endregion
 
@@ -384,5 +841,127 @@ class RemoveClassroomStudent(_ClassroomCapability):
 
 
 # region 录分与成绩册 Excel
+
+@register
+class SetAttendance(Capability[AttendanceUpdateInput, Any]):
+    name = "assessment.set_attendance"
+    description = "Mark a participant as present, absent, excused or not submitted; only present ones are graded."
+    input_model = AttendanceUpdateInput
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    mutating = True
+
+    async def load(self, ctx: ExecutionContext, inp: AttendanceUpdateInput) -> AssessmentSession:
+        session = await crud_assessment.assessment.get_participation_session(
+            ctx.db, participation_id=inp.participation_id
+        )
+        if session is None:
+            raise NotFound("Participation not found")
+        return session
+
+    async def authorize(
+        self, ctx: ExecutionContext, inp: AttendanceUpdateInput, target: AssessmentSession
+    ) -> None:
+        await _require(ctx, OwnerRef.of(target), AssessmentAccess.EDIT, "Participation not found")
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: AttendanceUpdateInput, target: AssessmentSession
+    ) -> Any:
+        return await grading_service.set_attendance(
+            ctx.db,
+            session=target,
+            participation_id=inp.participation_id,
+            attendance_status=inp.attendance_status,
+            actor=ctx.actor,
+        )
+
+
+@register
+class AppendGrades(Capability[GradeAppendInput, Dict[str, Any]]):
+    name = "assessment.append_grades"
+    description = "Append grades to an attempt (optimistic revision lock + idempotent batch id)."
+    input_model = GradeAppendInput
+    authz = Authz.CUSTOM
+    scope = Scope.GLOBAL
+    mutating = True
+
+    async def load(self, ctx: ExecutionContext, inp: GradeAppendInput) -> AssessmentSession:
+        session = await crud_assessment.assessment.get_attempt_session(
+            ctx.db, attempt_id=inp.attempt_id
+        )
+        if session is None:
+            raise NotFound("Assessment attempt not found")
+        return session
+
+    async def authorize(
+        self, ctx: ExecutionContext, inp: GradeAppendInput, target: AssessmentSession
+    ) -> None:
+        await _require(ctx, OwnerRef.of(target), AssessmentAccess.EDIT, "Assessment attempt not found")
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: GradeAppendInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await grading_service.append_grades(
+            ctx.db,
+            owner=OwnerRef.of(target),
+            attempt_id=inp.attempt_id,
+            expected_revision=inp.expected_revision,
+            batch_id=inp.batch_id,
+            items=inp.items,
+            actor=ctx.actor,
+        )
+
+
+@register
+class ExportGradebook(_SessionCapability):
+    name = "assessment.export_gradebook"
+    description = "Export the gradebook of a session as an Excel file (latest grades)."
+    input_model = ExportGradebookInput
+    mutating = False
+    minimum = AssessmentAccess.VIEW
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: ExportGradebookInput, target: AssessmentSession
+    ) -> bytes:
+        return await grading_service.export_gradebook(
+            ctx.db, owner=OwnerRef.of(target), session_id=target.id
+        )
+
+
+@register
+class PreviewGradeImport(_SessionCapability):
+    name = "assessment.preview_grade_import"
+    description = "Validate a gradebook Excel import and summarize changes without writing."
+    input_model = PreviewGradeImportInput
+    mutating = False
+    minimum = AssessmentAccess.EDIT
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: PreviewGradeImportInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await grading_service.preview_grade_import(
+            ctx.db, owner=OwnerRef.of(target), session_id=target.id, file_bytes=inp.file_bytes
+        )
+
+
+@register
+class ApplyGradeImport(_SessionCapability):
+    name = "assessment.apply_grade_import"
+    description = "Apply a gradebook Excel import atomically (idempotent by batch id + file hash)."
+    input_model = ApplyGradeImportInput
+    mutating = True
+    minimum = AssessmentAccess.EDIT
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: ApplyGradeImportInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await grading_service.apply_grade_import(
+            ctx.db,
+            owner=OwnerRef.of(target),
+            session_id=target.id,
+            file_bytes=inp.file_bytes,
+            batch_id=inp.batch_id,
+            actor=ctx.actor,
+        )
 
 # endregion

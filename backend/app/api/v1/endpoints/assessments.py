@@ -1,12 +1,15 @@
-"""名册 API:学生与班级。
+"""教学闭环 API:名册 / 任务(评测与投放)/ 录分 / 统计 / 错题本 / 个人学情。
 
-- 列表 / 新建用 `?owner=me|team:{id}` 指定空间(默认 me);
-- 实体按 id 访问,由 capability 按实体归属空间判权(不可见统一 404)。
+路由与 `/api/v1/compositions` 同构,不再挂在 `/subjects/{subject_id}` 下:
+- 空间级资源(学生、班级、评测、投放列表 / 新建)用 `?owner=me|team:{id}` 指定空间(默认 me);
+- 实体级资源按 id 访问,由 capability 按实体归属空间判权(不可见统一 404)。
+业务逻辑全部经 capability 入口,端点只做请求收敛与响应投影。
 """
 
 from typing import Any, List, Optional, Tuple
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi.responses import StreamingResponse
 
 from app import capabilities, models
 from app.api import deps
@@ -14,10 +17,27 @@ from app.capabilities import assessments as assessment_caps
 from app.core.api_errors import ApiError, ErrorCode
 from app.models.composition import OwnerType
 from app.schemas.assessment import (
+    AssessmentCreateRequest,
+    AssessmentDetail,
+    AssessmentRead,
+    AssignmentPreview,
+    AttemptGradeResult,
+    AttendanceRead,
+    AttendanceUpdateRequest,
     ClassroomCreateRequest,
     ClassroomRead,
     ClassroomStudentsAddRequest,
     ClassroomUpdateRequest,
+    GradeAppendRequest,
+    GradebookRead,
+    ItemStatisticsRead,
+    KnowledgePointStatisticsRead,
+    ScoreImportPreview,
+    ScoreImportResult,
+    SessionCreateRequest,
+    SessionDetail,
+    SessionRead,
+    SessionSettingsUpdateRequest,
     StudentBatchCreateRequest,
     StudentBatchResult,
     StudentCreateRequest,
@@ -27,6 +47,9 @@ from app.schemas.assessment import (
 )
 
 router = APIRouter()
+
+MAX_IMPORT_SIZE = 5 * 1024 * 1024  # 5 MB
+
 
 # region 公共辅助
 
@@ -48,6 +71,14 @@ def _parse_owner(owner: str, current_user: models.User) -> Tuple[OwnerType, int]
 def _ctx(db: Any, current_user: models.User) -> Any:
     return deps.api_context(db, current_user)
 
+
+async def _read_import_file(file: UploadFile) -> bytes:
+    if not file.filename or not file.filename.lower().endswith(".xlsx"):
+        raise HTTPException(status_code=400, detail="仅支持 .xlsx 格式的文件")
+    content = await file.read()
+    if len(content) > MAX_IMPORT_SIZE:
+        raise HTTPException(status_code=400, detail="文件过大，请确保文件小于 5MB")
+    return content
 
 # endregion
 
@@ -274,14 +305,352 @@ async def remove_classroom_student(
 
 # region 评测(布置 / 再布置 / 列表 / 详情)
 
+@router.get("/assessments/assignment-preview", response_model=AssignmentPreview)
+async def preview_assignment(
+    db: deps.SessionDep,
+    composition_version_id: int = Query(...),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.preview_assignment",
+        _ctx(db, current_user),
+        assessment_caps.AssignmentPreviewInput(composition_version_id=composition_version_id),
+    )
+
+
+@router.get("/assessments", response_model=List[AssessmentRead])
+async def list_assessments(
+    db: deps.SessionDep,
+    owner: str = Query("me"),
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    owner_type, owner_id = _parse_owner(owner, current_user)
+    return await capabilities.run(
+        "assessment.list_assessments",
+        _ctx(db, current_user),
+        assessment_caps.AssessmentListInput(
+            owner_type=owner_type, owner_id=owner_id, status=status_filter
+        ),
+    )
+
+
+@router.post("/assessments", response_model=SessionDetail, status_code=status.HTTP_201_CREATED)
+async def create_assessment(
+    payload: AssessmentCreateRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    owner_type, owner_id = _parse_owner(payload.owner, current_user)
+    return await capabilities.run(
+        "assessment.create_assessment",
+        _ctx(db, current_user),
+        assessment_caps.AssessmentCreateInput(
+            owner_type=owner_type,
+            owner_id=owner_id,
+            title=payload.title,
+            composition_version_id=payload.composition_version_id,
+            purpose=payload.purpose,
+            classroom_ids=payload.classroom_ids,
+            student_ids=payload.student_ids,
+            session_name=payload.session_name,
+            settings=payload.settings,
+        ),
+    )
+
+
+@router.get("/assessments/{assessment_id}", response_model=AssessmentDetail)
+async def get_assessment(
+    assessment_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.get_assessment",
+        _ctx(db, current_user),
+        assessment_caps.AssessmentRefInput(assessment_id=assessment_id),
+    )
+
+
+@router.post(
+    "/assessments/{assessment_id}/sessions",
+    response_model=SessionDetail,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_assessment_session(
+    assessment_id: int,
+    payload: SessionCreateRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.create_session",
+        _ctx(db, current_user),
+        assessment_caps.SessionCreateInput(
+            assessment_id=assessment_id,
+            purpose=payload.purpose,
+            classroom_ids=payload.classroom_ids,
+            student_ids=payload.student_ids,
+            session_name=payload.session_name,
+            settings=payload.settings,
+        ),
+    )
+
 # endregion
 
 
 # region 投放 session
 
+@router.get("/assessment-sessions", response_model=List[SessionRead])
+async def list_assessment_sessions(
+    db: deps.SessionDep,
+    owner: str = Query("me"),
+    grading_status: Optional[str] = Query(default=None),
+    assessment_id: Optional[int] = Query(default=None),
+    purpose: Optional[str] = Query(default=None, pattern="^(exam|homework)$"),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    owner_type, owner_id = _parse_owner(owner, current_user)
+    return await capabilities.run(
+        "assessment.list_sessions",
+        _ctx(db, current_user),
+        assessment_caps.SessionListInput(
+            owner_type=owner_type,
+            owner_id=owner_id,
+            grading_status=grading_status,
+            assessment_id=assessment_id,
+            purpose=purpose,
+        ),
+    )
+
+
+@router.get("/assessment-sessions/{session_id}", response_model=SessionDetail)
+async def get_assessment_session(
+    session_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.get_session",
+        _ctx(db, current_user),
+        assessment_caps.SessionRefInput(session_id=session_id),
+    )
+
+
+@router.patch("/assessment-sessions/{session_id}/settings", response_model=SessionDetail)
+async def update_session_settings(
+    session_id: int,
+    payload: SessionSettingsUpdateRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.update_session_settings",
+        _ctx(db, current_user),
+        assessment_caps.SessionSettingsUpdateInput(
+            session_id=session_id, settings=payload.settings
+        ),
+    )
+
+
+@router.post("/assessment-sessions/{session_id}/grading/start", response_model=SessionDetail)
+async def start_grading(
+    session_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.start_grading",
+        _ctx(db, current_user),
+        assessment_caps.SessionRefInput(session_id=session_id),
+    )
+
+
+@router.post("/assessment-sessions/{session_id}/grading/finalize", response_model=SessionDetail)
+async def finalize_grading(
+    session_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.finalize_grading",
+        _ctx(db, current_user),
+        assessment_caps.SessionRefInput(session_id=session_id),
+    )
+
+
+@router.post("/assessment-sessions/{session_id}/grading/reopen", response_model=SessionDetail)
+async def reopen_grading(
+    session_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.reopen_grading",
+        _ctx(db, current_user),
+        assessment_caps.SessionRefInput(session_id=session_id),
+    )
+
+
+@router.get("/assessment-sessions/{session_id}/gradebook", response_model=GradebookRead)
+async def get_gradebook(
+    session_id: int,
+    db: deps.SessionDep,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    group_label: Optional[str] = Query(default=None),
+    ungrouped: bool = Query(default=False),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.get_gradebook",
+        _ctx(db, current_user),
+        assessment_caps.GradebookInput(
+            session_id=session_id,
+            page=page,
+            page_size=page_size,
+            group_label=group_label,
+            ungrouped=ungrouped,
+        ),
+    )
+
+
+@router.get(
+    "/assessment-sessions/{session_id}/item-statistics", response_model=ItemStatisticsRead
+)
+async def get_item_statistics(
+    session_id: int,
+    db: deps.SessionDep,
+    group_label: Optional[str] = Query(default=None),
+    ungrouped: bool = Query(default=False),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.item_statistics",
+        _ctx(db, current_user),
+        assessment_caps.GroupFilterInput(
+            session_id=session_id, group_label=group_label, ungrouped=ungrouped
+        ),
+    )
+
+
+@router.get(
+    "/assessment-sessions/{session_id}/knowledge-point-statistics",
+    response_model=KnowledgePointStatisticsRead,
+)
+async def get_knowledge_point_statistics(
+    session_id: int,
+    db: deps.SessionDep,
+    group_label: Optional[str] = Query(default=None),
+    ungrouped: bool = Query(default=False),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.knowledge_point_statistics",
+        _ctx(db, current_user),
+        assessment_caps.GroupFilterInput(
+            session_id=session_id, group_label=group_label, ungrouped=ungrouped
+        ),
+    )
+
+
 # endregion
 
 
 # region 录分与成绩册 Excel
+
+@router.patch("/assessment-participations/{participation_id}/attendance", response_model=AttendanceRead)
+async def set_attendance(
+    participation_id: int,
+    payload: AttendanceUpdateRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    """标记出席 / 缺席 / 请假;缺席与请假的学生不需要录分,也不计入统计。"""
+    return await capabilities.run(
+        "assessment.set_attendance",
+        _ctx(db, current_user),
+        assessment_caps.AttendanceUpdateInput(
+            participation_id=participation_id, attendance_status=payload.attendance_status
+        ),
+    )
+
+
+@router.patch("/assessment-attempts/{attempt_id}/grades", response_model=AttemptGradeResult)
+async def append_grades(
+    attempt_id: int,
+    payload: GradeAppendRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    return await capabilities.run(
+        "assessment.append_grades",
+        _ctx(db, current_user),
+        assessment_caps.GradeAppendInput(
+            attempt_id=attempt_id,
+            expected_revision=payload.expected_revision,
+            batch_id=payload.batch_id,
+            items=[item.model_dump() for item in payload.items],
+        ),
+    )
+
+
+@router.get("/assessment-sessions/{session_id}/gradebook.xlsx")
+async def export_gradebook(
+    session_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    content: bytes = await capabilities.run(
+        "assessment.export_gradebook",
+        _ctx(db, current_user),
+        assessment_caps.ExportGradebookInput(session_id=session_id),
+    )
+    return StreamingResponse(
+        iter([content]),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f'attachment; filename="gradebook_session_{session_id}.xlsx"'
+        },
+    )
+
+
+@router.post(
+    "/assessment-sessions/{session_id}/grade-imports/preview",
+    response_model=ScoreImportPreview,
+)
+async def preview_grade_import(
+    session_id: int,
+    db: deps.SessionDep,
+    file: UploadFile = File(...),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    content = await _read_import_file(file)
+    return await capabilities.run(
+        "assessment.preview_grade_import",
+        _ctx(db, current_user),
+        assessment_caps.PreviewGradeImportInput(session_id=session_id, file_bytes=content),
+    )
+
+
+@router.post(
+    "/assessment-sessions/{session_id}/grade-imports/apply",
+    response_model=ScoreImportResult,
+)
+async def apply_grade_import(
+    session_id: int,
+    db: deps.SessionDep,
+    file: UploadFile = File(...),
+    batch_id: Optional[str] = Form(default=None),
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    content = await _read_import_file(file)
+    return await capabilities.run(
+        "assessment.apply_grade_import",
+        _ctx(db, current_user),
+        assessment_caps.ApplyGradeImportInput(
+            session_id=session_id, file_bytes=content, batch_id=batch_id
+        ),
+    )
 
 # endregion

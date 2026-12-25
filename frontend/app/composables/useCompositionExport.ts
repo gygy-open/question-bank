@@ -3,6 +3,7 @@
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { useCompositions } from '@/composables/useCompositions'
+import { getApiErrorCodeMessage } from '@/lib/apiErrors'
 import { translate } from '@/lib/locale'
 import type { CompositionExportFormat, CompositionScope } from '@/types'
 
@@ -21,9 +22,25 @@ function rememberFormat(format: CompositionExportFormat): void {
   if (typeof window !== 'undefined') window.localStorage.setItem(LAST_FORMAT_STORAGE_KEY, format)
 }
 
-function parseExportError(err: unknown): { status?: number; detail?: string; nodeId?: string } {
-  const e = err as { response?: { status?: number; _data?: { detail?: unknown; node_id?: string } } }
-  const data = e?.response?._data
+/** 下载接口按 blob 请求,出错时响应体也是 Blob:先还原成 JSON,才能显示失败原因。 */
+async function readErrorBody(data: unknown): Promise<Record<string, unknown> | undefined> {
+  if (!(data instanceof Blob)) return data as Record<string, unknown> | undefined
+  try {
+    const body = JSON.parse(await data.text()) as Record<string, unknown>
+    // 装配失败时原因嵌套在 detail 对象里
+    const flat = body.detail && typeof body.detail === 'object' && !Array.isArray(body.detail)
+      ? body.detail as Record<string, unknown>
+      : body
+    const localized = getApiErrorCodeMessage({ data: body })
+    return localized ? { ...flat, detail: localized } : flat
+  } catch {
+    return undefined
+  }
+}
+
+async function parseExportError(err: unknown): Promise<{ status?: number; detail?: string; nodeId?: string }> {
+  const e = err as { response?: { status?: number; _data?: unknown } }
+  const data = await readErrorBody(e?.response?._data) as { detail?: unknown; node_id?: string } | undefined
   return {
     status: e?.response?.status,
     detail: typeof data?.detail === 'string' ? data.detail : undefined,
@@ -66,7 +83,7 @@ export function useCompositionExport() {
       toast.success(translate('compositionVersions.export.success'))
       return true
     } catch (err) {
-      const { status, detail, nodeId } = parseExportError(err)
+      const { status, detail, nodeId } = await parseExportError(err)
       if (status === 422) {
         const reason = detail ?? translate('compositionVersions.export.unknownNode')
         toast.error(nodeId

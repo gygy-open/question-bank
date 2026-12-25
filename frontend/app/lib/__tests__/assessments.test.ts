@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import {
+  defaultSessionName,
+  groupFilterQuery,
   normalizeSpace,
   parseStudentLines,
   spaceOf,
   spaceTeamId,
+  UNGROUPED_FILTER,
 } from '@/lib/assessments'
 
 describe('教学闭环空间键', () => {
@@ -19,6 +22,28 @@ describe('教学闭环空间键', () => {
     expect(spaceOf({ owner_type: 'user', owner_id: 3 })).toBe('me')
     expect(spaceTeamId('team:3')).toBe(3)
     expect(spaceTeamId('me')).toBeNull()
+  })
+})
+
+describe('分组筛选参数', () => {
+  it('全部 / 班级 / 未分班', () => {
+    expect(groupFilterQuery('')).toEqual({})
+    expect(groupFilterQuery('一班')).toEqual({ group_label: '一班' })
+    expect(groupFilterQuery(UNGROUPED_FILTER)).toEqual({ ungrouped: 'true' })
+  })
+})
+
+describe('布置名称预填', () => {
+  const templates = {
+    manyClasses: (first: string, count: number) => `${first} 等 ${count} 个班`,
+    students: (count: number) => `${count} 名学生`,
+  }
+
+  it('单班 / 多班 / 仅学生 / 未选', () => {
+    expect(defaultSessionName('月考', ['一班'], 0, templates)).toBe('月考 · 一班')
+    expect(defaultSessionName('月考', ['一班', '二班'], 2, templates)).toBe('月考 · 一班 等 2 个班')
+    expect(defaultSessionName('月考', [], 3, templates)).toBe('月考 · 3 名学生')
+    expect(defaultSessionName(' 月考 ', [], 0, templates)).toBe('月考')
   })
 })
 

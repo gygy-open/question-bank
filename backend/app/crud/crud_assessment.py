@@ -12,7 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.assessment import (
+    Assessment,
+    AssessmentAttempt,
+    AssessmentEvent,
     AssessmentParticipation,
+    AssessmentResponse,
     AssessmentSession,
     AssessmentVersion,
     Classroom,
@@ -194,6 +198,250 @@ class CRUDAssessment:
     ) -> list[Student]:
         members = await self.list_classroom_members(db, classroom_id=classroom_id)
         return [m.student for m in members]
+
+    # ----------------------------------------------------------------- #
+    # 组稿定稿版本(provenance)
+    # ----------------------------------------------------------------- #
+    async def get_version_with_composition(
+        self, db: AsyncSession, *, version_id: int
+    ) -> Optional[CompositionVersion]:
+        result = await db.execute(
+            select(CompositionVersion)
+            .where(CompositionVersion.id == version_id)
+            .options(selectinload(CompositionVersion.composition))
+        )
+        return result.scalars().first()
+
+    # ----------------------------------------------------------------- #
+    # 评测身份 / 版本 / 条目
+    # ----------------------------------------------------------------- #
+    async def get_assessment_unscoped(
+        self, db: AsyncSession, *, assessment_id: int
+    ) -> Optional[Assessment]:
+        """仅按 id 定位(capability load 用,随后按其归属空间判权)。"""
+        result = await db.execute(select(Assessment).where(Assessment.id == assessment_id))
+        return result.scalars().first()
+
+    async def get_assessment(
+        self, db: AsyncSession, *, assessment_id: int, owner: OwnerRef
+    ) -> Optional[Assessment]:
+        result = await db.execute(
+            select(Assessment)
+            .where(Assessment.id == assessment_id, owner.clause(Assessment))
+            .options(selectinload(Assessment.versions).selectinload(AssessmentVersion.items))
+        )
+        return result.scalars().first()
+
+    async def list_assessments(
+        self, db: AsyncSession, *, owner: OwnerRef, status: Optional[str] = None
+    ) -> list[Assessment]:
+        stmt = select(Assessment).where(owner.clause(Assessment))
+        if status is not None:
+            stmt = stmt.where(Assessment.status == status)
+        stmt = stmt.order_by(Assessment.created_at.desc(), Assessment.id.desc())
+        result = await db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def get_current_version(
+        self, db: AsyncSession, *, assessment_id: int
+    ) -> Optional[AssessmentVersion]:
+        """当前版本 = version_no 最大的那一版(预载 items)。"""
+        result = await db.execute(
+            select(AssessmentVersion)
+            .where(AssessmentVersion.assessment_id == assessment_id)
+            .order_by(AssessmentVersion.version_no.desc())
+            .options(selectinload(AssessmentVersion.items))
+            .limit(1)
+        )
+        return result.scalars().first()
+
+    async def get_version(
+        self, db: AsyncSession, *, version_id: int
+    ) -> Optional[AssessmentVersion]:
+        result = await db.execute(
+            select(AssessmentVersion)
+            .where(AssessmentVersion.id == version_id)
+            .options(selectinload(AssessmentVersion.items))
+        )
+        return result.scalars().first()
+
+    async def max_version_no(self, db: AsyncSession, *, assessment_id: int) -> int:
+        value = await db.scalar(
+            select(func.max(AssessmentVersion.version_no)).where(
+                AssessmentVersion.assessment_id == assessment_id
+            )
+        )
+        return int(value or 0)
+
+    # ----------------------------------------------------------------- #
+    # 投放 session
+    # ----------------------------------------------------------------- #
+    async def get_session_unscoped(
+        self, db: AsyncSession, *, session_id: int
+    ) -> Optional[AssessmentSession]:
+        """仅按 id 定位(capability load 用,随后按其归属空间判权)。"""
+        result = await db.execute(
+            select(AssessmentSession).where(AssessmentSession.id == session_id)
+        )
+        return result.scalars().first()
+
+    async def get_session_scoped(
+        self, db: AsyncSession, *, session_id: int, owner: OwnerRef
+    ) -> Optional[AssessmentSession]:
+        result = await db.execute(
+            select(AssessmentSession).where(
+                AssessmentSession.id == session_id, owner.clause(AssessmentSession)
+            )
+        )
+        return result.scalars().first()
+
+    async def get_session_detail(
+        self, db: AsyncSession, *, session_id: int, owner: OwnerRef
+    ) -> Optional[AssessmentSession]:
+        """投放详情:预载 version+items 与参与者+attempts。"""
+        result = await db.execute(
+            select(AssessmentSession)
+            .where(AssessmentSession.id == session_id, owner.clause(AssessmentSession))
+            .options(
+                selectinload(AssessmentSession.version).selectinload(AssessmentVersion.items),
+                selectinload(AssessmentSession.version).selectinload(AssessmentVersion.assessment),
+                _COMPOSITION_REF,
+                selectinload(AssessmentSession.participations).selectinload(
+                    AssessmentParticipation.attempts
+                ),
+            )
+        )
+        return result.scalars().first()
+
+    async def get_gradebook_session(
+        self, db: AsyncSession, *, session_id: int, owner: OwnerRef
+    ) -> Optional[AssessmentSession]:
+        """gradebook 完整矩阵:version+items + 参与者 + attempts + responses + 每个 response 的评分历史。"""
+        result = await db.execute(
+            select(AssessmentSession)
+            .where(AssessmentSession.id == session_id, owner.clause(AssessmentSession))
+            .options(
+                selectinload(AssessmentSession.version).selectinload(AssessmentVersion.items),
+                selectinload(AssessmentSession.participations)
+                .selectinload(AssessmentParticipation.attempts)
+                .selectinload(AssessmentAttempt.responses)
+                .selectinload(AssessmentResponse.grades),
+            )
+        )
+        return result.scalars().first()
+
+    async def list_sessions(
+        self,
+        db: AsyncSession,
+        *,
+        owner: OwnerRef,
+        grading_status: Optional[str] = None,
+        assessment_id: Optional[int] = None,
+        purpose: Optional[str] = None,
+    ) -> list[AssessmentSession]:
+        stmt = (
+            select(AssessmentSession)
+            .join(AssessmentVersion, AssessmentSession.version_id == AssessmentVersion.id)
+            .where(owner.clause(AssessmentSession))
+            .options(
+                selectinload(AssessmentSession.version).selectinload(AssessmentVersion.assessment),
+                _COMPOSITION_REF,
+            )
+        )
+        if grading_status is not None:
+            stmt = stmt.where(AssessmentSession.grading_status == grading_status)
+        if assessment_id is not None:
+            stmt = stmt.where(AssessmentVersion.assessment_id == assessment_id)
+        if purpose is not None:
+            stmt = stmt.where(AssessmentSession.purpose == purpose)
+        stmt = stmt.order_by(AssessmentSession.created_at.desc(), AssessmentSession.id.desc())
+        result = await db.execute(stmt)
+        return list(result.scalars().unique().all())
+
+    async def count_session_participations(
+        self, db: AsyncSession, *, session_id: int
+    ) -> int:
+        total = await db.scalar(
+            select(func.count())
+            .select_from(AssessmentParticipation)
+            .where(AssessmentParticipation.session_id == session_id)
+        )
+        return int(total or 0)
+
+    # ----------------------------------------------------------------- #
+    # 作答 attempt(经 participation 推导 session)
+    # ----------------------------------------------------------------- #
+    async def get_participation_session(
+        self, db: AsyncSession, *, participation_id: int
+    ) -> Optional[AssessmentSession]:
+        """按参与者 id 反查其所属投放(capability load 用,随后按投放空间判权)。"""
+        return await db.scalar(
+            select(AssessmentSession)
+            .join(
+                AssessmentParticipation,
+                AssessmentParticipation.session_id == AssessmentSession.id,
+            )
+            .where(AssessmentParticipation.id == participation_id)
+        )
+
+    async def get_attempt_session(
+        self, db: AsyncSession, *, attempt_id: int
+    ) -> Optional[AssessmentSession]:
+        """仅按 attempt id 反查其所属投放(capability load 用,随后按投放空间判权)。"""
+        result = await db.execute(
+            select(AssessmentSession)
+            .join(
+                AssessmentParticipation,
+                AssessmentParticipation.session_id == AssessmentSession.id,
+            )
+            .join(
+                AssessmentAttempt,
+                AssessmentAttempt.participation_id == AssessmentParticipation.id,
+            )
+            .where(AssessmentAttempt.id == attempt_id)
+        )
+        return result.scalars().first()
+
+    async def get_attempt_for_grading(
+        self, db: AsyncSession, *, attempt_id: int, owner: OwnerRef
+    ) -> Optional[AssessmentAttempt]:
+        """录分场景:取 attempt 并预载 participation→session、version+items、responses+grades。"""
+        result = await db.execute(
+            select(AssessmentAttempt)
+            .join(
+                AssessmentParticipation,
+                AssessmentAttempt.participation_id == AssessmentParticipation.id,
+            )
+            .join(
+                AssessmentSession,
+                AssessmentParticipation.session_id == AssessmentSession.id,
+            )
+            .where(
+                AssessmentAttempt.id == attempt_id,
+                owner.clause(AssessmentSession),
+            )
+            .options(
+                selectinload(AssessmentAttempt.participation)
+                .selectinload(AssessmentParticipation.session)
+                .selectinload(AssessmentSession.version)
+                .selectinload(AssessmentVersion.items),
+                selectinload(AssessmentAttempt.responses).selectinload(
+                    AssessmentResponse.grades
+                ),
+            )
+        )
+        return result.scalars().first()
+
+    async def get_event_by_batch(
+        self, db: AsyncSession, *, session_id: int, batch_id: str
+    ) -> Optional[AssessmentEvent]:
+        result = await db.execute(
+            select(AssessmentEvent).where(
+                AssessmentEvent.session_id == session_id,
+                AssessmentEvent.batch_id == batch_id,
+            )
+        )
+        return result.scalars().first()
 
 
 assessment = CRUDAssessment()

@@ -14,12 +14,13 @@ describe('isNavItemActive', () => {
     expect(isNavItemActive(item('my-compositions'), '/compositions/me')).toBe(true)
     expect(isNavItemActive(item('my-compositions'), '/compositions/shared-with-me')).toBe(false)
     expect(isNavItemActive(item('imports'), '/import/smart')).toBe(true)
+    expect(isNavItemActive(item('assessments'), '/assessments/sessions/12')).toBe(true)
   })
 
   it('lists every destination exactly once', () => {
     const paths = APP_NAV.flatMap((g) => g.items.map((i) => i.to))
     expect(new Set(paths).size).toBe(paths.length)
-    expect(paths).toHaveLength(10)
+    expect(paths).toHaveLength(11)
   })
 
   it('places the subject selector on the bank group and absorbs syllabus items', () => {

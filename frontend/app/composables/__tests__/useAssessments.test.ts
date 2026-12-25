@@ -78,4 +78,117 @@ describe('useAssessments 请求构建', () => {
     expect(calls[4]!.opts.query).toEqual({ owner: 'me', unassigned: 'true' })
   })
 
+  it('一键布置 / 再布置 / 布置预览', async () => {
+    const api = useAssessments()
+    const payload = {
+      owner: 'team:4' as const,
+      title: '期中考',
+      composition_version_id: 5,
+      purpose: 'exam' as const,
+      classroom_ids: [7, 8],
+      student_ids: [3],
+    }
+    await api.createAssessment(payload)
+    expect(calls[0]!.url).toBe('/assessments')
+    expect(calls[0]!.opts).toMatchObject({ method: 'POST', body: payload })
+
+    await api.createSession(5, { purpose: 'homework', classroom_ids: [9] })
+    expect(calls[1]!.url).toBe('/assessments/5/sessions')
+    expect(calls[1]!.opts.body).toEqual({ purpose: 'homework', classroom_ids: [9] })
+
+    await api.previewAssignment(12)
+    expect(calls[2]!.url).toBe('/assessments/assignment-preview')
+    expect(calls[2]!.opts.query).toEqual({ composition_version_id: 12 })
+  })
+
+  it('listSessions 带空间 / 类型 / 状态筛选', async () => {
+    const api = useAssessments()
+    await api.listSessions('me', { gradingStatus: 'in_progress', purpose: 'homework' })
+    expect(calls[0]!.url).toBe('/assessment-sessions')
+    expect(calls[0]!.opts.query).toEqual({ owner: 'me', grading_status: 'in_progress', purpose: 'homework' })
+  })
+
+  it('投放详情 / 设置 / 状态流转', async () => {
+    const api = useAssessments()
+    await api.getSession(9)
+    expect(calls[0]!.url).toBe('/assessment-sessions/9')
+    await api.updateSessionSettings(9, { mistake_threshold: 0.6 })
+    expect(calls[1]!.url).toBe('/assessment-sessions/9/settings')
+    expect(calls[1]!.opts).toMatchObject({ method: 'PATCH', body: { settings: { mistake_threshold: 0.6 } } })
+    await api.startGrading(9)
+    expect(calls[2]!.url).toBe('/assessment-sessions/9/grading/start')
+    await api.finalizeGrading(9)
+    expect(calls[3]!.url).toBe('/assessment-sessions/9/grading/finalize')
+    await api.reopenGrading(9)
+    expect(calls[4]!.url).toBe('/assessment-sessions/9/grading/reopen')
+    expect(calls[4]!.opts.method).toBe('POST')
+  })
+
+  it('成绩册与统计支持按班级 / 未分班筛选', async () => {
+    const api = useAssessments()
+    await api.getGradebook(9, { page: 2, pageSize: 25, group: '一班' })
+    expect(calls[0]!.url).toBe('/assessment-sessions/9/gradebook')
+    expect(calls[0]!.opts.query).toEqual({ group_label: '一班', page: 2, page_size: 25 })
+
+    await api.getItemStatistics(9, { group: '__ungrouped__' })
+    expect(calls[1]!.opts.query).toEqual({ ungrouped: 'true' })
+
+    await api.getKnowledgePointStatistics(9)
+    expect(calls[2]!.url).toBe('/assessment-sessions/9/knowledge-point-statistics')
+    expect(calls[2]!.opts.query).toEqual({})
+  })
+
+  it('appendGrades PATCH body', async () => {
+    const api = useAssessments()
+    const payload = { expected_revision: 1, batch_id: 'b-1', items: [{ item_id: 11, score: 10 }] }
+    await api.appendGrades(42, payload)
+    expect(calls[0]!.url).toBe('/assessment-attempts/42/grades')
+    expect(calls[0]!.opts.method).toBe('PATCH')
+    expect(calls[0]!.opts.body).toBe(payload)
+  })
+
+  it('Excel 导出为 blob，预检与应用使用 multipart', async () => {
+    const api = useAssessments()
+    const file = new File(['xlsx'], 'scores.xlsx')
+
+    await api.exportGradebook(9)
+    expect(calls[0]!.url).toBe('/assessment-sessions/9/gradebook.xlsx')
+    expect(calls[0]!.opts.responseType).toBe('blob')
+
+    await api.previewGradeImport(9, file)
+    expect(calls[1]!.url).toBe('/assessment-sessions/9/grade-imports/preview')
+    expect(calls[1]!.opts.body.get('file')).toBe(file)
+
+    await api.applyGradeImport(9, file, 'batch-1')
+    expect(calls[2]!.url).toBe('/assessment-sessions/9/grade-imports/apply')
+    expect(calls[2]!.opts.body.get('batch_id')).toBe('batch-1')
+  })
+})
+
+describe('409 冲突映射', () => {
+  it('appendGrades 版本冲突翻译为 revision', async () => {
+    apiImpl = () => Promise.reject({ status: 409, data: { detail: '成绩版本冲突,请刷新后重试' } })
+    const api = useAssessments()
+    await expect(
+      api.appendGrades(42, { expected_revision: 1, items: [{ item_id: 11, score: 1 }] }),
+    ).rejects.toMatchObject({ name: 'AssessmentConflictError', kind: 'revision' })
+  })
+
+  it('布置时稿件未共享给团队:保留后端错误码', async () => {
+    apiImpl = () =>
+      Promise.reject({
+        status: 409,
+        data: { detail: 'Composition is not shared with the target team', code: 'assessment.source_not_shared' },
+      })
+    const api = useAssessments()
+    await expect(
+      api.createAssessment({ owner: 'team:4', title: 't', composition_version_id: 1, classroom_ids: [1] }),
+    ).rejects.toMatchObject({ name: 'AssessmentConflictError', code: 'assessment.source_not_shared' })
+  })
+
+  it('非 409 错误原样抛出', async () => {
+    apiImpl = () => Promise.reject({ status: 404, data: { detail: 'Assessment session not found' } })
+    const api = useAssessments()
+    await expect(api.getSession(9)).rejects.not.toBeInstanceOf(AssessmentConflictError)
+  })
 })

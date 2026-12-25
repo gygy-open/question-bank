@@ -139,6 +139,7 @@
       "outline_convert_failed": "The full-paper outline could not be converted to a composition: {error}"
     },
     "assessment": {
+      "source_not_shared": "This composition hasn't been shared with the target team. Share it with the team before assigning.",
       "student_no_exists": "Another student is already using this student number.",
       "classroom_name_exists": "A class with this name already exists. Try a different name.",
       "student_has_records": "This student already has homework or exam results and can't be deleted. If you no longer teach this student, you can remove them from the class."
@@ -397,6 +398,7 @@
     "compositionWorkbench": "Compositions",
     "assessmentInsights": "Assessment & Insights",
     "rosters": "Classes & Students",
+    "assessments": "Homework & Exams",
     "sharedSpace": "Shared",
     "personalSpace": "Personal",
     "import": "Import Queue",
@@ -1534,6 +1536,12 @@
       "changeSeparator": ", ",
       "moved": "Moved {node}",
       "removed": "Removed {node}"
+    },
+    "assign": {
+      "button": "Assign",
+      "confirmTitle": "Finalize as v{version} before assigning?",
+      "confirmDescription": "This composition has unfinalized changes. Assigning freezes an immutable final version, so the current draft will be finalized as v{version} before you continue.",
+      "confirm": "Finalize & Assign"
     }
   },
   "compositionVersions": {
@@ -1541,6 +1549,7 @@
       "notFound": "Version not found or access denied"
     },
     "previewTitle": "Version Preview",
+    "createAssessment": "Assign",
     "export": {
       "word": "Export Word",
       "latex": "Export LaTeX",
@@ -3530,8 +3539,249 @@
       "failed": "Something went wrong. Please try again."
     }
   },
+  "assessments": {
+    "title": "Homework & Exams",
+    "create": "Assign Homework or Exam",
+    "gradingStatus": {
+      "not_started": "Not Graded",
+      "in_progress": "Grading",
+      "finalized": "Graded"
+    },
+    "filters": {
+      "gradingStatusPlaceholder": "Grading Status",
+      "allGradingStatus": "All Grading Statuses",
+      "searchPlaceholder": "Search by name",
+      "purposePlaceholder": "Type",
+      "allPurposes": "All Types"
+    },
+    "loadFailed": "Failed to load homework and exams.",
+    "retry": "Retry",
+    "emptyNoSessions": "No homework or exams assigned yet.",
+    "emptyNoMatches": "No matching homework or exams.",
+    "table": {
+      "name": "Name",
+      "gradingStatus": "Grading Status",
+      "createdAt": "Created At",
+      "actions": "Actions",
+      "purpose": "Type",
+      "audience": "Assigned To",
+      "progress": "Graded",
+      "progressValue": "{graded} / {total}"
+    },
+    "reassign": "Assign to Other Classes / Students",
+    "purpose": {
+      "exam": "Exam",
+      "homework": "Homework"
+    },
+    "audience": {
+      "manyClasses": "{first} and more (Classes: {count})",
+      "students": "Students: {count}"
+    },
+    "downloadPaper": {
+      "word": "Download Paper (Word)",
+      "latex": "Download Paper (LaTeX)"
+    }
+  },
+  "assessmentSession": {
+    "defaultTitle": "Homework & Exam Details",
+    "metaLine": "Total Score: {totalScore} · Questions: {itemCount}",
+    "attendance": {
+      "present": "Present",
+      "absent": "Absent",
+      "excused": "Excused",
+      "not_submitted": "Not Submitted",
+      "withdrawn": "Withdrawn"
+    },
+    "actions": {
+      "export": "Export Scores",
+      "import": "Import Scores",
+      "finalize": "Finish Grading",
+      "reopen": "Reopen Grading",
+      "reopenTitle": "Undo \"Finish Grading\" and continue editing scores",
+      "downloadPaper": "Download Paper",
+      "downloadPaperTitle": "Download the paper version used when this was assigned",
+      "more": "More Actions"
+    },
+    "loadFailed": "Failed to load details.",
+    "retry": "Retry",
+    "tabs": {
+      "overview": "Overview",
+      "gradebook": "Gradebook",
+      "statistics": "Question Statistics",
+      "knowledgePoints": "Knowledge Point Diagnostics"
+    },
+    "overview": {
+      "participants": "Students",
+      "items": "Questions",
+      "totalScore": "Total Score",
+      "createdAt": "Created At",
+      "identifier": "Identifier",
+      "name": "Name",
+      "attendance": "Attendance",
+      "graded": "Graded",
+      "emptyParticipants": "No students yet.",
+      "group": "Class"
+    },
+    "gradebook": {
+      "loadFailed": "Failed to load gradebook.",
+      "finalizedHint": "Grading is finished. Scores are read-only.",
+      "identifier": "Identifier",
+      "name": "Name",
+      "questionHeader": "Q{index}",
+      "totalScore": "Total Score",
+      "maxScoreTitle": "Max Score: {score}",
+      "emptyParticipants": "No students yet.",
+      "pagination": "Page {page} / {totalPages} · Total: {total}",
+      "prevPage": "Previous",
+      "nextPage": "Next",
+      "autosaveHint": "Scores save automatically about 1 second after you leave a cell or stop typing. Press Enter to move to the next student. To change an entered score, double-click it or press Enter. Press Esc to cancel.",
+      "editHint": "Double-click or press Enter to edit",
+      "emptyScore": "blank",
+      "statusHeader": "Save Status",
+      "statusSaving": "Saving",
+      "statusDirty": "Unsaved",
+      "statusSaved": "Saved",
+      "statusRetry": "Save failed. Click to retry.",
+      "finalizedHintEditable": "Grading is finished. Scores are read-only. To make changes, click \"Reopen Grading\" in the top-right corner."
+    },
+    "statistics": {
+      "loadFailed": "Failed to load question statistics.",
+      "summaryHint": "Participants: {count} · Statistics are calculated using \"Graded / Participated\" as the denominator.",
+      "index": "#",
+      "question": "Question",
+      "maxScore": "Max Score",
+      "gradedRatio": "Graded / Participated",
+      "averageScore": "Average Score",
+      "incorrectCount": "Zero Scores",
+      "errorRate": "Error Rate",
+      "fullMarksCount": "Full Marks",
+      "empty": "No question statistics available."
+    },
+    "kpStats": {
+      "loadFailed": "Failed to load knowledge point diagnostics.",
+      "summaryHint": "Sorted from lowest to highest score rate, showing the weakest knowledge points first (Participants: {count}).",
+      "untaggedNotice": "Questions without a linked knowledge point ({count}) are excluded from the diagnostics below.",
+      "name": "Knowledge Point",
+      "questionCount": "Questions",
+      "scoreRate": "Score Rate",
+      "earnedPossible": "Earned / Possible",
+      "errorRate": "Error Rate",
+      "gradedInstances": "Graded Count",
+      "empty": "No knowledge point diagnostics available yet. Link questions to knowledge points and enter scores first."
+    },
+    "finalizeDialog": {
+      "title": "Finish grading and lock scores?",
+      "description": "Scores become read-only. You can reopen grading at any time to change them. Statistics, knowledge point analysis, and the mistake book update as you enter scores, so you don't need to finish grading to see them. Every student must be fully scored, except those marked absent, excused, or not submitted.",
+      "cancel": "Cancel",
+      "confirm": "Finish Grading"
+    },
+    "importDialog": {
+      "title": "Import Preview",
+      "validating": "Validating grade file...",
+      "changedRows": "Students Changed",
+      "changedScores": "Updated Scores",
+      "unchangedRows": "Unchanged",
+      "errorLine": "Row {row} · {field}: {message}",
+      "cancel": "Cancel",
+      "confirm": "Confirm Import"
+    },
+    "toast": {
+      "finalized": "Grading finished. Scores are locked.",
+      "conflict": "Action conflict: {detail}",
+      "statusChanged": "Status has changed.",
+      "actionFailed": "Action failed.",
+      "invalidScores": "Some scores are invalid. Please review before saving.",
+      "saveConflict": "Save conflict: {detail}. Refreshing...",
+      "dataChanged": "Data has changed.",
+      "saveFailed": "Failed to save.",
+      "defaultFilename": "Gradebook",
+      "exported": "Gradebook exported.",
+      "exportFailed": "Failed to export gradebook.",
+      "selectXlsx": "Please select a .xlsx grade file.",
+      "fileTooLarge": "File is too large. Please keep it under 5MB.",
+      "previewFailed": "Failed to validate grade file.",
+      "importReplayed": "This file was already imported. No duplicate changes were applied.",
+      "imported": "Import complete. Students: {rows}, scores: {scores}.",
+      "importConflict": "Import conflict: {detail}",
+      "importFailed": "Failed to import grades.",
+      "scoreChanged": "Changed {name}'s Q{index} from {from} to {to}",
+      "scoresChanged": "Changed scores for {name}: {count}",
+      "undo": "Undo",
+      "reopened": "Grading reopened. You can continue editing scores."
+    },
+    "back": "Back to Homework & Exams",
+    "groups": {
+      "filterLabel": "Filter by Class",
+      "all": "All Students",
+      "ungrouped": "No Class",
+      "comparisonTitle": "Class Comparison",
+      "average": "Avg {score} · Score Rate {rate}",
+      "fullMarksRate": "Full Marks Rate {rate}",
+      "graded": "Graded {graded} / {total}"
+    },
+    "liveHint": "Live stats: {graded} / {total} students fully scored. Updates automatically as scores are entered.",
+    "paper": "{title} · Final v{version}"
+  },
   "teachingSpace": {
     "personal": "Mine",
     "switcherLabel": "Switch Space"
+  },
+  "assignDialog": {
+    "title": "Assign Homework or Exam",
+    "reassignTitle": "Reassign",
+    "description": "Assign a finalized composition to classes or students as an exam or homework.",
+    "reassignDescription": "Reuse the same final version of \"{title}\" for other classes or make-up students.",
+    "source": "Composition",
+    "lockedVersion": "{title} · Final v{version}",
+    "searchCompositions": "Search compositions, press Enter",
+    "noCompositions": "No compositions available to assign",
+    "noVersions": "This composition has no final version yet. Finalize it first.",
+    "purpose": "Assign As",
+    "audience": "Assign To",
+    "byClasses": "By Class",
+    "byStudents": "Select Students",
+    "noClassrooms": "No classes in this space yet. ",
+    "goRosters": "Create a class",
+    "searchStudents": "Search students (ID or name)",
+    "noStudents": "No matching students",
+    "audienceCount": "Total students (deduplicated): {count}",
+    "sessionName": "Name",
+    "sessionNamePlaceholder": "e.g., First Monthly Exam",
+    "more": "More Settings",
+    "recordMistakes": "Add to Mistake Book",
+    "recordMistakesHint": "Only affects the mistake book; scores and learning analytics always include everything.",
+    "threshold": "Mark as mistake when score rate is below",
+    "thresholdHint": "%",
+    "items": "Per-Question Settings",
+    "bulkExcludePrefix": "Free-response score at least",
+    "bulkExcludeLabel": "Score threshold",
+    "bulkExcludeUnit": "pts",
+    "bulkExclude": "Exclude All",
+    "itemLabel": "Question {index}",
+    "itemScore": "{score} pts",
+    "submit": {
+      "exam": "Assign Exam",
+      "homework": "Assign Homework"
+    },
+    "nameManyClasses": "{first} and more (Classes: {count})",
+    "nameStudents": "Students: {count}",
+    "toast": {
+      "versionsFailed": "Failed to load final versions.",
+      "rosterFailed": "Failed to load classes and students.",
+      "created": {
+        "exam": "Exam assigned.",
+        "homework": "Homework assigned."
+      },
+      "createFailed": "Failed to assign task."
+    }
+  },
+  "attendance": {
+    "change": "{name}: {status}. Click to change",
+    "failed": "Couldn't change attendance. Please try again.",
+    "confirm": {
+      "title": "Mark {name} as {status}?",
+      "hint": "This student already has scores. Once marked, those scores won't count toward statistics or learning profiles, and mistakes from this homework or exam will be removed from the mistake book. The scores are kept, and changing back to present restores everything.",
+      "action": "Confirm"
+    }
   }
 }
