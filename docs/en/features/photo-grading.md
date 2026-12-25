@@ -15,6 +15,8 @@ Your phone must be able to reach QuestionBank on your computer:
 2. Scan it with your phone and pick a student from the list.
 3. Take one photo per page, then tap **Done, Next Student** to jump to the next student who hasn't been collected.
 
+To stop for now, tap **Done, Back to List**. The student still counts as collected, and you can close the page. Scan the code again while it's valid to continue from the list. If you only tap the back arrow, the student stays incomplete and AI won't start reading.
+
 Your computer shows live progress. Each student can have up to 12 pages. If a photo fails to upload, tap the retry button on that photo.
 
 ::: warning Don't share the QR code

@@ -3891,7 +3891,10 @@
     "prepareFailed": "Something went wrong while processing the photo. Please retake it.",
     "uploadFailed": "The photo wasn't uploaded. Tap Retry to upload it again.",
     "deleteFailed": "Couldn't delete the photo. Please try again.",
-    "submitFailed": "Couldn't submit. Your photos are still here. Please try again."
+    "submitFailed": "Couldn't submit. Your photos are still here. Please try again.",
+    "finishBack": "Done, Back to List",
+    "pauseHint": "Everything so far is saved. You can close this page anytime and scan the code again to continue.",
+    "partialHint": "Students with photos not marked as done: {count}. Open each one to finish."
   },
   "captureDialog": {
     "title": "Collect by Photo",

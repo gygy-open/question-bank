@@ -41,6 +41,10 @@ const submitting = ref(false)
 const participants = computed(() => view.value?.participants ?? [])
 const current = computed(() => participants.value.find((p) => p.attempt_id === currentId.value) ?? null)
 const doneCount = computed(() => participants.value.filter((p) => collectState(p) === 'done').length)
+const partialCount = computed(() => participants.value.filter((p) => collectState(p) === 'partial').length)
+const allDone = computed(() => doneCount.value > 0 && nextUncollected(participants.value, -1) == null)
+/** 除当前学生外是否还有没拍完的;没有时不显示“下一位”。 */
+const hasNext = computed(() => currentId.value != null && nextUncollected(participants.value, currentId.value) != null)
 const showGroups = computed(() => new Set(participants.value.map((p) => p.group_label)).size > 1)
 
 const currentShots = computed(() => shots.value.filter((s) => s.attemptId === currentId.value))
@@ -70,6 +74,11 @@ async function load(silent = false) {
   }
 }
 
+/** 提示放在屏幕上方:默认位置在底部,会盖住拍照和完成按钮。 */
+function notify(kind: 'error' | 'warning', message: string) {
+  toast[kind](message, { position: 'top-center' })
+}
+
 /** 凭证失效时整页提示重新扫码;返回是否已处理。 */
 function handleTicketError(error: unknown): boolean {
   if (getApiErrorStatus(error) !== 401) return false
@@ -97,7 +106,7 @@ async function onFiles(event: Event) {
   const attemptId = currentId.value
   if (attemptId == null || files.length === 0) return
   const room = (view.value?.max_pages ?? 0) - pageTotal.value
-  if (files.length > room) toast.warning(t('capture.limitReached', { count: view.value?.max_pages ?? 0 }))
+  if (files.length > room) notify('warning', t('capture.limitReached', { count: view.value?.max_pages ?? 0 }))
   preparing.value = true
   try {
     for (const file of files.slice(0, Math.max(0, room))) {
@@ -113,7 +122,7 @@ async function onFiles(event: Event) {
         })
         void pump()
       } catch (error) {
-        toast.error(t(error instanceof PhotoDecodeError ? 'capture.decodeFailed' : 'capture.prepareFailed'))
+        notify('error', t(error instanceof PhotoDecodeError ? 'capture.decodeFailed' : 'capture.prepareFailed'))
       }
     }
   } finally {
@@ -142,7 +151,7 @@ async function pump() {
       } catch (error) {
         shot.status = 'failed'
         if (handleTicketError(error)) return
-        toast.error(getApiErrorDetail(error, t('capture.uploadFailed')))
+        notify('error', getApiErrorDetail(error, t('capture.uploadFailed')))
       }
     }
   } finally {
@@ -168,7 +177,7 @@ async function removePage(pageId: number, shot?: Shot) {
     if (handleTicketError(error)) return
     // 页面已在电脑上被删除时,本机也一并移除
     if (getApiErrorStatus(error) !== 404) {
-      toast.error(getApiErrorDetail(error, t('capture.deleteFailed')))
+      notify('error', getApiErrorDetail(error, t('capture.deleteFailed')))
       return
     }
   }
@@ -193,7 +202,8 @@ function removeShot(shot: Shot) {
 
 // endregion
 
-async function finishCurrent() {
+/** 完成当前学生。goNext 为假时回到名单,供老师中途停下;两者都会标记为“已拍”。 */
+async function finishCurrent(goNext: boolean) {
   const participant = current.value
   if (!participant || submitting.value) return
   submitting.value = true
@@ -202,15 +212,13 @@ async function finishCurrent() {
     participant.submitted_at = result.submitted_at
     for (const shot of shots.value.filter((s) => s.attemptId === participant.attempt_id)) dropShot(shot)
     const next = nextUncollected(participants.value, participant.attempt_id)
-    if (next) {
+    if (next && goNext) {
       open(next)
-    } else {
-      currentId.value = null
-      toast.success(t('capture.allDone'))
-      void load(true)
+      return
     }
+    backToList()
   } catch (error) {
-    if (!handleTicketError(error)) toast.error(getApiErrorDetail(error, t('capture.submitFailed')))
+    if (!handleTicketError(error)) notify('error', getApiErrorDetail(error, t('capture.submitFailed')))
   } finally {
     submitting.value = false
   }
@@ -256,6 +264,13 @@ onBeforeUnmount(() => {
       <p v-if="view.finalized" class="m-4 rounded-xl bg-warning-soft px-4 py-3 text-callout text-warning-soft-foreground">
         {{ t('capture.finalized') }}
       </p>
+      <template v-else>
+        <p v-if="partialCount" class="mx-4 mt-3 rounded-xl bg-warning-soft px-4 py-3 text-callout text-warning-soft-foreground">
+          {{ t('capture.partialHint', { count: partialCount }) }}
+        </p>
+        <p v-else-if="allDone" class="mx-4 mt-3 rounded-xl bg-success-soft px-4 py-3 text-callout text-success-soft-foreground">{{ t('capture.allDone') }}</p>
+        <p v-else-if="doneCount" class="px-4 pt-3 text-footnote text-muted-foreground">{{ t('capture.pauseHint') }}</p>
+      </template>
       <ul class="divide-y">
         <li v-for="p in participants" :key="p.attempt_id">
           <button
@@ -358,17 +373,33 @@ onBeforeUnmount(() => {
             <input type="file" accept="image/*" multiple class="sr-only" :disabled="atLimit || preparing" @change="onFiles">
           </Button>
         </div>
-        <Button
-          variant="secondary"
-          shape="rect"
-          size="lg"
-          class="h-12 w-full"
-          :disabled="pageTotal === 0 || unsentCount > 0 || preparing || submitting"
-          @click="finishCurrent"
-        >
-          <Spinner v-if="submitting" class="size-5" />
-          {{ t(unsentCount > 0 ? 'capture.waitUpload' : 'capture.finishNext') }}
-        </Button>
+        <p v-if="unsentCount > 0" class="flex h-12 items-center justify-center text-callout text-muted-foreground" aria-live="polite">
+          {{ t('capture.waitUpload') }}
+        </p>
+        <!-- 中途停下也要有明确出口:只点左上角返回会让这名学生停在“未完成” -->
+        <div v-else class="flex flex-wrap gap-2">
+          <Button
+            :variant="hasNext ? 'outline' : 'secondary'"
+            shape="rect"
+            size="lg"
+            class="h-12 flex-auto px-3"
+            :disabled="pageTotal === 0 || preparing || submitting"
+            @click="finishCurrent(false)"
+          >
+            <Spinner v-if="submitting && !hasNext" class="size-5" />{{ t('capture.finishBack') }}
+          </Button>
+          <Button
+            v-if="hasNext"
+            variant="secondary"
+            shape="rect"
+            size="lg"
+            class="h-12 flex-auto px-3"
+            :disabled="pageTotal === 0 || preparing || submitting"
+            @click="finishCurrent(true)"
+          >
+            <Spinner v-if="submitting" class="size-5" />{{ t('capture.finishNext') }}
+          </Button>
+        </div>
       </footer>
     </template>
   </main>

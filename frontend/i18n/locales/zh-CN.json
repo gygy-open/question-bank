@@ -3891,7 +3891,10 @@
     "prepareFailed": "处理照片时出错，请重新拍一张",
     "uploadFailed": "照片没有上传成功，点重试再传一次",
     "deleteFailed": "没有删除成功，请重试",
-    "submitFailed": "没有提交成功，照片都还在，请重试"
+    "submitFailed": "没有提交成功，照片都还在，请重试",
+    "finishBack": "完成，返回名单",
+    "pauseHint": "已拍的都保存好了，可以随时关闭页面，之后再扫码接着拍。",
+    "partialHint": "有 {count} 人拍了照片但还没点“完成”，点进去确认一下。"
   },
   "captureDialog": {
     "title": "拍照收卷",
