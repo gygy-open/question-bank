@@ -7,7 +7,8 @@ name: Release
 # Version is driven entirely by the git tag:
 #   git tag v0.2.0 && git push origin v0.2.0
 # The tag (minus the leading "v") is stamped into the app before packaging and
-# used to name the Release, its assets and the image tags. The tagged commit must be on main.
+# used to name the Release, its assets and the image tags. Stable tags must be on main;
+# pre-release tags (with a hyphen, e.g. v2.2.0-alpha.1) may be on any pushed branch.
 #
 # workflow_dispatch builds everything (version 0.0.0-dev+<sha>) without publishing:
 # no Release is created and Docker images are built but not pushed.
@@ -39,7 +40,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Refuse to release commits that never landed on main (e.g. a tag on a local-only branch).
+  # Refuse to release commits that never landed on main (pre-releases: on any pushed branch),
+  # e.g. a tag on a local-only branch.
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -49,14 +51,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Check tagged commit is on main
+      - name: Check tagged commit is on main (or a pushed branch for pre-releases)
         if: github.ref_type == 'tag'
         run: |
-          git fetch --no-tags origin main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on main. Push main first."
+          git fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            exit 0
+          fi
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            branches="$(git branch -r --contains "$GITHUB_SHA")"
+            if [[ -n "$branches" ]]; then
+              echo "Pre-release ${GITHUB_REF_NAME} is on:" $branches
+              exit 0
+            fi
+            echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on any pushed branch. Push the branch first."
             exit 1
           fi
+          echo "::error::Tag ${GITHUB_REF_NAME} points to ${GITHUB_SHA}, which is not on main. Stable releases must be tagged on main; push main first."
+          exit 1
       # v0.2.0 -> 0.2.0; manual runs get a pre-release dev version (builds the preview channel).
       - name: Resolve version
         id: ver
