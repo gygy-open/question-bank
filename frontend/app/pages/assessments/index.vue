@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 作业与考试:当前空间(我的 / 团队)下的投放列表 + 布置入口。
 // 与题库选择器无关;空间由 useTeachingSpace 管理,加入团队后才显示空间切换器。
-import { ref, computed, watch, onActivated, onMounted } from 'vue'
+import { ref, computed, watch, onActivated, onBeforeUnmount, onDeactivated, onMounted } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -33,6 +33,7 @@ import TeachingSpaceSwitcher from '~/components/assessments/TeachingSpaceSwitche
 import AssignCompositionDialog, { type ReassignTarget } from '~/components/assessments/AssignCompositionDialog.vue'
 import { useAssessments } from '~/composables/useAssessments'
 import { ASSESSMENT_PURPOSES } from '~/lib/assessments'
+import { aiProgressLabel } from '~/lib/submissions'
 import { formatDateTime } from '~/lib/locale'
 import type { AssessmentPurpose, GradingStatus, Session, SessionDetail } from '~/types/assessment'
 
@@ -89,14 +90,18 @@ const filteredSessions = computed(() => {
   )
 })
 
-async function load() {
-  loading.value = true
-  error.value = false
+function currentFilters() {
   const opts: { gradingStatus?: GradingStatus; purpose?: AssessmentPurpose } = {}
   if (gradingFilter.value !== ALL) opts.gradingStatus = gradingFilter.value
   if (purposeFilter.value !== ALL) opts.purpose = purposeFilter.value
+  return opts
+}
+
+async function load() {
+  loading.value = true
+  error.value = false
   try {
-    sessions.value = await api.listSessions(space.value, opts)
+    sessions.value = await api.listSessions(space.value, currentFilters())
   } catch {
     error.value = true
   } finally {
@@ -109,6 +114,34 @@ onMounted(async () => {
   await load()
 })
 onActivated(load)
+
+/** 有答卷在排队或识别时定时静默刷新,识别完自动变成“待确认”。 */
+const AI_POLL_MS = 10_000
+async function pollAiProgress() {
+  if (loading.value || document.hidden || !sessions.value.some((s) => aiProgressLabel(s.ai_progress)?.key === 'recognizing')) return
+  const target = space.value
+  try {
+    const rows = await api.listSessions(target, currentFilters())
+    if (target !== space.value || loading.value) return
+    const progress = new Map(rows.map((s) => [s.id, s]))
+    sessions.value = sessions.value.map((s) => progress.get(s.id) ?? s)
+  } catch {
+    // 下一轮再试,不打断正在看的列表
+  }
+}
+let aiTimer: ReturnType<typeof setInterval> | null = null
+const stopAiTimer = () => {
+  if (aiTimer) clearInterval(aiTimer)
+  aiTimer = null
+}
+const startAiTimer = () => {
+  stopAiTimer()
+  aiTimer = setInterval(() => void pollAiProgress(), AI_POLL_MS)
+}
+onMounted(startAiTimer)
+onActivated(startAiTimer)
+onDeactivated(stopAiTimer)
+onBeforeUnmount(stopAiTimer)
 watch([space, gradingFilter, purposeFilter], load)
 
 // endregion
@@ -244,7 +277,7 @@ onActivated(consumeQueryPrefill)
               <TableHead class="w-20">{{ t('assessments.table.purpose') }}</TableHead>
               <TableHead>{{ t('assessments.table.audience') }}</TableHead>
               <TableHead class="w-28 text-center">{{ t('assessments.table.progress') }}</TableHead>
-              <TableHead class="w-28 text-center">{{ t('assessments.table.gradingStatus') }}</TableHead>
+              <TableHead class="w-36 text-center">{{ t('assessments.table.gradingStatus') }}</TableHead>
               <TableHead class="w-44">{{ t('assessments.table.createdAt') }}</TableHead>
               <TableHead class="w-12" />
             </TableRow>
@@ -273,6 +306,13 @@ onActivated(consumeQueryPrefill)
                 <Badge :variant="gradingMeta(s.grading_status).variant">
                   {{ gradingMeta(s.grading_status).label }}
                 </Badge>
+                <NuxtLink
+                  v-if="aiProgressLabel(s.ai_progress)"
+                  :to="`/assessments/sessions/${s.id}/grading`"
+                  class="mt-1 block text-footnote hover:underline"
+                  :class="['paused', 'failed', 'review'].includes(aiProgressLabel(s.ai_progress)!.key) ? 'text-warning-soft-foreground' : 'text-muted-foreground'"
+                  @click.stop
+                >{{ t(`assessments.aiProgress.${aiProgressLabel(s.ai_progress)!.key}`, { count: aiProgressLabel(s.ai_progress)!.count }) }}</NuxtLink>
               </TableCell>
               <TableCell class="text-xs text-muted-foreground">{{ formatTime(s.created_at) }}</TableCell>
               <TableCell class="text-right" @click.stop>

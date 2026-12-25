@@ -9,14 +9,20 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Spinner } from '@/components/ui/spinner'
 import type { AiGradingSummary } from '@/lib/submissions'
 
-const props = defineProps<{ summary: AiGradingSummary; busy: boolean }>()
-const emit = defineEmits<{ confirm: []; review: []; recognize: []; disable: [] }>()
+const props = defineProps<{
+  summary: AiGradingSummary
+  busy: boolean
+  /** 排在本作业之前的其他作业答卷数。 */
+  queuedAhead: number
+  stalled: boolean
+}>()
+const emit = defineEmits<{ confirm: []; review: []; recognize: []; stop: []; disable: [] }>()
 
 const { t } = useI18n()
 const { aiSettingsPath } = useSettingsSections()
 const paused = computed(() => props.summary.pausedReason)
 const idle = computed(() =>
-  !paused.value && !props.summary.running && !props.summary.waiting && !props.summary.confirmableItems && !props.summary.reviewItems,
+  !paused.value && !props.summary.queued && !props.summary.processing && !props.summary.waiting && !props.summary.confirmableItems && !props.summary.reviewItems,
 )
 </script>
 
@@ -29,9 +35,13 @@ const idle = computed(() =>
       <NuxtLink v-if="paused !== 'unavailable'" :to="aiSettingsPath" class="shrink-0 text-tint hover:underline">{{ t('aiGrading.openSettings') }}</NuxtLink>
       <Button variant="ghost" size="sm" :disabled="busy" @click="emit('recognize')">{{ t('aiGrading.resume') }}</Button>
     </span>
-    <span v-if="summary.running" class="flex items-center gap-1.5 text-muted-foreground" aria-live="polite">
-      <Spinner class="size-3.5" />{{ t('aiGrading.running', { count: summary.running }) }}
+    <span v-if="summary.processing" class="flex items-center gap-1.5 text-muted-foreground" aria-live="polite">
+      <Spinner class="size-3.5" />{{ t('aiGrading.processing', { count: summary.processing }) }}
     </span>
+    <span v-if="summary.queued" class="text-muted-foreground">
+      {{ queuedAhead ? t('aiGrading.queuedBehind', { count: summary.queued, ahead: queuedAhead }) : t('aiGrading.queued', { count: summary.queued }) }}
+    </span>
+    <Button v-if="summary.queued || summary.paused" variant="ghost" size="sm" :disabled="busy" @click="emit('stop')">{{ t('aiGrading.stop') }}</Button>
     <Button v-if="summary.waiting" variant="outline" size="sm" :disabled="busy" @click="emit('recognize')">
       {{ t(summary.failed ? 'aiGrading.retryWaiting' : 'aiGrading.recognizeWaiting', { count: summary.waiting }) }}
     </Button>
@@ -52,5 +62,8 @@ const idle = computed(() =>
         <DropdownMenuItem @select="emit('disable')"><Power />{{ t('aiGrading.disable') }}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <p v-if="stalled" class="flex w-full items-start gap-1.5 text-footnote text-warning-soft-foreground" role="status">
+      <StatusGlyph kind="attention" :size="14" class="mt-0.5" />{{ t('aiGrading.stalled') }}
+    </p>
   </section>
 </template>

@@ -28,6 +28,7 @@ from app.models.composition import CompositionVersion
 from app.models.import_task import ImportPauseReason
 from app.models.submission import (
     GradeSuggestion,
+    RecognitionError,
     RecognitionStatus,
     RecognitionTask,
     ReviewReason,
@@ -36,7 +37,7 @@ from app.models.submission import (
 from app.schemas.submission import AnswerReading, SubmissionReading
 from app.services import grading_rules, media_service, recognition_service
 from app.services.ai_errors import classify_ai_error, with_ai_retry
-from app.services.ai_provider import get_ai_provider
+from app.services.ai_provider import ResponseTruncatedError, get_ai_provider
 from app.services.ai_resolver import ResolvedModel, resolve_model
 from app.services.assessment_service import _settings_for, grading_context_of
 from app.services.grading_prompt import GradingItem, GradingPrompt, build_prompt, figure_sources
@@ -62,7 +63,7 @@ class Breaker(Protocol):
 
 
 class SubmissionUnavailable(Exception):
-    """答卷页或作答已不存在,无法识别。"""
+    """答卷页或照片文件已不存在,无法识别。"""
 
 
 @dataclass
@@ -103,7 +104,7 @@ async def run_once(session_factory: SessionFactory, breaker: Breaker) -> bool:
         raise
     except Exception as exc:  # noqa: BLE001 - 单份答卷的意外错误不能让队列停下
         logger.exception("AI grading task %s crashed", task_id)
-        await _fail(session_factory, task_id, str(exc) or exc.__class__.__name__)
+        await _fail(session_factory, task_id, RecognitionError.UNKNOWN, str(exc) or exc.__class__.__name__)
     return True
 
 # endregion
@@ -148,7 +149,7 @@ async def _process(session_factory: SessionFactory, task_id: int, breaker: Break
     except asyncio.CancelledError:
         raise
     except SubmissionUnavailable as exc:
-        await _fail(session_factory, task_id, str(exc))
+        await _fail(session_factory, task_id, RecognitionError.PHOTO_MISSING, str(exc))
         return
     except Exception as exc:  # noqa: BLE001 - 统一按 AI 错误分类处理
         await _handle_error(session_factory, task_id, exc, provider_id, breaker)
@@ -342,7 +343,16 @@ async def _handle_error(
     elif breaker.failure(provider_id):
         await _pause(session_factory, task_id, ImportPauseReason.UNAVAILABLE, provider_id, message)
         return
-    await _fail(session_factory, task_id, message)
+    await _fail(session_factory, task_id, _error_code(exc, kind.category), message)
+
+
+def _error_code(exc: Exception, category: str) -> RecognitionError:
+    if isinstance(exc, ResponseTruncatedError):
+        return RecognitionError.TOO_LONG
+    # 没有 HTTP 状态的 ValueError 是解析失败;其余 document 类为服务端拒绝。
+    if isinstance(exc, ValueError):
+        return RecognitionError.BAD_OUTPUT
+    return RecognitionError.REJECTED if category == "document" else RecognitionError.UNKNOWN
 
 
 async def _pause(
@@ -360,10 +370,12 @@ async def _pause(
     logger.warning("AI grading paused for provider %s (%s): %s", provider_id, reason.value, message)
 
 
-async def _fail(session_factory: SessionFactory, task_id: int, message: str) -> None:
+async def _fail(
+    session_factory: SessionFactory, task_id: int, code: RecognitionError, message: str
+) -> None:
     async with session_factory() as db:
         await recognition_service.finish(
-            db, task_id, RecognitionStatus.FAILED, error_message=message[:4000]
+            db, task_id, RecognitionStatus.FAILED, error_code=code.value, error_message=message[:4000]
         )
         await db.commit()
 

@@ -1,5 +1,6 @@
 """AI 阅卷:规则判分、提示词边界、识别队列与一键确认(docs/specs/assessment-grading.md §3.6)。"""
 import json
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import httpx
@@ -16,6 +17,7 @@ from app.models.submission import GradeSuggestion, RecognitionTask
 from app.models.system_setting import SystemSetting
 from app.schemas.submission import AnswerReading, SubmissionReading
 from app.services import recognition_runner, recognition_service
+from app.services.ai_provider import ResponseTruncatedError
 from app.services.grading_prompt import GradingItem, build_prompt
 from app.services.grading_rules import judge
 from app.worker import ProviderBreaker
@@ -346,7 +348,8 @@ async def test_provider_failure_pauses_and_resumes(client, paper, ai, drain, db_
     await paper["collect"](second)
     assert await drain() == 1
     rows = await _overview(client, paper["h"], paper["session"]["id"])
-    assert all(rows[a]["recognition"] == {"status": "paused", "paused_reason": "auth"} for a in (first, second))
+    assert all(rows[a]["recognition"]["paused_reason"] == "auth" for a in (first, second))
+    assert all(rows[a]["recognition"]["status"] == "paused" for a in (first, second))
     attempt = (await _submission(client, paper, first))["attempt"]
     assert (await _grade_attempt(client, None, paper["h"], attempt, [(paper["items"][0], 3)])).status_code == 200
 
@@ -356,6 +359,108 @@ async def test_provider_failure_pauses_and_resumes(client, paper, ai, drain, db_
     assert await drain() == 2
     rows = await _overview(client, paper["h"], paper["session"]["id"])
     assert [rows[a]["recognition"]["status"] for a in (first, second)] == ["failed", "completed"]
+    assert rows[first]["recognition"]["error_code"] == "bad_output"
+
+
+async def _queue(client, paper) -> tuple:
+    r = await client.get(f"{API}/assessment-sessions/{paper['session']['id']}/submissions", headers=paper["h"])
+    return r.json()["queued_ahead"], r.json()["queue_stalled"]
+
+
+async def _ai_progress(client, paper) -> dict:
+    rows = (await client.get(f"{API}/assessment-sessions", headers=paper["h"])).json()
+    return next(r for r in rows if r["id"] == paper["session"]["id"])["ai_progress"]
+
+
+async def test_queue_position_and_stall_detection(client, paper, ai, drain, db_session):
+    """前面的份数只算其他作业的;排队超过一分钟且没有任何处理动静才提示服务可能没运行。"""
+    await _add_model(db_session)
+    first = paper["attempts"][0]
+    r = await client.post(
+        f"{API}/assessments/{paper['session']['assessment_id']}/sessions",
+        json={"student_ids": [p["student_id"] for p in paper["session"]["participants"]]}, headers=paper["h"],
+    )
+    other = r.json()
+    db_session.add_all([
+        RecognitionTask(session_id=other["id"], attempt_id=a, pages_hash="x", created_at=datetime(2020, 1, 1))
+        for a in _attempt_ids(other)
+    ])
+    await db_session.commit()
+    assert await _queue(client, paper) == (0, False)
+    await paper["collect"](first)
+    assert await _queue(client, paper) == (2, False)
+
+    old = datetime.utcnow() - timedelta(minutes=2)
+    await db_session.execute(update(RecognitionTask).values(updated_at=old))
+    await db_session.commit()
+    assert await _queue(client, paper) == (2, True)
+    # 有任务正在处理,说明服务在运行,只是还没轮到。
+    await db_session.execute(
+        update(RecognitionTask).where(RecognitionTask.attempt_id == _attempt_ids(other)[0]).values(status="processing", updated_at=old)
+    )
+    await db_session.commit()
+    assert await _queue(client, paper) == (1, False)
+
+
+async def test_stop_keeps_finished_results_and_can_continue(client, paper, ai, drain, db_session):
+    await _add_model(db_session)
+    first, second = paper["attempts"]
+    await paper["collect"](first)
+    await drain()
+    await paper["collect"](second)
+    assert await _ai_progress(client, paper) == {
+        "queued": 1, "processing": 0, "paused": 0, "failed": 0, "confirmable_count": 2, "review_count": 0,
+    }
+    url = f"{API}/assessment-sessions/{paper['session']['id']}/recognition"
+    assert (await client.delete(url, headers=paper["h"])).json() == {"stopped": 1}
+    assert await drain() == 0
+    rows = await _overview(client, paper["h"], paper["session"]["id"])
+    assert rows[first]["confirmable_count"] == 2 and rows[second]["recognition"] is None
+    assert (await client.post(url, headers=paper["h"])).json() == {"queued": 1}
+    assert await drain() == 1
+    assert (await _ai_progress(client, paper))["confirmable_count"] == 4
+
+
+async def test_list_progress_ignores_absent_and_sessions_without_ai(client, paper, ai, drain, db_session):
+    await _add_model(db_session)
+    await paper["collect"](paper["attempts"][0])
+    await drain()
+    await db_session.execute(update(AssessmentParticipation).values(attendance_status="absent"))
+    await db_session.commit()
+    assert set((await _ai_progress(client, paper)).values()) == {0}
+    await client.patch(
+        f"{API}/assessment-sessions/{paper['session']['id']}/settings", json={"settings": {"ai_grading": False}}, headers=paper["h"]
+    )
+    assert await _ai_progress(client, paper) is None
+
+
+@pytest.mark.parametrize(
+    "error,code",
+    [
+        (ResponseTruncatedError("cut"), "too_long"),
+        (openai.BadRequestError("bad image", response=httpx.Response(400, request=httpx.Request("POST", "https://ai.test")), body=None), "rejected"),
+        (RuntimeError("?"), "unknown"),
+    ],
+)
+async def test_failure_reason_is_reported(client, paper, ai, drain, db_session, error, code):
+    await _add_model(db_session)
+    ai.outcomes = [error]
+    await paper["collect"](paper["attempts"][0])
+    await drain()
+    recognition = (await _submission(client, paper, paper["attempts"][0]))["recognition"]
+    assert recognition == {"status": "failed", "paused_reason": None, "error_code": code}
+
+
+async def test_missing_photo_is_reported_as_such(client, paper, ai, drain, db_session):
+    from app.core import storage
+    from app.models.submission import SubmissionPage
+
+    await _add_model(db_session)
+    await paper["collect"](paper["attempts"][0])
+    storage.delete(await db_session.scalar(select(SubmissionPage.sha256)))
+    await drain()
+    recognition = (await _submission(client, paper, paper["attempts"][0]))["recognition"]
+    assert recognition["error_code"] == "photo_missing" and ai.requests == []
 
 
 async def test_without_model_collecting_still_works(client, paper, ai, drain, db_session):
@@ -363,7 +468,7 @@ async def test_without_model_collecting_still_works(client, paper, ai, drain, db
     await paper["collect"](first)
     assert await drain() == 1
     rows = await _overview(client, paper["h"], paper["session"]["id"])
-    assert rows[first]["recognition"] == {"status": "paused", "paused_reason": "model"}
+    assert (rows[first]["recognition"]["status"], rows[first]["recognition"]["paused_reason"]) == ("paused", "model")
     r = await client.post(f"{API}/assessment-attempts/{first}/recognition", headers=paper["h"])
     assert r.status_code == 400 and r.json()["code"] == "ai_grading.no_model"
 

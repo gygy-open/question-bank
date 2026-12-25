@@ -19,6 +19,7 @@ from app.schemas.submission import (
     CaptureTicketCreated,
     CaptureView,
     RecognitionQueued,
+    RecognitionStopped,
     SubmissionCleared,
     SubmissionDetail,
     SubmissionOverview,
@@ -144,6 +145,21 @@ async def recognize_session(
         submission_caps.SessionInput(session_id=session_id),
     )
     return {"queued": queued}
+
+
+@router.delete("/assessment-sessions/{session_id}/recognition", response_model=RecognitionStopped)
+async def stop_recognition(
+    session_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    """停止排队中的识别;正在识别的会完成,已有结果保留。"""
+    stopped = await capabilities.run(
+        "submission.stop_recognition",
+        deps.api_context(db, current_user),
+        submission_caps.SessionInput(session_id=session_id),
+    )
+    return {"stopped": stopped}
 
 
 @router.post(

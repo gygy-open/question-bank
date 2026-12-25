@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-from sqlalchemy import ColumnElement, and_, func, select, update
+from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.capabilities.errors import Conflict, Invalid, NotFound
@@ -19,6 +19,7 @@ from app.core.api_errors import ErrorCode
 from app.core.locale import get_locale
 from app.crud import crud_assessment
 from app.models.assessment import (
+    AssessmentAttempt,
     AssessmentParticipation,
     AssessmentResponse,
     AssessmentSession,
@@ -45,6 +46,8 @@ from app.services.ai_resolver import resolve_provider_id
 UNAVAILABLE_RETRY_AFTER = timedelta(minutes=5)
 # 处理中超过这么久视为进程已中断;需大于单次识别含重试的最长耗时。
 STALE_PROCESSING_AFTER = timedelta(minutes=30)
+# 有任务排队、却这么久没有任何处理动静,就认为识别服务没有运行。
+STALLED_AFTER = timedelta(seconds=60)
 
 
 
@@ -123,6 +126,26 @@ async def request_recognition(
     return queued
 
 
+async def stop_queued(db: AsyncSession, *, session: AssessmentSession) -> int:
+    """停止排队:取消该作业尚未开始的识别任务,返回取消数量。
+
+    正在识别的照片已经发出,让它完成;已有的建议分保留。之后可再次发起识别继续。
+    """
+    result = await db.execute(
+        update(RecognitionTask)
+        .where(
+            RecognitionTask.session_id == session.id,
+            RecognitionTask.status.in_(
+                [RecognitionStatus.PENDING.value, RecognitionStatus.PAUSED.value]
+            ),
+        )
+        .values(status=RecognitionStatus.CANCELLED.value, updated_at=_utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
+    return int(result.rowcount or 0)
+
+
 async def invalidate(db: AsyncSession, attempt_ids: Iterable[int]) -> None:
     """答卷页变动或重新识别:作废相关任务与未处理的建议,已确认的成绩不动。不 commit。
 
@@ -169,6 +192,104 @@ async def current_tasks(db: AsyncSession, attempt_ids: Sequence[int]) -> Dict[in
         .execution_options(populate_existing=True)
     )
     return {task.attempt_id: task for task in rows}
+
+
+async def queue_state(db: AsyncSession, session_id: int) -> Dict[str, Any]:
+    """该作业的排队情况:前面还有多少份其他作业的答卷,以及队列是否像是没有在处理。"""
+    pending = RecognitionTask.status == RecognitionStatus.PENDING.value
+    first = (
+        await db.execute(
+            select(RecognitionTask.id, RecognitionTask.created_at, RecognitionTask.updated_at)
+            .where(RecognitionTask.session_id == session_id, pending)
+            .order_by(RecognitionTask.created_at, RecognitionTask.id)
+            .limit(1)
+        )
+    ).first()
+    if first is None:
+        return {"queued_ahead": 0, "queue_stalled": False}
+    ahead = await db.scalar(
+        select(func.count(RecognitionTask.id)).where(
+            pending,
+            RecognitionTask.session_id != session_id,
+            or_(
+                RecognitionTask.created_at < first.created_at,
+                and_(
+                    RecognitionTask.created_at == first.created_at, RecognitionTask.id < first.id
+                ),
+            ),
+        )
+    )
+    return {
+        "queued_ahead": int(ahead or 0),
+        "queue_stalled": first.updated_at < _utcnow() - STALLED_AFTER
+        and not await _worker_active(db),
+    }
+
+
+async def session_progress(
+    db: AsyncSession, session_ids: Sequence[int]
+) -> Dict[int, Dict[str, Any]]:
+    """各作业的识别进度与待处理题数,供作业列表显示;口径与批改页一致。"""
+    if not session_ids:
+        return {}
+    progress: Dict[int, Dict[str, Any]] = {
+        session_id: {"queued": 0, "processing": 0, "paused": 0, "failed": 0,
+                     "confirmable_count": 0, "review_count": 0}
+        for session_id in session_ids
+    }
+    keys = {
+        RecognitionStatus.PENDING.value: "queued",
+        RecognitionStatus.PROCESSING.value: "processing",
+        RecognitionStatus.PAUSED.value: "paused",
+        RecognitionStatus.FAILED.value: "failed",
+    }
+    gradable = (
+        AssessmentParticipation.attendance_status == AttendanceStatus.PRESENT.value,
+        AssessmentParticipation.status != ParticipationStatus.WITHDRAWN.value,
+    )
+    counts = await db.execute(
+        select(RecognitionTask.session_id, RecognitionTask.status, func.count(RecognitionTask.id))
+        .join(AssessmentAttempt, AssessmentAttempt.id == RecognitionTask.attempt_id)
+        .join(
+            AssessmentParticipation,
+            AssessmentParticipation.id == AssessmentAttempt.participation_id,
+        )
+        .where(
+            RecognitionTask.session_id.in_(session_ids),
+            RecognitionTask.status.in_(keys),
+            *gradable,
+        )
+        .group_by(RecognitionTask.session_id, RecognitionTask.status)
+    )
+    for session_id, status, count in counts.all():
+        progress[session_id][keys[status]] = int(count)
+
+    owners = {
+        attempt_id: session_id
+        for attempt_id, session_id in (
+            await db.execute(
+                select(AssessmentAttempt.id, AssessmentParticipation.session_id)
+                .join(
+                    AssessmentParticipation,
+                    AssessmentParticipation.id == AssessmentAttempt.participation_id,
+                )
+                .where(
+                    AssessmentParticipation.session_id.in_(session_ids),
+                    *gradable,
+                    AssessmentAttempt.id.in_(
+                        select(GradeSuggestion.attempt_id).where(
+                            GradeSuggestion.status == SuggestionStatus.PENDING.value
+                        )
+                    ),
+                )
+            )
+        ).all()
+    }
+    stats, _latest = await suggestion_stats(db, list(owners))
+    for attempt_id, values in stats.items():
+        for key, value in values.items():
+            progress[owners[attempt_id]][key] += value
+    return progress
 
 
 async def suggestion_stats(
@@ -308,6 +429,7 @@ async def claim_next(db: AsyncSession) -> Optional[int]:
             .values(
                 status=RecognitionStatus.PROCESSING.value,
                 paused_reason=None,
+                error_code=None,
                 error_message=None,
                 updated_at=_utcnow(),
             )
@@ -419,6 +541,38 @@ async def recover(db: AsyncSession, *, restarted: bool = False) -> int:
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+async def _worker_active(db: AsyncSession) -> bool:
+    """识别服务近期是否有动静:有任务正在处理,或刚结束 / 暂停过任务。
+
+    worker 正常时只要有任务排队就总会有任务在处理,因此不需要额外的心跳表。
+    """
+    now = _utcnow()
+    return bool(
+        await db.scalar(
+            select(RecognitionTask.id)
+            .where(
+                or_(
+                    and_(
+                        RecognitionTask.status == RecognitionStatus.PROCESSING.value,
+                        RecognitionTask.updated_at >= now - STALE_PROCESSING_AFTER,
+                    ),
+                    and_(
+                        RecognitionTask.status.in_(
+                            [
+                                RecognitionStatus.COMPLETED.value,
+                                RecognitionStatus.FAILED.value,
+                                RecognitionStatus.PAUSED.value,
+                            ]
+                        ),
+                        RecognitionTask.updated_at >= now - STALLED_AFTER,
+                    ),
+                )
+            )
+            .limit(1)
+        )
+    )
 
 
 def _is_gradable(participation: AssessmentParticipation) -> bool:

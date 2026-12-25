@@ -99,6 +99,7 @@ class _ParticipantBase(BaseModel):
 class RecognitionRead(BaseModel):
     status: str
     paused_reason: Optional[str] = None
+    error_code: Optional[str] = None
 
 
 class SuggestionRead(BaseModel):
@@ -134,6 +135,9 @@ class SubmissionOverview(BaseModel):
     ai_grading: bool
     # 一键确认时回传,只确认老师已经看到的建议。
     latest_suggestion_id: int = 0
+    # 排在本作业之前的其他作业答卷数;队列长时间没有动静时 queue_stalled 为真。
+    queued_ahead: int = 0
+    queue_stalled: bool = False
     participants: List[SubmissionParticipant] = Field(default_factory=list)
 
 
@@ -147,6 +151,10 @@ class SubmissionDetail(BaseModel):
 
 class RecognitionQueued(BaseModel):
     queued: int
+
+
+class RecognitionStopped(BaseModel):
+    stopped: int
 
 
 class SuggestionConfirmRequest(BaseModel):

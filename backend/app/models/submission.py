@@ -96,6 +96,15 @@ class RecognitionStatus(str, enum.Enum):
     CANCELLED = "cancelled"  # 答卷页已变动或重新识别,本次结果作废
 
 
+class RecognitionError(str, enum.Enum):
+    """单份答卷识别失败的原因;界面据此说明该重拍、重试还是人工打分。"""
+    PHOTO_MISSING = "photo_missing"  # 答卷照片已不在存储中
+    TOO_LONG = "too_long"            # 超出模型的输出上限
+    BAD_OUTPUT = "bad_output"        # 模型返回的内容无法解析
+    REJECTED = "rejected"            # AI 服务拒绝了这次请求(图片、内容等)
+    UNKNOWN = "unknown"
+
+
 class SuggestionMethod(str, enum.Enum):
     RULE = "rule"  # 程序比对标准答案
     AI = "ai"      # 模型给分
@@ -134,6 +143,8 @@ class RecognitionTask(Base):
     status = Column(String(16), nullable=False, default=RecognitionStatus.PENDING.value)
     # 取值见 ImportPauseReason,与导入队列共用同一套 AI 错误分类。
     paused_reason = Column(String(20), nullable=True)
+    # 仅失败时有值,见 RecognitionError;原始错误另存 error_message 供排查,不返回界面。
+    error_code = Column(String(32), nullable=True)
     error_message = Column(Text, nullable=True)
     # 软引用:服务商删除不影响历史任务。
     provider_id = Column(Integer, nullable=True, index=True)

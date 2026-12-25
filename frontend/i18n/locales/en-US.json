@@ -3591,6 +3591,13 @@
     "downloadPaper": {
       "word": "Download Paper (Word)",
       "latex": "Download Paper (LaTeX)"
+    },
+    "aiProgress": {
+      "paused": "AI reading paused",
+      "recognizing": "AI reading: {count}",
+      "review": "Needs review: {count}",
+      "confirm": "To confirm: {count}",
+      "failed": "Reading failed: {count}"
     }
   },
   "assessmentSession": {
@@ -4010,7 +4017,6 @@
     "more": "More AI Grading Actions",
     "openSettings": "AI Settings",
     "resume": "Resume Reading",
-    "running": "Reading answer sheets: {count}",
     "recognizeWaiting": "Read Answer Sheets ({count})",
     "retryWaiting": "Reread Answer Sheets ({count})",
     "recognizeAgain": "Reread This Answer Sheet",
@@ -4020,6 +4026,7 @@
     "uncollected": "Not collected yet: {count}",
     "confirmStudent": "Confirm This Student's Suggested Scores ({count})",
     "status": {
+      "queued": "Queued",
       "running": "Reading",
       "failed": "Reading Failed",
       "confirmable": "To confirm: {count}"
@@ -4052,7 +4059,22 @@
       "confirmed": "Suggested scores confirmed. Students: {students}, questions: {items}.",
       "confirmFailed": "Couldn't confirm the scores. Nothing was changed. Please try again.",
       "recognizeFailed": "Couldn't start reading. Please try again.",
-      "switchFailed": "The setting wasn't saved. Please try again."
+      "switchFailed": "The setting wasn't saved. Please try again.",
+      "stopped": "Removed from the queue: {count}. Finished results are kept. Newly collected answer sheets will still be read automatically.",
+      "stopFailed": "Couldn't stop the queue. Please try again."
+    },
+    "processing": "Reading answer sheets: {count}",
+    "queued": "Queued: {count}",
+    "queuedBehind": "Queued: {count} (ahead of you: {ahead})",
+    "stop": "Stop Queue",
+    "retryOne": "Reread",
+    "stalled": "These answer sheets have been waiting a while without starting, so the reading service may not be running. In the desktop app, restart the app. On a server, ask an administrator to check that the worker is running. You can keep scoring by hand in the meantime.",
+    "failure": {
+      "photo_missing": "Reading failed: the photo file can't be found. Delete this page and take the photo again.",
+      "too_long": "Reading failed: there are too many questions or the answers are too long for AI to finish in one go. Try a model with a higher output limit, or score by hand.",
+      "bad_output": "Reading failed: AI returned a result that can't be used. You can reread it. If it keeps failing, switch models or score by hand.",
+      "rejected": "Reading failed: the AI service refused to process this answer sheet. Check that the photos are clear and correct, or try another model.",
+      "unknown": "Reading failed: something unexpected happened. You can reread it or score by hand."
     }
   }
 }

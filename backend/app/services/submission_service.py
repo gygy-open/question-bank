@@ -138,6 +138,7 @@ async def get_overview(db: AsyncSession, *, session: AssessmentSession) -> Dict[
         "active_ticket_count": int(active_tickets or 0),
         "ai_grading": _settings_for(session).ai_grading,
         "latest_suggestion_id": latest_suggestion_id,
+        **await recognition_service.queue_state(db, session.id),
         "participants": [
             {
                 **_participant_read(participation, attempt, counts),
@@ -518,7 +519,11 @@ def _recognition_read(task: Optional[RecognitionTask]) -> Optional[Dict[str, Any
     # 原始错误信息可能包含服务商细节,只留在库中供排查,不返回给界面。
     if task is None:
         return None
-    return {"status": task.status, "paused_reason": task.paused_reason}
+    return {
+        "status": task.status,
+        "paused_reason": task.paused_reason,
+        "error_code": task.error_code,
+    }
 
 
 async def _attempt_in_session(

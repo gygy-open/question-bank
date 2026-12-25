@@ -252,6 +252,16 @@ export interface SessionComposition {
   version_no: number
 }
 
+/** 开启 AI 阅卷的作业的识别进度:前四项为答卷数,后两项为未打分的题数。 */
+export interface SessionAiProgress {
+  queued: number
+  processing: number
+  paused: number
+  failed: number
+  confirmable_count: number
+  review_count: number
+}
+
 export interface Session {
   id: number
   assessment_id: number
@@ -271,6 +281,8 @@ export interface Session {
   ungrouped_count: number
   participant_count: number
   graded_participant_count: number
+  /** 未开启 AI 阅卷或已完成批改时为 null。 */
+  ai_progress: SessionAiProgress | null
   created_at: string
   updated_at: string
 }

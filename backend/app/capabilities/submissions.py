@@ -203,6 +203,19 @@ class RecognizeSession(_SessionCapability):
 
 
 @register
+class StopRecognition(_SessionCapability):
+    name = "submission.stop_recognition"
+    description = "Cancel queued AI recognition of a session; finished results are kept."
+    input_model = SessionInput
+    mutating = True
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SessionInput, target: AssessmentSession
+    ) -> int:
+        return await recognition_service.stop_queued(ctx.db, session=target)
+
+
+@register
 class ConfirmSuggestions(_SessionCapability):
     name = "submission.confirm_suggestions"
     description = "Turn suggested scores that need no individual review into grades."

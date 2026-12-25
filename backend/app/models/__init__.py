@@ -65,6 +65,7 @@ from .assessment import (
 from .submission import (
     CaptureTicket,
     GradeSuggestion,
+    RecognitionError,
     RecognitionStatus,
     RecognitionTask,
     ReviewReason,

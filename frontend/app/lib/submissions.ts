@@ -1,5 +1,6 @@
 /** 答卷采集的纯逻辑:路径、收卷状态、二维码地址与照片预处理(docs/specs/assessment-grading.md)。 */
 
+import type { SessionAiProgress } from '@/types/assessment'
 import type { Recognition, SubmissionParticipant } from '@/types/submission'
 
 // region 路径
@@ -133,8 +134,11 @@ export function photoForm(photo: Blob, uploadId: string): FormData {
 export interface AiGradingSummary {
   /** 到场但还没收完答卷的学生数。 */
   uncollected: number
-  /** 正在排队或识别的答卷数。 */
-  running: number
+  /** 排队中、还没开始识别的答卷数。 */
+  queued: number
+  /** 正在识别的答卷数。 */
+  processing: number
+  paused: number
   /** 已收但还没有有效识别结果的答卷数(含失败)。 */
   waiting: number
   failed: number
@@ -146,15 +150,19 @@ export interface AiGradingSummary {
 
 export function summarizeAiGrading(participants: SubmissionParticipant[]): AiGradingSummary {
   const summary: AiGradingSummary = {
-    uncollected: 0, running: 0, waiting: 0, failed: 0, pausedReason: null, confirmableItems: 0, confirmableStudents: 0, reviewItems: 0,
+    uncollected: 0, queued: 0, processing: 0, paused: 0, waiting: 0, failed: 0, pausedReason: null, confirmableItems: 0, confirmableStudents: 0, reviewItems: 0,
   }
   for (const p of participants) {
     // 缺考 / 请假的学生不需要打分,也不会被确认
     if (p.attendance_status !== 'present') continue
     if (collectState(p) !== 'done') summary.uncollected += 1
     const status = p.recognition?.status
-    if (status === 'pending' || status === 'processing') summary.running += 1
-    else if (status === 'paused') summary.pausedReason = p.recognition!.paused_reason ?? 'unavailable'
+    if (status === 'pending') summary.queued += 1
+    else if (status === 'processing') summary.processing += 1
+    else if (status === 'paused') {
+      summary.paused += 1
+      summary.pausedReason = p.recognition!.paused_reason ?? 'unavailable'
+    }
     else if (collectState(p) === 'done' && status !== 'completed') summary.waiting += 1
     if (status === 'failed') summary.failed += 1
     summary.confirmableItems += p.confirmable_count
@@ -162,6 +170,22 @@ export function summarizeAiGrading(participants: SubmissionParticipant[]): AiGra
     summary.reviewItems += p.review_count
   }
   return summary
+}
+
+export interface AiProgressLabel {
+  key: 'paused' | 'recognizing' | 'review' | 'confirm' | 'failed'
+  count: number
+}
+
+/** 作业列表里只显示最需要老师知道的一项:先是卡住的,再是进行中的,最后是等老师处理的。 */
+export function aiProgressLabel(progress: SessionAiProgress | null): AiProgressLabel | null {
+  if (!progress) return null
+  if (progress.paused) return { key: 'paused', count: progress.paused }
+  const recognizing = progress.queued + progress.processing
+  if (recognizing) return { key: 'recognizing', count: recognizing }
+  if (progress.review_count) return { key: 'review', count: progress.review_count }
+  if (progress.confirmable_count) return { key: 'confirm', count: progress.confirmable_count }
+  return progress.failed ? { key: 'failed', count: progress.failed } : null
 }
 
 /** 从当前学生往后找下一个有题目需要单独处理的;只剩当前学生时返回他自己。 */

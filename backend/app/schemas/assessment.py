@@ -261,6 +261,17 @@ class SessionComposition(BaseModel):
     version_no: int
 
 
+class SessionAiProgress(BaseModel):
+    """开启 AI 阅卷的作业的识别进度:前四项为答卷数,后两项为未打分的题数。"""
+
+    queued: int = 0
+    processing: int = 0
+    paused: int = 0
+    failed: int = 0
+    confirmable_count: int = 0
+    review_count: int = 0
+
+
 class SessionRead(BaseModel):
     id: int
     assessment_id: int
@@ -281,6 +292,8 @@ class SessionRead(BaseModel):
     ungrouped_count: int = 0
     participant_count: int = 0
     graded_participant_count: int = 0
+    # 未开启 AI 阅卷或已完成批改时为空。
+    ai_progress: Optional[SessionAiProgress] = None
     created_at: datetime
     updated_at: datetime
 

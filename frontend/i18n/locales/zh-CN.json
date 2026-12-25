@@ -3591,6 +3591,13 @@
     "downloadPaper": {
       "word": "下载试卷（Word）",
       "latex": "下载试卷（LaTeX）"
+    },
+    "aiProgress": {
+      "paused": "AI 识别已暂停",
+      "recognizing": "AI 识别中 {count} 份",
+      "review": "{count} 题需处理",
+      "confirm": "{count} 题待确认",
+      "failed": "{count} 份识别失败"
     }
   },
   "assessmentSession": {
@@ -4010,7 +4017,6 @@
     "more": "AI 阅卷的更多操作",
     "openSettings": "AI 设置",
     "resume": "继续识别",
-    "running": "正在识别 {count} 份",
     "recognizeWaiting": "识别 {count} 份答卷",
     "retryWaiting": "重新识别 {count} 份答卷",
     "recognizeAgain": "重新识别这份答卷",
@@ -4020,6 +4026,7 @@
     "uncollected": "还有 {count} 人未收",
     "confirmStudent": "确认这名学生的 {count} 题建议分",
     "status": {
+      "queued": "排队中",
       "running": "正在识别",
       "failed": "识别失败",
       "confirmable": "{count} 题待确认"
@@ -4052,7 +4059,22 @@
       "confirmed": "已确认 {students} 名学生的 {items} 题",
       "confirmFailed": "没有确认成功，成绩没有变化，请重试",
       "recognizeFailed": "没能开始识别，请重试",
-      "switchFailed": "设置没有保存，请重试"
+      "switchFailed": "设置没有保存，请重试",
+      "stopped": "已停止排队 {count} 份，识别完的结果都保留。之后新拍的答卷仍会自动识别。",
+      "stopFailed": "没有停止成功，请重试"
+    },
+    "processing": "正在识别 {count} 份",
+    "queued": "排队中 {count} 份",
+    "queuedBehind": "排队中 {count} 份（前面还有 {ahead} 份）",
+    "stop": "停止排队",
+    "retryOne": "重新识别",
+    "stalled": "排队有一会儿了还没开始，识别服务可能没有运行。桌面版请重启应用；服务器部署请管理员检查 worker 是否在运行。期间可以照常人工打分。",
+    "failure": {
+      "photo_missing": "识别失败：照片文件找不到了。请删除这一页后重新拍照。",
+      "too_long": "识别失败：题目太多或作答太长，AI 没能一次答完。可以换用输出上限更高的模型再试，或直接人工打分。",
+      "bad_output": "识别失败：AI 返回的结果无法使用。可以重新识别；多次失败时请换个模型或人工打分。",
+      "rejected": "识别失败：AI 服务拒绝处理这份答卷。请检查照片是否清晰、是否拍错，也可以换个模型再试。",
+      "unknown": "识别失败：出现了意外错误。可以重新识别，或直接人工打分。"
     }
   }
 }

@@ -28,6 +28,8 @@ interface ParticipantProgress {
 export interface Recognition {
   status: 'pending' | 'processing' | 'paused' | 'completed' | 'failed'
   paused_reason: 'quota' | 'auth' | 'model' | 'unavailable' | null
+  /** 仅失败时有值。 */
+  error_code: 'photo_missing' | 'too_long' | 'bad_output' | 'rejected' | 'unknown' | null
 }
 
 /** 一道题的 AI 建议分;确认前不计入成绩。 */
@@ -62,6 +64,10 @@ export interface SubmissionOverview {
   active_ticket_count: number
   ai_grading: boolean
   latest_suggestion_id: number
+  /** 排在本作业之前的其他作业答卷数。 */
+  queued_ahead: number
+  /** 排队很久却没有任何处理动静,识别服务可能没有运行。 */
+  queue_stalled: boolean
   participants: SubmissionParticipant[]
 }
 

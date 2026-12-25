@@ -76,7 +76,8 @@ function participantMeta(p: SubmissionParticipant): string {
   if (p.attendance_status !== 'present') return t(`assessmentSession.attendance.${p.attendance_status}`)
   if (p.review_count > 0) return t('aiGrading.review', { count: p.review_count })
   const recognition = p.recognition?.status
-  if (recognition === 'pending' || recognition === 'processing') return t('aiGrading.status.running')
+  if (recognition === 'pending') return t('aiGrading.status.queued')
+  if (recognition === 'processing') return t('aiGrading.status.running')
   if (recognition === 'failed') return t('aiGrading.status.failed')
   if (p.confirmable_count > 0) return t('aiGrading.status.confirmable', { count: p.confirmable_count })
   const state = collectState(p)
@@ -352,6 +353,14 @@ async function runAi(action: () => Promise<unknown>, failed: string) {
 
 const recognizeAll = () => runAi(() => submissions.recognizeAll(sessionId), 'aiGrading.toast.recognizeFailed')
 
+async function stopQueue() {
+  await runAi(async () => {
+    const { stopped } = await submissions.stopRecognition(sessionId)
+    // 只停掉已排队的:开关还开着,之后新拍的仍会自动识别
+    toast.success(t('aiGrading.toast.stopped', { count: stopped }))
+  }, 'aiGrading.toast.stopFailed')
+}
+
 async function recognizeCurrent() {
   const attemptId = currentId.value
   if (attemptId != null) await runAi(() => submissions.recognizeAttempt(attemptId), 'aiGrading.toast.recognizeFailed')
@@ -542,9 +551,12 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       v-if="canEdit && overview?.ai_grading"
       :summary="aiSummary"
       :busy="aiBusy"
+      :queued-ahead="overview.queued_ahead"
+      :stalled="overview.queue_stalled"
       @confirm="confirmRecognized"
       @review="goToReview"
       @recognize="recognizeAll"
+      @stop="stopQueue"
       @disable="toggleAi(false)"
     />
 
@@ -635,6 +647,13 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             </Button>
           </div>
           <div v-else class="space-y-5">
+            <div v-if="canEdit && detail.recognition?.status === 'failed'" class="flex flex-wrap items-center gap-2 rounded-xl bg-warning-soft px-4 py-3 text-callout text-warning-soft-foreground" role="status">
+              <StatusGlyph kind="failed" :size="16" />
+              <p class="min-w-0 flex-1 basis-60">{{ t(`aiGrading.failure.${detail.recognition.error_code ?? 'unknown'}`) }}</p>
+              <Button v-if="overview.ai_grading && detail.recognition.error_code !== 'photo_missing'" variant="outline" size="sm" :disabled="aiBusy" @click="recognizeCurrent">
+                {{ t('aiGrading.retryOne') }}
+              </Button>
+            </div>
             <AnswerSheetPage
               v-for="(page, index) in detail.pages"
               :key="page.id"

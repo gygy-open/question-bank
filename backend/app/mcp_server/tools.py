@@ -101,6 +101,7 @@ EXCLUDED_CAPABILITIES: frozenset[str] = frozenset({
     "submission.read_page",
     "submission.recognize_session",
     "submission.recognize_attempt",
+    "submission.stop_recognition",
     "submission.confirm_suggestions",
 })
 

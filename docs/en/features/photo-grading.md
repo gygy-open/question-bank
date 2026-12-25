@@ -47,6 +47,10 @@ You don't have to wait for the whole class: collect a batch, confirm it, then ke
 
 Choice, true/false, and matching questions are checked against the answer key by the program. Free-response questions are scored by AI against the reference answer and explanation, with a reason. These cases are never included in one-click confirmation and need your review: no answer found, unreadable, low AI confidence, a fill-in-the-blank answer that doesn't match the key, and questions without an answer key.
 
+The top of the grading page shows how many answer sheets are being read, how many are queued, and how many are ahead of yours. The homework and exam list also shows which ones are being read and which are waiting for you. To stop, click **Stop Queue**: sheets that haven't started won't be read, finished results are kept, and you can continue later. Newly collected sheets are still read automatically, so turn off AI grading to stop completely.
+
+If reading fails, the page tells you why and whether to retake the photo, read it again, or score by hand.
+
 Scores you've already entered are never overwritten, and you can change confirmed scores at any time.
 
 ::: warning Photos are sent to the AI service

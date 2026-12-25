@@ -108,7 +108,8 @@ Excel / 第三方阅卷成绩 ────────────────�
 | `attempt_id` | 一次任务处理一名学生的全部答卷页 |
 | `pages_hash` | 入队时答卷页集合的指纹，用于发现处理期间的重拍 |
 | `status` | `pending` / `processing` / `paused` / `completed` / `failed` / `cancelled` |
-| `paused_reason`、`error_message` | 取值与 `ImportTask` 一致；错误原文只留在库中，不返回界面 |
+| `paused_reason` | 取值与 `ImportTask` 一致 |
+| `error_code`、`error_message` | 失败原因码供界面说明该重拍、重试还是人工打分；错误原文只留在库中，不返回界面 |
 | `provider_id`、`model_name`、`requested_by`、`locale` | 模型按 `requested_by` 的配置解析 |
 
 **`grade_suggestions`：建议分**
@@ -142,6 +143,7 @@ Excel / 第三方阅卷成绩 ────────────────�
 | `DELETE /assessment-sessions/{id}/submissions` | 清除本次全部答卷照片（见 §4.8） | 一 |
 | `POST /assessment-attempts/{id}/recognition` | 识别或重新识别一份答卷 | 二 |
 | `POST /assessment-sessions/{id}/recognition` | 识别全部已收但未识别的答卷 | 二 |
+| `DELETE /assessment-sessions/{id}/recognition` | 停止排队：取消尚未开始的识别，已有结果保留 | 二 |
 | `POST /assessment-sessions/{id}/suggestions/confirm` | 一键确认全部已识别答卷或一名学生的建议分 | 二 |
 
 手机端只接受收卷凭证（请求头 `X-Capture-Ticket`），不接受也不需要登录令牌：
@@ -251,6 +253,10 @@ Excel / 第三方阅卷成绩 ────────────────�
 [worker.py](../../backend/app/worker.py) 目前串行处理 `ImportTask`，一份长试卷的导入会挡住识别。识别任务使用独立的表，在同一 Worker 进程中以另一个循环处理，复用错误分类、暂停与熔断的思路，但不共用任务表。同时处理 2 份答卷，领取任务用条件更新，SQLite 与 MySQL 通用。
 
 SQLite 只允许一个写入者，因此调用模型期间不得持有数据库事务。桌面版重启后，中断的识别任务需要重新入队。
+
+**不设单独的队列页面**：老师关心的是一份作业批到哪了，因此进度显示在批改页和作业列表。批改页区分排队与识别中，并给出前面还有多少份其他作业的答卷（所有老师共用一个先进先出的队列）。
+
+**判断识别服务是否在运行**不用心跳表：worker 正常时，只要有任务排队就总会有任务在处理。因此排队超过 1 分钟、且没有任何任务正在处理或刚处理完时，提示服务可能没有运行。
 
 ### 4.5 重拍与改归属
 

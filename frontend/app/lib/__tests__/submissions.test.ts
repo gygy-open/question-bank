@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { SubmissionParticipant } from '@/types/submission'
-import { captureUrl, collectState, fitWithin, isCapturePath, isScoreInputValid, nextNeedingReview, nextUncollected, summarizeAiGrading } from '@/lib/submissions'
+import { aiProgressLabel, captureUrl, collectState, fitWithin, isCapturePath, isScoreInputValid, nextNeedingReview, nextUncollected, summarizeAiGrading } from '@/lib/submissions'
 
 const student = (id: number, pages: number, submitted: boolean, attendance = 'present') => ({
   attempt_id: id,
@@ -57,7 +57,7 @@ describe('AI 阅卷汇总', () => {
   const row = (id: number, status: string | null, confirmable = 0, review = 0, attendance = 'present'): SubmissionParticipant => ({
     attempt_id: id, display_name: null, group_label: null, identifier: null, attendance_status: attendance,
     page_count: 1, submitted_at: '2026-12-24T08:00:00', graded_count: 0, total_score: null,
-    recognition: status ? { status, paused_reason: status === 'paused' ? 'quota' : null } as SubmissionParticipant['recognition'] : null,
+    recognition: status ? { status, paused_reason: status === 'paused' ? 'quota' : null, error_code: null } as SubmissionParticipant['recognition'] : null,
     confirmable_count: confirmable, review_count: review,
   })
 
@@ -65,9 +65,18 @@ describe('AI 阅卷汇总', () => {
     const list = [row(1, 'completed', 5, 1), row(2, 'processing'), row(3, 'failed'), row(4, null), row(5, 'completed', 9, 9, 'absent'),
       { ...row(6, null), submitted_at: null }, { ...row(7, null, 0, 0, 'absent'), page_count: 0 }]
     expect(summarizeAiGrading(list)).toEqual({
-      uncollected: 1, running: 1, waiting: 2, failed: 1, pausedReason: null, confirmableItems: 5, confirmableStudents: 1, reviewItems: 1,
+      uncollected: 1, queued: 0, processing: 1, paused: 0, waiting: 2, failed: 1, pausedReason: null, confirmableItems: 5, confirmableStudents: 1, reviewItems: 1,
     })
     expect(summarizeAiGrading([row(1, 'paused')])).toMatchObject({ pausedReason: 'quota', waiting: 0 })
+  })
+
+  it('列表只显示最需要知道的一项:卡住 > 进行中 > 待处理', () => {
+    const base = { queued: 0, processing: 0, paused: 0, failed: 0, confirmable_count: 0, review_count: 0 }
+    expect(aiProgressLabel({ ...base, paused: 1, queued: 3, review_count: 2 })).toEqual({ key: 'paused', count: 1 })
+    expect(aiProgressLabel({ ...base, queued: 3, processing: 2, confirmable_count: 9 })).toEqual({ key: 'recognizing', count: 5 })
+    expect(aiProgressLabel({ ...base, confirmable_count: 9, review_count: 2, failed: 1 })).toEqual({ key: 'review', count: 2 })
+    expect(aiProgressLabel({ ...base, failed: 1 })).toEqual({ key: 'failed', count: 1 })
+    expect(aiProgressLabel(base)).toBeNull()
   })
 
   it('下一个需处理的学生循环查找,跳过缺席', () => {
