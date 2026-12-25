@@ -119,6 +119,9 @@ class ErrorCode(StrEnum):
     CAPTURE_NO_PAGES = "capture.no_pages"
     CAPTURE_TOO_MANY_PAGES = "capture.too_many_pages"
     CAPTURE_GRADING_FINALIZED = "capture.grading_finalized"
+    # homework originals
+    HOMEWORK_TOO_MANY_ATTACHMENTS = "homework.too_many_attachments"
+    HOMEWORK_PDF_UNREADABLE = "homework.pdf_unreadable"
     # AI grading
     AI_GRADING_NO_MODEL = "ai_grading.no_model"
     # common / question / stimulus / question_relation

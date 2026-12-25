@@ -68,12 +68,20 @@ interface Props {
   mode?: 'import' | 'create' | 'edit'
   autoFillSubjectId?: number | null
   derivedFromQuestionId?: number | null
+  /** 新建时的初始内容(如从作业原件识别出的题目);离开前会提醒保存。 */
+  initialDraft?: QuestionDraft | null
+  /** 从其他页面嵌入时替换标题与上级路径。 */
+  heading?: string
+  parents?: { label: string; to?: string }[]
 }
 
 const props = withDefaults(defineProps<Props>(), {
   mode: 'create',
   autoFillSubjectId: null,
   derivedFromQuestionId: null,
+  initialDraft: null,
+  heading: undefined,
+  parents: undefined,
 })
 
 const emit = defineEmits<{
@@ -159,21 +167,21 @@ const initState = () => {
       props.autoFillSubjectId
       ?? (props.subjects && props.subjects.length === 1 ? props.subjects[0]?.id : undefined)
       ?? undefined
-    draft.value = dbQuestionToDraft(
-      (props.question as Partial<Question>) ?? {},
-      { subjectId: fallbackSubject },
-    )
+    draft.value = props.initialDraft
+      ? { ...(JSON.parse(JSON.stringify(props.initialDraft)) as QuestionDraft), subject_id: props.initialDraft.subject_id ?? fallbackSubject }
+      : dbQuestionToDraft((props.question as Partial<Question>) ?? {}, { subjectId: fallbackSubject })
   }
 }
 
-const initialDraft = ref('')
+const savedDraft = ref('')
 const reset = () => {
   initState()
-  initialDraft.value = JSON.stringify(draft.value)
+  // 带入的内容还没存过,按未保存处理
+  savedDraft.value = props.initialDraft ? '' : JSON.stringify(draft.value)
 }
 watch(() => [props.question, props.mode], reset, { immediate: true })
 
-const dirty = computed(() => !!draft.value && JSON.stringify(draft.value) !== initialDraft.value)
+const dirty = computed(() => !!draft.value && JSON.stringify(draft.value) !== savedDraft.value)
 const confirmDiscard = async () => !dirty.value
   || await confirmAction({ title: t('questionEditor.discardConfirm'), confirmLabel: t('confirm.discard'), destructive: true })
 
@@ -184,6 +192,7 @@ onBeforeRouteLeave(guardLeave)
 onBeforeRouteUpdate(guardLeave)
 
 const title = computed(() => {
+  if (props.heading) return props.heading
   if (props.mode === 'edit') return t('questionEditor.editTitle')
   return props.derivedFromQuestionId ? t('questionEditor.derivedTitle') : t('questionEditor.createTitle')
 })
@@ -274,7 +283,7 @@ const handlePublish = async (allowDuplicate = false) => {
     } else {
       saved = await $api<Question>('/questions', { method: 'POST', body: payload })
     }
-    initialDraft.value = JSON.stringify(draft.value)
+    savedDraft.value = JSON.stringify(draft.value)
     leaving = true
     emit('success', saved)
   } catch (err: unknown) {
@@ -310,7 +319,7 @@ const toggleTag = (tagId: number) => {
       v-if="!isImportMode"
       :title="title"
       :description="derivedFromQuestionId ? t('questionEditor.derivedHint') : undefined"
-      :breadcrumbs="[{ label: t('nav.questions'), to: '/questions' }]"
+      :breadcrumbs="parents ?? [{ label: t('nav.questions'), to: '/questions' }]"
     >
       <template #actions>
         <Button
@@ -322,6 +331,7 @@ const toggleTag = (tagId: number) => {
           <Layers3 class="mr-2 size-4" />
           {{ t('stimuli.targetPicker.title') }}
         </Button>
+        <slot name="actions" />
         <Button :disabled="isSubmitting" @click="handlePublish()">
           <Spinner v-if="isSubmitting" class="mr-2 size-4" />
           <Save v-else class="mr-2 size-4" />
@@ -472,6 +482,7 @@ const toggleTag = (tagId: number) => {
             <!-- Preview (Right) -->
             <aside class="border-t border-border/50 bg-muted/20 px-6 py-6 lg:border-t-0 lg:border-l" :class="isImportMode ? 'rounded-br-xl' : 'lg:h-full lg:overflow-y-auto'">
               <div class="mx-auto max-w-3xl space-y-6">
+                <slot name="reference" />
 
                 <!-- v2 preview: RichContent (all modes) -->
                 <template v-if="draft">

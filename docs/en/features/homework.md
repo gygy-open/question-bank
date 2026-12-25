@@ -35,6 +35,23 @@ You can also [collect by photo](./photo-grading.md) first, then mark mistakes ne
 - Under **Knowledge Point Diagnostics**, click **Set Knowledge Points** to tag all questions or just some of them. Past results are updated too.
 - Each student's learning profile combines homework and exams.
 
+## Save Missed Questions to the Question Bank
+
+You don't have to enter the whole assignment; save only the questions worth reviewing. Once saved, a question appears in the mistake book of students who missed it, and it can be used in review papers.
+
+1. On **Overview**, click **Add Photo or PDF** and upload the workbook page. Homework can keep up to 30 pages. Save Word files as PDF first.
+2. Open **Question Statistics** and click **Save to Bank** next to the question.
+3. Drag on the photo to select the question, then click **Read Selected Question**.
+4. Check it against the original photo on the right, make any changes, and click **Save**.
+
+If you don't have a photo or an AI model isn't set up, click **Enter It Myself** or **Choose from the Bank**.
+
+To leave the question out of the mistake book, clear **Add to the mistake book of students who missed it**; it still counts toward learning profiles. If you saved the wrong question, click **In Bank**, then **Use a Different Question** or **Unlink**. The question stays in the question bank.
+
+::: warning Check answers written by AI
+When **Let AI write the answer and explanation** is on, AI solves the question itself and may be wrong. Check the result before saving. The selected image is sent to the AI service shown on the page.
+:::
+
 ## How It Differs from Assigning a Composition
 
-The system doesn't know what the questions say, so AI grading isn't available and mistakes don't go into the mistake book. If you need those, import the questions, build a composition, and choose **In a composition here** when assigning.
+The system doesn't know what the questions say, so AI grading isn't available, and mistakes don't go into the mistake book until you save the question. If you need these for the whole assignment, import the questions, build a composition, and choose **In a composition here** when assigning.

@@ -58,6 +58,7 @@ from .assessment import (
     AssessmentItem,
     AssessmentSession,
     AssessmentParticipation,
+    AssessmentAttachment,
     AssessmentAttempt,
     AssessmentResponse,
     ResponseGrade,

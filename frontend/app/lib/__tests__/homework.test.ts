@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changedMarks, fillMarks, mostMissed, numberedLabels, parseQuestionLabels, toggleMark, toMark, type Marks } from '@/lib/homework'
+import { changedMarks, cropBetween, fillMarks, mostMissed, numberedLabels, parseQuestionLabels, toggleMark, toMark, type Marks } from '@/lib/homework'
 
 describe('题目编号', () => {
   it('范围、小题连写与中英文标点', () => {
@@ -48,4 +48,10 @@ describe('记错题', () => {
     const rows: Marks[] = [{ 1: 0, 2: 1, 3: 0 }, { 1: 0.5, 2: 0, 3: 1 }, { 1: 0, 2: 1, 3: 0 }, blank]
     expect(mostMissed(rows, [1, 2, 3])).toEqual([{ itemId: 1, count: 3 }, { itemId: 3, count: 2 }])
   })
+})
+
+it('框选:方向不限、不超出图片,误点一下不算框选', () => {
+  const area = cropBetween({ x: 0.75, y: 1.4 }, { x: 0.25, y: 0.5 })
+  expect(area).toEqual({ x: 0.25, y: 0.5, width: 0.5, height: 0.5 })
+  expect(cropBetween({ x: 0.3, y: 0.3 }, { x: 0.305, y: 0.9 })).toBeNull()
 })

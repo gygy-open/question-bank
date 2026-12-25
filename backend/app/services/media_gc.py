@@ -16,6 +16,7 @@ from sqlalchemy import delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import storage
+from app.models.assessment import AssessmentAttachment
 from app.models.import_task import ImportTask
 from app.models.media_asset import LegacyMediaPath, MediaAsset, MediaReference
 from app.models.submission import SubmissionPage
@@ -48,8 +49,9 @@ async def _referenced_hashes(db: AsyncSession) -> set[str]:
     hashes.update(await db.scalars(select(LegacyMediaPath.sha256)))
     hashes.update(await db.scalars(select(ImportTask.source_sha256).where(ImportTask.source_sha256.is_not(None))))
     hashes.update(await db.scalars(select(ImportTask.result_sha256).where(ImportTask.result_sha256.is_not(None))))
-    # 答卷照片不登记为 MediaAsset,必须在这里声明引用,否则会被当作孤儿对象删除。
+    # 答卷照片与题目原件不登记为 MediaAsset,必须在这里声明引用,否则会被当作孤儿对象删除。
     hashes.update(await db.scalars(select(SubmissionPage.sha256)))
+    hashes.update(await db.scalars(select(AssessmentAttachment.sha256)))
     return hashes
 
 

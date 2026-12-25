@@ -114,3 +114,48 @@ export function mostMissed(rows: Marks[], itemIds: number[], limit = 3): Array<{
 }
 
 // endregion
+
+// region 题目原件
+
+export const attachmentsPath = (sessionId: number) => `/assessment-sessions/${sessionId}/attachments`
+export const itemQuestionPath = (sessionId: number, itemId: number) =>
+  `/assessment-sessions/${sessionId}/items/${itemId}/question`
+/** 供 <img> 直接使用的完整地址(凭 cookie 鉴权,不经 $api)。 */
+export const attachmentContentUrl = (sessionId: number, attachmentId: number) =>
+  `/api/v1${attachmentsPath(sessionId)}/${attachmentId}/content`
+
+export interface Point { x: number; y: number }
+/** 框选范围,按图片宽高的比例(0 ~ 1)表示,与显示大小无关。 */
+export interface CropArea { x: number; y: number; width: number; height: number }
+
+/** 由起点和终点得到框选范围:方向不限,超出图片的部分截掉;框得太小视为没框。 */
+export function cropBetween(from: Point, to: Point, minSize = 0.02): CropArea | null {
+  const clamp = (value: number) => Math.min(1, Math.max(0, value))
+  const [x1, x2] = [clamp(from.x), clamp(to.x)].sort((a, b) => a - b) as [number, number]
+  const [y1, y2] = [clamp(from.y), clamp(to.y)].sort((a, b) => a - b) as [number, number]
+  if (x2 - x1 < minSize || y2 - y1 < minSize) return null
+  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
+}
+
+/** 按框选范围从原图截取;没框选时取整页。 */
+export async function cropImage(url: string, area: CropArea | null): Promise<Blob> {
+  const image = new Image()
+  image.src = url
+  await image.decode()
+  const { naturalWidth: w, naturalHeight: h } = image
+  const source = area ?? { x: 0, y: 0, width: 1, height: 1 }
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(source.width * w))
+  canvas.height = Math.max(1, Math.round(source.height * h))
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('canvas is not available')
+  // JPEG 没有透明通道,先铺白底
+  context.fillStyle = '#fff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.drawImage(image, source.x * w, source.y * h, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height)
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92))
+  if (!blob) throw new Error('image cannot be encoded')
+  return blob
+}
+
+// endregion

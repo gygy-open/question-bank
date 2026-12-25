@@ -51,6 +51,7 @@ import {
   LockOpen,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Download,
   Ellipsis,
   FileDown,
@@ -63,6 +64,7 @@ import { toast } from 'vue-sonner'
 import AssignCompositionDialog, { type ReassignTarget } from '~/components/assessments/AssignCompositionDialog.vue'
 import AttendanceMenu from '~/components/assessments/AttendanceMenu.vue'
 import HomeworkMarkPanel from '~/components/assessments/HomeworkMarkPanel.vue'
+import HomeworkOriginals from '~/components/assessments/HomeworkOriginals.vue'
 import KnowledgePointsDialog from '~/components/assessments/KnowledgePointsDialog.vue'
 import CaptureDialog from '~/components/assessments/CaptureDialog.vue'
 import { useAssessments, AssessmentConflictError } from '~/composables/useAssessments'
@@ -87,6 +89,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const api = useAssessments()
+const homework = useHomework()
 const { canManageOwner, ensureTeams } = useTeachingSpace()
 
 const sessionId = computed(() => Number(route.params.id))
@@ -99,7 +102,8 @@ const loading = ref(false)
 const error = ref(false)
 const transitioning = ref(false)
 const finalizeConfirmOpen = ref(false)
-const activeTab = ref('overview')
+// 从“存进题库”返回时直接回到题目统计
+const activeTab = ref(route.query.tab === 'statistics' ? 'statistics' : 'overview')
 
 const GRADING_VARIANTS: Record<GradingStatus, 'secondary' | 'default' | 'outline'> = {
   not_started: 'outline',
@@ -125,6 +129,18 @@ function attendanceMeta(status: string) {
 /** 题目不在系统里的作业:用“记错题”代替成绩册,不显示分数。 */
 const isMarked = computed(() => isMarkedHomework(session.value?.items ?? []))
 const knowledgePointsOpen = ref(false)
+/** 已存进题库的题:条目 id → 题目 id。 */
+const linkedQuestions = computed(() => new Map((session.value?.items ?? []).map((i) => [i.id, i.source_question_id])))
+/** 取消关联:题库里的题保留,错题本里的记录随之移除;重新关联即可恢复。 */
+async function unlinkQuestion(itemId: number) {
+  try {
+    await homework.linkQuestion(sessionId.value, itemId, null)
+    await loadSession({ silent: true })
+    toast.success(t('homework.save.unlinkedDone'))
+  } catch (e) {
+    toast.error(getApiErrorDetail(e, t('homework.save.unlinkFailed')))
+  }
+}
 async function onKnowledgePointsSaved() {
   kpStatisticsLoaded.value = false
   await loadKpStatistics()
@@ -166,7 +182,7 @@ async function loadSession(opts: { silent?: boolean } = {}) {
     session.value = await api.getSession(sessionId.value)
     overviewStale.value = false
     // 作业打开后最常做的是记错题
-    if (first && isMarked.value && !isFinalized.value) activeTab.value = 'gradebook'
+    if (first && isMarked.value && !isFinalized.value && route.query.tab == null) activeTab.value = 'gradebook'
   } catch {
     if (!opts.silent) error.value = true
   } finally {
@@ -1008,6 +1024,7 @@ async function applyImport() {
 
         <!-- 概览 -->
         <TabsContent value="overview" class="flex-1 space-y-4">
+          <HomeworkOriginals v-if="isMarked" :session-id="session.id" :editable="canEditScores" />
           <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div class="rounded-md border p-3">
               <p class="text-xs text-muted-foreground">{{ t('assessmentSession.overview.participants') }}</p>
@@ -1253,6 +1270,7 @@ async function applyImport() {
                     <TableHead class="w-24 text-center">{{ t(isMarked ? 'homework.wrongPeople' : 'assessmentSession.statistics.incorrectCount') }}</TableHead>
                     <TableHead class="w-24 text-center">{{ t(isMarked ? 'homework.missRate' : 'assessmentSession.statistics.errorRate') }}</TableHead>
                     <TableHead class="w-24 text-center">{{ t(isMarked ? 'homework.rightPeople' : 'assessmentSession.statistics.fullMarksCount') }}</TableHead>
+                    <TableHead v-if="isMarked" class="w-36"><span class="sr-only">{{ t('homework.save.column') }}</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1268,6 +1286,23 @@ async function applyImport() {
                     <TableCell class="text-center">{{ it.incorrect_count }}</TableCell>
                     <TableCell class="text-center">{{ formatRate(it.error_rate) }}</TableCell>
                     <TableCell class="text-center">{{ it.full_marks_count }}</TableCell>
+                    <TableCell v-if="isMarked" class="text-right">
+                      <DropdownMenu v-if="linkedQuestions.get(it.item_id)">
+                        <DropdownMenuTrigger as-child>
+                          <Button size="sm" variant="ghost">{{ t('homework.save.saved') }}<ChevronDown class="size-4" /></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem @click="router.push(`/questions/${linkedQuestions.get(it.item_id)}`)">{{ t('homework.save.view') }}</DropdownMenuItem>
+                          <template v-if="canEditScores">
+                            <DropdownMenuItem @click="router.push(`/assessments/sessions/${sessionId}/questions/${it.item_id}`)">{{ t('homework.save.change') }}</DropdownMenuItem>
+                            <DropdownMenuItem @click="unlinkQuestion(it.item_id)">{{ t('homework.save.unlink') }}</DropdownMenuItem>
+                          </template>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      <Button v-else-if="canEditScores" as-child size="sm" variant="outline">
+                        <NuxtLink :to="`/assessments/sessions/${sessionId}/questions/${it.item_id}`">{{ t('homework.save.action') }}</NuxtLink>
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 </TableBody>
               </Table>
@@ -1326,7 +1361,7 @@ async function applyImport() {
                 <Tags class="mr-2 h-4 w-4" />{{ t('homework.knowledgePoints.edit') }}
               </Button>
               <Button
-                v-if="!isMarked"
+                v-if="!isMarked || [...linkedQuestions.values()].some((id) => id != null)"
                 size="sm"
                 :disabled="generatingRemedial"
                 @click="generateClassRemedial"

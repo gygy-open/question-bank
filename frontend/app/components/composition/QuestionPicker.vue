@@ -25,6 +25,8 @@ const props = defineProps<{
   subjectId: number | null
   /** 打开时预填的搜索词（如斜杠菜单里没匹配到命令的输入）。 */
   initialKeyword?: string
+  /** 只选一道题时的文案(如把作业题与题库题目关联);不传则为组稿的多选插入。 */
+  single?: { title: string; description: string; confirm: string }
 }>()
 
 const emit = defineEmits<{
@@ -200,6 +202,7 @@ function isChoiceType(qType: string) {
 }
 
 function toggleSelect(q: Question) {
+  if (props.single && !selected.value.has(q.id)) selected.value.clear()
   if (selected.value.has(q.id)) selected.value.delete(q.id)
   else selected.value.set(q.id, q)
 }
@@ -215,7 +218,7 @@ function confirmInsert() {
     <DialogContent class="max-w-3xl">
       <DialogHeader>
         <DialogTitle class="flex items-center justify-between gap-2 pr-6">
-          <span>{{ t('questionPicker.title') }}</span>
+          <span>{{ single?.title ?? t('questionPicker.title') }}</span>
           <NuxtLink
             :to="bankId ? `/questions?bank=${bankId}` : '/questions'"
             target="_blank"
@@ -225,7 +228,7 @@ function confirmInsert() {
             <ExternalLink class="h-3 w-3" />
           </NuxtLink>
         </DialogTitle>
-        <DialogDescription>{{ t('questionPicker.description') }}</DialogDescription>
+        <DialogDescription>{{ single?.description ?? t('questionPicker.description') }}</DialogDescription>
       </DialogHeader>
 
       <div class="flex items-center gap-2">
@@ -350,7 +353,7 @@ function confirmInsert() {
         <span class="text-sm text-muted-foreground">{{ t('questionPicker.selectedCount', { count: selected.size }) }}</span>
         <div class="flex gap-2">
           <Button v-if="selected.size > 0" variant="ghost" size="sm" @click="selected.clear()">{{ t('questionPicker.clear') }}</Button>
-          <Button size="sm" :disabled="selected.size === 0" @click="confirmInsert">{{ t('questionPicker.insert') }}</Button>
+          <Button size="sm" :disabled="selected.size === 0" @click="confirmInsert">{{ single?.confirm ?? t('questionPicker.insert') }}</Button>
         </div>
       </div>
     </DialogContent>

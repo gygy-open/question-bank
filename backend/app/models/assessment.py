@@ -453,6 +453,34 @@ class AssessmentItem(Base):
 # --------------------------------------------------------------------------- #
 # 投放 / 参与 / 作答 / 评分
 # --------------------------------------------------------------------------- #
+class AssessmentAttachment(Base):
+    """作业的题目原件(练习册照片、PDF 的一页),供批改时对照,以及从中挑题存进题库。
+
+    挂在 Assessment 上,同一份作业再布置给其他班级时共用。与答卷照片一样直接引用内容寻址存储,
+    不登记为 MediaAsset:读取权限按作业所属空间判定,而不是按题库。
+    """
+    __tablename__ = "assessment_attachments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    assessment_id = Column(
+        Integer, ForeignKey("assessments.id", ondelete="CASCADE"), nullable=False
+    )
+    position = Column(Integer, nullable=False)
+    # 上传时的文件名;PDF 拆出的各页同名。
+    filename = Column(String(255), nullable=False)
+    sha256 = Column(String(64), nullable=False, index=True)
+    mime = Column(String(100), nullable=False)
+    byte_size = Column(Integer, nullable=False)
+    width = Column(Integer, nullable=True)
+    height = Column(Integer, nullable=True)
+    uploaded_by = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        Index("ix_assessment_attachments_assessment_pos", "assessment_id", "position"),
+    )
+
+
 class AssessmentSession(Base):
     """一次投放:绑定不可变 version,携带投放/评分状态机。"""
     __tablename__ = "assessment_sessions"

@@ -15,6 +15,8 @@ from typing import Awaitable, Callable, List, Optional, Tuple
 
 import pymupdf
 
+from app.core import storage
+
 logger = logging.getLogger(__name__)
 
 # 视觉分页识别的单次 PDF 页数上限,避免误传超长教辅导致高额 Token 消耗或超时。
@@ -218,6 +220,14 @@ def _render_pages_to_images(file_path: Path, *, max_pages: int = PDF_VISION_MAX_
         return images
     finally:
         doc.close()
+
+
+def render_pdf_pages(data: bytes, *, max_pages: int) -> List[bytes]:
+    """把 PDF 逐页转成 JPEG;无法打开、已加密或超过页数上限时抛 ValueError。"""
+    with storage.job_dir() as job:
+        path = job / "source.pdf"
+        path.write_bytes(data)
+        return _render_pages_to_images(path, max_pages=max_pages)
 
 
 async def _assemble_markdown(

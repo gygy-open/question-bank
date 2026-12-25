@@ -384,6 +384,10 @@
       "launch_failed": "无法启动安装程序，请重试或前往发布页手动下载",
       "install_not_completed": "上次安装没有完成（可能取消了系统授权），可以再次点击安装",
       "active_import_tasks": "当前有 {count} 个导入任务正在进行"
+    },
+    "homework": {
+      "too_many_attachments": "一份作业最多保存 {limit} 页，请先删除不需要的",
+      "pdf_unreadable": "这个 PDF 打不开、有密码，或超过 {limit} 页"
     }
   },
   "validation": {
@@ -4152,6 +4156,60 @@
     },
     "wrongPeople": "做错人数",
     "rightPeople": "做对人数",
-    "missRate": "没全对的比例"
+    "missRate": "没全对的比例",
+    "originals": {
+      "title": "题目照片或文件",
+      "hint": "拍下练习册或上传 PDF，之后可以从中挑题存进题库。",
+      "add": "添加照片或 PDF",
+      "page": "第 {index} 页",
+      "remove": "删除第 {index} 页",
+      "removeTitle": "删除这一页？",
+      "removeHint": "删除后无法恢复。已经存进题库的题不受影响。",
+      "removeConfirm": "删除",
+      "removeFailed": "没有删除成功，请重试",
+      "loadFailed": "题目照片没有加载出来。",
+      "uploadFailed": "{name} 没有上传成功，请重试",
+      "unsupported": "{name} 打不开，请换成 JPG、PNG 或 PDF"
+    },
+    "save": {
+      "action": "存进题库",
+      "saved": "已在题库",
+      "column": "题库",
+      "title": "把第 {label} 题存进题库",
+      "subject": "存到哪个题库",
+      "recordMistakes": "把做错的学生记进错题本",
+      "recordMistakesHint": "这份作业有 {count} 人没做对。不勾选也会计入学情。",
+      "selectHint": "在左边拖动鼠标，框出第 {label} 题。不框选会识别整页。",
+      "selected": "已框选。想重来就再拖一次。",
+      "solve": "让 AI 写出答案和解析",
+      "recognizeArea": "识别框选的题",
+      "recognizePage": "识别整页",
+      "destination": "图片会发送给 {destination}。识别后由你核对，再存进题库。",
+      "noModel": "还没有配置能看图的 AI 模型，可以自己录入，或选题库里的题。",
+      "sending": "正在上传图片",
+      "stalled": "等了一会儿还没开始，后台识别服务可能没有运行。可以取消后自己录入。",
+      "nothingFound": "没有认出题目。把题目框得完整一些再试，或自己录入。",
+      "recognizeFailed": "识别没有成功，请重试或自己录入",
+      "choose": "认出了 {count} 道题，选要存的那道：",
+      "manual": "自己录入",
+      "fromBank": "选题库里已有的题",
+      "pickAgain": "重新选",
+      "reference": "原题照片",
+      "source": "{name} 第 {label} 题",
+      "emptyTitle": "还没有题目照片",
+      "emptyHint": "添加练习册照片或 PDF，就能框出题目让 AI 识别。也可以不加照片，在右边直接录入或选题。",
+      "done": "已存进题库",
+      "doneWithMistakes": "已存进题库，{count} 名学生的错题本多了这道题",
+      "unlinked": "题目已经存进题库，但还没有和作业关联上。",
+      "linkFailed": "没有和作业关联上，请重试",
+      "pickTitle": "选题库里已有的题",
+      "pickHint": "选出和第 {label} 题一样的那道题。",
+      "pickConfirm": "就选这道",
+      "view": "查看题目",
+      "change": "换一道题",
+      "unlink": "取消关联",
+      "unlinkedDone": "已取消关联，题目仍保留在题库里",
+      "unlinkFailed": "没有取消成功，请重试"
+    }
   }
 }

@@ -384,6 +384,10 @@
       "launch_failed": "Couldn't launch the installer. Try again or download it manually from the releases page.",
       "install_not_completed": "The last installation didn't complete (system authorization may have been canceled). You can click Install again.",
       "active_import_tasks": "Import tasks in progress: {count}."
+    },
+    "homework": {
+      "too_many_attachments": "Homework can keep up to {limit} pages. Remove some you don't need first.",
+      "pdf_unreadable": "This PDF can't be opened, is password-protected, or has more than {limit} pages"
     }
   },
   "validation": {
@@ -4152,6 +4156,60 @@
     },
     "wrongPeople": "Wrong",
     "rightPeople": "Right",
-    "missRate": "Not fully right"
+    "missRate": "Not fully right",
+    "originals": {
+      "title": "Question Photos or Files",
+      "hint": "Photograph the workbook or upload a PDF, then pick questions to save to the question bank.",
+      "add": "Add Photo or PDF",
+      "page": "Page {index}",
+      "remove": "Remove page {index}",
+      "removeTitle": "Remove this page?",
+      "removeHint": "This can't be undone. Questions already saved to the question bank aren't affected.",
+      "removeConfirm": "Remove",
+      "removeFailed": "The page wasn't removed. Please try again.",
+      "loadFailed": "Question photos couldn't be loaded.",
+      "uploadFailed": "{name} wasn't uploaded. Please try again.",
+      "unsupported": "{name} can't be opened. Use a JPG, PNG, or PDF instead."
+    },
+    "save": {
+      "action": "Save to Bank",
+      "saved": "In Bank",
+      "column": "Question bank",
+      "title": "Save Question {label} to the Question Bank",
+      "subject": "Save To",
+      "recordMistakes": "Add to the mistake book of students who missed it",
+      "recordMistakesHint": "{count} students didn't get it fully right. It counts toward learning profiles either way.",
+      "selectHint": "Drag on the left to select question {label}. Without a selection, the whole page is read.",
+      "selected": "Selected. Drag again to change it.",
+      "solve": "Let AI write the answer and explanation",
+      "recognizeArea": "Read Selected Question",
+      "recognizePage": "Read Whole Page",
+      "destination": "The image is sent to {destination}. You review the result before saving.",
+      "noModel": "No AI model that can read images is set up. Enter the question yourself, or choose one from the bank.",
+      "sending": "Uploading image",
+      "stalled": "This hasn't started yet. The background service may not be running. You can cancel and enter the question yourself.",
+      "nothingFound": "No question was found. Select the whole question and try again, or enter it yourself.",
+      "recognizeFailed": "The question couldn't be read. Try again or enter it yourself.",
+      "choose": "Found {count} questions. Choose the one to save:",
+      "manual": "Enter It Myself",
+      "fromBank": "Choose from the Bank",
+      "pickAgain": "Start Over",
+      "reference": "Original Question",
+      "source": "{name}, question {label}",
+      "emptyTitle": "No Question Photos Yet",
+      "emptyHint": "Add a workbook photo or PDF to select a question for AI to read. You can also skip this and enter or choose a question on the right.",
+      "done": "Saved to the question bank",
+      "doneWithMistakes": "Saved to the question bank and added to {count} students' mistake books",
+      "unlinked": "The question is in the question bank, but it isn't linked to this homework yet.",
+      "linkFailed": "The question couldn't be linked to this homework. Please try again.",
+      "pickTitle": "Choose from the Question Bank",
+      "pickHint": "Choose the question that matches question {label}.",
+      "pickConfirm": "Use This Question",
+      "view": "View Question",
+      "change": "Use a Different Question",
+      "unlink": "Unlink",
+      "unlinkedDone": "Unlinked. The question stays in the question bank.",
+      "unlinkFailed": "The question wasn't unlinked. Please try again."
+    }
   }
 }
