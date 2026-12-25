@@ -35,6 +35,46 @@ from .composition import (
     CompositionGrant,
     CompositionSource,
 )
+from .assessment import (
+    AssessmentStatus,
+    DeliveryStatus,
+    GradingStatus,
+    AttendanceStatus,
+    ParticipationStatus,
+    AttemptMode,
+    AttemptStatus,
+    ResponseStatus,
+    GradeStatus,
+    GradeOutcome,
+    GradingMethod,
+    MistakeStatus,
+    Student,
+    LearningRecord,
+    StudentMistake,
+    Classroom,
+    ClassroomStudent,
+    Assessment,
+    AssessmentVersion,
+    AssessmentItem,
+    AssessmentSession,
+    AssessmentParticipation,
+    AssessmentAttempt,
+    AssessmentResponse,
+    ResponseGrade,
+    AssessmentEvent,
+)
+from .submission import (
+    CaptureTicket,
+    GradeSuggestion,
+    RecognitionError,
+    RecognitionStatus,
+    RecognitionTask,
+    ReviewReason,
+    SubmissionPage,
+    SubmissionSource,
+    SuggestionMethod,
+    SuggestionStatus,
+)
 
 # 题目查重签名的 flush 钩子:随模型一起加载,保证任何写入路径都会维护签名。
 from app.services import question_dedup as _question_dedup  # noqa: E402,F401
