@@ -144,6 +144,12 @@
       "classroom_name_exists": "已经有同名的班级了，换个名称试试",
       "student_has_records": "该学生已有作业或考试记录，不能删除。如果不再带这名学生，可以把他移出班级。"
     },
+    "capture": {
+      "ticket_invalid": "收卷二维码已失效，请重新扫码",
+      "no_pages": "还没有拍照，不能完成收卷",
+      "too_many_pages": "每名学生最多 {limit} 页",
+      "grading_finalized": "这份作业或考试已完成批改，答卷不能再修改。需要修改时请先重新打开批改。"
+    },
     "composition": {
       "not_found": "稿件不存在",
       "folder_not_found": "文件夹不存在",
@@ -3599,6 +3605,10 @@
       "finalize": "完成批改",
       "reopen": "重新打开批改",
       "reopenTitle": "撤销“完成批改”，继续修改成绩",
+      "capture": "拍照收卷",
+      "captureTitle": "用手机扫码，逐个学生拍答卷",
+      "grade": "批改",
+      "gradeTitle": "对照答卷照片逐题给分",
       "downloadPaper": "下载试卷",
       "downloadPaperTitle": "下载布置时使用的那一版试卷",
       "more": "更多操作"
@@ -3838,6 +3848,154 @@
     "freeResponse": "解答题逐次得分",
     "freeResponseHint": "作文等不计入错题本的大题，也在这里跟踪。",
     "noFreeResponse": "暂无解答题记录。"
+  },
+  "capture": {
+    "progress": "已拍 {done} / {total} 人",
+    "allDone": "全部拍完了，可以回到电脑上批改",
+    "finalized": "已完成批改，不能再收卷。",
+    "invalidTitle": "二维码已失效",
+    "invalidHint": "请在电脑上重新打开“拍照收卷”，再扫一次新的二维码。",
+    "loadFailedTitle": "暂时连不上",
+    "loadFailedHint": "请确认手机和电脑在同一个网络，然后重试。",
+    "retry": "重试",
+    "state": {
+      "none": "未拍",
+      "partial": "未完成 · {count} 页",
+      "done": "已拍 · {count} 页"
+    },
+    "backToList": "返回名单",
+    "pageCount": "{count} 页",
+    "emptyHint": "把答卷放平，一页拍一张。",
+    "otherPages": "另有 {count} 页由其他设备上传。",
+    "earlierPage": "之前上传的一页",
+    "photoAlt": "第 {index} 张照片",
+    "delete": "删除",
+    "upload": {
+      "queued": "等待上传",
+      "uploading": "正在上传",
+      "failed": "上传失败",
+      "done": "已上传"
+    },
+    "shoot": "拍照",
+    "shootNext": "继续拍下一页",
+    "album": "相册",
+    "finishNext": "完成，下一位",
+    "waitUpload": "等照片全部上传后再继续",
+    "limitReached": "每名学生最多 {count} 页，多出的照片没有添加",
+    "decodeFailed": "这张照片的格式无法读取，请重新拍一张或换成 JPG",
+    "prepareFailed": "处理照片时出错，请重新拍一张",
+    "uploadFailed": "照片没有上传成功，点重试再传一次",
+    "deleteFailed": "没有删除成功，请重试",
+    "submitFailed": "没有提交成功，照片都还在，请重试",
+    "finishBack": "完成，返回名单",
+    "pauseHint": "已拍的都保存好了，可以随时关闭页面，之后再扫码接着拍。",
+    "partialHint": "有 {count} 人拍了照片但还没点“完成”，点进去确认一下。"
+  },
+  "captureDialog": {
+    "title": "拍照收卷",
+    "description": "用手机扫码，选学生后逐页拍照。手机不需要登录。",
+    "qrLabel": "收卷二维码",
+    "expires": "二维码 {time} 前有效",
+    "progress": "已拍 {done} / {total} 人",
+    "tips": {
+      "network": "手机要和这台电脑在同一个网络。",
+      "scope": "扫码后只能看到这份作业或考试的名单并上传照片，看不到成绩。请不要转发给无关的人。"
+    },
+    "stop": "停止收卷",
+    "close": "完成",
+    "createFailed": "没能生成二维码，请重试",
+    "stopFailed": "没有停止成功，请重试",
+    "unreachable": {
+      "title": "手机还打不开这个地址",
+      "hint": "当前是用本机地址访问的，手机连不上。桌面版请在托盘菜单里开启“局域网共享”；服务器部署请改用局域网地址或域名打开本页。",
+      "action": "我已开启，重新检查"
+    },
+    "failed": {
+      "title": "没能生成二维码",
+      "hint": "请检查网络后重试。",
+      "action": "重试"
+    },
+    "stopped": {
+      "title": "已停止收卷",
+      "hint": "之前的二维码都已失效，已上传的照片不受影响。",
+      "action": "重新开始收卷"
+    }
+  },
+  "grading": {
+    "title": "批改",
+    "progress": "已批完 {done} / {total} 人",
+    "more": "更多操作",
+    "students": "学生名单",
+    "photos": "答卷照片",
+    "scores": "逐题给分",
+    "previous": "上一名学生",
+    "next": "下一名学生",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "upload": "从电脑添加照片",
+    "detailFailed": "没能加载这名学生的答卷",
+    "zero": "0 分",
+    "full": "满分",
+    "keyboardHint": "回车到下一题，最后一题回车到下一名学生；Esc 恢复原分数。",
+    "finalized": "已完成批改，成绩和答卷只读。",
+    "notPresent": "这名学生缺席、请假或未交，不需要打分，也不计入统计。",
+    "empty": {
+      "title": "还没有答卷照片",
+      "hint": "可以用手机拍照收卷，也可以不传照片直接打分。",
+      "readonlyHint": "这名学生没有上传答卷照片。"
+    },
+    "save": {
+      "saving": "正在保存…",
+      "saved": "已保存",
+      "error": "没有保存"
+    },
+    "page": {
+      "label": "第 {index} / {count} 页",
+      "rotate": "旋转",
+      "more": "这一页的操作",
+      "moveUp": "上移一页",
+      "moveDown": "下移一页",
+      "reassign": "改为其他学生…",
+      "delete": "删除这一页",
+      "deleteTitle": "删除这一页答卷？",
+      "deleteHint": "删除后无法恢复，已打的分数不受影响。",
+      "loadFailed": "照片没有加载出来，请刷新页面重试"
+    },
+    "reassign": {
+      "title": "这一页是谁的？",
+      "hint": "现在归在 {name} 名下。改到其他学生后，已打的分数不会跟着移动。",
+      "placeholder": "选择学生",
+      "cancel": "取消",
+      "confirm": "改到这名学生"
+    },
+    "clear": {
+      "action": "清除全部答卷照片…",
+      "title": "清除全部 {count} 页答卷照片？",
+      "hint": "照片清除后无法恢复，收卷二维码也会同时失效。成绩、错题本和学情都会保留。",
+      "confirm": "清除照片",
+      "done": "已清除 {count} 页答卷照片",
+      "failed": "没有清除成功，照片都还在，请重试"
+    },
+    "leave": {
+      "title": "有分数还没有保存",
+      "hint": "可能是分数填写有误或网络中断。现在离开会丢失这些改动。",
+      "confirm": "仍要离开"
+    },
+    "toast": {
+      "unsaved": "有分数没有保存，请先检查标红的题目或重试",
+      "conflict": "其他老师刚改过这份答卷，已显示最新成绩，请核对后再修改",
+      "saveFailed": "分数没有保存，请重试",
+      "reloadFailed": "没能刷新答卷照片",
+      "pageFailed": "操作没有成功，请重试"
+    },
+    "reference": {
+      "stimulus": "材料",
+      "noAnswer": "这道题没有标准答案",
+      "expand": "完整题目",
+      "collapse": "收起",
+      "loadFailed": "没能加载标准答案，不影响打分，刷新页面可重试",
+      "expandTitle": "显示完整题干、选项和解析"
+    }
   },
   "attendance": {
     "change": "{name}：{status}，点击修改",

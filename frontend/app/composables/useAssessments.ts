@@ -1,5 +1,6 @@
 import type {
   AttendanceStatus,
+  GradingItem,
   Assessment,
   AssessmentCreateRequest,
   AssessmentDetail,
@@ -48,6 +49,7 @@ import {
   gradebookExcelPath,
   gradebookPath,
   gradeImportPath,
+  gradingItemsPath,
   participationAttendancePath,
   gradingFinalizePath,
   gradingReopenPath,
@@ -383,6 +385,9 @@ export function useAssessments() {
       body: { attendance_status: status },
     }).catch(mapConflict)
 
+  /** 批改用的完整题目(含答案与解析),需要录分权限。 */
+  const getGradingItems = (sessionId: number) => $api<GradingItem[]>(gradingItemsPath(sessionId))
+
   const appendGrades = (attemptId: number, payload: GradeAppendRequest) =>
     $api<AttemptGradeResult>(attemptGradesPath(attemptId), {
       method: 'PATCH',
@@ -428,5 +433,6 @@ export function useAssessments() {
     applyGradeImport,
     appendGrades,
     setAttendance,
+    getGradingItems,
   }
 }

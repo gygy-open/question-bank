@@ -38,6 +38,7 @@ from app.models.assessment import (
     ParticipationStatus,
     Student,
 )
+from app.models.composition import CompositionVersion
 from app.models.question import (
     question_tags,
 )
@@ -52,6 +53,7 @@ from app.services import (
     assessment_common,
     composition_authz,
 )
+from app.services.question_content import parse_json_field
 
 # provenance 里 prompt_snapshot 不携带的私密字段(答案/解析)。
 _PRIVATE_QUESTION_KEYS = ("answer", "analysis", "solution")
@@ -392,6 +394,72 @@ async def get_assessment_detail(
         "current_items": [
             assessment_common.item_read(item) for item in (current.items if current else [])
         ],
+    }
+
+
+async def get_grading_items(
+    db: AsyncSession, *, owner: OwnerRef, session_id: int
+) -> List[Dict[str, Any]]:
+    """批改用的完整题目:题干、选项、答案、解析与共享材料,均取布置时冻结的内容。
+
+    含答案,仅供有录分权限的人使用,不并入普通条目投影。
+    """
+    session = await crud_assessment.assessment.get_session_detail(
+        db, session_id=session_id, owner=owner
+    )
+    if session is None:
+        raise NotFound("Assessment session not found")
+    contexts = await grading_contexts(db, session.version)
+    out: List[Dict[str, Any]] = []
+    for item in session.version.items:
+        prompt = item.prompt_snapshot if isinstance(item.prompt_snapshot, dict) else {}
+        scoring = item.scoring_spec if isinstance(item.scoring_spec, dict) else {}
+        out.append(
+            {
+                "item_id": item.id,
+                "content": parse_json_field(prompt.get("content")),
+                "options": parse_json_field(prompt.get("options")),
+                "answer": parse_json_field(scoring.get("answer")),
+                "analysis": parse_json_field(scoring.get("analysis")),
+                "stimulus": parse_json_field((contexts.get(item.id) or {}).get("stimulus")),
+            }
+        )
+    return out
+
+
+async def grading_contexts(
+    db: AsyncSession, version: AssessmentVersion
+) -> Dict[int, Dict[str, Any]]:
+    """各条目的阅卷上下文(共享材料、小题分),按条目 id 索引。
+
+    早期布置的作业没有冻结这些内容,从所引用的稿件定稿中补取;稿件已删除则缺省。
+    """
+    frozen = {item.id: item.metadata_snapshot for item in version.items if item.metadata_snapshot}
+    if frozen or version.composition_version_id is None:
+        return frozen
+    # 只取快照列:版本对象可能已按“不含快照”的方式加载在会话里。
+    snapshot = await db.scalar(
+        select(CompositionVersion.snapshot).where(
+            CompositionVersion.id == version.composition_version_id
+        )
+    )
+    nodes = (snapshot or {}).get("nodes")
+    if not isinstance(nodes, list):
+        return {}
+    stimuli = {
+        n.get("id"): n.get("content")
+        for n in nodes
+        if isinstance(n, dict) and n.get("node_type") == "question_group"
+    }
+    by_node = {
+        str(n.get("id")): grading_context_of(n, stimuli)
+        for n in nodes
+        if isinstance(n, dict) and n.get("node_type") == "question"
+    }
+    return {
+        item.id: context
+        for item in version.items
+        if (context := by_node.get(item.source_node_id or "")) is not None
     }
 
 

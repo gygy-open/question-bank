@@ -44,6 +44,8 @@ import {
 } from '@/components/ui/select'
 import {
   ArrowLeft,
+  Camera,
+  PenLine,
   Loader2,
   Lock,
   LockOpen,
@@ -59,6 +61,7 @@ import {
 import { toast } from 'vue-sonner'
 import AssignCompositionDialog, { type ReassignTarget } from '~/components/assessments/AssignCompositionDialog.vue'
 import AttendanceMenu from '~/components/assessments/AttendanceMenu.vue'
+import CaptureDialog from '~/components/assessments/CaptureDialog.vue'
 import { useAssessments, AssessmentConflictError } from '~/composables/useAssessments'
 import { ALL_GROUPS_FILTER, groupFilterQuery, spaceOf, UNGROUPED_FILTER } from '~/lib/assessments'
 import { questionTypeDisplayLabel } from '~/lib/answerFormat'
@@ -719,6 +722,7 @@ function groupDisplay(label: string | null): string {
 }
 
 const reassignOpen = ref(false)
+const captureOpen = ref(false)
 const { downloadPaper, isDownloading } = usePaperDownload()
 const reassignTarget = computed<ReassignTarget | null>(() =>
   session.value
@@ -885,6 +889,23 @@ async function applyImport() {
         </DropdownMenuContent>
       </DropdownMenu>
       <input ref="importInput" type="file" accept=".xlsx" class="hidden" @change="handleImportFile">
+      <Button
+        v-if="canEditGrades && session"
+        size="sm"
+        variant="outline"
+        class="shrink-0"
+        :title="t('assessmentSession.actions.captureTitle')"
+        @click="captureOpen = true"
+      >
+        <Camera class="h-4 w-4 sm:mr-2" />
+        <span class="hidden sm:inline">{{ t('assessmentSession.actions.capture') }}</span>
+      </Button>
+      <Button v-if="session" as-child size="sm" class="shrink-0" :title="t('assessmentSession.actions.gradeTitle')">
+        <NuxtLink :to="`/assessments/sessions/${session.id}/grading`">
+          <PenLine class="h-4 w-4 sm:mr-2" />
+          <span class="hidden sm:inline">{{ t('assessmentSession.actions.grade') }}</span>
+        </NuxtLink>
+      </Button>
       <Button
         v-if="canEditScores && isInProgress"
         size="sm"
@@ -1320,6 +1341,7 @@ async function applyImport() {
       </Tabs>
     </div>
 
+    <CaptureDialog v-if="session" v-model:open="captureOpen" :session-id="session.id" />
     <AssignCompositionDialog
       v-if="session"
       v-model:open="reassignOpen"

@@ -1,7 +1,10 @@
+import { isCapturePath } from '@/lib/submissions'
+
 export default defineNuxtPlugin(async () => {
   const route = useRoute()
 
-  if (route.path === '/test') {
+  // /capture 只用收卷凭证，不需要当前用户
+  if (route.path === '/test' || isCapturePath(route.path)) {
     return
   }
 

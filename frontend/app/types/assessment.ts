@@ -252,6 +252,17 @@ export interface SessionComposition {
   version_no: number
 }
 
+/** 批改用的完整题目(含答案与解析),均为布置时冻结的内容。 */
+export interface GradingItem {
+  item_id: number
+  content: RichDoc
+  options: OptionSpec[] | null
+  answer: AnswerSpec | null
+  analysis: RichDoc
+  /** 题组的共享材料。 */
+  stimulus: RichDoc
+}
+
 export interface Session {
   id: number
   assessment_id: number

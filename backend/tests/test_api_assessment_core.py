@@ -918,7 +918,7 @@ async def test_reopen_finalized_grading_allows_edits_and_logs_event(client, ctx,
 
 
 # --------------------------------------------------------------------------- #
-# 出席状态
+# 出席状态与批改用题目
 # --------------------------------------------------------------------------- #
 async def _set_attendance(client, headers, participation_id, status):
     return await client.patch(
@@ -978,3 +978,18 @@ async def test_attendance_keeps_mistakes_from_other_sessions(client, ctx, db_ses
         await _grade_attempt(client, sid, h, s["participants"][0]["attempts"][0], [(s["items"][0]["id"], 0)])
     await _set_attendance(client, h, again["participants"][0]["id"], "absent")
     assert await db_session.scalar(select(func.count(StudentMistake.id))) == 1
+
+
+async def test_grading_items_include_answers_for_graders_only(client, ctx, db_session):
+    team = await _seed_team(db_session, ctx, {"manager": "manager", "viewer": "viewer"})
+    _c, _v, session = await _team_session(client, ctx, db_session, team)
+    url = f"{API}/assessment-sessions/{session['id']}/grading-items"
+    r = await client.get(url, headers=_auth(ctx["manager"]))
+    assert r.status_code == 200, r.text
+    item = r.json()[0]
+    assert item["answer"]["correct"] == "opt_a" and item["analysis"] == _rich_doc("因为 1+1=2")
+    assert [o["label"] for o in item["options"]] == ["A", "B"]
+    assert (await client.get(url, headers=_auth(ctx["viewer"]))).status_code == 403
+    pid = session["participants"][0]["id"]
+    assert (await _set_attendance(client, _auth(ctx["viewer"]), pid, "absent")).status_code == 403
+    assert (await _set_attendance(client, _auth(ctx["outsider"]), pid, "absent")).status_code == 404

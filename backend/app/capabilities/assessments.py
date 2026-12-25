@@ -1029,6 +1029,22 @@ class SetAttendance(Capability[AttendanceUpdateInput, Any]):
 
 
 @register
+class GetGradingItems(_SessionCapability):
+    name = "assessment.grading_items"
+    description = "Full questions with answers and explanations, for graders only."
+    input_model = SessionRefInput
+    mutating = False
+    minimum = AssessmentAccess.EDIT
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: SessionRefInput, target: AssessmentSession
+    ) -> List[Dict[str, Any]]:
+        return await assessment_service.get_grading_items(
+            ctx.db, owner=OwnerRef.of(target), session_id=target.id
+        )
+
+
+@register
 class AppendGrades(Capability[GradeAppendInput, Dict[str, Any]]):
     name = "assessment.append_grades"
     description = "Append grades to an attempt (optimistic revision lock + idempotent batch id)."

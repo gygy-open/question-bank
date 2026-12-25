@@ -31,6 +31,7 @@ from app.schemas.assessment import (
     ClassroomUpdateRequest,
     GradeAppendRequest,
     GradebookRead,
+    GradingItemRead,
     ItemStatisticsRead,
     KnowledgePointStatisticsRead,
     RemedialCompositionRequest,
@@ -699,6 +700,20 @@ async def set_attendance(
         assessment_caps.AttendanceUpdateInput(
             participation_id=participation_id, attendance_status=payload.attendance_status
         ),
+    )
+
+
+@router.get("/assessment-sessions/{session_id}/grading-items", response_model=List[GradingItemRead])
+async def get_grading_items(
+    session_id: int,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    """批改用的完整题目(含答案与解析),需要录分权限。"""
+    return await capabilities.run(
+        "assessment.grading_items",
+        _ctx(db, current_user),
+        assessment_caps.SessionRefInput(session_id=session_id),
     )
 
 

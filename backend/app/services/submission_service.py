@@ -1,0 +1,592 @@
+"""答卷采集:收卷凭证、答卷页与收卷进度(设计见 docs/specs/assessment-grading.md §3)。
+
+答卷页只记录“谁的哪几页照片”,不产生成绩;成绩仍只经 grading_service.append_grades 写入。
+判权在 capability 层按作业所属空间完成;手机端凭证由 resolve_ticket 还原为创建者身份后走同一套能力。
+"""
+from __future__ import annotations
+
+import asyncio
+import secrets
+from collections import Counter
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.capabilities.errors import Conflict, Invalid, NotFound
+from app.core import storage
+from app.core.api_errors import ErrorCode
+from app.core.security import hash_api_key
+from app.crud import crud_assessment, crud_user
+from app.models.assessment import (
+    AssessmentAttempt,
+    AssessmentEvent,
+    AssessmentParticipation,
+    AssessmentSession,
+    AssessmentVersion,
+    GradingStatus,
+    OwnerRef,
+    ParticipationStatus,
+    AttendanceStatus,
+)
+from app.models.submission import (
+    CaptureTicket,
+    SubmissionPage,
+    SubmissionSource,
+)
+from app.models.user import User
+from app.services import (
+    assessment_authz,
+    assessment_common,
+    learning_record_service,
+    media_service,
+)
+from app.services.assessment_authz import AssessmentAccess
+
+# 凭证默认有效期:覆盖一个工作日的收卷,隔天自动失效。
+TICKET_TTL = timedelta(hours=12)
+# 单名学生的页数上限,防止误操作连续上传。
+MAX_PAGES_PER_ATTEMPT = 12
+
+
+@dataclass(frozen=True)
+class TicketGrant:
+    """校验通过的收卷凭证:可操作的作业与操作身份。"""
+
+    ticket: CaptureTicket
+    session: AssessmentSession
+    actor: User
+
+
+# region 收卷凭证
+
+async def create_ticket(
+    db: AsyncSession, *, session: AssessmentSession, actor: User
+) -> Dict[str, Any]:
+    """签发一张收卷凭证;明文只在此处返回,库内只留哈希。"""
+    _ensure_editable(session)
+    token = secrets.token_urlsafe(32)
+    ticket = CaptureTicket(
+        session_id=session.id,
+        token_hash=hash_api_key(token),
+        created_by=actor.id,
+        expires_at=_utcnow() + TICKET_TTL,
+    )
+    db.add(ticket)
+    await db.commit()
+    return {"token": token, "expires_at": ticket.expires_at}
+
+
+async def revoke_tickets(db: AsyncSession, *, session: AssessmentSession) -> int:
+    """停止收卷:撤销该作业全部仍有效的凭证。"""
+    result = await db.execute(
+        update(CaptureTicket)
+        .where(CaptureTicket.session_id == session.id, CaptureTicket.revoked_at.is_(None))
+        .values(revoked_at=_utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
+    return int(result.rowcount or 0)
+
+
+async def resolve_ticket(db: AsyncSession, token: str) -> Optional[TicketGrant]:
+    """还原凭证。每次请求都重查创建者状态与空间权限,老师离开团队后凭证随即失效。"""
+    if not token:
+        return None
+    ticket = await db.scalar(
+        select(CaptureTicket).where(
+            CaptureTicket.token_hash == hash_api_key(token),
+            CaptureTicket.revoked_at.is_(None),
+            CaptureTicket.expires_at > _utcnow(),
+        )
+    )
+    if ticket is None:
+        return None
+    actor = await crud_user.user.get_with_memberships(db, id=ticket.created_by)
+    session = await crud_assessment.assessment.get_session_unscoped(db, session_id=ticket.session_id)
+    if actor is None or not actor.is_active or session is None:
+        return None
+    access = await assessment_authz.owner_access(db, actor, OwnerRef.of(session))
+    if not assessment_authz.at_least(access, AssessmentAccess.EDIT):
+        return None
+    return TicketGrant(ticket=ticket, session=session, actor=actor)
+
+# endregion
+
+
+# region 收卷进度
+
+async def get_overview(db: AsyncSession, *, session: AssessmentSession) -> Dict[str, Any]:
+    """老师端:每名学生的收卷与批改进度。"""
+    rows = await _participants(db, session.id)
+    attempt_ids = [attempt.id for _p, attempt in rows]
+    counts = await _page_counts(db, attempt_ids)
+    item_count = await _item_count(db, session)
+    active_tickets = await db.scalar(
+        select(func.count(CaptureTicket.id)).where(
+            CaptureTicket.session_id == session.id,
+            CaptureTicket.revoked_at.is_(None),
+            CaptureTicket.expires_at > _utcnow(),
+        )
+    )
+    return {
+        "session_id": session.id,
+        "session_name": session.name,
+        "grading_status": session.grading_status,
+        "item_count": item_count,
+        "active_ticket_count": int(active_tickets or 0),
+        "participants": [
+            {
+                **_participant_read(participation, attempt, counts),
+                "participation_id": participation.id,
+                "identifier": participation.identifier,
+                "graded_count": attempt.graded_count,
+                "total_score": attempt.total_score,
+            }
+            for participation, attempt in rows
+        ],
+    }
+
+
+async def get_capture_view(db: AsyncSession, *, grant: TicketGrant) -> Dict[str, Any]:
+    """手机端:名单与收卷状态。不含成绩;学号仅在重名时给出后四位用于区分。"""
+    rows = await _participants(db, grant.session.id)
+    counts = await _page_counts(db, [attempt.id for _p, attempt in rows])
+    names = Counter(participation.display_name for participation, _a in rows)
+    # 本凭证上传的页面可在手机上删除重拍,刷新页面后仍需知道它们的 id。
+    own_pages: Dict[int, List[int]] = {}
+    for page_id, attempt_id in (
+        await db.execute(
+            select(SubmissionPage.id, SubmissionPage.attempt_id)
+            .where(SubmissionPage.capture_ticket_id == grant.ticket.id)
+            .order_by(SubmissionPage.position, SubmissionPage.id)
+        )
+    ).all():
+        own_pages.setdefault(attempt_id, []).append(page_id)
+    return {
+        "session_name": grant.session.name,
+        "expires_at": grant.ticket.expires_at,
+        "finalized": grant.session.grading_status == GradingStatus.FINALIZED.value,
+        "max_pages": MAX_PAGES_PER_ATTEMPT,
+        "participants": [
+            {
+                **_participant_read(participation, attempt, counts),
+                "identifier_hint": (participation.identifier or "")[-4:] or None
+                if names[participation.display_name] > 1
+                else None,
+                "own_page_ids": own_pages.get(attempt.id, []),
+            }
+            for participation, attempt in rows
+        ],
+    }
+
+
+async def get_submission(
+    db: AsyncSession, *, session: AssessmentSession, attempt_id: int
+) -> Dict[str, Any]:
+    """一名学生的答卷页与当前成绩,供批改页使用。"""
+    attempt = await crud_assessment.assessment.get_attempt_for_grading(
+        db, attempt_id=attempt_id, owner=OwnerRef.of(session)
+    )
+    if attempt is None:
+        raise NotFound("Assessment attempt not found")
+    pages = await _pages(db, attempt_id)
+    return {
+        "attempt": assessment_common.attempt_read(attempt, attempt.participation.session.version.items),
+        "submitted_at": attempt.submitted_at,
+        "pages": pages,
+    }
+
+# endregion
+
+
+# region 答卷页
+
+async def add_page(
+    db: AsyncSession,
+    *,
+    session: AssessmentSession,
+    attempt_id: int,
+    data: bytes,
+    client_upload_id: str,
+    source: SubmissionSource,
+    ticket_id: Optional[int],
+    actor: User,
+) -> SubmissionPage:
+    """保存一页照片。同一 client_upload_id 重复提交返回已有页面。
+
+    手机端由“完成，下一位”标记收卷完成;电脑补传没有这一步,上传即视为已收。
+    """
+    _ensure_editable(session)
+    existing = await _page_by_upload(db, attempt_id, client_upload_id)
+    if existing is not None:
+        return existing
+
+    info = media_service.sniff(data)
+    count, last = (
+        await db.execute(
+            select(func.count(SubmissionPage.id), func.max(SubmissionPage.position)).where(
+                SubmissionPage.attempt_id == attempt_id
+            )
+        )
+    ).one()
+    if count >= MAX_PAGES_PER_ATTEMPT:
+        raise Conflict(
+            f"每名学生最多 {MAX_PAGES_PER_ATTEMPT} 页",
+            ErrorCode.CAPTURE_TOO_MANY_PAGES,
+            {"limit": MAX_PAGES_PER_ATTEMPT},
+        )
+
+    sha256 = await asyncio.to_thread(storage.put_bytes, data)
+    page = SubmissionPage(
+        attempt_id=attempt_id,
+        position=0 if last is None else last + 1,
+        source=source.value,
+        sha256=sha256,
+        mime=info.mime,
+        byte_size=len(data),
+        width=info.width,
+        height=info.height,
+        client_upload_id=client_upload_id,
+        capture_ticket_id=ticket_id,
+        uploaded_by=actor.id,
+    )
+    db.add(page)
+    try:
+        await db.flush()
+        await _clear_not_submitted(db, attempt_id)
+        if source is SubmissionSource.UPLOAD:
+            await db.execute(
+                update(AssessmentAttempt)
+                .where(AssessmentAttempt.id == attempt_id, AssessmentAttempt.submitted_at.is_(None))
+                .values(submitted_at=_utcnow())
+            )
+        await db.commit()
+    except IntegrityError:
+        # 同一张照片的两次重试同时到达:后到者撞唯一约束,返回先写入的那页。
+        await db.rollback()
+        existing = await _page_by_upload(db, attempt_id, client_upload_id)
+        if existing is None:
+            raise
+        return existing
+    return page
+
+
+async def update_page(
+    db: AsyncSession,
+    *,
+    session: AssessmentSession,
+    page: SubmissionPage,
+    attempt_id: Optional[int],
+    position: Optional[int],
+    actor: User,
+) -> SubmissionPage:
+    """改归属(拍错学生)或调整页序。position 为目标序号,其余页面依次顺延。"""
+    _ensure_editable(session)
+    source_id = page.attempt_id
+    target_id = attempt_id if attempt_id is not None else source_id
+    if target_id != source_id:
+        target = await _attempt_in_session(db, session.id, target_id)
+        pages = await _pages(db, target_id)
+        if len(pages) >= MAX_PAGES_PER_ATTEMPT:
+            raise Conflict(
+                f"每名学生最多 {MAX_PAGES_PER_ATTEMPT} 页",
+                ErrorCode.CAPTURE_TOO_MANY_PAGES,
+                {"limit": MAX_PAGES_PER_ATTEMPT},
+            )
+        origin = await _attempt_in_session(db, session.id, source_id)
+        # 原学生已完成收卷时,接收方同样视为已完成,无需再到手机上点一次。
+        if target.submitted_at is None and origin.submitted_at is not None:
+            target.submitted_at = _utcnow()
+        page.attempt_id = target_id
+        page.position = pages[-1].position + 1 if pages else 0
+        await db.flush()
+        await _reset_if_empty(db, source_id)
+        await _clear_not_submitted(db, target_id)
+        _add_event(
+            db,
+            session_id=session.id,
+            actor=actor,
+            event_type="submission_page_reassigned",
+            summary="Reassigned an answer sheet page",
+            page_id=page.id,
+            payload={"from_attempt_id": source_id, "to_attempt_id": target_id},
+        )
+    if position is not None:
+        ordered = [p for p in await _pages(db, target_id) if p.id != page.id]
+        ordered.insert(min(position, len(ordered)), page)
+        for index, item in enumerate(ordered):
+            item.position = index
+    await db.commit()
+    return page
+
+
+async def delete_page(
+    db: AsyncSession, *, session: AssessmentSession, page: SubmissionPage, actor: User
+) -> None:
+    """删除一页;图片文件由存储回收任务在宽限期后清理。"""
+    _ensure_editable(session)
+    page_id, attempt_id = page.id, page.attempt_id
+    await db.delete(page)
+    await db.flush()
+    await _reset_if_empty(db, attempt_id)
+    _add_event(
+        db,
+        session_id=session.id,
+        actor=actor,
+        event_type="submission_page_deleted",
+        summary="Deleted an answer sheet page",
+        page_id=page_id,
+        payload={"attempt_id": attempt_id},
+    )
+    await db.commit()
+
+
+async def submit(
+    db: AsyncSession, *, session: AssessmentSession, attempt_id: int, actor: User
+) -> AssessmentAttempt:
+    """标记一名学生收卷完成;至少要有一页。"""
+    _ensure_editable(session)
+    attempt = await _attempt_in_session(db, session.id, attempt_id)
+    if not await _page_counts(db, [attempt_id]):
+        raise Invalid("还没有拍照,不能完成收卷", ErrorCode.CAPTURE_NO_PAGES)
+    attempt.submitted_at = _utcnow()
+    await db.commit()
+    return attempt
+
+
+async def clear_pages(db: AsyncSession, *, session: AssessmentSession, actor: User) -> int:
+    """清除本次作业的全部答卷照片,成绩不受影响。
+
+    通常在批改完成后为保护学生隐私、释放空间而执行,因此不要求批改处于可修改状态。
+    同时撤销收卷凭证,避免清除期间手机仍在上传。
+    """
+    attempt_ids = (
+        select(AssessmentAttempt.id)
+        .join(
+            AssessmentParticipation,
+            AssessmentAttempt.participation_id == AssessmentParticipation.id,
+        )
+        .where(AssessmentParticipation.session_id == session.id)
+        .scalar_subquery()
+    )
+    await db.execute(
+        update(CaptureTicket)
+        .where(CaptureTicket.session_id == session.id, CaptureTicket.revoked_at.is_(None))
+        .values(revoked_at=_utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    result = await db.execute(
+        delete(SubmissionPage)
+        .where(SubmissionPage.attempt_id.in_(attempt_ids))
+        .execution_options(synchronize_session=False)
+    )
+    deleted = int(result.rowcount or 0)
+    participation_ids = (
+        select(AssessmentParticipation.id)
+        .where(AssessmentParticipation.session_id == session.id)
+        .scalar_subquery()
+    )
+    await db.execute(
+        update(AssessmentAttempt)
+        .where(AssessmentAttempt.participation_id.in_(participation_ids))
+        .values(submitted_at=None)
+        .execution_options(synchronize_session=False)
+    )
+    if deleted:
+        _add_event(
+            db,
+            session_id=session.id,
+            actor=actor,
+            event_type="submission_pages_cleared",
+            summary="Cleared all answer sheet photos",
+            page_id=None,
+            payload={"count": deleted},
+        )
+    await db.commit()
+    return deleted
+
+
+async def get_page_with_session(
+    db: AsyncSession, page_id: int
+) -> Optional[Tuple[SubmissionPage, AssessmentSession]]:
+    """按页面 id 反查所属作业,供 capability 判权。"""
+    row = (
+        await db.execute(
+            select(SubmissionPage, AssessmentSession)
+            .join(AssessmentAttempt, SubmissionPage.attempt_id == AssessmentAttempt.id)
+            .join(
+                AssessmentParticipation,
+                AssessmentAttempt.participation_id == AssessmentParticipation.id,
+            )
+            .join(AssessmentSession, AssessmentParticipation.session_id == AssessmentSession.id)
+            .where(SubmissionPage.id == page_id)
+        )
+    ).first()
+    return (row[0], row[1]) if row is not None else None
+
+# endregion
+
+
+# region 私有方法
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _ensure_editable(session: AssessmentSession) -> None:
+    """完成批改后答卷与成绩一同只读,需先重新打开批改。"""
+    if session.grading_status == GradingStatus.FINALIZED.value:
+        raise Conflict("已完成批改,不能再修改答卷", ErrorCode.CAPTURE_GRADING_FINALIZED)
+
+
+async def _participants(
+    db: AsyncSession, session_id: int
+) -> List[Tuple[AssessmentParticipation, AssessmentAttempt]]:
+    """未退出的参与者及其最近一次作答(与成绩册口径一致),按名单顺序。"""
+    rows = (
+        await db.execute(
+            select(AssessmentParticipation, AssessmentAttempt)
+            .join(
+                AssessmentAttempt,
+                AssessmentAttempt.participation_id == AssessmentParticipation.id,
+            )
+            .where(
+                AssessmentParticipation.session_id == session_id,
+                AssessmentParticipation.status != ParticipationStatus.WITHDRAWN.value,
+            )
+            .order_by(AssessmentParticipation.id, AssessmentAttempt.attempt_no)
+        )
+    ).all()
+    latest: Dict[int, Tuple[AssessmentParticipation, AssessmentAttempt]] = {}
+    for participation, attempt in rows:
+        latest[participation.id] = (participation, attempt)
+    return list(latest.values())
+
+
+async def _item_count(db: AsyncSession, session: AssessmentSession) -> int:
+    value = await db.scalar(
+        select(AssessmentVersion.item_count).where(AssessmentVersion.id == session.version_id)
+    )
+    return int(value or 0)
+
+
+async def _page_counts(db: AsyncSession, attempt_ids: Sequence[int]) -> Dict[int, int]:
+    """各作答的页数;没有页面的作答不在结果中。"""
+    if not attempt_ids:
+        return {}
+    rows = await db.execute(
+        select(SubmissionPage.attempt_id, func.count(SubmissionPage.id))
+        .where(SubmissionPage.attempt_id.in_(attempt_ids))
+        .group_by(SubmissionPage.attempt_id)
+    )
+    return {attempt_id: int(count) for attempt_id, count in rows.all()}
+
+
+def _participant_read(
+    participation: AssessmentParticipation, attempt: AssessmentAttempt, counts: Dict[int, int]
+) -> Dict[str, Any]:
+    return {
+        "attempt_id": attempt.id,
+        "display_name": participation.display_name,
+        "group_label": participation.group_label,
+        "attendance_status": participation.attendance_status,
+        "page_count": counts.get(attempt.id, 0),
+        "submitted_at": attempt.submitted_at,
+    }
+
+
+async def _attempt_in_session(
+    db: AsyncSession, session_id: int, attempt_id: int
+) -> AssessmentAttempt:
+    """取作答并确认属于该作业;跨作业一律 404。"""
+    attempt = await db.scalar(
+        select(AssessmentAttempt)
+        .join(
+            AssessmentParticipation,
+            AssessmentAttempt.participation_id == AssessmentParticipation.id,
+        )
+        .where(
+            AssessmentAttempt.id == attempt_id,
+            AssessmentParticipation.session_id == session_id,
+        )
+    )
+    if attempt is None:
+        raise NotFound("Assessment attempt not found")
+    return attempt
+
+
+async def _pages(db: AsyncSession, attempt_id: int) -> List[SubmissionPage]:
+    return list(
+        await db.scalars(
+            select(SubmissionPage)
+            .where(SubmissionPage.attempt_id == attempt_id)
+            .order_by(SubmissionPage.position, SubmissionPage.id)
+        )
+    )
+
+
+async def _page_by_upload(
+    db: AsyncSession, attempt_id: int, client_upload_id: str
+) -> Optional[SubmissionPage]:
+    return await db.scalar(
+        select(SubmissionPage).where(
+            SubmissionPage.attempt_id == attempt_id,
+            SubmissionPage.client_upload_id == client_upload_id,
+        )
+    )
+
+
+async def _clear_not_submitted(db: AsyncSession, attempt_id: int) -> None:
+    """收到“未交”学生的答卷后改回出席,否则补交的答卷不会识别,也不能打分。缺席与请假不自动更改。"""
+    participation = await db.scalar(
+        select(AssessmentParticipation)
+        .join(AssessmentAttempt, AssessmentAttempt.participation_id == AssessmentParticipation.id)
+        .where(
+            AssessmentAttempt.id == attempt_id,
+            AssessmentParticipation.attendance_status == AttendanceStatus.NOT_SUBMITTED.value,
+        )
+    )
+    if participation is None:
+        return
+    participation.attendance_status = AttendanceStatus.PRESENT.value
+    await learning_record_service.sync_participation(db, participation.id)
+
+
+async def _reset_if_empty(db: AsyncSession, attempt_id: int) -> None:
+    """最后一页被删除或移走后,该学生回到“未拍”。"""
+    if await _page_counts(db, [attempt_id]):
+        return
+    await db.execute(
+        update(AssessmentAttempt)
+        .where(AssessmentAttempt.id == attempt_id)
+        .values(submitted_at=None)
+    )
+
+
+def _add_event(
+    db: AsyncSession,
+    *,
+    session_id: int,
+    actor: User,
+    event_type: str,
+    summary: str,
+    page_id: Optional[int],
+    payload: Dict[str, Any],
+) -> None:
+    db.add(
+        AssessmentEvent(
+            session_id=session_id,
+            event_type=event_type,
+            target_type="submission_page" if page_id is not None else "assessment_session",
+            target_id=str(page_id if page_id is not None else session_id),
+            summary=summary,
+            payload=payload,
+            actor_id=actor.id,
+        )
+    )
+
+# endregion

@@ -144,6 +144,12 @@
       "classroom_name_exists": "A class with this name already exists. Try a different name.",
       "student_has_records": "This student already has homework or exam results and can't be deleted. If you no longer teach this student, you can remove them from the class."
     },
+    "capture": {
+      "ticket_invalid": "This collection QR code is no longer valid. Please scan a new one.",
+      "no_pages": "No photos have been taken yet, so collection can't be completed.",
+      "too_many_pages": "Maximum pages per student: {limit}.",
+      "grading_finalized": "Grading is finished for this homework or exam, so answer sheets can't be changed. To make changes, reopen grading first."
+    },
     "composition": {
       "not_found": "Composition not found.",
       "folder_not_found": "Folder not found.",
@@ -3599,6 +3605,10 @@
       "finalize": "Finish Grading",
       "reopen": "Reopen Grading",
       "reopenTitle": "Undo \"Finish Grading\" and continue editing scores",
+      "capture": "Collect by Photo",
+      "captureTitle": "Scan with your phone and photograph answer sheets student by student",
+      "grade": "Grade",
+      "gradeTitle": "Score each question alongside the answer sheet photos",
       "downloadPaper": "Download Paper",
       "downloadPaperTitle": "Download the paper version used when this was assigned",
       "more": "More Actions"
@@ -3838,6 +3848,154 @@
     "freeResponse": "Free-Response Scores by Attempt",
     "freeResponseHint": "Long questions excluded from the mistake book, such as essays, are also tracked here.",
     "noFreeResponse": "No free-response records yet."
+  },
+  "capture": {
+    "progress": "Collected: {done} / {total}",
+    "allDone": "All answer sheets are collected. You can go back to your computer to grade.",
+    "finalized": "Grading is finished. Answer sheets can no longer be collected.",
+    "invalidTitle": "QR Code No Longer Valid",
+    "invalidHint": "Open \"Collect by Photo\" again on your computer and scan the new QR code.",
+    "loadFailedTitle": "Can't Connect Right Now",
+    "loadFailedHint": "Make sure your phone and computer are on the same network, then try again.",
+    "retry": "Retry",
+    "state": {
+      "none": "Not Collected",
+      "partial": "Incomplete · Pages: {count}",
+      "done": "Collected · Pages: {count}"
+    },
+    "backToList": "Back to List",
+    "pageCount": "Pages: {count}",
+    "emptyHint": "Lay the answer sheet flat and take one photo per page.",
+    "otherPages": "Pages uploaded from other devices: {count}.",
+    "earlierPage": "Previously uploaded page",
+    "photoAlt": "Photo {index}",
+    "delete": "Delete",
+    "upload": {
+      "queued": "Waiting",
+      "uploading": "Uploading",
+      "failed": "Upload Failed",
+      "done": "Uploaded"
+    },
+    "shoot": "Take Photo",
+    "shootNext": "Next Page",
+    "album": "Album",
+    "finishNext": "Done, Next Student",
+    "waitUpload": "Wait for all photos to upload before continuing.",
+    "limitReached": "Maximum pages per student: {count}. Extra photos were not added.",
+    "decodeFailed": "This photo's format can't be read. Retake it or use a JPG.",
+    "prepareFailed": "Something went wrong while processing the photo. Please retake it.",
+    "uploadFailed": "The photo wasn't uploaded. Tap Retry to upload it again.",
+    "deleteFailed": "Couldn't delete the photo. Please try again.",
+    "submitFailed": "Couldn't submit. Your photos are still here. Please try again.",
+    "finishBack": "Done, Back to List",
+    "pauseHint": "Everything so far is saved. You can close this page anytime and scan the code again to continue.",
+    "partialHint": "Students with photos not marked as done: {count}. Open each one to finish."
+  },
+  "captureDialog": {
+    "title": "Collect by Photo",
+    "description": "Scan with your phone, pick a student, and photograph each page. No sign-in is needed on the phone.",
+    "qrLabel": "Collection QR code",
+    "expires": "QR code valid until {time}",
+    "progress": "Collected: {done} / {total}",
+    "tips": {
+      "network": "Your phone must be on the same network as this computer.",
+      "scope": "Anyone who scans the code can only see the student list for this homework or exam and upload photos. They can't see scores. Don't share it with anyone who doesn't need it."
+    },
+    "stop": "Stop Collecting",
+    "close": "Done",
+    "createFailed": "Couldn't generate the QR code. Please try again.",
+    "stopFailed": "Couldn't stop collecting. Please try again.",
+    "unreachable": {
+      "title": "Phones Can't Open This Address Yet",
+      "hint": "You're using a local address that phones can't reach. In the desktop app, turn on \"LAN Sharing\" from the tray menu. For server deployments, open this page using a LAN address or domain name instead.",
+      "action": "It's On, Check Again"
+    },
+    "failed": {
+      "title": "Couldn't Generate QR Code",
+      "hint": "Check your network connection and try again.",
+      "action": "Retry"
+    },
+    "stopped": {
+      "title": "Collection Stopped",
+      "hint": "All previous QR codes are no longer valid. Uploaded photos are not affected.",
+      "action": "Restart Collecting"
+    }
+  },
+  "grading": {
+    "title": "Grading",
+    "progress": "Graded: {done} / {total}",
+    "more": "More Actions",
+    "students": "Student List",
+    "photos": "Answer Sheet Photos",
+    "scores": "Question Scores",
+    "previous": "Previous Student",
+    "next": "Next Student",
+    "zoomIn": "Zoom In",
+    "zoomOut": "Zoom Out",
+    "upload": "Add Photos from Computer",
+    "detailFailed": "Couldn't load this student's answer sheet.",
+    "zero": "0 pts",
+    "full": "Full Marks",
+    "keyboardHint": "Press Enter to go to the next question, or to the next student from the last question. Press Esc to restore the original score.",
+    "finalized": "Grading is finished. Scores and answer sheets are read-only.",
+    "notPresent": "This student is absent, excused, or hasn't submitted, so no scores are needed and they don't count toward statistics.",
+    "empty": {
+      "title": "No Answer Sheet Photos Yet",
+      "hint": "Collect answer sheets by photo with your phone, or enter scores without photos.",
+      "readonlyHint": "No answer sheet photos were uploaded for this student."
+    },
+    "save": {
+      "saving": "Saving…",
+      "saved": "Saved",
+      "error": "Not Saved"
+    },
+    "page": {
+      "label": "Page {index} / {count}",
+      "rotate": "Rotate",
+      "more": "Page Actions",
+      "moveUp": "Move Page Up",
+      "moveDown": "Move Page Down",
+      "reassign": "Move to Another Student…",
+      "delete": "Delete Page",
+      "deleteTitle": "Delete this answer sheet page?",
+      "deleteHint": "This can't be undone. Scores already entered are not affected.",
+      "loadFailed": "The photo couldn't be loaded. Refresh the page and try again."
+    },
+    "reassign": {
+      "title": "Whose page is this?",
+      "hint": "This page is currently assigned to {name}. Scores already entered won't move with it to another student.",
+      "placeholder": "Select a student",
+      "cancel": "Cancel",
+      "confirm": "Move to Student"
+    },
+    "clear": {
+      "action": "Clear All Answer Sheet Photos…",
+      "title": "Clear all answer sheet photos? (Pages: {count})",
+      "hint": "Cleared photos can't be recovered, and the collection QR code will also stop working. Scores, the mistake book, and learning profiles will be kept.",
+      "confirm": "Clear Photos",
+      "done": "Answer sheet photos cleared. Pages: {count}.",
+      "failed": "Couldn't clear the photos. They are all still here. Please try again."
+    },
+    "leave": {
+      "title": "Some scores aren't saved",
+      "hint": "A score may be invalid, or the network may have been interrupted. If you leave now, these changes will be lost.",
+      "confirm": "Leave Anyway"
+    },
+    "toast": {
+      "unsaved": "Some scores aren't saved. Check the questions marked in red or try again.",
+      "conflict": "Another teacher just changed this answer sheet. The latest scores are now shown. Please review them before making changes.",
+      "saveFailed": "The score wasn't saved. Please try again.",
+      "reloadFailed": "Couldn't refresh the answer sheet photos.",
+      "pageFailed": "Something went wrong. Please try again."
+    },
+    "reference": {
+      "stimulus": "Material",
+      "noAnswer": "This question has no answer key",
+      "expand": "Full Question",
+      "collapse": "Collapse",
+      "loadFailed": "Couldn't load the answer key. You can still enter scores. Refresh the page to try again.",
+      "expandTitle": "Show the full question, options, and explanation"
+    }
   },
   "attendance": {
     "change": "{name}: {status}. Click to change",

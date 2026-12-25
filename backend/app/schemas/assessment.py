@@ -271,6 +271,17 @@ class AttendanceRead(BaseModel):
     attendance_status: str
 
 
+class GradingItemRead(BaseModel):
+    """批改用的完整题目(含答案),仅返回给有录分权限的人。"""
+
+    item_id: int
+    content: Optional[Any] = None
+    options: Optional[List[Any]] = None
+    answer: Optional[Any] = None
+    analysis: Optional[Any] = None
+    stimulus: Optional[Any] = None
+
+
 class SessionRead(BaseModel):
     id: int
     assessment_id: int

@@ -185,6 +185,11 @@ export function participationAttendancePath(participationId: number): string {
   return `/assessment-participations/${participationId}/attendance`
 }
 
+/** 批改用的完整题目(含答案),需要录分权限。 */
+export function gradingItemsPath(sessionId: number): string {
+  return `/assessment-sessions/${sessionId}/grading-items`
+}
+
 // endregion
 
 // region 分组筛选

@@ -1,0 +1,136 @@
+/** 答卷采集的纯逻辑:路径、收卷状态、二维码地址与照片预处理(docs/specs/assessment-grading.md)。 */
+
+
+// region 路径
+
+export const captureTicketsPath = (sessionId: number) => `/assessment-sessions/${sessionId}/capture-tickets`
+export const submissionsPath = (sessionId: number) => `/assessment-sessions/${sessionId}/submissions`
+export const submissionPath = (attemptId: number) => `/assessment-attempts/${attemptId}/submission`
+export const attemptPagesPath = (attemptId: number) => `/assessment-attempts/${attemptId}/pages`
+export const submissionPagePath = (pageId: number) => `/submission-pages/${pageId}`
+/** 供 <img> 直接使用的完整地址(凭 cookie 鉴权,不经 $api)。 */
+export const submissionPageContentUrl = (pageId: number) => `/api/v1${submissionPagePath(pageId)}/content`
+
+// endregion
+
+// region 收卷状态
+
+export type CollectState = 'none' | 'partial' | 'done'
+
+/** 没有照片 = 未拍;有照片但没点完成 = 未完成;已点完成 = 已拍。 */
+export function collectState(p: { page_count: number; submitted_at: string | null }): CollectState {
+  if (p.page_count === 0) return 'none'
+  return p.submitted_at ? 'done' : 'partial'
+}
+
+/** “下一位”:从当前学生往后找第一个还没拍完且到场的,到末尾后从头找;没有则返回 null。 */
+export function nextUncollected<
+  T extends { attempt_id: number; page_count: number; submitted_at: string | null; attendance_status: string },
+>(participants: T[], currentAttemptId: number): T | null {
+  const index = participants.findIndex((p) => p.attempt_id === currentAttemptId)
+  const ordered = [...participants.slice(index + 1), ...participants.slice(0, Math.max(index, 0))]
+  return ordered.find((p) => p.attendance_status === 'present' && collectState(p) !== 'done') ?? null
+}
+
+// endregion
+
+// region 二维码地址
+
+/** 是否为手机收卷页。nginx 等静态服务会把 /capture 重定向为 /capture/,两种写法都要识别。 */
+export function isCapturePath(path: string): boolean {
+  return path.replace(/\/+$/, '') === '/capture'
+}
+
+/** 只有本机能访问的地址;手机扫到这类地址打不开。 */
+export function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  return host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host)
+}
+
+/**
+ * 手机可访问的收卷页地址;无法确定时返回 null(需先开启局域网共享)。
+ * 凭证放在 URL 片段里,不会随请求发送到服务器,也就不会进入访问日志。
+ */
+export function captureUrl(
+  token: string,
+  location: { origin: string; hostname: string },
+  lanUrl: string | null,
+): string | null {
+  const base = isLoopbackHost(location.hostname) ? lanUrl : location.origin
+  if (!base) return null
+  return `${base.replace(/\/+$/, '')}/capture#${token}`
+}
+
+// endregion
+
+// region 照片预处理
+
+/** 长边上限:A4 手写内容在此尺寸下仍清晰,单张通常在 1 MB 以内。 */
+const MAX_EDGE = 2400
+const JPEG_QUALITY = 0.85
+
+export class PhotoDecodeError extends Error {
+  constructor() {
+    super('photo cannot be decoded')
+    this.name = 'PhotoDecodeError'
+  }
+}
+
+/** 等比缩小到长边不超过上限;小图不放大。 */
+export function fitWithin(width: number, height: number, maxEdge = MAX_EDGE): { width: number; height: number } {
+  const scale = Math.min(1, maxEdge / Math.max(width, height))
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }
+}
+
+/**
+ * 纠正方向、缩小并转为 JPEG。重新编码会丢弃 EXIF,位置等信息不会上传。
+ * 浏览器解不开的格式(如部分 HEIC)抛 PhotoDecodeError。
+ */
+export async function preparePhoto(file: Blob): Promise<Blob> {
+  const url = URL.createObjectURL(file)
+  try {
+    // 用 <img> 而非 createImageBitmap:前者在各浏览器上都会按 EXIF 自动转正。
+    const image = new Image()
+    image.src = url
+    try {
+      await image.decode()
+    } catch {
+      throw new PhotoDecodeError()
+    }
+    const size = fitWithin(image.naturalWidth, image.naturalHeight)
+    const canvas = document.createElement('canvas')
+    canvas.width = size.width
+    canvas.height = size.height
+    const context = canvas.getContext('2d')
+    if (!context) throw new PhotoDecodeError()
+    // JPEG 没有透明通道,先铺白底,避免透明 PNG 变黑。
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, size.width, size.height)
+    context.drawImage(image, 0, 0, size.width, size.height)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY))
+    if (!blob) throw new PhotoDecodeError()
+    return blob
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+export function photoForm(photo: Blob, uploadId: string): FormData {
+  const form = new FormData()
+  form.append('client_upload_id', uploadId)
+  form.append('file', photo, 'page.jpg')
+  return form
+}
+
+// endregion
+
+// region 给分校验
+
+/** 空(清除)或 0 ~ 满分且最多两位小数。 */
+export function isScoreInputValid(raw: string, maxScore: number): boolean {
+  const value = raw.trim()
+  if (value === '') return true
+  return /^\d+(\.\d{1,2})?$/.test(value) && Number(value) <= maxScore
+}
+
+// endregion

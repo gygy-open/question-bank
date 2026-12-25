@@ -114,6 +114,11 @@ class ErrorCode(StrEnum):
     ASSESSMENT_STUDENT_NO_EXISTS = "assessment.student_no_exists"
     ASSESSMENT_CLASSROOM_NAME_EXISTS = "assessment.classroom_name_exists"
     ASSESSMENT_STUDENT_HAS_RECORDS = "assessment.student_has_records"
+    # capture (photo collection of answer sheets)
+    CAPTURE_TICKET_INVALID = "capture.ticket_invalid"
+    CAPTURE_NO_PAGES = "capture.no_pages"
+    CAPTURE_TOO_MANY_PAGES = "capture.too_many_pages"
+    CAPTURE_GRADING_FINALIZED = "capture.grading_finalized"
     # common / question / stimulus / question_relation
     SUBJECT_NOT_FOUND = "subject.not_found"
     SUBJECT_HAS_LEGACY_TEAM = "subject.has_legacy_team"
