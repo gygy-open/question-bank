@@ -288,6 +288,14 @@ def _item_read(item: AssessmentItem) -> Dict[str, Any]:
     }
 
 
+def _composition_read(version: Optional[AssessmentVersion]) -> Optional[Dict[str, Any]]:
+    """投放所引用的稿件定稿;稿件彻底删除后外键置空,返回 None。"""
+    source = version.composition_version if version is not None else None
+    if source is None:
+        return None
+    return {"id": source.composition_id, "title": source.title, "version_no": source.version_no}
+
+
 def _session_read(
     session: AssessmentSession, audience: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
@@ -300,6 +308,7 @@ def _session_read(
         "assessment_id": version.assessment_id if version is not None else None,
         "assessment_title": assessment.title if assessment is not None else None,
         "version_id": session.version_id,
+        "composition": _composition_read(version),
         "owner_type": session.owner_type,
         "owner_id": session.owner_id,
         "purpose": session.purpose,
@@ -365,6 +374,7 @@ def _session_detail(session: AssessmentSession) -> Dict[str, Any]:
         "version_id": session.version_id,
         "version_no": version.version_no,
         "composition_version_id": version.composition_version_id,
+        "composition": _composition_read(version),
         "owner_type": session.owner_type,
         "owner_id": session.owner_id,
         "purpose": session.purpose,

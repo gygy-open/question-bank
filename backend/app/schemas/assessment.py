@@ -253,11 +253,21 @@ class ParticipationRead(BaseModel):
     attempts: List[AttemptSummary] = Field(default_factory=list)
 
 
+class SessionComposition(BaseModel):
+    """布置时引用的稿件定稿,供查看与下载原卷;标题取定稿时的快照。"""
+
+    id: int
+    title: str
+    version_no: int
+
+
 class SessionRead(BaseModel):
     id: int
     assessment_id: int
     assessment_title: Optional[str] = None
     version_id: int
+    # 稿件彻底删除后为空。
+    composition: Optional[SessionComposition] = None
     owner_type: str
     owner_id: int
     purpose: str
@@ -282,6 +292,8 @@ class SessionDetail(BaseModel):
     version_id: int
     version_no: int
     composition_version_id: Optional[int] = None
+    # 稿件彻底删除后为空。
+    composition: Optional[SessionComposition] = None
     owner_type: str
     owner_id: int
     purpose: str

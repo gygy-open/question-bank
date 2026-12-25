@@ -108,7 +108,7 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
   }
   ```
 - `POST /api/v1/assessments/{assessment_id}/sessions`（**复用同一份定稿再布置**给其他班级或补考学生，接收同样的 `purpose` / `classroom_ids` / `student_ids` / `session_name` / `settings`）。
-- `GET /api/v1/assessment-sessions?owner=me|team:{id}&purpose=...&grading_status=...`（列表返回 `purpose`、`audience_summary`、`participant_count`、`graded_participant_count`、`group_labels`）。
+- `GET /api/v1/assessment-sessions?owner=me|team:{id}&purpose=...&grading_status=...`（列表返回 `purpose`、`audience_summary`、`participant_count`、`graded_participant_count`、`group_labels`，以及布置时引用的稿件定稿 `composition`，供下载原卷；稿件彻底删除后为空）。
 - `GET /api/v1/assessment-sessions/{session_id}`
 - `PATCH /api/v1/assessment-sessions/{session_id}/settings`（修改 `AssessmentSessionSettings`；开始批改后错题相关设置锁定，返回 409）
 - `POST /api/v1/assessment-sessions/{session_id}/grading/start`（仅为兼容保留，见 §7.6.1）

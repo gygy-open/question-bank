@@ -19,7 +19,7 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.core.security import create_access_token
 from app.models.assessment import (
@@ -30,7 +30,7 @@ from app.models.assessment import (
     ResponseGrade,
     Student,
 )
-from app.models.composition import CompositionGrant
+from app.models.composition import Composition, CompositionGrant
 from app.models.question import Question, QuestionType
 from app.models.subject import Subject
 from app.models.subject_member import SubjectMember
@@ -258,6 +258,34 @@ async def test_session_read_exposes_assessment_identity(client, ctx, db_session)
     r = await client.get(f"{API}/assessment-sessions/{session['id']}", headers=h)
     assert r.status_code == 200, r.text
     assert r.json()["assessment_title"] == "期中评测"
+
+
+async def test_session_exposes_assigned_composition_version(client, ctx, db_session):
+    """列表与详情给出布置时的定稿,稿件之后再定稿也不变;彻底删除后为空。"""
+    _sid, h, _qs, version, session = await _make_session(client, ctx, db_session)
+    comp_id = version["composition_id"]
+    expected = {"id": comp_id, "title": "稿件", "version_no": 1}
+    comp = (await client.get(f"{API}/compositions/{comp_id}", headers=h)).json()
+    r = await client.patch(
+        f"{API}/compositions/{comp_id}",
+        json={"expected_revision": comp["revision"], "title": "改名后"}, headers=h,
+    )
+    assert r.status_code == 200, r.text
+    r = await client.post(
+        f"{API}/compositions/{comp_id}/versions",
+        json={"expected_revision": r.json()["revision"]}, headers=h,
+    )
+    assert r.status_code == 201 and r.json()["version_no"] == 2
+
+    async def read():
+        detail = (await client.get(f"{API}/assessment-sessions/{session['id']}", headers=h)).json()
+        rows = (await client.get(f"{API}/assessment-sessions", headers=h)).json()
+        return detail["composition"], rows[0]["composition"]
+
+    assert await read() == (expected, expected)
+    await db_session.execute(delete(Composition).where(Composition.id == comp_id))
+    await db_session.commit()
+    assert await read() == (None, None)
 
 
 async def test_gradebook_row_exposes_participation_status(client, ctx, db_session):

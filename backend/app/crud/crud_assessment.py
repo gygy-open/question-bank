@@ -28,6 +28,16 @@ from app.models.assessment import (
 from app.models.composition import CompositionVersion
 
 
+# 列表与详情只需要稿件的标识字段;快照体积大,不随之加载。
+_COMPOSITION_REF = (
+    selectinload(AssessmentSession.version)
+    .selectinload(AssessmentVersion.composition_version)
+    .load_only(
+        CompositionVersion.composition_id, CompositionVersion.title, CompositionVersion.version_no
+    )
+)
+
+
 class CRUDAssessment:
     # ----------------------------------------------------------------- #
     # 学生名册
@@ -296,6 +306,7 @@ class CRUDAssessment:
             .options(
                 selectinload(AssessmentSession.version).selectinload(AssessmentVersion.items),
                 selectinload(AssessmentSession.version).selectinload(AssessmentVersion.assessment),
+                _COMPOSITION_REF,
                 selectinload(AssessmentSession.participations).selectinload(
                     AssessmentParticipation.attempts
                 ),
@@ -334,7 +345,8 @@ class CRUDAssessment:
             .join(AssessmentVersion, AssessmentSession.version_id == AssessmentVersion.id)
             .where(owner.clause(AssessmentSession))
             .options(
-                selectinload(AssessmentSession.version).selectinload(AssessmentVersion.assessment)
+                selectinload(AssessmentSession.version).selectinload(AssessmentVersion.assessment),
+                _COMPOSITION_REF,
             )
         )
         if grading_status is not None:

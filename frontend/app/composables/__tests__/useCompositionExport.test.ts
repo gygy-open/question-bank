@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { toast } from 'vue-sonner'
+import * as locale from '@/lib/locale'
 import { useCompositionExport } from '@/composables/useCompositionExport'
 
 // 捕获 $api 调用参数；useNuxtApp 在测试环境用全局桩替代（与 useCompositions.test.ts 一致）。
@@ -85,6 +87,20 @@ describe('useCompositionExport.downloadVersion', () => {
 
     expect(ok).toBe(false)
     expect(onNotFound).not.toHaveBeenCalled()
+  })
+
+  it('错误响应体是 Blob 时也能显示具体原因', async () => {
+    const errorSpy = vi.spyOn(toast, 'error')
+    const body = { detail: { detail: 'bad node', node_id: 'n7' } }
+    apiImpl = () => Promise.reject({ response: { status: 422, _data: new Blob([JSON.stringify(body)]) } })
+    const translateSpy = vi.spyOn(locale, 'translate')
+
+    await useCompositionExport().downloadVersion({
+      subjectId: 1, scope: 'shared', compositionId: 1, versionNo: 1, title: 'T', format: 'docx',
+    })
+
+    expect(errorSpy).toHaveBeenCalled()
+    expect(translateSpy).toHaveBeenCalledWith('compositionVersions.export.failedWithNode', { reason: 'bad node', nodeId: 'n7' })
   })
 
   it('404 时返回 false 并触发 onNotFound', async () => {

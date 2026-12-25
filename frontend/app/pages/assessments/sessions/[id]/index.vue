@@ -34,6 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import {
   Select,
   SelectContent,
@@ -51,6 +52,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   Download,
+  Ellipsis,
+  FileDown,
   Upload,
   Sparkles,
   Send,
@@ -711,6 +714,7 @@ function groupDisplay(label: string | null): string {
 
 const reassignOpen = ref(false)
 const captureOpen = ref(false)
+const { downloadPaper, isDownloading } = usePaperDownload()
 const reassignTarget = computed<ReassignTarget | null>(() =>
   session.value
     ? {
@@ -846,7 +850,14 @@ async function applyImport() {
       <div class="min-w-0 flex-1 basis-48">
         <p class="truncate text-sm font-medium">{{ session?.name || t('assessmentSession.defaultTitle') }}</p>
         <p v-if="session" class="truncate text-xs text-muted-foreground">
-          {{ t('assessmentSession.metaLine', { version: session.version_no, totalScore: session.total_score ?? '—', itemCount: session.item_count ?? 0 }) }}
+          <template v-if="session.composition">
+            <NuxtLink
+              :to="`/compositions/${session.owner_type === 'team' ? 'shared' : 'personal'}/${session.composition.id}/versions/${session.composition.version_no}`"
+              class="hover:text-foreground hover:underline"
+            >{{ t('assessmentSession.paper', { title: session.composition.title, version: session.composition.version_no }) }}</NuxtLink>
+            ·
+          </template>
+          {{ t('assessmentSession.metaLine', { totalScore: session.total_score ?? '—', itemCount: session.item_count ?? 0 }) }}
         </p>
       </div>
       <template v-if="session">
@@ -855,41 +866,20 @@ async function applyImport() {
           {{ gradingMeta(session.grading_status).label }}
         </Badge>
       </template>
-      <Button
-        size="sm"
-        variant="outline"
-        class="shrink-0"
-        :disabled="exporting || loading"
-        :title="t('assessmentSession.actions.exportTitle')"
-        @click="exportExcel"
-      >
-        <Loader2 v-if="exporting" class="h-4 w-4 animate-spin sm:mr-2" />
-        <Download v-else class="h-4 w-4 sm:mr-2" />
-        <span class="hidden sm:inline">{{ t('assessmentSession.actions.export') }}</span>
-      </Button>
-      <Button
-        v-if="canEditScores && !isFinalized"
-        size="sm"
-        variant="outline"
-        class="shrink-0"
-        :title="t('assessmentSession.actions.importTitle')"
-        @click="selectImportFile"
-      >
-        <Upload class="h-4 w-4 sm:mr-2" />
-        <span class="hidden sm:inline">{{ t('assessmentSession.actions.import') }}</span>
-      </Button>
+      <DropdownMenu v-if="session?.composition">
+        <DropdownMenuTrigger as-child>
+          <Button size="sm" variant="outline" class="shrink-0" :disabled="isDownloading(session.composition)" :title="t('assessmentSession.actions.downloadPaperTitle')">
+            <Loader2 v-if="isDownloading(session.composition)" class="h-4 w-4 animate-spin sm:mr-2" />
+            <FileDown v-else class="h-4 w-4 sm:mr-2" />
+            <span class="hidden sm:inline">{{ t('assessmentSession.actions.downloadPaper') }}</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem @click="downloadPaper(session.composition, 'docx')">{{ t('assessments.downloadPaper.word') }}</DropdownMenuItem>
+          <DropdownMenuItem @click="downloadPaper(session.composition, 'latex')">{{ t('assessments.downloadPaper.latex') }}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <input ref="importInput" type="file" accept=".xlsx" class="hidden" @change="handleImportFile">
-      <Button
-        v-if="canEditScores && session"
-        size="sm"
-        variant="outline"
-        class="shrink-0"
-        :title="t('assessments.reassign')"
-        @click="reassignOpen = true"
-      >
-        <Send class="h-4 w-4 sm:mr-2" />
-        <span class="hidden sm:inline">{{ t('assessments.reassign') }}</span>
-      </Button>
       <Button
         v-if="canEditGrades && session"
         size="sm"
@@ -931,6 +921,22 @@ async function applyImport() {
         <LockOpen v-else class="h-4 w-4 sm:mr-2" />
         <span class="hidden sm:inline">{{ t('assessmentSession.actions.reopen') }}</span>
       </Button>
+      <DropdownMenu v-if="session">
+        <DropdownMenuTrigger as-child>
+          <Button size="icon-sm" variant="ghost" class="shrink-0" :aria-label="t('assessmentSession.actions.more')">
+            <Loader2 v-if="exporting" class="h-4 w-4 animate-spin" />
+            <Ellipsis v-else class="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem :disabled="exporting || loading" @click="exportExcel"><Download />{{ t('assessmentSession.actions.export') }}</DropdownMenuItem>
+          <DropdownMenuItem v-if="canEditScores && !isFinalized" @click="selectImportFile"><Upload />{{ t('assessmentSession.actions.import') }}</DropdownMenuItem>
+          <template v-if="canEditScores">
+            <DropdownMenuSeparator />
+            <DropdownMenuItem @click="reassignOpen = true"><Send />{{ t('assessments.reassign') }}</DropdownMenuItem>
+          </template>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </header>
 
     <div class="flex flex-1 flex-col p-4">

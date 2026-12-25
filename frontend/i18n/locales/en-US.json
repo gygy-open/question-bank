@@ -3587,11 +3587,15 @@
     "audience": {
       "manyClasses": "{first} and more (Classes: {count})",
       "students": "Students: {count}"
+    },
+    "downloadPaper": {
+      "word": "Download Paper (Word)",
+      "latex": "Download Paper (LaTeX)"
     }
   },
   "assessmentSession": {
     "defaultTitle": "Homework & Exam Details",
-    "metaLine": "Version v{version} · Total Score: {totalScore} · Questions: {itemCount}",
+    "metaLine": "Total Score: {totalScore} · Questions: {itemCount}",
     "attendance": {
       "present": "Present",
       "absent": "Absent",
@@ -3599,17 +3603,18 @@
       "withdrawn": "Withdrawn"
     },
     "actions": {
-      "exportTitle": "Export Excel Gradebook",
-      "export": "Export",
-      "importTitle": "Import Excel Grades",
-      "import": "Import",
+      "export": "Export Scores",
+      "import": "Import Scores",
       "finalize": "Finish Grading",
       "reopen": "Reopen Grading",
       "reopenTitle": "Undo \"Finish Grading\" and continue editing scores",
       "capture": "Collect by Photo",
       "captureTitle": "Scan with your phone and photograph answer sheets student by student",
       "grade": "Grade",
-      "gradeTitle": "Score each question alongside the answer sheet photos"
+      "gradeTitle": "Score each question alongside the answer sheet photos",
+      "downloadPaper": "Download Paper",
+      "downloadPaperTitle": "Download the paper version used when this was assigned",
+      "more": "More Actions"
     },
     "loadFailed": "Failed to load details.",
     "retry": "Retry",
@@ -3732,7 +3737,8 @@
       "fullMarksRate": "Full Marks Rate {rate}",
       "graded": "Graded {graded} / {total}"
     },
-    "liveHint": "Live stats: {graded} / {total} students fully scored. Updates automatically as scores are entered."
+    "liveHint": "Live stats: {graded} / {total} students fully scored. Updates automatically as scores are entered.",
+    "paper": "{title} · Final v{version}"
   },
   "studentMistakes": {
     "title": "Mistake Book",

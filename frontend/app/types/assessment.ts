@@ -245,11 +245,19 @@ export interface Participation {
   attempts: AttemptSummary[]
 }
 
+/** 布置时引用的稿件定稿;稿件彻底删除后为 null。 */
+export interface SessionComposition {
+  id: number
+  title: string
+  version_no: number
+}
+
 export interface Session {
   id: number
   assessment_id: number
   assessment_title: string | null
   version_id: number
+  composition: SessionComposition | null
   owner_type: OwnerType
   owner_id: number
   purpose: AssessmentPurpose
@@ -274,6 +282,7 @@ export interface SessionDetail {
   version_id: number
   version_no: number
   composition_version_id: number | null
+  composition: SessionComposition | null
   owner_type: OwnerType
   owner_id: number
   purpose: AssessmentPurpose

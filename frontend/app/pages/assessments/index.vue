@@ -9,6 +9,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -118,6 +119,7 @@ const assignOpen = ref(false)
 const prefillVersionId = ref<number | null>(null)
 const prefillTitle = ref<string | null>(null)
 const reassign = ref<ReassignTarget | null>(null)
+const { downloadPaper, isDownloading } = usePaperDownload()
 
 function openAssign() {
   prefillVersionId.value = null
@@ -274,14 +276,19 @@ onActivated(consumeQueryPrefill)
               </TableCell>
               <TableCell class="text-xs text-muted-foreground">{{ formatTime(s.created_at) }}</TableCell>
               <TableCell class="text-right" @click.stop>
-                <DropdownMenu v-if="canManage">
+                <DropdownMenu v-if="canManage || s.composition">
                   <DropdownMenuTrigger as-child>
                     <Button variant="ghost" size="icon-sm" :aria-label="t('assessments.table.actions')">
                       <MoreHorizontal class="size-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem @click="openReassign(s)">{{ t('assessments.reassign') }}</DropdownMenuItem>
+                    <DropdownMenuItem v-if="canManage" @click="openReassign(s)">{{ t('assessments.reassign') }}</DropdownMenuItem>
+                    <template v-if="s.composition">
+                      <DropdownMenuSeparator v-if="canManage" />
+                      <DropdownMenuItem :disabled="isDownloading(s.composition)" @click="downloadPaper(s.composition, 'docx')">{{ t('assessments.downloadPaper.word') }}</DropdownMenuItem>
+                      <DropdownMenuItem :disabled="isDownloading(s.composition)" @click="downloadPaper(s.composition, 'latex')">{{ t('assessments.downloadPaper.latex') }}</DropdownMenuItem>
+                    </template>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </TableCell>

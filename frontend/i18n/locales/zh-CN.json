@@ -3587,11 +3587,15 @@
     "audience": {
       "manyClasses": "{first} 等 {count} 个班",
       "students": "{count} 名学生"
+    },
+    "downloadPaper": {
+      "word": "下载试卷（Word）",
+      "latex": "下载试卷（LaTeX）"
     }
   },
   "assessmentSession": {
     "defaultTitle": "作业与考试详情",
-    "metaLine": "版本 v{version} · 总分 {totalScore} · {itemCount} 题",
+    "metaLine": "总分 {totalScore} · {itemCount} 题",
     "attendance": {
       "present": "出席",
       "absent": "缺席",
@@ -3599,17 +3603,18 @@
       "withdrawn": "已退出"
     },
     "actions": {
-      "exportTitle": "导出 Excel 成绩表",
-      "export": "导出",
-      "importTitle": "导入 Excel 成绩",
-      "import": "导入",
+      "export": "导出成绩",
+      "import": "导入成绩",
       "finalize": "完成批改",
       "reopen": "重新打开批改",
       "reopenTitle": "撤销“完成批改”，继续修改成绩",
       "capture": "拍照收卷",
       "captureTitle": "用手机扫码，逐个学生拍答卷",
       "grade": "批改",
-      "gradeTitle": "对照答卷照片逐题给分"
+      "gradeTitle": "对照答卷照片逐题给分",
+      "downloadPaper": "下载试卷",
+      "downloadPaperTitle": "下载布置时使用的那一版试卷",
+      "more": "更多操作"
     },
     "loadFailed": "加载详情失败",
     "retry": "重试",
@@ -3732,7 +3737,8 @@
       "fullMarksRate": "满分率 {rate}",
       "graded": "已评 {graded} / {total}"
     },
-    "liveHint": "实时统计：已完整录分 {graded} / {total} 人，随录分自动更新。"
+    "liveHint": "实时统计：已完整录分 {graded} / {total} 人，随录分自动更新。",
+    "paper": "{title} 定稿 v{version}"
   },
   "studentMistakes": {
     "title": "错题本",
