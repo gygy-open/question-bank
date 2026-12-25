@@ -1,3 +1,5 @@
+import { isCapturePath } from '@/lib/submissions'
+
 export default defineNuxtRouteMiddleware(async (to) => {
   const { token } = useAuth()
 
@@ -11,7 +13,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   // 手机收卷页：只凭 URL 里的收卷凭证访问，与登录状态无关
-  if (to.path === '/capture') {
+  if (isCapturePath(to.path)) {
     return
   }
 

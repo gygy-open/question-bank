@@ -40,6 +40,11 @@ export function nextUncollected<
 
 // region 二维码地址
 
+/** 是否为手机收卷页。nginx 等静态服务会把 /capture 重定向为 /capture/,两种写法都要识别。 */
+export function isCapturePath(path: string): boolean {
+  return path.replace(/\/+$/, '') === '/capture'
+}
+
 /** 只有本机能访问的地址;手机扫到这类地址打不开。 */
 export function isLoopbackHost(hostname: string): boolean {
   const host = hostname.replace(/^\[|\]$/g, '').toLowerCase()

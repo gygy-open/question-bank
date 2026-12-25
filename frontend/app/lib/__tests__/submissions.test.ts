@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { SubmissionParticipant } from '@/types/submission'
-import { captureUrl, collectState, fitWithin, isScoreInputValid, nextNeedingReview, nextUncollected, summarizeAiGrading } from '@/lib/submissions'
+import { captureUrl, collectState, fitWithin, isCapturePath, isScoreInputValid, nextNeedingReview, nextUncollected, summarizeAiGrading } from '@/lib/submissions'
 
 const student = (id: number, pages: number, submitted: boolean, attendance = 'present') => ({
   attempt_id: id,
@@ -25,6 +25,10 @@ describe('收卷状态与下一位', () => {
 })
 
 describe('二维码地址', () => {
+  it('静态服务补上的末尾斜杠不影响识别收卷页', () => {
+    expect(['/capture', '/capture/', '/captures', '/login'].map(isCapturePath)).toEqual([true, true, false, false])
+  })
+
   it('手机能访问的地址直接使用,凭证放在 URL 片段', () => {
     expect(captureUrl('tok', { origin: 'https://qb.example.com', hostname: 'qb.example.com' }, null))
       .toBe('https://qb.example.com/capture#tok')
