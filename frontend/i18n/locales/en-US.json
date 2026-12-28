@@ -2029,10 +2029,7 @@
     "namePlaceholder": "Category name",
     "newNameLabel": "New category name",
     "sortOrder": "Sort Order",
-    "createTagIn": "New Tag in “{name}”",
     "createTagHere": "New tag in this category",
-    "editNamed": "Edit category {name}",
-    "deleteNamed": "Delete category {name}",
     "empty": "No categories yet",
     "deleteConfirm": "Are you sure you want to delete this category? All tags in it will also be deleted!",
     "toast": {

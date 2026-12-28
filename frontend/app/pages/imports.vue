@@ -319,7 +319,7 @@ useNewShortcut(() => openNew())
             <NuxtLink
               :to="`/imports/${task.id}`"
               class="mx-2 flex items-start gap-3 rounded-md px-2 py-2 hover:bg-accent"
-              :class="[selectedId === task.id ? 'bg-tint-soft text-tint-soft-foreground hover:bg-tint-soft' : '', canDeleteTask(task) ? 'pr-9' : '']"
+              :class="[selectedId === task.id ? 'bg-tint-soft text-tint-soft-foreground hover:bg-tint-soft' : '', canDeleteTask(task) ? 'pr-9 [@media(hover:none)]:pr-11' : '']"
               :aria-current="selectedId === task.id ? 'page' : undefined"
             >
               <span class="relative mt-0.5 shrink-0">
@@ -342,7 +342,7 @@ useNewShortcut(() => openNew())
               v-if="canDeleteTask(task)"
               variant="ghost"
               size="icon"
-              class="absolute right-3 top-2 h-7 w-7 text-muted-foreground hover:text-destructive focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+              class="absolute right-3 top-2 h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:right-2 [@media(hover:none)]:top-1 [@media(hover:none)]:size-10 [@media(hover:none)]:opacity-100"
               :disabled="deletingId === task.id"
               :title="t('imports.detail.delete')"
               :aria-label="t('imports.detail.delete')"

@@ -302,8 +302,9 @@ function usageLabel(count: number) {
                         <span v-else-if="item.kind === 'image' && !item.alt" class="text-muted-foreground/60">{{ t('media.missingAlt') }}</span>
                     </span>
                 </button>
+                <!-- 触屏没有悬停：勾选框常显，并用伪元素把点击区域扩到 40px（外观大小不变） -->
                 <Checkbox
-                    class="absolute left-3 top-3 bg-background transition-opacity"
+                    class="absolute left-3 top-3 bg-background transition-opacity [@media(hover:none)]:opacity-100 [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-3"
                     :class="checked.size ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'"
                     :model-value="checked.has(item.id)"
                     :aria-label="t('media.selectItem', { name: mediaName(item) })"

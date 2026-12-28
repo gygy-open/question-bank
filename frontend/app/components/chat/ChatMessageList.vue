@@ -45,13 +45,15 @@ const chat = useGlobalChat()
           />
         </div>
 
-        <MessageScrollerContent class="gap-6 p-4">
+        <!-- 消息间距放在每条消息的 pb-6 里而不用 gap：消息项带 content-visibility，会裁掉框外内容，
+             ChatMessage 的操作按钮就在这段下内边距中 -->
+        <MessageScrollerContent class="gap-0 px-4 pt-4">
           <MessageScrollerItem
             v-for="(msg, index) in chat.messages.value"
             :key="msg.uiId"
             :message-id="msg.uiId"
             :scroll-anchor="msg.role === 'user'"
-            class="flex items-start gap-2"
+            class="flex items-start gap-2 pb-6"
           >
             <div v-if="chat.isSelectionMode.value" class="shrink-0 pt-0.5">
               <Checkbox

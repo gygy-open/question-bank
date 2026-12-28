@@ -12,6 +12,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import ActionMenu from '@/components/ActionMenu.vue'
+import ActionContextMenu from '@/components/ActionContextMenu.vue'
+import type { MenuAction } from '@/composables/useActionMenu'
 
 const { t } = useI18n()
 const { $api } = useNuxtApp()
@@ -94,6 +97,12 @@ const deletePrompt = async (id: number) => {
     }
 }
 
+// 「⋯」与右键菜单共用。
+const promptActions = (prompt: Prompt): MenuAction[] => [
+    { key: 'edit', label: t('common.edit'), icon: Pencil, run: () => startEdit(prompt) },
+    { key: 'delete', label: t('common.delete'), icon: Trash2, destructive: true, separatorBefore: true, run: () => deletePrompt(prompt.id) },
+]
+
 const selectPrompt = (content: string) => {
     emit('select', content)
     emit('update:open', false)
@@ -122,27 +131,20 @@ onMounted(() => {
                     </div>
                     <ScrollArea class="flex-1">
                         <div class="flex flex-col gap-1 p-2">
+                            <ActionContextMenu v-for="prompt in prompts" :key="prompt.id" :actions="promptActions(prompt)">
                             <div 
-                                v-for="prompt in prompts" 
-                                :key="prompt.id"
                                 :class="[
                                     'p-3 rounded-md cursor-pointer transition-colors text-sm group relative border',
                                     editingId === prompt.id ? 'bg-accent border-primary' : 'hover:bg-accent/50 border-transparent'
                                 ]"
                                 @click="selectPrompt(prompt.content)"
                             >
-                                <div class="font-medium truncate pr-6 mb-1">{{ prompt.title }}</div>
+                                <div class="font-medium truncate pr-7 mb-1">{{ prompt.title }}</div>
                                 <div class="text-xs text-muted-foreground line-clamp-2">{{ prompt.content }}</div>
                                 
-                                <div class="absolute right-2 top-2 opacity-0 group-hover:opacity-100 flex gap-1 bg-background/80 rounded shadow-sm border">
-                                    <button @click.stop="startEdit(prompt)" class="p-1.5 hover:text-tint transition-colors" :title="t('common.edit')">
-                                        <Pencil class="w-3 h-3" />
-                                    </button>
-                                    <button @click.stop="deletePrompt(prompt.id)" class="p-1.5 hover:text-destructive transition-colors" :title="t('common.delete')">
-                                        <Trash2 class="w-3 h-3" />
-                                    </button>
-                                </div>
+                                <ActionMenu :actions="promptActions(prompt)" class="absolute right-1 top-1.5 [@media(hover:none)]:right-0 [@media(hover:none)]:top-0" />
                             </div>
+                            </ActionContextMenu>
                         </div>
                     </ScrollArea>
                 </div>

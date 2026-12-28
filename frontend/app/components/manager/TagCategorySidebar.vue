@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import ActionMenu from '@/components/ActionMenu.vue'
+import ActionContextMenu from '@/components/ActionContextMenu.vue'
+import type { MenuAction } from '@/composables/useActionMenu'
 import { Plus, Pencil, Trash2, Info, Tag } from '@lucide/vue'
 
 const { t } = useI18n()
@@ -48,6 +51,17 @@ const startEdit = (cat: TagCategory) => {
 const cancelEdit = () => {
     editingId.value = null
     editingForm.value = {}
+}
+
+// 「⋯」与右键菜单共用，按权限裁剪。
+const categoryActions = (cat: TagCategory): MenuAction[] => {
+    const list: MenuAction[] = []
+    if (props.canCreateTag) list.push({ key: 'create-tag', label: t('tagCategories.createTagHere'), icon: Tag, run: () => emit('create-tag', cat.id) })
+    if (props.canManage) {
+        list.push({ key: 'edit', label: t('common.edit'), icon: Pencil, afterClose: true, run: () => startEdit(cat) })
+        list.push({ key: 'delete', label: t('common.delete'), icon: Trash2, destructive: true, separatorBefore: true, run: () => emit('delete', cat.id) })
+    }
+    return list
 }
 
 const cancelAdd = () => {
@@ -114,8 +128,8 @@ const cancelAdd = () => {
                         <Button size="sm" :disabled="!editingForm.name?.trim()" @click="emit('save-edit')">{{ t('common.save') }}</Button>
                     </div>
                 </div>
+                <ActionContextMenu v-else :actions="categoryActions(cat)">
                 <div
-                    v-else
                     class="flex items-center rounded-md"
                     :class="selected === cat.id && 'bg-accent text-accent-foreground'"
                 >
@@ -127,25 +141,9 @@ const cancelAdd = () => {
                     >
                         <span class="truncate" :class="selected === cat.id && 'font-medium'">{{ cat.name }}</span>
                     </button>
-                    <div class="flex shrink-0 gap-0.5 pr-1 opacity-0 focus-within:opacity-100 group-hover:opacity-100">
-                        <TooltipProvider :delay-duration="300">
-                            <Tooltip>
-                                <TooltipTrigger as-child>
-                                    <Button v-if="canCreateTag" variant="ghost" size="icon" class="size-7" :aria-label="t('tagCategories.createTagIn', { name: cat.name })" @click.stop="emit('create-tag', cat.id)">
-                                        <Tag class="h-3 w-3" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent side="right">{{ t('tagCategories.createTagHere') }}</TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                        <Button v-if="canManage" variant="ghost" size="icon" class="size-7" :aria-label="t('tagCategories.editNamed', { name: cat.name })" @click.stop="startEdit(cat)">
-                            <Pencil class="h-3 w-3" />
-                        </Button>
-                        <Button v-if="canManage" variant="ghost" size="icon" class="size-7 text-destructive hover:text-destructive" :aria-label="t('tagCategories.deleteNamed', { name: cat.name })" @click.stop="emit('delete', cat.id)">
-                            <Trash2 class="h-3 w-3" />
-                        </Button>
-                    </div>
+                    <ActionMenu :actions="categoryActions(cat)" class="mr-1" :aria-label="`${cat.name} · ${t('common.moreActions')}`" />
                 </div>
+                </ActionContextMenu>
             </li>
             <li v-if="sortedCategories.length === 0" class="px-2 py-4 text-center text-sm text-muted-foreground">
                 {{ t('tagCategories.empty') }}

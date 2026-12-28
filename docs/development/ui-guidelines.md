@@ -78,6 +78,7 @@
 
 - 只有图标的按钮必须有 `aria-label`（可与 `title` 或 Tooltip 文字相同）。
 - 点击区域不小于 28px：图标按钮用 `icon-sm`（32px）或 `size-7`，不要把 `icon-xs` 当独立按钮。
+- 触屏没有悬停：悬停才出现的控件必须加 `[@media(hover:none)]:opacity-100` 常显，点击区域放大到约 40px（`[@media(hover:none)]:size-10`）；按输入方式判断，不按屏幕宽度。行内有多个操作时收进一个「⋯」，用 `ActionMenu` + `ActionContextMenu`（同一份动作列表），不要在触屏上常显一排图标。
 - 焦点环必须可见（`focus-visible:ring-ring`），不要去掉 outline。
 - 新增语义色时，确保在浅色与深色模式下对比度不低于 4.5:1；`lib/__tests__/colorContrast.test.ts` 会检查主要 token 组合。
 - 窄屏（< 1024px）下侧边栏、检查器、AI 面板以抽屉形式出现。

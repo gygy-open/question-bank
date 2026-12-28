@@ -2029,10 +2029,7 @@
     "namePlaceholder": "分类名称",
     "newNameLabel": "新分类名称",
     "sortOrder": "排序",
-    "createTagIn": "在｜{name}｜下新建标签",
     "createTagHere": "在此分类下新建标签",
-    "editNamed": "编辑分类 {name}",
-    "deleteNamed": "删除分类 {name}",
     "empty": "暂无分类",
     "deleteConfirm": "确定要删除这个分类吗？这将同时删除该分类下的所有标签！",
     "toast": {

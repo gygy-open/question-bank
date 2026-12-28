@@ -3,6 +3,9 @@ import { ref, computed, nextTick, watch } from 'vue'
 import { ChevronRight, ChevronDown, Plus, Pencil, Trash2, Folder, FolderOpen, Save, X, GripVertical } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import ActionMenu from '@/components/ActionMenu.vue'
+import ActionContextMenu from '@/components/ActionContextMenu.vue'
+import type { MenuAction } from '@/composables/useActionMenu'
 import type { KnowledgePoint } from '@/types'
 import ManagerKnowledgePointTreeItem from './KnowledgePointTreeItem.vue'
 
@@ -137,6 +140,16 @@ const onDrop = (event: DragEvent) => {
   }
 }
 
+// 「⋯」与右键菜单共用。新增子级最常用，在行尾另有单独的「+」；右键菜单里也列出，保证内容完整。
+const menuActions = computed<MenuAction[]>(() => props.editable === false ? [] : [
+  { key: 'edit', label: t('common.edit'), icon: Pencil, afterClose: true, run: startEdit },
+  { key: 'delete', label: t('common.delete'), icon: Trash2, destructive: true, separatorBefore: true, run: () => emit('delete', props.knowledgePoint.id) },
+])
+const contextActions = computed<MenuAction[]>(() => menuActions.value.length === 0 ? [] : [
+  { key: 'add-child', label: t('kpManager.addChild'), icon: Plus, afterClose: true, run: startCreate },
+  ...menuActions.value,
+])
+
 // Auto-generate slug from name for convenience
 watch(newName, (val) => {
   if (!isCreating.value) return
@@ -148,6 +161,7 @@ watch(newName, (val) => {
 <template>
   <div class="select-none">
     <!-- Node Row -->
+    <ActionContextMenu :actions="contextActions" :disabled="isEditing">
     <div 
       class="flex items-center py-2 px-2 rounded-md group transition-colors border border-transparent"
       :class="{
@@ -198,45 +212,28 @@ watch(newName, (val) => {
 
       <button v-else type="button" class="text-sm font-medium flex-1 truncate flex items-center text-left" @click="select">
         {{ knowledgePoint.name }}
-        <span class="ml-2 text-xs text-muted-foreground font-normal">
+        <!-- 触屏上「+」「⋯」常显，隐藏 slug 把宽度让给名称 -->
+        <span class="ml-2 text-xs text-muted-foreground font-normal [@media(hover:none)]:hidden">
           /{{ knowledgePoint.slug }}
         </span>
       </button>
 
-      <!-- Actions (Visible on Hover) -->
-      <div v-if="!isEditing && editable !== false" class="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+      <!-- 操作：鼠标悬停时出现，触屏常显；触屏用负外边距抵消放大的按钮，行高不变 -->
+      <div v-if="!isEditing && editable !== false" class="flex items-center gap-1 [@media(hover:none)]:-my-1.5 [@media(hover:none)]:gap-0">
         <Button 
           variant="ghost" 
           size="icon" 
-          class="h-7 w-7" 
+          class="size-7 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:size-10 [@media(hover:none)]:opacity-100"
           @click.stop="startCreate"
           :title="t('kpManager.addChild')"
           :aria-label="t('kpManager.addChild')"
         >
-          <Plus class="w-3.5 h-3.5" />
+          <Plus class="size-3.5" />
         </Button>
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          class="h-7 w-7" 
-          @click.stop="startEdit"
-          :title="t('common.edit')"
-          :aria-label="t('common.edit')"
-        >
-          <Pencil class="w-3.5 h-3.5" />
-        </Button>
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          class="h-7 w-7 text-destructive hover:text-destructive" 
-          @click.stop="$emit('delete', knowledgePoint.id)"
-          :title="t('common.delete')"
-          :aria-label="t('common.delete')"
-        >
-          <Trash2 class="w-3.5 h-3.5" />
-        </Button>
+        <ActionMenu :actions="menuActions" />
       </div>
     </div>
+    </ActionContextMenu>
 
     <!-- Children Container -->
     <div v-if="isOpen">

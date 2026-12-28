@@ -7,7 +7,9 @@ import { Textarea } from '@/components/ui/textarea'
 import MarkdownPreview from '@/components/MarkdownPreview.vue'
 import SvgRenderer from '@/components/SvgRenderer.vue'
 import BatchImportCard from '@/components/BatchImportCard.vue'
+import ActionMenu from '@/components/ActionMenu.vue'
 import { useClipboard } from '@vueuse/core'
+import type { MenuAction } from '@/composables/useActionMenu'
 import type { ChatAction } from '@/lib/chatStream'
 
 interface Proposal {
@@ -110,6 +112,18 @@ const exportDocx = async () => {
         exporting.value = false
     }
 }
+
+// 复制最常用，单独放在外面；其余收进「⋯」。未落库的消息（没有 id）不能编辑和删除。
+// 这里不加右键菜单，保留浏览器自带的选中文字复制。
+const menuActions = computed<MenuAction[]>(() => {
+    const list: MenuAction[] = []
+    if (props.role === 'assistant') list.push({ key: 'export', label: t('chat.message.exportDocx'), icon: FileDown, disabled: exporting.value, run: exportDocx })
+    if (props.id) {
+        list.push({ key: 'edit', label: t('common.edit'), icon: Pencil, afterClose: true, run: startEditing })
+        list.push({ key: 'delete', label: t('common.delete'), icon: Trash2, destructive: true, separatorBefore: true, run: deleteMessage })
+    }
+    return list
+})
 
 // Helper to parse message content for question links
 const parseMessage = (content: string) => {
@@ -276,26 +290,13 @@ const copyContent = () => {
             </div>
         </div>
 
-        <!-- Actions (Copy, Edit, Delete) -->
-        <div v-if="!loading && !isEditing" class="absolute -bottom-6 right-0 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-            <template v-if="role === 'assistant'">
-                <Button variant="ghost" size="icon" class="size-7" @click="exportDocx" :title="t('chat.message.exportDocx')" :aria-label="t('chat.message.exportDocx')" :disabled="exporting">
-                    <Spinner v-if="exporting" class="w-3 h-3" />
-                    <FileDown v-else class="w-3 h-3 text-muted-foreground" />
-                </Button>
-            </template>
-            <Button variant="ghost" size="icon" class="size-7" @click="copyContent" :title="t('chat.copyMarkdown')" :aria-label="t('chat.copyMarkdown')">
-                    <Check v-if="copied" class="w-3 h-3 text-success" />
-                    <Copy v-else class="w-3 h-3 text-muted-foreground" />
-                </Button>
-            
-            <!-- Edit/Delete for both user and assistant -->
-            <Button v-if="id" variant="ghost" size="icon" class="size-7" @click="startEditing" :title="t('common.edit')" :aria-label="t('common.edit')">
-                <Pencil class="w-3 h-3 text-muted-foreground" />
+        <!-- 操作：鼠标悬停时出现，触屏常显。消息间距只有 24px，触屏只加宽按钮、不加高，避免压住下一条消息 -->
+        <div v-if="!loading && !isEditing" class="absolute -bottom-6 right-0 flex gap-1">
+            <Button variant="ghost" size="icon" class="size-7 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:w-10 [@media(hover:none)]:opacity-100" @click="copyContent" :title="t('chat.copyMarkdown')" :aria-label="t('chat.copyMarkdown')">
+                <Check v-if="copied" class="size-3.5 text-success" />
+                <Copy v-else class="size-3.5 text-muted-foreground" />
             </Button>
-            <Button v-if="id" variant="ghost" size="icon" class="size-7" @click="deleteMessage" :title="t('common.delete')" :aria-label="t('common.delete')">
-                <Trash2 class="w-3 h-3 text-muted-foreground hover:text-destructive" />
-            </Button>
+            <ActionMenu :actions="menuActions" :loading="exporting" class="[@media(hover:none)]:h-7" />
         </div>
     </div>
 </template>

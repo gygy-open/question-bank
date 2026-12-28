@@ -51,6 +51,18 @@ function claimSelection(event: Event) {
   if (claimBlockEvent(event)) selection.select(uid.value)
 }
 
+// 触屏没有悬停：选中整道材料题后才显示“说明”按钮，所以第一次点按只负责选中。
+// 按下时就会选中并显示按钮，同一次点按的 click 随后仍会落在按钮上，因此要记住按下那一刻是否可见。
+let pressedWhileHidden = false
+function rememberPress(event: PointerEvent) {
+  pressedWhileHidden = event.pointerType !== 'mouse' && !active.value
+}
+function onInsertInstruction(event: MouseEvent, index: number, anchorId: string | null) {
+  // detail 为 0 是键盘触发，与上一次点按无关。
+  if (event.detail > 0 && pressedWhileHidden) return
+  insertCustomBefore(index, anchorId)
+}
+
 const children = computed(() => (props.node.attrs.children as EditorNode[] | null) ?? [])
 const stimulus = computed(() => (props.node.attrs.stimulus as RichDocNode | null) ?? null)
 const questionCount = computed(() => children.value.filter(child => child.nodeType === 'question').length)
@@ -208,6 +220,7 @@ function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank
     class="group relative -mx-3 my-3 border-y transition-colors"
     :class="active ? 'border-tint/40 bg-muted/30' : 'border-border bg-muted/20'"
     contenteditable="false"
+    @pointerdown.capture="rememberPress"
     @pointerdown="claimSelection"
     @focusin="claimSelection"
   >
@@ -228,8 +241,9 @@ function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank
             <Button
               variant="ghost"
               size="sm"
-              class="h-7 text-footnote text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
-              @click="insertCustomBefore(index, child.id)"
+              class="h-7 text-footnote text-muted-foreground transition-opacity group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:h-10"
+              :class="active ? 'opacity-100' : 'opacity-0'"
+              @click="onInsertInstruction($event, index, child.id)"
             >
               <Plus class="mr-1 size-3.5" />{{ t('compositionNodes.group.instruction') }}
             </Button>
@@ -302,12 +316,13 @@ function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank
               }"
             />
             <div
-              class="absolute inset-x-0 -bottom-1 h-2 cursor-ns-resize"
+              class="absolute inset-x-0 -bottom-1 h-2 cursor-ns-resize touch-none [@media(hover:none)]:-bottom-3 [@media(hover:none)]:flex [@media(hover:none)]:h-6 [@media(hover:none)]:items-center"
+              :class="!active && '[@media(hover:none)]:pointer-events-none'"
               role="separator"
               :aria-label="t('compositionNodes.group.resizeAnswerArea')"
               @pointerdown.prevent.stop="startResize($event, index)"
             >
-              <div class="mx-auto h-1 w-10 rounded-full bg-border opacity-0 transition-opacity group-hover:opacity-100" />
+              <div class="mx-auto h-1 w-10 rounded-full bg-border transition-opacity group-hover:opacity-100" :class="active ? 'opacity-100' : 'opacity-0'" />
             </div>
           </div>
         </div>
@@ -316,8 +331,9 @@ function patchAnswerSpace(index: number, patch: { lines?: number; style?: 'blank
         <Button
           variant="ghost"
           size="sm"
-          class="h-7 text-footnote text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
-          @click="insertCustomBefore(children.length, null)"
+          class="h-7 text-footnote text-muted-foreground transition-opacity group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:h-10"
+              :class="active ? 'opacity-100' : 'opacity-0'"
+          @click="onInsertInstruction($event, children.length, null)"
         >
           <Plus class="mr-1 size-3.5" />{{ t('compositionNodes.group.instruction') }}
         </Button>

@@ -654,7 +654,7 @@ async function onDuplicated(result: Composition) {
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  class="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                  class="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:size-10 [@media(hover:none)]:opacity-100"
                   :aria-label="t('common.moreActions')"
                 >
                   <MoreHorizontal class="size-4" />

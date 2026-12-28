@@ -205,8 +205,7 @@ const createNewSession = () => {
 }
 
 // --- Session title editing ---
-const startEditing = (session: ChatSession, event: Event) => {
-    event.stopPropagation()
+const startEditing = (session: ChatSession) => {
     editingSessionId.value = session.id
     editTitle.value = session.title || translate('chat.newSession')
 }
@@ -236,9 +235,8 @@ const cancelEditing = () => {
     editingSessionId.value = null
 }
 
-const deleteSession = async (sessionId: string, event: Event) => {
+const deleteSession = async (sessionId: string) => {
     const { $api } = useNuxtApp()
-    event.stopPropagation()
     if (!await confirmAction({ title: translate('chat.history.deleteConfirm'), confirmLabel: translate('common.delete'), destructive: true })) return
     try {
         await $api(`/chat/sessions/${sessionId}`, { method: 'DELETE' })
