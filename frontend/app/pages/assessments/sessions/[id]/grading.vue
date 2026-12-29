@@ -12,6 +12,7 @@ import AttendanceMenu from '~/components/assessments/AttendanceMenu.vue'
 import CaptureDialog from '~/components/assessments/CaptureDialog.vue'
 import MarkChips from '~/components/assessments/MarkChips.vue'
 import SuggestionHint from '~/components/assessments/SuggestionHint.vue'
+import StudentAnswer from '~/components/assessments/StudentAnswer.vue'
 import GradingItemReference from '~/components/assessments/GradingItemReference.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import StatusGlyph from '~/components/StatusGlyph.vue'
@@ -36,7 +37,8 @@ import {
 } from '@/lib/submissions'
 import type { StatusKind } from '@/lib/status'
 import type { AttemptGradeResult, AttendanceStatus, GradingItem, SessionDetail } from '@/types/assessment'
-import type { GradeSuggestion, SubmissionDetail, SubmissionOverview, SubmissionPage, SubmissionParticipant } from '@/types/submission'
+import type { AnswerContent, AnswerSetResult, GradeSuggestion, SubmissionDetail, SubmissionOverview, SubmissionPage, SubmissionParticipant } from '@/types/submission'
+import { undoToast } from '@/lib/undoToast'
 
 definePageMeta({ documentLayout: true, keepalive: false })
 
@@ -179,6 +181,7 @@ async function reloadPages() {
       detail.value.pages = result.pages
       detail.value.recognition = result.recognition
       detail.value.suggestions = result.suggestions
+      detail.value.answers = result.answers
     }
   } catch (error) {
     toast.error(getApiErrorDetail(error, t('grading.toast.reloadFailed')))
@@ -343,6 +346,81 @@ onBeforeRouteLeave(async () => {
     destructive: true,
   })
 })
+
+// endregion
+
+// region 学生作答
+
+const answerBusy = ref(false)
+const answerByItem = computed(() => new Map((detail.value?.answers ?? []).map((a) => [a.item_id, a])))
+
+/** 更正作答;客观题由服务器按新作答改分,完成后可撤销(恢复原作答与原分数)。 */
+async function setAnswer(itemId: number, answer: AnswerContent | null) {
+  const attemptId = currentId.value
+  if (attemptId == null) return
+  const before = answerByItem.value.get(itemId) ?? null
+  const beforeScore = saved.value[itemId] ?? ''
+  if (!(await flush())) {
+    toast.error(t('grading.toast.unsaved'))
+    return
+  }
+  answerBusy.value = true
+  try {
+    await sendAnswer(attemptId, itemId, { answer })
+  } catch (error) {
+    if (isRevisionConflict(error)) {
+      toast.error(t('grading.toast.conflict'))
+      await reloadGrades(attemptId)
+    } else {
+      toast.error(getApiErrorDetail(error, t('studentAnswer.toast.failed')))
+    }
+    return
+  } finally {
+    answerBusy.value = false
+  }
+  const after = saved.value[itemId] ?? ''
+  const message = after !== beforeScore
+    ? t('studentAnswer.toast.rescored', { score: after === '' ? '—' : after })
+    : t(answer ? 'studentAnswer.toast.saved' : before?.original ? 'studentAnswer.toast.restored' : 'studentAnswer.toast.cleared')
+  undoToast(message, () =>
+    sendAnswer(attemptId, itemId, {
+      answer: before?.source === 'teacher' ? contentOf(before) : null,
+      score: beforeScore === '' ? null : Number(beforeScore),
+    }),
+  )
+}
+
+function contentOf(answer: AnswerContent): AnswerContent {
+  return { state: answer.state, choices: answer.choices, parts: answer.parts, text: answer.text }
+}
+
+/** 写入作答并更新界面;撤销时可能已切到别的学生,此时取那份答卷的最新版本号。 */
+async function sendAnswer(attemptId: number, itemId: number, body: { answer: AnswerContent | null; score?: number | null }) {
+  const isCurrent = currentId.value === attemptId
+  if (isCurrent && !(await flush())) throw new Error('unsaved scores')
+  const expected = isCurrent ? revision.value : (await submissions.getSubmission(attemptId)).attempt.revision
+  const result = await submissions.setAnswer(attemptId, itemId, { expected_revision: expected, ...body })
+  if (currentId.value === attemptId) applyAnswer(itemId, result)
+  const row = participants.value.find((p) => p.attempt_id === attemptId)
+  if (row) {
+    row.graded_count = result.attempt.graded_count
+    row.total_score = result.attempt.total_score
+  }
+  void refreshOverview()
+}
+
+function applyAnswer(itemId: number, result: AnswerSetResult) {
+  revision.value = result.attempt.revision
+  const score = toInput(result.attempt.grades.find((g) => g.item_id === itemId)?.score ?? null)
+  values.value[itemId] = score
+  saved.value[itemId] = score
+  if (!detail.value) return
+  detail.value.attempt = result.attempt
+  detail.value.answers = [...detail.value.answers.filter((a) => a.item_id !== itemId), ...(result.answer ? [result.answer] : [])]
+  if (score !== '') detail.value.suggestions = detail.value.suggestions.filter((s) => s.item_id !== itemId)
+  // 撤销后分数清空,原先的 AI 建议重新待处理,取回来显示
+  else void reloadPages()
+}
 
 // endregion
 
@@ -738,6 +816,17 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               <span v-if="!references.has(item.id)" class="min-w-0 truncate" :title="item.stem_preview">{{ item.stem_preview }}</span>
             </label>
             <GradingItemReference v-if="references.has(item.id)" :item="references.get(item.id)!" />
+            <StudentAnswer
+              v-if="answerByItem.has(item.id) || (canScore && overview.ai_grading)"
+              :answer="answerByItem.get(item.id) ?? null"
+              :item-type="item.item_type"
+              :reference="references.get(item.id)"
+              :saved-score="saved[item.id] ?? ''"
+              :editable="canScore && !!detail"
+              :busy="answerBusy"
+              @save="(answer) => setAnswer(item.id, answer)"
+              @restore="setAnswer(item.id, null)"
+            />
             <div class="flex items-center gap-1.5">
               <Input
                 :id="`score-${item.id}`"
@@ -760,6 +849,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               v-if="visibleSuggestion(item.id)"
               :suggestion="visibleSuggestion(item.id)!"
               :editable="canScore"
+              :hide-answer="answerByItem.has(item.id)"
               @accept="(score) => setScore(item.id, score, index)"
             />
           </li>

@@ -563,3 +563,81 @@ HOMEWORK: List[SeedHomework] = [
         "not_submitted": ["S2026005"],
     },
 ]
+
+
+class SeedRecognition(TypedDict, total=False):
+    """一名学生的 AI 阅卷状态。题号 Q1… 按 ASSESSMENT_PAPER 的题目顺序。"""
+
+    readings: Dict[str, Dict[str, Any]]  # 题号 -> 识别结果(AnswerReading 字段),未列出的题按 CORRECT_READINGS
+    written: Dict[str, str]  # 照片上实际写的内容,与识别结果不同时填写
+    failed: str  # 识别失败的原因码(RecognitionError),不产生建议分
+    confirm: bool  # 识别后一键确认这名学生
+    corrections: Dict[str, Dict[str, Any]]  # 题号 -> 老师更正后的作答(AnswerContent)
+    regrades: Dict[str, int]  # 题号 -> 老师直接改的分数(不改作答)
+
+
+class SeedAiGrading(TypedDict):
+    name: str
+    classroom: str
+    students: Dict[str, SeedRecognition]
+
+
+# 示例卷全对时的识别结果;解答题的分数与理由由模型给出。
+CORRECT_READINGS: Dict[str, Dict[str, Any]] = {
+    "Q1": {"choices": ["A"]},
+    "Q2": {"choices": ["A", "B", "C"]},
+    "Q3": {"choices": ["C"]},
+    "Q4": {"choices": ["√"]},
+    "Q5": {"parts": ["(2,-1)"]},
+    "Q6": {"answer": "2x > 8, x > 4", "score": 10, "reason": "步骤完整，数轴表示正确"},
+}
+
+# 开启了 AI 阅卷的作业:识别结果直接写入(不调用 AI 服务),各学生停在批改页的不同状态。
+AI_GRADING: SeedAiGrading = {
+    "name": "【示例】AI 阅卷 · 九年级(1)班",
+    "classroom": "【示例】九年级(1)班",
+    "students": {
+        # 识别完还没确认:可逐题采纳,或一键确认。
+        "S2026001": {
+            "readings": {"Q6": {"answer": "2x > 8, x > 4", "score": 9, "reason": "数轴上 4 处应画空心圆点"}},
+        },
+        # 已一键确认:作答仍可回看。
+        "S2026002": {
+            "readings": {
+                "Q2": {"choices": ["A", "C"]},
+                "Q3": {"choices": ["B"]},
+                "Q6": {"answer": "2x > 8, x > 4", "score": 8, "reason": "缺少数轴表示"},
+            },
+            "confirm": True,
+        },
+        # AI 认错后老师更正作答并自动改分:第 1 题 A 认成 D;第 5 题漏了负号,需单独处理。
+        "S2026003": {
+            "readings": {
+                "Q1": {"choices": ["D"]},
+                "Q5": {"parts": ["(2,1)"]},
+                "Q6": {"answer": "2x > 8, x > 4", "score": 7, "reason": "移项后未写出解集"},
+            },
+            "written": {"Q1": "A", "Q5": "(2,-1)"},
+            "confirm": True,
+            "corrections": {"Q1": {"choices": ["A"]}, "Q5": {"parts": ["(2,-1)"]}},
+        },
+        # 老师只改了分、没改作答:第 3 题 C 认成 B,批改页提示核对作答。
+        "S2026004": {
+            "readings": {"Q3": {"choices": ["B"]}},
+            "written": {"Q3": "C"},
+            "confirm": True,
+            "regrades": {"Q3": 3},
+        },
+        # 需要单独处理:看不清、没找到作答、AI 把握不大。
+        "S2026005": {
+            "readings": {
+                "Q2": {"state": "unreadable", "choices": []},
+                "Q5": {"state": "blank", "parts": []},
+                "Q6": {"answer": "2x > 5 + 3, x > 4", "score": 6, "reason": "字迹潦草，过程难以辨认", "confidence": "low"},
+            },
+            "written": {"Q2": "A?C", "Q5": ""},
+        },
+        # 识别失败:可重新识别或直接人工打分。
+        "S2026006": {"failed": "bad_output"},
+    },
+}

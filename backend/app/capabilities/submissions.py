@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Dict, Optional
 
 from pydantic import BaseModel, Field
@@ -14,6 +15,7 @@ from pydantic import BaseModel, Field
 from app.crud import crud_assessment
 from app.models.assessment import AssessmentSession, OwnerRef
 from app.models.submission import SubmissionPage, SubmissionSource
+from app.schemas.submission import AnswerContent
 from app.services import assessment_authz, recognition_service, submission_service
 from app.services.assessment_authz import AssessmentAccess
 
@@ -57,6 +59,16 @@ class PageInput(BaseModel):
 class PageUpdateInput(PageInput):
     attempt_id: Optional[int] = None
     position: Optional[int] = Field(default=None, ge=0)
+
+
+class AnswerSetInput(AttemptInput):
+    item_id: int
+    expected_revision: int
+    # 为空表示撤销老师的更正,恢复识别结果。
+    answer: Optional[AnswerContent] = None
+    # 为真时按 score 写分(score 为空即清除分数);否则能按规则判分的题按新作答自动改分。
+    set_score: bool = False
+    score: Optional[Decimal] = Field(default=None, ge=0)
 
 # endregion
 
@@ -251,6 +263,32 @@ class GetSubmission(_AttemptCapability):
     ) -> Dict[str, Any]:
         return await submission_service.get_submission(
             ctx.db, session=target, attempt_id=inp.attempt_id
+        )
+
+
+@register
+class SetAnswer(_AttemptCapability):
+    name = "submission.set_answer"
+    description = (
+        "Correct the recorded answer of one item, re-scoring objective items by the answer key; "
+        "an empty answer restores the recognized one."
+    )
+    input_model = AnswerSetInput
+    mutating = True
+
+    async def execute(
+        self, ctx: ExecutionContext, inp: AnswerSetInput, target: AssessmentSession
+    ) -> Dict[str, Any]:
+        return await submission_service.set_answer(
+            ctx.db,
+            session=target,
+            attempt_id=inp.attempt_id,
+            item_id=inp.item_id,
+            expected_revision=inp.expected_revision,
+            answer=inp.answer.model_dump() if inp.answer is not None else None,
+            set_score=inp.set_score,
+            score=inp.score,
+            actor=ctx.actor,
         )
 
 

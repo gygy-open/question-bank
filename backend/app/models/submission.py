@@ -6,7 +6,8 @@
   内容寻址存储(sha256),不登记为 MediaAsset:后者按题库 / 上传者判权,同团队老师会看不到。
   存储回收依赖 media_gc._referenced_hashes 收集本表的 sha256。
 - **RecognitionTask**:一名学生全部答卷页的一次识别,由 worker 的独立循环处理。
-- **GradeSuggestion**:识别得到的逐题建议分。建议不是成绩:老师确认时才追加 ResponseGrade。
+- **GradeSuggestion**:识别得到的逐题建议分。建议不是成绩:老师确认时才追加 ResponseGrade,
+  识别出的作答同时写入 AssessmentResponse.answer_payload,成为正式作答。
 """
 import enum
 from datetime import datetime
@@ -19,6 +20,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     Numeric,
     String,
     Text,
@@ -179,6 +181,8 @@ class GradeSuggestion(Base):
         Integer, ForeignKey("assessment_items.id", ondelete="CASCADE"), nullable=False, index=True
     )
     recognized_answer = Column(Text, nullable=True)
+    # 结构化的识别结果(state / choices / parts / text),确认成绩时转为正式作答;早期记录为空。
+    reading = Column(JSON, nullable=True)
     method = Column(String(16), nullable=False)
     score = Column(Numeric(6, 2), nullable=True)
     max_score = Column(Numeric(6, 2), nullable=False)

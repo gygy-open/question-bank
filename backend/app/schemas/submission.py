@@ -57,6 +57,45 @@ class SubmissionReading(BaseModel):
 # endregion
 
 
+# region 学生作答
+
+class AnswerContent(BaseModel):
+    """一道题的作答内容:选择 / 判断题记选项字母或对错符号,填空 / 匹配题逐空记录,其余记原文。"""
+
+    state: Literal["answered", "blank"] = "answered"
+    choices: List[str] = Field(default_factory=list, max_length=26)
+    parts: List[str] = Field(default_factory=list, max_length=100)
+    text: str = Field(default="", max_length=10000)
+
+
+class AnswerRead(AnswerContent):
+    item_id: int
+    # recognition:AI 识别(成绩确认前只是建议);teacher:老师更正过。
+    source: Literal["recognition", "teacher"]
+    # 老师更正前的识别结果。
+    original: Optional[AnswerContent] = None
+    # 按标准答案对这份作答判出的分数;不能按规则判分的题为空。
+    expected_score: Optional[Decimal] = None
+
+
+class AnswerSetRequest(BaseModel):
+    """更正一道题的作答。answer 为空表示撤销老师的更正,恢复识别结果。
+
+    不传 score 时,能按规则判分的题自动按新作答改分;传了 score(包括 null)则按它写分,用于撤销。
+    """
+
+    expected_revision: int
+    answer: Optional[AnswerContent] = None
+    score: Optional[Decimal] = Field(default=None, ge=0)
+
+
+class AnswerSetResult(BaseModel):
+    attempt: AttemptGradeResult
+    answer: Optional[AnswerRead] = None
+
+# endregion
+
+
 class CaptureTicketCreated(BaseModel):
     """新签发的收卷凭证;token 只返回这一次。"""
 
@@ -148,6 +187,7 @@ class SubmissionDetail(BaseModel):
     pages: List[SubmissionPageRead] = Field(default_factory=list)
     recognition: Optional[RecognitionRead] = None
     suggestions: List[SuggestionRead] = Field(default_factory=list)
+    answers: List[AnswerRead] = Field(default_factory=list)
 
 
 class RecognitionQueued(BaseModel):

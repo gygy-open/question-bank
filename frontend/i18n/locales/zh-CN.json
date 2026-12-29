@@ -4031,6 +4031,32 @@
       "expandTitle": "显示完整题干、选项和解析"
     }
   },
+  "studentAnswer": {
+    "label": "作答",
+    "none": "未识别",
+    "blank": "未作答",
+    "recognized": "AI 识别",
+    "corrected": "已更正",
+    "original": "AI 识别为：{answer}",
+    "mismatch": "按这个作答应得 {score} 分，和所给分数不同，请核对作答",
+    "edit": "更正作答",
+    "rescoreHint": "保存后按标准答案重新判分。",
+    "part": "第 {index} 空",
+    "textPlaceholder": "学生写的内容",
+    "true": "对",
+    "false": "错",
+    "markBlank": "标为未作答",
+    "restore": "恢复 AI 识别结果",
+    "clear": "撤销更正",
+    "save": "保存",
+    "toast": {
+      "saved": "已更正作答",
+      "rescored": "已更正作答，分数改为 {score}",
+      "restored": "已恢复 AI 识别结果",
+      "cleared": "已撤销更正",
+      "failed": "作答没有保存，请重试"
+    }
+  },
   "aiGrading": {
     "title": "AI 阅卷",
     "enable": {

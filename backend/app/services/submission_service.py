@@ -10,6 +10,7 @@ import secrets
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from sqlalchemy import delete, func, select, update
@@ -25,12 +26,15 @@ from app.models.assessment import (
     AssessmentAttempt,
     AssessmentEvent,
     AssessmentParticipation,
+    AssessmentResponse,
     AssessmentSession,
     AssessmentVersion,
+    GradingMethod,
     GradingStatus,
     OwnerRef,
     ParticipationStatus,
     AttendanceStatus,
+    ResponseStatus,
 )
 from app.models.submission import (
     CaptureTicket,
@@ -42,9 +46,12 @@ from app.models.user import User
 from app.services import (
     assessment_authz,
     assessment_common,
+    assessment_service,
+    grading_service,
     learning_record_service,
     media_service,
     recognition_service,
+    student_answers,
 )
 from app.services.assessment_authz import AssessmentAccess
 
@@ -210,7 +217,178 @@ async def get_submission(
         "pages": pages,
         "recognition": _recognition_read(tasks.get(attempt_id)),
         "suggestions": await recognition_service.pending_suggestions(db, attempt_id),
+        "answers": list((await _answers(db, attempt)).values()),
     }
+
+# endregion
+
+
+# region 学生作答
+
+async def set_answer(
+    db: AsyncSession,
+    *,
+    session: AssessmentSession,
+    attempt_id: int,
+    item_id: int,
+    expected_revision: int,
+    answer: Optional[Dict[str, Any]],
+    set_score: bool,
+    score: Optional[Decimal],
+    actor: User,
+) -> Dict[str, Any]:
+    """老师更正一道题的作答;answer 为空表示撤销更正,恢复识别结果。
+
+    不指定分数时,能按规则判分的题按新作答自动改分;指定分数(撤销时传回原分)则按它写分。
+    作答与分数在同一事务内写入,经 attempt.revision 乐观锁防止覆盖他人的改动。
+    """
+    if session.grading_status == GradingStatus.FINALIZED.value:
+        raise Conflict("已完成批改,不能再修改成绩")
+    attempt = await crud_assessment.assessment.get_attempt_for_grading(
+        db, attempt_id=attempt_id, owner=OwnerRef.of(session)
+    )
+    if attempt is None:
+        raise NotFound("Assessment attempt not found")
+    loaded = attempt.participation.session
+    version = loaded.version
+    item = next((i for i in version.items if i.id == item_id), None)
+    if item is None:
+        raise NotFound("Assessment item not found")
+    contexts = await assessment_service.grading_contexts(db, version)
+
+    response = next((r for r in attempt.responses if r.item_id == item_id), None)
+    current = student_answers.formal(response.answer_payload) if response is not None else None
+    # 更正前的识别结果:多次更正始终指向最初的识别,撤销时据此恢复。
+    if current is not None and current["source"] == student_answers.SOURCE_TEACHER:
+        original = current["original"]
+    elif current is not None:
+        original = current
+    else:
+        suggestion = (await recognition_service.latest_suggestions(db, attempt_id)).get(item_id)
+        original = student_answers.suggestion_content(suggestion, item) if suggestion else None
+    if answer is None:
+        payload = student_answers.recognized(original) if original is not None else None
+    else:
+        payload = student_answers.corrected(answer, original)
+
+    grade = assessment_common.latest_grade(response) if response is not None else None
+    old_score = grade.score if grade is not None else None
+    if set_score:
+        new_score = (
+            assessment_common.validate_score(score, item.max_score) if score is not None else None
+        )
+        rescore = new_score != old_score
+    else:
+        # 恢复识别结果也是改了作答,同样按恢复后的作答重新判分。
+        target_answer = answer if answer is not None else original
+        new_score = (
+            student_answers.expected_score(item, target_answer, contexts.get(item.id))
+            if target_answer is not None
+            else None
+        )
+        rescore = new_score is not None and new_score != old_score
+
+    try:
+        if rescore:
+            if loaded.grading_status == GradingStatus.NOT_STARTED.value:
+                await grading_service.ensure_grading_started(
+                    db, session=loaded, actor=actor, reason="answer"
+                )
+            if new_score is None and grade is not None:
+                # 撤销时清除分数:这一分数了结的建议重新待处理,可再采纳或一键确认。
+                await recognition_service.reopen_suggestions(db, grade_id=grade.id)
+            await grading_service.apply_grades(
+                db,
+                attempt=attempt,
+                version=version,
+                expected_revision=expected_revision,
+                normalized=[
+                    (
+                        item.id,
+                        new_score,
+                        assessment_common.default_outcome(new_score, item.max_score),
+                        None,
+                        GradingMethod.MANUAL.value,
+                    )
+                ],
+                actor=actor,
+            )
+        elif attempt.revision != expected_revision:
+            raise Conflict("成绩版本冲突,请刷新后重试")
+
+        # 改分时可能刚建出 Response,重新取一次。
+        target = await db.scalar(
+            select(AssessmentResponse).where(
+                AssessmentResponse.attempt_id == attempt.id,
+                AssessmentResponse.item_id == item.id,
+            )
+        )
+        if target is None and payload is not None:
+            target = AssessmentResponse(
+                attempt_id=attempt.id,
+                item_id=item.id,
+                status=ResponseStatus.ANSWERED.value,
+                revision=1,
+            )
+            db.add(target)
+        if target is not None:
+            target.answer_payload = payload
+        await assessment_common.write_event(
+            db,
+            session_id=loaded.id,
+            actor_id=actor.id,
+            event_type="answer_corrected" if answer is not None else "answer_restored",
+            summary=f"Set the answer of item {item.id} for attempt {attempt.id}",
+            payload={
+                "item_id": item.id,
+                "answer": payload,
+                "score": str(new_score) if rescore and new_score is not None else None,
+                "rescored": rescore,
+            },
+            target_type="assessment_attempt",
+            target_id=str(attempt.id),
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    db.expunge_all()
+    refreshed = await crud_assessment.assessment.get_attempt_for_grading(
+        db, attempt_id=attempt_id, owner=OwnerRef.of(session)
+    )
+    assert refreshed is not None
+    return {
+        "attempt": assessment_common.attempt_read(
+            refreshed, refreshed.participation.session.version.items
+        ),
+        "answer": (await _answers(db, refreshed)).get(item_id),
+    }
+
+
+async def _answers(db: AsyncSession, attempt: AssessmentAttempt) -> Dict[int, Dict[str, Any]]:
+    """每题的作答:正式作答优先;成绩确认前显示最近一次识别的结果。认不出作答的题不返回。"""
+    version = attempt.participation.session.version
+    responses = {r.item_id: r for r in attempt.responses}
+    suggestions = await recognition_service.latest_suggestions(db, attempt.id)
+    contexts: Optional[Dict[int, Dict[str, Any]]] = None
+    out: Dict[int, Dict[str, Any]] = {}
+    for item in version.items:
+        response = responses.get(item.id)
+        found = student_answers.formal(response.answer_payload) if response is not None else None
+        if found is None and item.id in suggestions:
+            content = student_answers.suggestion_content(suggestions[item.id], item)
+            found = (
+                {**content, "source": student_answers.SOURCE_RECOGNITION}
+                if content is not None
+                else None
+            )
+        if found is None:
+            continue
+        if contexts is None:
+            contexts = await assessment_service.grading_contexts(db, version)
+        out[item.id] = student_answers.answer_read(item, found, contexts.get(item.id))
+    return out
 
 # endregion
 

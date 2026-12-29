@@ -78,6 +78,31 @@ export interface SubmissionDetail {
   pages: SubmissionPage[]
   recognition: Recognition | null
   suggestions: GradeSuggestion[]
+  /** 每题的作答;认不出作答的题不在其中。 */
+  answers: StudentAnswer[]
+}
+
+/** 一道题的作答:选择 / 判断题记选项字母或 √×,填空 / 匹配题逐空记录,其余记原文。 */
+export interface AnswerContent {
+  state: 'answered' | 'blank'
+  choices: string[]
+  parts: string[]
+  text: string
+}
+
+export interface StudentAnswer extends AnswerContent {
+  item_id: number
+  /** recognition:AI 识别(成绩确认前只是建议);teacher:老师更正过。 */
+  source: 'recognition' | 'teacher'
+  /** 老师更正前的识别结果。 */
+  original: AnswerContent | null
+  /** 按标准答案对这份作答判出的分数;不能按规则判分的题为 null。 */
+  expected_score: ScoreValue | null
+}
+
+export interface AnswerSetResult {
+  attempt: AttemptGradeResult
+  answer: StudentAnswer | null
 }
 
 /** 手机端名单项:不含完整学号与成绩。 */

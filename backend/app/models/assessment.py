@@ -25,8 +25,8 @@
 - **AssessmentAttempt** 只经 participation 推导 session(不冗余 session_id):attempt_no/mode/
   status/revision/total_score/max_score/answered_count/graded_count/时间戳/metadata;
   unique(participation, attempt_no)。
-- **AssessmentResponse**:unique(attempt, item);answer_payload(JSON,可空)/schema_version/
-  status/时间戳/revision。线下录分允许懒建空 Response。
+- **AssessmentResponse**:unique(attempt, item);answer_payload(JSON,可空;结构见
+  services/student_answers.py)/schema_version/status/时间戳/revision。线下录分允许懒建空 Response。
 - **ResponseGrade** 追加式:每次改分新增一行(不 UPDATE 历史);(response_id, revision) 唯一;
   status/outcome/score/max_score/grading_method/grader/scoring_details/feedback/graded_at/
   supersedes_grade_id。

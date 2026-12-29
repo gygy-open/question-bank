@@ -34,7 +34,7 @@ from app.models.submission import (
     SubmissionPage,
 )
 from app.schemas.submission import AnswerReading, SubmissionReading
-from app.services import grading_rules, media_service, recognition_service
+from app.services import grading_rules, media_service, recognition_service, student_answers
 from app.services.ai_errors import classify_ai_error, with_ai_retry
 from app.services.ai_provider import ResponseTruncatedError, get_ai_provider
 from app.services.ai_resolver import ResolvedModel, resolve_model
@@ -281,6 +281,7 @@ def _suggestions(task_id: int, job: _Job, reading: SubmissionReading) -> List[Gr
                 attempt_id=job.attempt_id,
                 item_id=item.item_id,
                 recognized_answer=_recognized(found),
+                reading=student_answers.reading_payload(found) if found else None,
                 method=verdict.method.value,
                 score=verdict.score,
                 max_score=item.max_score,

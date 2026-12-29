@@ -1,5 +1,6 @@
-import type { CaptureTicket, SubmissionDetail, SubmissionOverview, SubmissionPage } from '@/types/submission'
+import type { AnswerContent, AnswerSetResult, CaptureTicket, SubmissionDetail, SubmissionOverview, SubmissionPage } from '@/types/submission'
 import {
+  attemptAnswerPath,
   attemptPagesPath,
   attemptRecognitionPath,
   captureTicketsPath,
@@ -42,5 +43,14 @@ export function useSubmissions() {
         body: { through_id: throughId, attempt_id: attemptId },
       }),
     deletePage: (pageId: number) => $api<void>(submissionPagePath(pageId), { method: 'DELETE' }),
+    /**
+     * 更正一道题的作答;answer 为 null 表示撤销更正、恢复识别结果。
+     * 不传 score 时客观题按新作答自动改分;传了 score(包括 null)则按它写分,用于撤销。
+     */
+    setAnswer: (
+      attemptId: number,
+      itemId: number,
+      body: { expected_revision: number; answer: AnswerContent | null; score?: number | null },
+    ) => $api<AnswerSetResult>(attemptAnswerPath(attemptId, itemId), { method: 'PUT', body }),
   }
 }

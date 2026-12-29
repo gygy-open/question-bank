@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import io
 import json
 import logging
 import uuid
@@ -14,6 +15,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app import crud, schemas
 from app.capabilities import ExecutionContext, Surface, run
@@ -25,6 +27,7 @@ from app.capabilities.assessments import (
     GradeAppendInput,
     SessionCreateInput,
     SessionRefInput,
+    SessionSettingsUpdateInput,
     StudentBatchCreateInput,
     StudentBatchRow,
 )
@@ -36,6 +39,7 @@ from app.capabilities.compositions import (
 )
 from app.capabilities.errors import DuplicateSuspected
 from app.capabilities.library import KnowledgePointCreateInput
+from app.capabilities.submissions import AnswerSetInput, AttemptInput, PageAddInput, SuggestionConfirmInput
 from app.crud.crud_user import user as crud_user
 from app.models.ai_config import AIModel, AIProvider
 from app.models.assessment import AssessmentSession, AssessmentVersion, AttendanceStatus, Classroom
@@ -44,12 +48,15 @@ from app.models.knowledge_point import KnowledgePoint
 from app.models.question import Question, QuestionStatus
 from app.models.stimulus import Stimulus
 from app.models.subject import Subject
+from app.models.submission import RecognitionStatus, RecognitionTask
 from app.models.user import User
 from app.schemas.ai_config import AIModelCreate, AIProviderCreate, AIProviderUpdate
+from app.schemas.assessment import AssessmentSessionSettingsPatch
 from app.schemas.composition import CompositionNodeInput
 from app.schemas.stimulus import StimulusBundleCreate, StimulusBundleQuestion
+from app.schemas.submission import AnswerContent, SubmissionReading
 from app.schemas.user import UserCreate, UserUpdate
-from app.services import ai_config_service, stimulus_service
+from app.services import ai_config_service, assessment_service, recognition_runner, recognition_service, stimulus_service
 
 from . import data
 
@@ -489,7 +496,7 @@ class Seeder:
         return nodes
 
     async def seed_assessments(self) -> None:
-        """教学闭环示例:名册 → 平时作业(记错题)→ 示例组卷定稿 → 布置三个任务 → 录分。
+        """教学闭环示例:名册 → 平时作业(记错题)→ 示例组卷定稿 → 布置三个任务 → 录分 → AI 阅卷。
 
         错题本、统计与个人学情都由录分流程实时产生,这里不直接写入。
         """
@@ -504,7 +511,14 @@ class Seeder:
         classrooms = await self._seed_classrooms(team_id)
         # 平时作业不依赖稿件,示例组卷被改过也照常写入。
         await self._seed_homework(team_id, classrooms)
+        await self._seed_sessions(comp, team_id, students, classrooms)
+        # 复用上面任务的评测,须在其后执行。
+        await self._seed_ai_grading(team_id, classrooms)
 
+    async def _seed_sessions(
+        self, comp: Composition, team_id: int, students: Dict[str, int], classrooms: Dict[str, int]
+    ) -> None:
+        """用示例组卷布置三个任务并录分。"""
         # 按任务名判重;全部已存在时不再定稿,避免重复执行产生多余的版本。
         existing: Dict[str, AssessmentSession] = {
             s.name: s
@@ -767,6 +781,150 @@ class Seeder:
         if item["finalize"]:
             await run("assessment.finalize_grading", self.ctx(), SessionRefInput(session_id=session["id"]))
 
+    async def _seed_ai_grading(self, team_id: int, classrooms: Dict[str, int]) -> None:
+        """开启 AI 阅卷的示例作业,按名称判重。
+
+        识别结果按 worker 的判分逻辑直接写入,不调用 AI 服务;识别任务标为已完成 / 失败,worker 不会再处理。
+        之后的确认、更正作答与改分都走能力层,与老师在批改页的操作一致。
+        """
+        item = data.AI_GRADING
+        existing = await self.db.scalar(
+            select(AssessmentSession.id).where(
+                AssessmentSession.owner_type == OwnerType.TEAM.value,
+                AssessmentSession.owner_id == team_id,
+                AssessmentSession.name == item["name"],
+            )
+        )
+        self.report.add("ai_grading_session", existing is None)
+        if existing is not None:
+            return
+        assessment_id = await self.db.scalar(
+            select(AssessmentVersion.assessment_id)
+            .join(AssessmentSession, AssessmentSession.version_id == AssessmentVersion.id)
+            .where(
+                AssessmentSession.owner_type == OwnerType.TEAM.value,
+                AssessmentSession.owner_id == team_id,
+                AssessmentSession.name.in_([s["name"] for s in data.SESSIONS]),
+            )
+            .limit(1)
+        )
+        if assessment_id is None:
+            self.report.notes.append("ai grading skipped: sample sessions not found")
+            return
+
+        session = await run(
+            "assessment.create_session",
+            self.ctx(),
+            SessionCreateInput(
+                assessment_id=assessment_id,
+                purpose="homework",
+                classroom_ids=[classrooms[item["classroom"]]],
+                session_name=item["name"],
+            ),
+        )
+        # 先开启再传照片:开启本身不排队,电脑补传的照片也不会自动识别。
+        await run(
+            "assessment.update_session_settings",
+            self.ctx(),
+            SessionSettingsUpdateInput(
+                session_id=session["id"], settings=AssessmentSessionSettingsPatch(ai_grading=True)
+            ),
+        )
+        item_ids = {f"Q{index}": row["id"] for index, row in enumerate(session["items"], start=1)}
+        attempts = {p["identifier"]: p["attempts"][-1]["attempt_id"] for p in session["participants"]}
+        for student_no, plan in item["students"].items():
+            attempt_id = attempts[student_no]
+            readings = {
+                ref: {**values, **plan.get("readings", {}).get(ref, {})}
+                for ref, values in data.CORRECT_READINGS.items()
+            }
+            await run(
+                "submission.add_page",
+                self.ctx(),
+                PageAddInput(
+                    attempt_id=attempt_id,
+                    data=_answer_sheet(student_no, readings, plan.get("written", {})),
+                    client_upload_id=f"seed-{student_no}",
+                ),
+            )
+            await self._seed_recognition(session["id"], attempt_id, readings, plan.get("failed"))
+            if plan.get("confirm"):
+                await run(
+                    "submission.confirm_suggestions",
+                    self.ctx(),
+                    SuggestionConfirmInput(session_id=session["id"], attempt_id=attempt_id, through_id=2**31 - 1),
+                )
+            for ref, answer in plan.get("corrections", {}).items():
+                await run(
+                    "submission.set_answer",
+                    self.ctx(),
+                    AnswerSetInput(
+                        attempt_id=attempt_id,
+                        item_id=item_ids[ref],
+                        expected_revision=await self._attempt_revision(attempt_id),
+                        answer=AnswerContent(**answer),
+                    ),
+                )
+            if plan.get("regrades"):
+                await run(
+                    "assessment.append_grades",
+                    self.ctx(),
+                    GradeAppendInput(
+                        attempt_id=attempt_id,
+                        expected_revision=await self._attempt_revision(attempt_id),
+                        items=[{"item_id": item_ids[ref], "score": score} for ref, score in plan["regrades"].items()],
+                    ),
+                )
+
+    async def _seed_recognition(
+        self, session_id: int, attempt_id: int, readings: Dict[str, Dict[str, Any]], failed: Optional[str]
+    ) -> None:
+        """写入一份已完成(或失败)的识别,建议分沿用 recognition_runner 的判分逻辑。"""
+        session = await self.db.get(AssessmentSession, session_id)
+        assert session is not None
+        version = await self.db.scalar(
+            select(AssessmentVersion)
+            .where(AssessmentVersion.id == session.version_id)
+            .options(selectinload(AssessmentVersion.items))
+        )
+        assert version is not None
+        contexts = await assessment_service.grading_contexts(self.db, version)
+        pages_hash = (await recognition_service._pages_hashes(self.db, [attempt_id]))[attempt_id]
+        task = RecognitionTask(
+            session_id=session_id,
+            attempt_id=attempt_id,
+            pages_hash=pages_hash,
+            status=(RecognitionStatus.FAILED if failed else RecognitionStatus.COMPLETED).value,
+            error_code=failed,
+            model_name="seed",
+            requested_by=self.actor.id if self.actor else None,
+        )
+        self.db.add(task)
+        await self.db.flush()
+        if not failed:
+            items = [
+                recognition_runner._grading_item(row, index, contexts)
+                for index, row in enumerate(version.items, start=1)
+            ]
+            reading = SubmissionReading.model_validate(
+                {
+                    "items": [
+                        {"ref": ref, "state": "answered", "confidence": "high", "reason": "", **values}
+                        for ref, values in readings.items()
+                    ]
+                }
+            )
+            # _suggestions 只用到作答 id 与题目清单,不需要提示词、图片和模型。
+            job = recognition_runner._Job(
+                attempt_id=attempt_id, items=items, prompt=None, images=[], model=None  # type: ignore[arg-type]
+            )
+            self.db.add_all(recognition_runner._suggestions(task.id, job, reading))
+        await self.db.commit()
+
+    async def _attempt_revision(self, attempt_id: int) -> int:
+        detail = await run("submission.get", self.ctx(), AttemptInput(attempt_id=attempt_id))
+        return detail["attempt"]["revision"]
+
     async def seed_ai(self, env: SeedAIEnv) -> None:
         providers = [
             ("openai", env.openai_name, env.openai_api_key, env.openai_base_url, env.openai_models),
@@ -865,6 +1023,34 @@ class Seeder:
 
 def _split(value: str) -> List[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
+
+
+def _answer_sheet(student_no: str, readings: Dict[str, Dict[str, Any]], written: Dict[str, str]) -> bytes:
+    """示例答卷照片:逐题写出学生的作答;written 覆盖 AI 认错或认不出的题,便于对照。"""
+    from PIL import Image, ImageDraw, ImageFont
+
+    image = Image.new("RGB", (720, 960), (250, 249, 245))
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=30)
+    draw.text((48, 40), f"Answer sheet  {student_no}", fill=(90, 90, 90), font=font)
+    for index, (ref, values) in enumerate(readings.items()):
+        if ref in written:
+            text = written[ref]
+        elif values.get("state") == "blank":
+            text = ""
+        else:
+            text = " ".join(values.get("choices") or values.get("parts") or [values.get("answer", "")])
+        top = 130 + index * 130
+        draw.line((48, top + 90, 672, top + 90), fill=(210, 210, 210), width=2)
+        draw.text((48, top + 40), f"{ref}.", fill=(90, 90, 90), font=font)
+        if text == "√":
+            # 默认字体没有 √,直接画一个勾。
+            draw.line((142, top + 58, 152, top + 70, 172, top + 42), fill=(30, 50, 120), width=4)
+        else:
+            draw.text((140, top + 40), text, fill=(30, 50, 120), font=font)
+    buffer = io.BytesIO()
+    image.save(buffer, "JPEG", quality=85)
+    return buffer.getvalue()
 
 
 async def seed(

@@ -15,6 +15,8 @@ from app.core import storage
 from app.core.api_errors import ApiError, ErrorCode
 from app.models.submission import SubmissionSource
 from app.schemas.submission import (
+    AnswerSetRequest,
+    AnswerSetResult,
     CaptureSubmitted,
     CaptureTicketCreated,
     CaptureView,
@@ -205,6 +207,29 @@ async def get_submission(
         "submission.get",
         deps.api_context(db, current_user),
         submission_caps.AttemptInput(attempt_id=attempt_id),
+    )
+
+
+@router.put("/assessment-attempts/{attempt_id}/answers/{item_id}", response_model=AnswerSetResult)
+async def set_answer(
+    attempt_id: int,
+    item_id: int,
+    payload: AnswerSetRequest,
+    db: deps.SessionDep,
+    current_user: models.User = Depends(deps.get_current_active_user),
+) -> Any:
+    """更正一道题的作答;请求体带 score(包括 null)时按它写分,否则客观题按新作答自动改分。"""
+    return await capabilities.run(
+        "submission.set_answer",
+        deps.api_context(db, current_user),
+        submission_caps.AnswerSetInput(
+            attempt_id=attempt_id,
+            item_id=item_id,
+            expected_revision=payload.expected_revision,
+            answer=payload.answer,
+            set_score="score" in payload.model_fields_set,
+            score=payload.score,
+        ),
     )
 
 

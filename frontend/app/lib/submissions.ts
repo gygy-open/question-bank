@@ -1,7 +1,7 @@
 /** 答卷采集的纯逻辑:路径、收卷状态、二维码地址与照片预处理(docs/specs/assessment-grading.md)。 */
 
 import type { SessionAiProgress } from '@/types/assessment'
-import type { Recognition, SubmissionParticipant } from '@/types/submission'
+import type { AnswerContent, Recognition, StudentAnswer, SubmissionParticipant } from '@/types/submission'
 
 // region 路径
 
@@ -13,6 +13,7 @@ export const submissionPagePath = (pageId: number) => `/submission-pages/${pageI
 export const sessionRecognitionPath = (sessionId: number) => `/assessment-sessions/${sessionId}/recognition`
 export const attemptRecognitionPath = (attemptId: number) => `/assessment-attempts/${attemptId}/recognition`
 export const confirmSuggestionsPath = (sessionId: number) => `/assessment-sessions/${sessionId}/suggestions/confirm`
+export const attemptAnswerPath = (attemptId: number, itemId: number) => `/assessment-attempts/${attemptId}/answers/${itemId}`
 /** 供 <img> 直接使用的完整地址(凭 cookie 鉴权,不经 $api)。 */
 export const submissionPageContentUrl = (pageId: number) => `/api/v1${submissionPagePath(pageId)}/content`
 
@@ -204,6 +205,40 @@ export function isScoreInputValid(raw: string, maxScore: number): boolean {
   const value = raw.trim()
   if (value === '') return true
   return /^\d+(\.\d{1,2})?$/.test(value) && Number(value) <= maxScore
+}
+
+// endregion
+
+// region 学生作答
+
+/** 更正作答时的输入方式。 */
+export type AnswerInputKind = 'single' | 'multiple' | 'truth' | 'parts' | 'text'
+
+export function answerInputKind(itemType: string): AnswerInputKind {
+  if (itemType === 'single_choice') return 'single'
+  if (itemType === 'multiple_choice') return 'multiple'
+  if (itemType === 'true_false') return 'truth'
+  if (itemType === 'fill_in_the_blank' || itemType === 'option_matching') return 'parts'
+  return 'text'
+}
+
+/** 显示用的作答文本;未作答返回 null,由调用方显示“未作答”。 */
+export function formatAnswer(answer: AnswerContent): string | null {
+  if (answer.state === 'blank') return null
+  if (answer.choices.length) return answer.choices.join(' ')
+  if (answer.parts.length > 1) return answer.parts.map((part, i) => `(${i + 1}) ${part.trim() || '—'}`).join('  ')
+  if (answer.parts.length === 1) return answer.parts[0]!.trim() || '—'
+  return answer.text.trim() || '—'
+}
+
+/**
+ * AI 识别的作答按标准答案应得的分数与已给的分数不同时返回应得分:
+ * 可能是识别错了,提示老师核对作答。老师更正过的作答不再提示。
+ */
+export function answerScoreMismatch(answer: StudentAnswer, saved: string): number | null {
+  if (answer.source !== 'recognition' || answer.expected_score == null || saved.trim() === '') return null
+  const expected = Number(answer.expected_score)
+  return expected === Number(saved) ? null : expected
 }
 
 // endregion

@@ -4031,6 +4031,32 @@
       "expandTitle": "Show the full question, options, and explanation"
     }
   },
+  "studentAnswer": {
+    "label": "Response",
+    "none": "Not Recognized",
+    "blank": "Unanswered",
+    "recognized": "AI-Recognized",
+    "corrected": "Corrected",
+    "original": "AI recognized: {answer}",
+    "mismatch": "This response should score {score}, which differs from the given score. Please check the response.",
+    "edit": "Correct Response",
+    "rescoreHint": "After saving, it will be rescored against the correct answer.",
+    "part": "Blank {index}",
+    "textPlaceholder": "What the student wrote",
+    "true": "True",
+    "false": "False",
+    "markBlank": "Mark as Unanswered",
+    "restore": "Restore AI Result",
+    "clear": "Undo Correction",
+    "save": "Save",
+    "toast": {
+      "saved": "Response corrected.",
+      "rescored": "Response corrected. Score changed to {score}.",
+      "restored": "AI-recognized result restored.",
+      "cleared": "Correction undone.",
+      "failed": "The response wasn't saved. Please try again."
+    }
+  },
   "aiGrading": {
     "title": "AI Grading",
     "enable": {

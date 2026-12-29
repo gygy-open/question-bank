@@ -20,6 +20,7 @@ from app.capabilities.errors import Conflict, Invalid, NotFound, Unprocessable
 from app.crud import crud_assessment
 from app.models.assessment import (
     AssessmentAttempt,
+    AssessmentItem,
     AssessmentParticipation,
     AssessmentResponse,
     AssessmentSession,
@@ -41,6 +42,7 @@ from app.services import (
     assessment_excel,
     assessment_service,
     learning_record_service,
+    student_answers,
 )
 
 # region 公开方法
@@ -723,7 +725,12 @@ async def apply_grades(
 
     await db.flush()
     await _resolve_suggestions(
-        db, attempt_id=attempt.id, grades=new_grade_by_item, actor=actor
+        db,
+        attempt_id=attempt.id,
+        grades=new_grade_by_item,
+        responses=responses,
+        items=item_map,
+        actor=actor,
     )
 
     # 重算 attempt 缓存:仅统计已 GRADED 且有分的最新评分。
@@ -804,11 +811,14 @@ async def _resolve_suggestions(
     *,
     attempt_id: int,
     grades: Dict[int, ResponseGrade],
+    responses: Dict[int, AssessmentResponse],
+    items: Dict[int, AssessmentItem],
     actor: User,
 ) -> None:
     """成绩写入后了结对应的 AI 建议:分数一致记为采纳,不同记为修改。
 
     放在唯一的写分路径里,一键确认、逐题录分、Excel 导入都能统计到建议的采纳情况。
+    识别出的作答随成绩一起成为正式作答;老师更正过的作答不覆盖。
     清除分数(score 为空)不算处理,建议保留待用。
     """
     scored = {item_id: grade for item_id, grade in grades.items() if grade.score is not None}
@@ -829,6 +839,13 @@ async def _resolve_suggestions(
         suggestion.grade_id = grade.id
         suggestion.resolved_by = actor.id
         suggestion.resolved_at = now
+        response = responses[suggestion.item_id]
+        current = student_answers.formal(response.answer_payload)
+        if current is not None and current["source"] == student_answers.SOURCE_TEACHER:
+            continue
+        content = student_answers.suggestion_content(suggestion, items[suggestion.item_id])
+        if content is not None:
+            response.answer_payload = student_answers.recognized(content)
     await db.flush()
 
 

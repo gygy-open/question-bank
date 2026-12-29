@@ -319,6 +319,39 @@ async def pending_suggestions(db: AsyncSession, attempt_id: int) -> List[GradeSu
         )
     )
 
+
+async def latest_suggestions(db: AsyncSession, attempt_id: int) -> Dict[int, GradeSuggestion]:
+    """各题最近一条未作废的建议(含已确认的),按条目 id 索引;用于显示识别出的作答。"""
+    rows = await db.scalars(
+        select(GradeSuggestion)
+        .where(
+            GradeSuggestion.attempt_id == attempt_id,
+            GradeSuggestion.status != SuggestionStatus.SUPERSEDED.value,
+        )
+        .order_by(GradeSuggestion.id)
+    )
+    return {row.item_id: row for row in rows}
+
+
+async def reopen_suggestions(db: AsyncSession, *, grade_id: int) -> None:
+    """撤销某次给分时,把它了结的建议恢复为待处理。不 commit。"""
+    await db.execute(
+        update(GradeSuggestion)
+        .where(
+            GradeSuggestion.grade_id == grade_id,
+            GradeSuggestion.status.in_(
+                [SuggestionStatus.ACCEPTED.value, SuggestionStatus.MODIFIED.value]
+            ),
+        )
+        .values(
+            status=SuggestionStatus.PENDING.value,
+            grade_id=None,
+            resolved_by=None,
+            resolved_at=None,
+        )
+        .execution_options(synchronize_session=False)
+    )
+
 # endregion
 
 

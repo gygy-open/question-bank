@@ -1,8 +1,11 @@
+import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
+from app.core.config import settings
 from app.models.ai_config import AIModel, AIProvider
 from app.models.assessment import (
+    AssessmentAttempt,
     AssessmentParticipation,
     AssessmentSession,
     LearningRecord,
@@ -12,8 +15,18 @@ from app.models.assessment import (
 )
 from app.models.composition import Composition, CompositionNode, CompositionVersion
 from app.models.question import Question
+from app.models.submission import RecognitionTask
 from app.models.system_setting import SystemSetting
+from app.services import assessment_common, submission_service
 from scripts.seed import SeedAIEnv, data, resolve_sections, seed
+
+
+@pytest.fixture(autouse=True)
+def _tmp_storage(tmp_path, monkeypatch):
+    # AI 阅卷示例会写入答卷照片。先导入 app.main:它在导入时按 DATA_DIR 挂载静态目录。
+    import app.main  # noqa: F401
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
 
 
 def _ai_env() -> SeedAIEnv:
@@ -119,6 +132,59 @@ async def test_seed_homework_covers_marked_not_submitted_and_ungraded(db_session
     )
     tagged = await db_session.scalar(select(func.count()).select_from(assessment_item_knowledge_points))
     assert tagged == full
+
+
+async def test_seed_ai_grading_covers_each_answer_state(db_session):
+    """AI 阅卷示例:未确认、已确认、老师更正、改分未改作答、需处理、识别失败各一名,且不会被 worker 重新识别。"""
+    await seed(db_session, only=["assessments"])
+    session = await db_session.scalar(
+        select(AssessmentSession).where(AssessmentSession.name == data.AI_GRADING["name"])
+    )
+    assert assessment_common.settings_for(session).ai_grading
+    attempts = dict(
+        (
+            await db_session.execute(
+                select(AssessmentParticipation.identifier, AssessmentAttempt.id)
+                .join(AssessmentAttempt, AssessmentAttempt.participation_id == AssessmentParticipation.id)
+                .where(AssessmentParticipation.session_id == session.id)
+            )
+        ).tuples().all()
+    )
+
+    async def detail(student_no):
+        return await submission_service.get_submission(db_session, session=session, attempt_id=attempts[student_no])
+
+    def by_ref(rows, key="item_id"):
+        refs = {item_id: f"Q{i}" for i, item_id in enumerate(sorted(r[key] for r in rows), start=1)}
+        return {refs[r[key]]: r for r in rows}
+
+    pending = await detail("S2026001")
+    assert len(pending["suggestions"]) == 6 and pending["attempt"]["graded_count"] == 0
+
+    confirmed = await detail("S2026002")
+    assert confirmed["suggestions"] == [] and len(confirmed["answers"]) == 6
+    assert {a["source"] for a in confirmed["answers"]} == {"recognition"}
+
+    corrected = await detail("S2026003")
+    answers, grades = by_ref(corrected["answers"]), by_ref(corrected["attempt"]["grades"])
+    assert (answers["Q1"]["source"], answers["Q1"]["choices"], answers["Q1"]["original"]["choices"]) == (
+        "teacher", ["A"], ["D"],
+    )
+    assert answers["Q5"]["parts"] == ["(2,-1)"] and grades["Q1"]["score"] == 3 and grades["Q5"]["score"] == 3
+
+    regraded = await detail("S2026004")
+    answers, grades = by_ref(regraded["answers"]), by_ref(regraded["attempt"]["grades"])
+    assert (answers["Q3"]["choices"], answers["Q3"]["expected_score"], grades["Q3"]["score"]) == (["B"], 0, 3)
+
+    review = await detail("S2026005")
+    assert sorted(s.review_reason for s in review["suggestions"] if s.review_reason) == [
+        "blank", "low_confidence", "unreadable",
+    ]
+
+    failed = await detail("S2026006")
+    assert failed["recognition"]["error_code"] == "bad_output" and failed["suggestions"] == []
+    statuses = set(await db_session.scalars(select(RecognitionTask.status).where(RecognitionTask.session_id == session.id)))
+    assert statuses == {"completed", "failed"}
 
 
 async def test_seed_assessments_skips_modified_composition(db_session):

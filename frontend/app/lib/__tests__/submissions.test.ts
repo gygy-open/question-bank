@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import type { SubmissionParticipant } from '@/types/submission'
-import { aiProgressLabel, captureUrl, collectState, fitWithin, isCapturePath, isScoreInputValid, nextNeedingReview, nextUncollected, summarizeAiGrading } from '@/lib/submissions'
+import type { StudentAnswer, SubmissionParticipant } from '@/types/submission'
+import { aiProgressLabel, answerScoreMismatch, captureUrl, collectState, fitWithin, formatAnswer, isCapturePath, isScoreInputValid, nextNeedingReview, nextUncollected, summarizeAiGrading } from '@/lib/submissions'
 
 const student = (id: number, pages: number, submitted: boolean, attendance = 'present') => ({
   attempt_id: id,
@@ -84,5 +84,24 @@ describe('AI 阅卷汇总', () => {
     expect(nextNeedingReview(list, 2)?.attempt_id).toBe(1)
     expect(nextNeedingReview(list, 1)?.attempt_id).toBe(1)
     expect(nextNeedingReview([row(2, 'completed')], 2)).toBeNull()
+  })
+})
+
+describe('学生作答', () => {
+  const answer = (values: Partial<StudentAnswer>): StudentAnswer => ({
+    item_id: 1, state: 'answered', choices: [], parts: [], text: '', source: 'recognition', original: null, expected_score: null, ...values,
+  })
+
+  it('按题型显示作答,未写的空用破折号占位', () => {
+    expect(formatAnswer(answer({ choices: ['A', 'C'] }))).toBe('A C')
+    expect(formatAnswer(answer({ parts: ['x=1', ''] }))).toBe('(1) x=1  (2) —')
+    expect(formatAnswer(answer({ state: 'blank' }))).toBeNull()
+  })
+
+  it('只对还没更正过的识别结果提示应得分与所给分不一致', () => {
+    expect(answerScoreMismatch(answer({ expected_score: '3.00' }), '0')).toBe(3)
+    expect(answerScoreMismatch(answer({ expected_score: '3.00' }), '3')).toBeNull()
+    expect(answerScoreMismatch(answer({ expected_score: '3.00' }), '')).toBeNull()
+    expect(answerScoreMismatch(answer({ expected_score: '3.00', source: 'teacher' }), '0')).toBeNull()
   })
 })

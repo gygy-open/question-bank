@@ -315,6 +315,75 @@ async def test_manual_grade_records_adoption(client, paper, ai, drain, db_sessio
     assert [status for status, _ in rows] == ["accepted", "modified"] and all(grade for _, grade in rows)
 
 
+async def _set_answer(client, paper, attempt, item_id, **body):
+    return await client.put(
+        f"{API}/assessment-attempts/{attempt['attempt_id']}/answers/{item_id}",
+        json={"expected_revision": attempt["revision"], **body}, headers=paper["h"],
+    )
+
+
+def _answer(detail, item_id):
+    return next((a for a in detail["answers"] if a["item_id"] == item_id), None)
+
+
+def _score(attempt, item_id):
+    return next(g["score"] for g in attempt["grades"] if g["item_id"] == item_id)
+
+
+async def test_answers_survive_confirmation_and_teacher_corrections(client, paper, ai, drain, db_session):
+    """作答随成绩确认成为正式作答;老师更正后客观题自动改分,之后识别不再覆盖,撤销恢复原样。"""
+    await _add_model(db_session)
+    first = paper["attempts"][0]
+    choice, essay = paper["items"]
+    await paper["collect"](first)
+    await drain()
+    assert (await _confirm(client, paper, attempt_id=first)).json() == {"attempts": 1, "items": 2}
+
+    detail = await _submission(client, paper, first)
+    assert detail["suggestions"] == []
+    assert {k: _answer(detail, choice)[k] for k in ("choices", "source", "expected_score")} == {
+        "choices": ["A"], "source": "recognition", "expected_score": "3.00",
+    }
+    assert _answer(detail, essay)["text"] == "过程" and _answer(detail, essay)["expected_score"] is None
+
+    r = await _set_answer(client, paper, detail["attempt"], choice, answer={"choices": ["B"]})
+    assert r.status_code == 200, r.text
+    corrected = r.json()
+    assert _score(corrected["attempt"], choice) == "0.00"
+    assert corrected["answer"]["source"] == "teacher" and corrected["answer"]["original"]["choices"] == ["A"]
+    stale = await _set_answer(client, paper, detail["attempt"], essay, answer={"text": "改"})
+    assert stale.status_code == 409
+    r = await _set_answer(client, paper, corrected["attempt"], essay, answer={"text": "完整过程"})
+    assert _score(r.json()["attempt"], essay) == "7.00"
+
+    # 重新识别后老师再打分:新的识别结果不会盖住老师更正过的作答。
+    assert (await client.post(f"{API}/assessment-attempts/{first}/recognition", headers=paper["h"])).status_code == 200
+    await drain()
+    attempt = (await _submission(client, paper, first))["attempt"]
+    assert (await _grade_attempt(client, None, paper["h"], attempt, [(choice, 1)])).status_code == 200
+    detail = await _submission(client, paper, first)
+    assert _answer(detail, choice)["choices"] == ["B"] and _answer(detail, choice)["source"] == "teacher"
+
+    # 恢复识别结果:按恢复后的作答重新判分。
+    r = await _set_answer(client, paper, detail["attempt"], choice, answer=None)
+    assert r.status_code == 200, r.text
+    assert _score(r.json()["attempt"], choice) == "3.00"
+    assert r.json()["answer"]["source"] == "recognition" and r.json()["answer"]["choices"] == ["A"]
+
+    # 还没确认的题:更正会了结建议,撤销(写回空分数)后建议重新待处理。
+    second = paper["attempts"][1]
+    await paper["collect"](second)
+    await drain()
+    attempt = (await _submission(client, paper, second))["attempt"]
+    corrected = (await _set_answer(client, paper, attempt, choice, answer={"choices": ["B"]})).json()
+    assert _score(corrected["attempt"], choice) == "0.00"
+    assert [s["item_id"] for s in (await _submission(client, paper, second))["suggestions"]] == [essay]
+    r = await _set_answer(client, paper, corrected["attempt"], choice, answer=None, score=None)
+    assert r.status_code == 200, r.text
+    assert _score(r.json()["attempt"], choice) is None
+    assert [s["item_id"] for s in (await _submission(client, paper, second))["suggestions"]] == [choice, essay]
+
+
 async def test_retake_during_recognition_discards_result(client, paper, ai, drain, db_session):
     await _add_model(db_session)
     first = paper["attempts"][0]
