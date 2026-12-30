@@ -114,6 +114,8 @@ def sniff(data: bytes, *, allow_legacy_formats: bool = False, allow_audio: bool 
             fmt = img.format or ""
             width, height = img.size
             img.verify()
+    except Image.DecompressionBombError as exc:
+        raise Unprocessable("图片尺寸过大", ErrorCode.CAPTURE_IMAGE_TOO_LARGE, {"limit": 40}) from exc
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
         raise Unprocessable("无法识别的文件，请上传 PNG、JPEG、GIF 或 WebP 图片", ErrorCode.MEDIA_FILE_UNRECOGNIZED) from exc
     mime = _PIL_WEB_FORMATS.get(fmt)

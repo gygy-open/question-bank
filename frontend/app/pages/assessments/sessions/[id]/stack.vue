@@ -44,6 +44,7 @@ import {
   splitEvery,
   suggestedPageSize,
   toggleSplit,
+  toLayout,
 } from '@/lib/captureStack'
 import { hasOpenModal, isListKeyTarget, matchStackKey } from '@/lib/shortcuts'
 import { PhotoDecodeError } from '@/lib/submissions'
@@ -74,7 +75,7 @@ const loadFailed = ref(false)
 const finalized = computed(() => session.value?.grading_status === 'finalized')
 const canManage = computed(() => !!session.value && canManageOwner(session.value))
 const readonly = computed(
-  () => !canManage.value || finalized.value || detail.value?.status !== 'draft' || !detail.value?.finished,
+  () => !canManage.value || finalized.value || stale.value || detail.value?.status !== 'draft' || !detail.value?.finished,
 )
 
 // region 加载
@@ -124,11 +125,18 @@ async function open(batchId: number) {
 
 async function reload() {
   const id = detail.value?.id
+  edits++
   try {
     await refreshBatches(id ?? null)
+    stale.value = false
   } catch (error) {
     toast.error(getApiErrorDetail(error, t('captureStack.loadFailed')))
   }
+}
+
+async function switchBatch(batchId: number) {
+  await queue
+  await open(batchId)
 }
 
 let polling = false
@@ -139,9 +147,11 @@ async function poll() {
     || batch.naming_status === 'pending' || batch.naming_status === 'processing'
   if (!waiting) return
   polling = true
+  const seenEdits = edits
   try {
     const fresh = await api.get(batch.id)
-    if (detail.value?.id !== batch.id || saving.value) return
+    // 期间有过本地改动时,这份结果可能比界面旧
+    if (detail.value?.id !== batch.id || edits !== seenEdits) return
     detail.value = fresh
     batches.value = batches.value.map((b) => (b.id === fresh.id ? fresh : b))
     if (batch.naming_status !== fresh.naming_status && fresh.naming_status === 'completed') {
@@ -277,6 +287,12 @@ function markSeen(sheetId: number) {
 
 const saving = ref(0)
 let queue: Promise<unknown> = Promise.resolve()
+/** 保存失败后,之前排队的版面已经过时,一律丢弃。 */
+let failures = 0
+/** 版面每次本地改动加一,用于丢弃改动前发出的读取结果。 */
+let edits = 0
+/** 保存失败且还没读回服务器内容:禁止继续编辑和确认。 */
+const stale = ref(false)
 
 /** 乐观更新后按顺序保存;版本冲突时以服务器为准。 */
 function save(next: CapturePage[]) {
@@ -284,12 +300,16 @@ function save(next: CapturePage[]) {
   if (!batch || readonly.value) return Promise.resolve()
   const positioned = next.map((page, position) => ({ ...page, position }))
   batch.pages = positioned
+  edits++
   saving.value++
+  const generation = failures
   queue = queue.then(async () => {
     try {
-      if (detail.value?.id !== batch.id) return
-      detail.value.revision = (await api.saveLayout(batch.id, detail.value.revision, positioned)).revision
+      if (generation !== failures) return
+      batch.revision = (await api.saveLayout(batch.id, batch.revision, positioned)).revision
     } catch (error) {
+      failures++
+      stale.value = true
       toast.error(getApiErrorDetail(error, t('captureStack.saveFailed')))
       await reload()
     } finally {
@@ -299,10 +319,22 @@ function save(next: CapturePage[]) {
   return queue
 }
 
+/** 版面中可撤销的部分,用于判断撤销前是否又改过。 */
+const layoutKey = (list: CapturePage[]) => JSON.stringify(toLayout(list))
+
 function change(next: CapturePage[], message: string) {
+  const batchId = detail.value?.id
   const previous = pages.value
   void save(next)
-  undoToast(message, () => save(previous) as Promise<unknown>)
+  const after = layoutKey(pages.value)
+  undoToast(message, async () => {
+    // 整份写回旧版面会抹掉之后的修改,因此只在版面没再变过时撤销。
+    if (detail.value?.id !== batchId || layoutKey(pages.value) !== after) {
+      toast.warning(t('captureStack.toast.undoStale'))
+      throw new Error('layout changed')
+    }
+    await save(previous)
+  })
 }
 
 const pageSize = ref('')
@@ -441,7 +473,13 @@ async function confirm(modes: Record<number, 'append' | 'replace'>) {
   if (!batch || confirming.value) return
   confirming.value = true
   try {
+    const generation = failures
     await queue
+    // 确认框打开后有修改没保存上:让老师看过最新内容再确认
+    if (generation !== failures) {
+      confirmOpen.value = false
+      return
+    }
     const existing: Record<number, number[]> = {}
     const byId = new Map(batch.roster.map((e) => [e.attempt_id, e]))
     for (const state of ready.value) existing[state.sheet.attemptId!] = byId.get(state.sheet.attemptId!)?.page_ids ?? []
@@ -467,8 +505,9 @@ async function confirm(modes: Record<number, 'append' | 'replace'>) {
 
 async function run(action: () => Promise<unknown>) {
   try {
+    const generation = failures
     await queue
-    await action()
+    if (generation === failures) await action()
   } catch (error) {
     toast.error(getApiErrorDetail(error, t('captureStack.saveFailed')))
   }
@@ -573,7 +612,7 @@ onBeforeUnmount(() => {
       :breadcrumbs="[{ label: session?.name ?? t('assessmentSession.defaultTitle'), to: `/assessments/sessions/${sessionId}` }]"
     >
       <template #leading>
-        <Select v-if="batches.length > 1" :model-value="String(detail?.id ?? '')" @update:model-value="(v) => open(Number(v))">
+        <Select v-if="batches.length > 1" :model-value="String(detail?.id ?? '')" @update:model-value="(v) => switchBatch(Number(v))">
           <SelectTrigger size="sm" class="max-w-72" :aria-label="t('captureStack.batch.choose')"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem v-for="batch in batches" :key="batch.id" :value="String(batch.id)">{{ batchLabel(batch) }}</SelectItem>
@@ -619,6 +658,10 @@ onBeforeUnmount(() => {
     <p v-if="detail && !upload" class="border-b border-border/60 bg-info-soft px-4 py-1.5 text-footnote text-info-soft-foreground">
       {{ t(finalized ? 'captureStack.finalized' : 'captureStack.notCollectedYet') }}
     </p>
+    <div v-if="stale" class="flex flex-wrap items-center gap-2 bg-warning-soft px-4 py-1.5 text-footnote text-warning-soft-foreground" role="alert">
+      <span class="flex-1">{{ t('captureStack.stale') }}</span>
+      <Button variant="outline" size="sm" @click="reload">{{ t('assessmentSession.retry') }}</Button>
+    </div>
     <div
       v-if="detail && naming && naming !== 'completed' && !upload"
       class="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-1.5 text-footnote"

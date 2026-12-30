@@ -160,7 +160,9 @@
       "sheet_unreadable": "有打不开的页面，请先不收这一页",
       "mode_required": "有学生之前收过照片，请选择接在后面还是换掉",
       "target_occupied": "对方已经有照片，请选择互换或接在后面",
-      "shift_blocked": "没有空位可以顺移"
+      "shift_blocked": "没有空位可以顺移",
+      "image_too_large": "图片尺寸过大（上限 {limit} 百万像素）",
+      "staging_full": "还没核对的整叠答卷太多，请先确认或丢弃"
     },
     "ai_grading": {
       "no_model": "还没有配置支持图片的 AI 模型，请先在设置中添加"
@@ -3961,6 +3963,7 @@
     "cancel": "取消",
     "loadFailed": "没能加载整叠答卷",
     "saveFailed": "没有保存成功，已恢复为最新内容",
+    "stale": "刚才的修改没有保存，读到最新内容前不能继续操作。",
     "notCollectedYet": "这一叠还没收到：确认后才算收卷",
     "finalized": "已完成批改。先重新打开批改，才能收进来。",
     "noPermission": "你没有整理这份答卷的权限",
@@ -4057,6 +4060,7 @@
       "excluded": "已设为不收",
       "filled": "已填好名字，请逐份核对",
       "shifted": "已从这份起往后顺",
+      "undoStale": "之后又有改动，不能撤销这一步",
       "confirmed": "收到 {count} 份答卷"
     },
     "confirm": {

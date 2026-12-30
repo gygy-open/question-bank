@@ -160,7 +160,9 @@
       "sheet_unreadable": "Some pages can't be opened. Choose not to collect them first.",
       "mode_required": "Some students already have photos. Choose whether to append or replace.",
       "target_occupied": "That student already has photos. Choose to swap or append.",
-      "shift_blocked": "There's no empty spot to shift into."
+      "shift_blocked": "There's no empty spot to shift into.",
+      "image_too_large": "The image is too large (max {limit} megapixels).",
+      "staging_full": "Too many answer stacks are awaiting review. Please confirm or discard some first."
     },
     "ai_grading": {
       "no_model": "No AI model with image support is configured yet. Add one in Settings first."
@@ -3961,6 +3963,7 @@
     "cancel": "Cancel",
     "loadFailed": "Couldn't load the answer stack.",
     "saveFailed": "Changes weren't saved. The latest content has been restored.",
+    "stale": "Your last change wasn't saved. You can't continue until the latest content is loaded.",
     "notCollectedYet": "This stack isn't collected yet. It only counts once you confirm.",
     "finalized": "Grading is finalized. Reopen grading before collecting these.",
     "noPermission": "You don't have permission to organize these answer sheets.",
@@ -4057,6 +4060,7 @@
       "excluded": "Marked as not collected.",
       "filled": "Names filled in. Please check each set.",
       "shifted": "Names shifted from this set onward.",
+      "undoStale": "This step can't be undone because more changes were made afterward.",
       "confirmed": "Sets collected: {count}."
     },
     "confirm": {

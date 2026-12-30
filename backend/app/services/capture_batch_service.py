@@ -46,6 +46,9 @@ MAX_BATCH_PAGES = 600
 # 与前端 nginx 的 100 MB 请求体上限留出余量。
 MAX_PDF_BYTES = 95 * 1024 * 1024
 MAX_PAGES_PER_ATTEMPT = 12
+# 每份作业暂存的上限:收卷凭证能新建批次和上传,没有总量限制会被用来占满磁盘。
+MAX_PENDING_BATCHES = 10
+MAX_STAGED_BYTES = 2 * 1024 * 1024 * 1024
 
 _UNAVAILABLE_ATTENDANCE = (AttendanceStatus.ABSENT.value, AttendanceStatus.EXCUSED.value)
 
@@ -210,6 +213,7 @@ async def create_image_batch(
         raise Invalid(
             f"一叠最多 {MAX_BATCH_PAGES} 页", ErrorCode.CAPTURE_BATCH_TOO_LARGE, {"limit": MAX_BATCH_PAGES}
         )
+    await _ensure_batch_slot(db, session.id)
     batch = CaptureBatch(
         session_id=session.id,
         source=source.value,
@@ -233,6 +237,7 @@ async def create_pdf_batch(
 ) -> Dict[str, Any]:
     """原文件入库后交给 worker 拆页。"""
     ensure_editable(session)
+    await _ensure_batch_slot(db, session.id)
     head = stream.read(1024)
     stream.seek(0)
     if b"%PDF-" not in head:
@@ -275,7 +280,9 @@ async def add_batch_page(
         raise Invalid("页序号超出范围", ErrorCode.CAPTURE_BATCH_TOO_LARGE, {"limit": batch.expected_pages})
 
     info = media_service.sniff(data)
-    blank = await asyncio.to_thread(answer_images.looks_blank, data)
+    answer_images.ensure_decodable(info.width, info.height)
+    await _ensure_staging_room(db, session.id, len(data))
+    blank = await answer_images.decode(answer_images.looks_blank, data)
     sha256 = await asyncio.to_thread(storage.put_bytes, data)
     page = CaptureBatchPage(
         batch_id=batch_id,
@@ -701,6 +708,35 @@ async def _bump(db: AsyncSession, batch_id: int, revision: int) -> None:
     if result.rowcount != 1:
         await db.rollback()
         raise Conflict("这一叠刚刚有改动,请刷新后重试", ErrorCode.CAPTURE_BATCH_CHANGED)
+
+
+async def _ensure_batch_slot(db: AsyncSession, session_id: int) -> None:
+    pending = await db.scalar(
+        select(func.count(CaptureBatch.id)).where(
+            CaptureBatch.session_id == session_id,
+            CaptureBatch.status != BatchStatus.COMPLETED.value,
+        )
+    )
+    if int(pending or 0) >= MAX_PENDING_BATCHES:
+        raise _staging_full()
+
+
+async def _ensure_staging_room(db: AsyncSession, session_id: int, size: int) -> None:
+    staged = await db.scalar(
+        select(func.coalesce(func.sum(CaptureBatchPage.byte_size), 0))
+        .join(CaptureBatch, CaptureBatchPage.batch_id == CaptureBatch.id)
+        .where(
+            CaptureBatch.session_id == session_id,
+            CaptureBatch.status != BatchStatus.COMPLETED.value,
+            CaptureBatchPage.confirmed_at.is_(None),
+        )
+    )
+    if int(staged or 0) + size > MAX_STAGED_BYTES:
+        raise _staging_full()
+
+
+def _staging_full() -> Conflict:
+    return Conflict("还没核对的整叠答卷太多,请先确认或丢弃", ErrorCode.CAPTURE_STAGING_FULL)
 
 
 async def _finish_if_complete(db: AsyncSession, batch_id: int) -> None:

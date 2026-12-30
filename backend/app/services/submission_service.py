@@ -47,6 +47,7 @@ from app.models.submission import (
 )
 from app.models.user import User
 from app.services import (
+    answer_images,
     assessment_authz,
     assessment_common,
     assessment_service,
@@ -422,6 +423,7 @@ async def add_page(
         return existing
 
     info = media_service.sniff(data)
+    answer_images.ensure_decodable(info.width, info.height)
     count, last = (
         await db.execute(
             select(func.count(SubmissionPage.id), func.max(SubmissionPage.position)).where(

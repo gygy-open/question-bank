@@ -1,9 +1,17 @@
-"""答卷照片的图像处理:疑似空白判断、缩略图、旋转与缩小。均为同步函数,调用方放到线程里执行。"""
+"""答卷照片的图像处理:疑似空白判断、缩略图、旋转与缩小。
+
+图像函数是同步的,调用方经 decode() 放到线程里执行。
+"""
 from __future__ import annotations
 
+import asyncio
 import io
+from typing import Any, Callable, Optional, TypeVar
 
 from PIL import Image, ImageStat
+
+from app.capabilities.errors import Unprocessable
+from app.core.api_errors import ErrorCode
 
 THUMBNAIL_EDGE = 360
 JPEG_QUALITY = 85
@@ -20,6 +28,28 @@ _TRANSPOSE = {
     180: Image.Transpose.ROTATE_180,
     270: Image.Transpose.ROTATE_90,
 }
+
+# 答卷照片的像素上限:高压缩率的图片文件很小,完整解码却能占用数 GB 内存。
+MAX_PIXELS = 40_000_000
+
+# 同时解码的图片数,避免并发请求叠加内存占用。
+_decode_slots = asyncio.Semaphore(2)
+
+T = TypeVar("T")
+
+
+def ensure_decodable(width: Optional[int], height: Optional[int]) -> None:
+    if (width or 0) * (height or 0) > MAX_PIXELS:
+        limit = MAX_PIXELS // 1_000_000
+        raise Unprocessable(
+            f"图片尺寸过大（上限 {limit} 百万像素）", ErrorCode.CAPTURE_IMAGE_TOO_LARGE, {"limit": limit}
+        )
+
+
+async def decode(func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
+    """在线程里执行需要解码图片的函数,限制并发。"""
+    async with _decode_slots:
+        return await asyncio.to_thread(func, *args, **kwargs)
 
 
 def looks_blank(data: bytes) -> bool:

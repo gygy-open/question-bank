@@ -131,6 +131,8 @@ class ErrorCode(StrEnum):
     CAPTURE_MODE_REQUIRED = "capture.mode_required"
     CAPTURE_TARGET_OCCUPIED = "capture.target_occupied"
     CAPTURE_SHIFT_BLOCKED = "capture.shift_blocked"
+    CAPTURE_IMAGE_TOO_LARGE = "capture.image_too_large"
+    CAPTURE_STAGING_FULL = "capture.staging_full"
     # homework originals
     HOMEWORK_TOO_MANY_ATTACHMENTS = "homework.too_many_attachments"
     HOMEWORK_PDF_UNREADABLE = "homework.pdf_unreadable"

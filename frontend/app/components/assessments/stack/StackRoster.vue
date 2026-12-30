@@ -46,7 +46,8 @@ function meta(entry: RosterEntry): string {
 }
 
 function pickFirst(event: KeyboardEvent) {
-  if (event.isComposing) return
+  // 空搜索框里回车(连按或按住)不能把名单第一人填进去
+  if (event.isComposing || event.repeat || !query.value.trim()) return
   const first = matches.value[0]
   if (!first) return
   emit('pick', first.attempt_id)

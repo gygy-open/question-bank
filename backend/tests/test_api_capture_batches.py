@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core import storage
 from app.core.config import settings
 from app.models.submission import CaptureBatch, CaptureBatchPage, SubmissionPage
-from app.services import capture_naming, capture_split
+from app.services import answer_images, capture_batch_service, capture_naming, capture_split
 from app.services.media_gc import collect_garbage
 from app.worker import ProviderBreaker
 from tests.test_ai_grading import _add_model
@@ -236,6 +236,28 @@ async def test_blank_pages_are_flagged_but_kept(client, ctx, db_session):
     await _upload(client, h, batch_id, 1)
     pages = (await _detail(client, h, batch_id))["pages"]
     assert [(p["is_blank"], p["excluded"]) for p in pages] == [(True, False), (False, False)]
+
+
+async def test_oversized_images_and_staging_quota_are_rejected(client, ctx, db_session, monkeypatch):
+    h, session, _attempts = await _setup(client, ctx, db_session)
+    monkeypatch.setattr(answer_images, "MAX_PIXELS", 400 * 600 - 1)
+    batch_id = (await client.post(
+        f"{API}/assessment-sessions/{session['id']}/capture-batches", json={"expected_pages": 2}, headers=h
+    )).json()["id"]
+    r = await _upload(client, h, batch_id, 0)
+    assert r.status_code == 422 and r.json()["code"] == "capture.image_too_large"
+
+    monkeypatch.setattr(answer_images, "MAX_PIXELS", 40_000_000)
+    monkeypatch.setattr(capture_batch_service, "MAX_STAGED_BYTES", len(_photo(0)))
+    assert (await _upload(client, h, batch_id, 0)).status_code == 201
+    r = await _upload(client, h, batch_id, 1)
+    assert r.status_code == 409 and r.json()["code"] == "capture.staging_full"
+
+    monkeypatch.setattr(capture_batch_service, "MAX_PENDING_BATCHES", 1)
+    r = await client.post(
+        f"{API}/assessment-sessions/{session['id']}/capture-batches", json={"expected_pages": 1}, headers=h
+    )
+    assert r.status_code == 409 and r.json()["code"] == "capture.staging_full"
 
 
 async def test_phone_ticket_only_appends_to_its_own_batches(client, ctx, db_session):

@@ -253,7 +253,7 @@ async def read_batch_page(
         raise ApiError(404, ErrorCode.MEDIA_FILE_MISSING, "Media file missing")
     data = await asyncio.to_thread(storage.read_bytes, page.sha256)
     if thumb:
-        data = await asyncio.to_thread(answer_images.shrink, data, answer_images.THUMBNAIL_EDGE)
+        data = await answer_images.decode(answer_images.shrink, data, answer_images.THUMBNAIL_EDGE)
         return Response(data, media_type="image/jpeg", headers=_PRIVATE_IMAGE_HEADERS)
     return Response(data, media_type=page.mime, headers=_PRIVATE_IMAGE_HEADERS)
 
