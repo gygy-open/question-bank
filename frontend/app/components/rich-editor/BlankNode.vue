@@ -33,6 +33,7 @@ function requestEdit(event: MouseEvent) {
         contenteditable="false"
         class="rich-blank rich-blank--editable"
         :style="{ width: `${widthEm}em` }"
+        :data-label="node.attrs.label || undefined"
         role="img"
         :aria-label="t('richEditor.blank.label')"
         @click="requestEdit"

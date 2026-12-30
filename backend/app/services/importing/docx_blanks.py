@@ -3,7 +3,7 @@
 pandoc 会把只含空白的下划线 run 压成一个普通空格,横线信息(和宽度)就此丢失。这里在 pandoc
 之前预处理 docx:把连续的、只含空格/制表符的下划线 run 合并成一个由 ``_`` 组成的 run(并去掉
 下划线格式),下游沿用「连续下划线 = 填空」的约定(见 question_content_converter)。
-带文字的下划线 run(如被强调的词)保持原样。
+带序号的空(``   ①   ``)改写为 ``___①___``。带其他文字的下划线 run(如被强调的词)保持原样。
 """
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import List
 
 from lxml import etree
+
+from app.services.question_content_converter import BLANK_LABEL_PATTERN
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +28,8 @@ _PART_RE = re.compile(r"^word/(document|footnotes|endnotes)\.xml$")
 # 制表符宽度近似为若干个空格;少于该数量的下划线空白更像排版间隔而不是填空。
 _TAB_CHARS = 4
 _MIN_BLANK_CHARS = 3
+# 带序号的下划线两侧至少要有这么多空白才算填空,避免把加下划线的序号当成空。
+_MIN_LABEL_PADDING = 2
 _WHITESPACE = " \t\u00a0\u3000"
 
 
@@ -39,27 +43,27 @@ def _has_underline(run: etree._Element) -> bool:
     return u.get(f"{_W}val", "single") not in ("none", "0", "false")
 
 
-def _blank_width(run: etree._Element) -> int | None:
-    """纯空白(空格/制表符)的下划线 run 返回等效字符数;否则返回 None。"""
+def _underlined_text(run: etree._Element) -> str | None:
+    """只含空白,或只含一个填空序号的下划线 run 返回其文本(制表符展开);否则返回 None。"""
     if not _has_underline(run):
         return None
-    width = 0
+    text = ""
     for child in run:
         if child.tag == f"{_W}rPr":
             continue
         if child.tag == f"{_W}t":
-            text = child.text or ""
-            if text.strip(_WHITESPACE) != "":
-                return None
-            width += len(text)
+            text += child.text or ""
         elif child.tag == f"{_W}tab":
-            width += _TAB_CHARS
+            text += " " * _TAB_CHARS
         else:
             return None
-    return width or None
+    core = text.strip(_WHITESPACE)
+    if core and not re.fullmatch(BLANK_LABEL_PATTERN, core):
+        return None
+    return text or None
 
 
-def _rewrite_group(group: List[etree._Element], width: int) -> None:
+def _rewrite_group(group: List[etree._Element], replacement: str) -> None:
     first = group[0]
     for child in list(first):
         if child.tag != f"{_W}rPr":
@@ -70,33 +74,55 @@ def _rewrite_group(group: List[etree._Element], width: int) -> None:
             rpr.remove(u)
     t = etree.SubElement(first, f"{_W}t")
     t.set(f"{{{_XML_NS}}}space", "preserve")
-    t.text = "_" * width
+    t.text = replacement
     for run in group[1:]:
         run.getparent().remove(run)
+
+
+def _rewrite_blanks(group: List[tuple[etree._Element, str]]) -> int:
+    """处理一组连续的下划线 run,返回改写出的填空数。"""
+    text = "".join(part for _, part in group)
+    core = text.strip(_WHITESPACE)
+    if not core:
+        if len(text) < _MIN_BLANK_CHARS:
+            return 0
+        _rewrite_group([run for run, _ in group], "_" * len(text))
+        return 1
+
+    left = len(text) - len(text.lstrip(_WHITESPACE))
+    right = len(text) - len(text.rstrip(_WHITESPACE))
+    if re.fullmatch(BLANK_LABEL_PATTERN, core) and left + right >= _MIN_LABEL_PADDING:
+        line = f"{'_' * max(2, left)}{core}{'_' * max(2, right)}"
+        _rewrite_group([run for run, _ in group], line)
+        return 1
+
+    # 一组里有多个序号等情况:只改写其中的纯空白段。
+    changed = 0
+    spaces: List[tuple[etree._Element, str]] = []
+    for run, part in [*group, (None, "x")]:
+        if not part.strip(_WHITESPACE):
+            spaces.append((run, part))
+            continue
+        if spaces:
+            changed += _rewrite_blanks(spaces)
+            spaces = []
+    return changed
 
 
 def _convert_part(root: etree._Element) -> int:
     changed = 0
     for parent in list(root.iter()):
         children = list(parent)
-        group: List[etree._Element] = []
-        total = 0
+        group: List[tuple[etree._Element, str]] = []
 
-        def flush() -> None:
-            nonlocal group, total, changed
-            if group and total >= _MIN_BLANK_CHARS:
-                _rewrite_group(group, total)
-                changed += 1
-            group, total = [], 0
-
-        for child in children:
-            width = _blank_width(child) if child.tag == f"{_W}r" else None
-            if width is None:
-                flush()
+        for child in [*children, None]:
+            text = _underlined_text(child) if child is not None and child.tag == f"{_W}r" else None
+            if text is not None:
+                group.append((child, text))
                 continue
-            group.append(child)
-            total += width
-        flush()
+            if group:
+                changed += _rewrite_blanks(group)
+                group = []
     return changed
 
 

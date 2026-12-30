@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -85,6 +86,30 @@ async def test_ingest_pdf_electronic_text_and_embedded_image(tmp_path: Path):
     assert "Solve 2x + 3 = 11" in result.markdown
     assert "![](/api/v1/media/1)" in result.markdown
     assert len(stored) == 1
+
+
+@pytest.mark.asyncio
+async def test_ingest_pdf_restores_code_indentation_and_blank_lines(tmp_path: Path):
+    pdf_path = tmp_path / "code.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    # 缩进只体现在横坐标上;填空是画在序号下面的细矩形。
+    for row, (x, text) in enumerate(
+        [(72, "for i in range(3):"), (88, "if i > 0:"), (110, "s += i"), (72, "print(s)")]
+    ):
+        page.insert_text((x, 80 + row * 18), text, fontsize=11)
+    page.insert_text((72, 152), "if t >", fontsize=11)
+    page.insert_text((135, 152), "(1)", fontsize=11)
+    page.draw_rect(pymupdf.Rect(108, 154, 180, 154.7), color=None, fill=(0, 0, 0))
+    doc.save(str(pdf_path))
+    doc.close()
+
+    result = await ingest_pdf(pdf_path)
+
+    assert result.markdown.startswith(
+        "```python\nfor i in range(3):\n    if i > 0:\n        s += i\nprint(s)\nif t >"
+    )
+    assert re.search(r"if t >\s*_{4,}\(1\)_{4,}\n```$", result.markdown)
 
 
 @pytest.mark.asyncio

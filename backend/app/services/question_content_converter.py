@@ -11,7 +11,7 @@
 
 设计约束(见 docs/development/question-model-v2.md §0/§7/§10):
 - 目标节点集 = 前端 `schemaExtensions.ts` 白名单;不启用 heading/blockquote/strike/code/
-  codeblock/horizontalRule,一律降级为纯文本段落且保留可见文字。
+  horizontalRule,一律降级为纯文本段落且保留可见文字。围栏代码块转为 `codeBlock`。
 - 任何无法识别的输入绝不静默丢字符。
 - 空字段 → `None`(不存空 doc)。
 """
@@ -49,6 +49,14 @@ _MD_PARSER = (
 _PANDOC_UNDERLINE_RE = re.compile(r"\[([^\[\]\n]*)\]\{\.underline\}")
 # 填空占位:3 个以上连续下划线,或只含空白的下划线文本,都视为一个 blank。
 _BLANK_UNDERSCORES_RE = re.compile(r"_{3,}")
+# 带序号的填空横线(``____①____``):整体是一个空,序号进 blank 节点的 label。
+BLANK_LABEL_PATTERN = r"(?:[①-⑳▲]|[(（]\d{1,2}[)）])"
+_LABELLED_BLANK = (
+    rf"_{{2,}}[ \t\u00a0\u3000]*(?P<label>{BLANK_LABEL_PATTERN})[ \t\u00a0\u3000]*_{{2,}}"
+)
+_BLANK_PLACEHOLDER_RE = re.compile(rf"{_LABELLED_BLANK}|_{{3,}}")
+# 行内代码单独匹配,避免给代码里的下划线加转义。
+_CODE_SPAN_OR_LABELLED_BLANK_RE = re.compile(rf"(?P<code>(`+).+?\2)|{_LABELLED_BLANK}")
 _BLANK_EM_PER_CHAR = 0.5
 _BLANK_MIN_WIDTH_EM = 2
 _BLANK_MAX_WIDTH_EM = 30
@@ -81,6 +89,34 @@ _TABLE_SEPARATOR_RE = re.compile(r"^[\s|:-]+$")
 _FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 
 
+def _fenced_line_flags(lines: list[str]) -> list[bool]:
+    """逐行标记是否属于围栏代码块(含围栏行本身)。"""
+    flags: list[bool] = []
+    fence: Optional[str] = None
+    for line in lines:
+        fence_match = _FENCE_RE.match(line)
+        flags.append(fence is not None or fence_match is not None)
+        if fence_match:
+            marker = fence_match.group(1)
+            if fence is None:
+                fence = marker
+            elif marker[0] == fence[0] and len(marker) >= len(fence):
+                fence = None
+    return flags
+
+
+def _escape_labelled_blanks(md: str) -> str:
+    """转义带序号横线的下划线,否则 ``____①____`` 会被解析成加粗的 ①,横线丢失。"""
+    lines = md.split("\n")
+    for index, fenced in enumerate(_fenced_line_flags(lines)):
+        if not fenced:
+            lines[index] = _CODE_SPAN_OR_LABELLED_BLANK_RE.sub(
+                lambda m: m.group(0) if m.group("code") else m.group(0).replace("_", r"\_"),
+                lines[index],
+            )
+    return "\n".join(lines)
+
+
 def _ensure_blank_line_before_tables(md: str) -> str:
     """在表格表头前保证有一个空行。
 
@@ -91,18 +127,9 @@ def _ensure_blank_line_before_tables(md: str) -> str:
     """
     lines = md.split("\n")
     out: list[str] = []
-    fence: Optional[str] = None
+    fenced = _fenced_line_flags(lines)
     for index, line in enumerate(lines):
-        fence_match = _FENCE_RE.match(line)
-        if fence_match:
-            marker = fence_match.group(1)
-            if fence is None:
-                fence = marker
-            elif marker[0] == fence[0] and len(marker) >= len(fence):
-                fence = None
-            out.append(line)
-            continue
-        if fence is None and _TABLE_ROW_PREFIX_RE.match(line):
+        if not fenced[index] and _TABLE_ROW_PREFIX_RE.match(line):
             next_line = lines[index + 1] if index + 1 < len(lines) else ""
             is_header = bool(
                 _TABLE_ROW_PREFIX_RE.match(next_line)
@@ -141,6 +168,7 @@ def markdown_to_rich_doc_with_review(
         normalized_md = _DETACHED_IMAGE_SIZE_RE.sub(r"\1\2", md)
         normalized_md = _PANDOC_UNDERLINE_RE.sub(r"<u>\1</u>", normalized_md)
         normalized_md = _ensure_blank_line_before_tables(normalized_md)
+        normalized_md = _escape_labelled_blanks(normalized_md)
         tokens = _MD_PARSER.parse(normalized_md)
         root = SyntaxTreeNode(tokens)
 
@@ -163,28 +191,33 @@ def _blank_width_em(char_count: int) -> int:
     return max(_BLANK_MIN_WIDTH_EM, min(_BLANK_MAX_WIDTH_EM, width))
 
 
-def _blank_node(index: int, char_count: int) -> Node:
-    return {
-        "type": "blank",
-        "attrs": {"blankId": f"blk_{index}", "widthEm": _blank_width_em(char_count)},
-    }
+def _blank_node(index: int, char_count: int, label: Optional[str] = None) -> Node:
+    attrs: dict[str, Any] = {"blankId": f"blk_{index}", "widthEm": _blank_width_em(char_count)}
+    if label:
+        attrs["label"] = label
+    return {"type": "blank", "attrs": attrs}
 
 
 def _split_text_into_blanks(node: Node, next_index: int) -> list[Node]:
     """把一个 text 节点按填空占位切成 text / blank 节点;没有占位时原样返回。"""
     text = node.get("text") or ""
     marks = node.get("marks") or []
-    if any(m.get("type") == "underline" for m in marks) and text.strip() == "":
-        if len(text) >= _BLANK_MIN_WHITESPACE_CHARS:
-            return [_blank_node(next_index, len(text))]
-        return [node]
+    if any(m.get("type") == "underline" for m in marks):
+        stripped = text.strip()
+        if not stripped:
+            if len(text) >= _BLANK_MIN_WHITESPACE_CHARS:
+                return [_blank_node(next_index, len(text))]
+            return [node]
+        if re.fullmatch(BLANK_LABEL_PATTERN, stripped):
+            return [_blank_node(next_index, len(text), stripped)]
 
     out: list[Node] = []
     pos = 0
-    for m in _BLANK_UNDERSCORES_RE.finditer(text):
+    for m in _BLANK_PLACEHOLDER_RE.finditer(text):
         if m.start() > pos:
             out.append(_text(text[pos : m.start()], marks))
-        out.append(_blank_node(next_index + sum(1 for n in out if n["type"] == "blank"), m.end() - m.start()))
+        index = next_index + sum(1 for n in out if n["type"] == "blank")
+        out.append(_blank_node(index, m.end() - m.start(), m.group("label")))
         pos = m.end()
     if not out:
         return [node]
@@ -211,7 +244,9 @@ def _convert_blank_placeholders(doc: Node) -> None:
                 counter[0] += sum(1 for p in pieces if p["type"] == "blank")
                 new_children.extend(pieces)
             else:
-                walk(child)
+                # 代码块只能放纯文本,横线原样保留为下划线字符。
+                if child.get("type") != "codeBlock":
+                    walk(child)
                 new_children.append(child)
         node["content"] = new_children
 
@@ -230,8 +265,11 @@ def blanks_to_underscores(doc: RichDoc) -> RichDoc:
         new_children: list[Node] = []
         for child in children:
             if child.get("type") == "blank":
-                width = (child.get("attrs") or {}).get("widthEm") or 4
-                new_children.append(_text("_" * max(3, int(width / _BLANK_EM_PER_CHAR))))
+                attrs = child.get("attrs") or {}
+                length = max(3, int((attrs.get("widthEm") or 4) / _BLANK_EM_PER_CHAR))
+                label = str(attrs.get("label") or "")
+                line = "_" * max(2, length // 2) if label else "_" * length
+                new_children.append(_text(f"{line}{label}{line}" if label else line))
             else:
                 walk(child)
                 new_children.append(child)
@@ -266,15 +304,29 @@ def _convert_block(node: SyntaxTreeNode, needs_review: list[bool]) -> list[Node]
             item_content: list[Node] = []
             for child in item.children:
                 item_content.extend(_convert_block(child, needs_review))
-            if not item_content:
-                item_content = [_paragraph([])]
+            # listItem 的 schema 要求以段落开头。
+            if not item_content or item_content[0]["type"] != "paragraph":
+                item_content.insert(0, _paragraph([]))
             items.append({"type": "listItem", "content": item_content})
         if not items:
             return []
         return [{"type": list_type, "content": items}]
 
-    if t in ("fence", "code_block"):
-        # 降级:代码块 → 纯文本段落,保留代码原文。
+    if t == "fence":
+        text = node.content.rstrip("\n")
+        if not text:
+            return []
+        language = node.info.strip().split(maxsplit=1)
+        return [
+            {
+                "type": "codeBlock",
+                "attrs": {"language": language[0] if language else None},
+                "content": [_text(text)],
+            }
+        ]
+
+    if t == "code_block":
+        # 降级:缩进代码块多是排版缩进,按纯文本段落处理。
         text = node.content.rstrip("\n")
         return [_paragraph([_text(text)] if text else [])]
 
@@ -548,7 +600,7 @@ def rich_doc_to_plain_text(doc: RichDoc) -> str:
 
 
 # listItem 不单独换行,靠其内部段落分隔,避免列表项间出现空行。
-_BLOCK_TYPES = {"paragraph", "heading", "blockMath"}
+_BLOCK_TYPES = {"paragraph", "heading", "blockMath", "codeBlock"}
 
 
 def _node_text(node: Node) -> str:

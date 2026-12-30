@@ -363,6 +363,36 @@ html[data-reduce-motion] *, html[data-reduce-motion] *::before, html[data-reduce
   .material-sidebar { background: var(--sidebar); backdrop-filter: none; }
 }
 
+/* Program code in question content: keeps indentation and scrolls long lines. The CJK fonts before
+   `monospace` also provide full-size circled digits (①②), which Consolas lacks. */
+.rich-content pre,
+.rich-editor .ProseMirror pre {
+  margin: 0.5em 0;
+  padding: 0.6em 0.8em;
+  overflow-x: auto;
+  white-space: pre;
+  tab-size: 4;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  color: var(--foreground);
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", monospace;
+  font-size: 0.95em;
+  line-height: 1.5;
+}
+.rich-content pre code,
+.rich-editor .ProseMirror pre code {
+  font: inherit;
+  color: inherit;
+}
+
+/* Numbered blank (____①____): the number sits on the line. */
+.rich-blank[data-label]::after {
+  content: attr(data-label);
+  display: block;
+  text-align: center;
+  line-height: 1em;
+}
+
 /* Clamped text that overflows fades out instead of being cut mid-line. */
 .qb-fade-bottom {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);

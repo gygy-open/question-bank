@@ -89,7 +89,7 @@ Rank 2 never authorizes changing what an expression computes or means. When a ru
 - **Stem (content)**:
     - You **must** remove the leading question number (such as "1.", "2、", "(1)").
     - You **must** keep image placeholder tokens such as `@@IMG0@@` and `@@IMG1@@` (each stands for one image) exactly as they are, at the position where they appear in the source. **Do not** delete, translate, modify, or try to interpret them.
-    - Blank placeholders in fill-in-the-blank questions (runs of underscores such as `\_\_\_\_` or `____`) mark the blanks. Keep every one of them at its original position and length; never drop them or replace them with spaces.
+    - Blank placeholders in fill-in-the-blank questions (runs of underscores such as `\_\_\_\_` or `____`) mark the blanks. Keep every one of them at its original position and length; never drop them or replace them with spaces. A numbered blank such as `____①____` is one blank: keep the underscores on both sides of the number.
 - **Options (options)**: for choice and option-matching questions, extract the option list (for option-matching questions, the full shared set of candidate options).
 - **Answer (answer)**:
     - **Option-matching questions**: give a string of option letters in blank order, such as `"CAGDE"`.
@@ -105,6 +105,7 @@ Rank 2 never authorizes changing what an expression computes or means. When a ru
 ### 2. Formatting
 - **LaTeX formulas**: check every text field. Any mathematical formula that is not yet in LaTeX **must** be converted (inline `$...$`, multi-line `$$...$$`).
 - **Tables**: if the stem or analysis contains a table, you **must** keep it exactly as a Markdown pipe table (`| Col A | Col B |` plus the separator row `| --- | --- |`). **Do not** flatten it into plain text or a list.
+- **Program code**: put every multi-line program in a fenced code block (```` ```python ````), preserving line breaks, indentation, blanks such as `____①____` and drawn boxes character for character. Code blocks already present in the source must be copied unchanged.
 
 ### 3. Knowledge points (knowledge_points)
 - Return **1 to 3** knowledge points you are confident about. Precision beats coverage: a wrong knowledge point is worse than a missing one, because the library also retrieves knowledge points from its vector index and merges them in.
@@ -176,7 +177,7 @@ Rank 2 never authorizes changing what an expression computes or means. When a ru
 - **Stem (content)**:
     - You **must** remove the leading question number.
     - You **must** keep image placeholder tokens such as `@@IMG0@@` and `@@IMG1@@` (each stands for one image) exactly as they are, at the position where they appear in the source. **Do not** delete, translate, modify, or try to interpret them.
-    - Blank placeholders in fill-in-the-blank questions (runs of underscores such as `\_\_\_\_` or `____`) mark the blanks. Keep every one of them at its original position and length; never drop them or replace them with spaces.
+    - Blank placeholders in fill-in-the-blank questions (runs of underscores such as `\_\_\_\_` or `____`) mark the blanks. Keep every one of them at its original position and length; never drop them or replace them with spaces. A numbered blank such as `____①____` is one blank: keep the underscores on both sides of the number.
 - **Options (options)**: for choice and option-matching questions, extract the option list (for option-matching questions, the full shared set of candidate options).
 - **Answer (answer)**:
     - **Solve every question yourself**; do not simply copy the marks that appear in the source.
@@ -192,6 +193,7 @@ Rank 2 never authorizes changing what an expression computes or means. When a ru
 ### 2. Formatting
 - **LaTeX formulas**: all mathematical formulas **must** be converted to LaTeX (inline `$...$`, multi-line `$$...$$`).
 - **Tables**: if the stem or analysis contains a table, you **must** keep it exactly as a Markdown pipe table (`| Col A | Col B |` plus the separator row `| --- | --- |`). **Do not** flatten it into plain text or a list.
+- **Program code**: put every multi-line program in a fenced code block (```` ```python ````), preserving line breaks, indentation, blanks such as `____①____` and drawn boxes character for character. Code blocks already present in the source must be copied unchanged.
 
 ### 3. Knowledge points (knowledge_points)
 - Return **1 to 3** knowledge points you are confident about, using standard subject terminology. Precision beats coverage: a wrong knowledge point is worse than a missing one, because the library also retrieves knowledge points from its vector index and merges them in. Do not pad the list to reach a count.

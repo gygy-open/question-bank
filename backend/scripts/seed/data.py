@@ -20,8 +20,15 @@ def m(latex: str) -> Node:
     return {"type": "inlineMath", "attrs": {"latex": latex}}
 
 
-def blank(blank_id: str, width_em: int = 6) -> Node:
-    return {"type": "blank", "attrs": {"blankId": blank_id, "widthEm": width_em}}
+def blank(blank_id: str, width_em: int = 6, label: str = "") -> Node:
+    attrs = {"blankId": blank_id, "widthEm": width_em}
+    if label:
+        attrs["label"] = label
+    return {"type": "blank", "attrs": attrs}
+
+
+def code(*lines: str) -> Node:
+    return {"type": "codeBlock", "attrs": {"language": "python"}, "content": [{"type": "text", "text": "\n".join(lines)}]}
 
 
 def p(*parts: Inline) -> Node:
@@ -52,23 +59,24 @@ SUBJECTS: List[SeedSubject] = [
     {"slug": "math", "name": "数学", "description": "开发示例学科"},
     {"slug": "chinese", "name": "语文", "description": "开发示例学科"},
     {"slug": "english", "name": "英语", "description": "开发示例学科"},
+    {"slug": "it", "name": "信息技术", "description": "开发示例学科"},
 ]
 
 USERS: List[SeedUser] = [
     {
         "username": "teacher",
         "full_name": "学科负责人",
-        "roles": {"math": "manager", "chinese": "editor", "english": "viewer"},
+        "roles": {"math": "manager", "chinese": "editor", "english": "viewer", "it": "manager"},
     },
     {
         "username": "editor",
         "full_name": "编辑老师",
-        "roles": {"math": "editor", "chinese": "editor", "english": "editor"},
+        "roles": {"math": "editor", "chinese": "editor", "english": "editor", "it": "editor"},
     },
     {
         "username": "viewer",
         "full_name": "只读老师",
-        "roles": {"math": "viewer", "chinese": "viewer", "english": "viewer"},
+        "roles": {"math": "viewer", "chinese": "viewer", "english": "viewer", "it": "viewer"},
     },
     {"username": "outsider", "full_name": "未加入学科", "roles": {}},
 ]
@@ -111,6 +119,11 @@ KNOWLEDGE_TREES: Dict[str, KnowledgeTree] = {
         "阅读理解": {
             "细节理解": ["事实细节"],
             "推理判断": ["主旨大意"],
+        },
+    },
+    "it": {
+        "算法与程序设计": {
+            "Python 基础": ["循环结构", "分支结构", "列表与字符串"],
         },
     },
 }
@@ -310,6 +323,65 @@ QUESTIONS: Dict[str, List[SeedQuestion]] = {
             "tags": ["七年级"],
         },
     ],
+    # 覆盖代码缩进、代码里的方框与带序号横线、正文里带序号的填空。
+    "it": [
+        {
+            "key": "it-code-box",
+            "q_type": "single_choice",
+            "difficulty": 2,
+            "content": doc(
+                p("下列程序用于求列表中所有偶数的和，方框处应填入的语句是（　　）"),
+                code(
+                    "nums = [3, 8, 5, 12]",
+                    "total = 0",
+                    "for n in nums:",
+                    "    if n % 2 == 0:",
+                    "        ┌────────────┐",
+                    "        │            │",
+                    "        └────────────┘",
+                    "print(total)",
+                ),
+            ),
+            "options": _options("total = n", "total += n", "total += 1", "n += total"),
+            "answer": {"kind": "single_choice", "correct": "opt_b"},
+            "knowledge_points": ["循环结构", "分支结构"],
+        },
+        {
+            "key": "it-range-blank",
+            "q_type": "fill_in_the_blank",
+            "difficulty": 1,
+            "content": doc(p("表达式 len(range(1, 10, 2)) 的值是 ", blank("blk_1", 6, "①"), "。")),
+            "answer": {
+                "kind": "fill_in_the_blank",
+                "blanks": [{"id": "blk_1", "accept": [doc("5")]}],
+            },
+            "knowledge_points": ["循环结构"],
+            "tags": ["易错题"],
+        },
+        {
+            "key": "it-longest-run",
+            "q_type": "free_response",
+            "difficulty": 4,
+            "content": doc(
+                p("函数 longest_run(s) 返回字符串 s 中相同字符连续出现的最大次数，请在划线处填入合适的代码。"),
+                code(
+                    "def longest_run(s):",
+                    "    best = count = 0",
+                    "    for i in range(len(s)):",
+                    "        if i > 0 and ______①______:",
+                    "            count += 1",
+                    "        else:",
+                    "            count = 1  # 当前字符与前一个字符不同（或是第一个字符）时，从 1 开始重新计数",
+                    "        if count > best:",
+                    "            ______②______",
+                    "    return best",
+                ),
+            ),
+            "answer": {"kind": "free_response", "reference": doc(code("s[i] == s[i - 1]", "best = count"))},
+            "knowledge_points": ["列表与字符串", "循环结构"],
+            "tags": ["经典题"],
+        },
+    ],
 }
 
 
@@ -425,6 +497,16 @@ COMPOSITIONS: Dict[str, List[SeedComposition]] = {
             "sections": [
                 ("Part I Grammar & Vocabulary", ["english-present-simple", "english-past-simple", "english-word-matching"]),
                 ("Part II Reading", ["stimulus:english-reading-tom"]),
+            ],
+        }
+    ],
+    "it": [
+        {
+            "title": "【示例】Python 程序设计练习",
+            "description": "开发 seed 生成的示例组卷",
+            "sections": [
+                ("一、选择与填空", ["it-code-box", "it-range-blank"]),
+                ("二、程序填空", ["it-longest-run"]),
             ],
         }
     ],

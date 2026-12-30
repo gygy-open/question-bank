@@ -43,7 +43,8 @@ export function richDocToPlainText(doc: RichDoc | null | undefined): string {
             return
         }
         if (node.type === 'blank') {
-            parts.push('____')
+            const label = node.attrs?.label
+            parts.push(typeof label === 'string' && label ? `__${label}__` : '____')
             return
         }
         if (node.type === 'audio') {
@@ -59,7 +60,7 @@ export function richDocToPlainText(doc: RichDoc | null | undefined): string {
             walk(child)
         }
         // 段落等块级节点之间补空格，避免文字粘连。
-        if (node.type === 'paragraph') parts.push(' ')
+        if (node.type === 'paragraph' || node.type === 'codeBlock') parts.push(' ')
     }
     for (const node of doc.content ?? []) {
         walk(node)
@@ -93,7 +94,7 @@ export function isEmptyRichDoc(doc: RichDoc | null | undefined): boolean {
     return content.every((node) => node.type === 'paragraph' && !nodeHasContent(node))
 }
 
-const TEXTBLOCK_TYPES = new Set(['paragraph', 'heading'])
+const TEXTBLOCK_TYPES = new Set(['paragraph', 'heading', 'codeBlock'])
 
 /**
  * 把块级位置上的图片包进段落：题目编辑器里 image 是行内节点，

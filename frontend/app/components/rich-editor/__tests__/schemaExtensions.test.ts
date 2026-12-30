@@ -95,6 +95,24 @@ describe('blank widthEm 渲染与规整', () => {
     })
 })
 
+describe('代码块与带序号的填空', () => {
+    it('渲染代码块并保留缩进，填空保留序号', () => {
+        const code = 'for i in a:\n    s += 1'
+        const doc = {
+            type: 'doc',
+            content: [
+                { type: 'codeBlock', attrs: { language: 'python' }, content: [{ type: 'text', text: code }] },
+                { type: 'paragraph', content: [{ type: 'blank', attrs: { blankId: 'b1', label: '①' } }] },
+            ],
+        }
+        const html = generateHTML(doc, getSchemaExtensions())
+        expect(html).toContain('<pre')
+        expect(html).toContain(code)
+        expect(html).toContain('data-label="①"')
+        expect(generateJSON(html, getSchemaExtensions()).content?.[1]?.content?.[0]?.attrs?.label).toBe('①')
+    })
+})
+
 describe('image align 渲染与回读', () => {
     function imageDoc(align: unknown): RichDocNode {
         return {

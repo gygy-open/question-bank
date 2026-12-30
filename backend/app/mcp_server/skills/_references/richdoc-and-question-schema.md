@@ -59,6 +59,14 @@ Upload the local file first via `create_media_upload_url` + `curl`, then embed t
 ### Lists & Tables
 Standard Tiptap nodes are supported: `bulletList` / `orderedList` -> `listItem` -> `paragraph`; `table` -> `tableRow` -> `tableHeader` / `tableCell` -> `paragraph`.
 
+### Program Code (`codeBlock`)
+Use a block node for multi-line programs so line breaks and indentation survive:
+```json
+{ "type": "codeBlock", "attrs": { "language": "python" }, "content": [{ "type": "text", "text": "for i in range(3):\n    s += ____①____" }] }
+```
+- A `codeBlock` holds plain text only: write blanks inside code as underscores, not `blank` nodes.
+- A numbered blank in a paragraph may carry `attrs.label` (e.g. `"①"`).
+
 ---
 
 ## 2. Question Types (`q_type`), `options`, and `answer`

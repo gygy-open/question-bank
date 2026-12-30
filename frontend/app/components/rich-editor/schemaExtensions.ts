@@ -132,6 +132,11 @@ export const Blank = Node.create({
                     return { 'data-width-em': String(width), style: `width:${width}em` }
                 },
             },
+            label: {
+                default: null,
+                parseHTML: (el) => el.getAttribute('data-label'),
+                renderHTML: (attrs) => (attrs.label ? { 'data-label': attrs.label } : {}),
+            },
         }
     },
 
@@ -155,11 +160,14 @@ export const Blank = Node.create({
         return {
             insertBlank:
                 (blankId?: string) =>
-                ({ commands }) =>
-                    commands.insertContent({
-                        type: this.name,
-                        attrs: { blankId: blankId ?? generateBlankId() },
-                    }),
+                ({ commands, state }) =>
+                    // 代码块只能放纯文本，插节点会把代码块拆开，改为插入下划线。
+                    state.selection.$from.parent.type.spec.code
+                        ? commands.insertContent('________')
+                        : commands.insertContent({
+                            type: this.name,
+                            attrs: { blankId: blankId ?? generateBlankId() },
+                        }),
             setBlankWidth:
                 (pos: number, widthEm: number) =>
                 ({ tr, dispatch }) => {
@@ -244,7 +252,7 @@ export function getSchemaExtensions(options: SchemaExtensionOptions = {}) {
         StarterKit.configure({
             heading: false,
             blockquote: false,
-            codeBlock: false,
+            codeBlock: { enableTabIndentation: true, tabSize: 4 },
             code: false,
             strike: false,
             horizontalRule: false,

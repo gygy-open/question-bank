@@ -261,11 +261,24 @@ def test_inline_code_degraded_preserves_text():
     )
 
 
-def test_code_block_degraded_preserves_text():
-    doc = markdown_to_rich_doc("```\nint x = 1;\n```")
-    node = doc["content"][0]
-    assert node["type"] == "paragraph"
-    assert "int x = 1;" in rich_doc_to_plain_text(doc)
+def test_fenced_code_block_keeps_indentation_and_blanks():
+    code = "for i in a:\n    s += ____①____"
+    doc = markdown_to_rich_doc(f"```python\n{code}\n```", blanks=True)
+    assert doc["content"] == [
+        {"type": "codeBlock", "attrs": {"language": "python"}, "content": [{"type": "text", "text": code}]}
+    ]
+    assert markdown_to_rich_doc(rich_doc_to_markdown(doc), blanks=True) == doc
+
+
+def test_numbered_blank_is_not_parsed_as_bold():
+    doc = markdown_to_rich_doc("if t> ____①____ and `__②__`")
+    assert rich_doc_to_plain_text(doc) == "if t> ____①____ and __②__"
+
+    stem = markdown_to_rich_doc("if t> ____①____:", blanks=True)
+    blank = stem["content"][0]["content"][1]
+    assert blank["type"] == "blank"
+    assert blank["attrs"]["label"] == "①"
+    assert rich_doc_to_markdown(stem) == "if t> __①__:"
 
 
 def test_horizontal_rule_drops_no_characters():

@@ -67,6 +67,23 @@ def test_short_or_text_underline_is_left_alone(tmp_path):
     assert not out.exists()
 
 
+def test_numbered_underline_keeps_line_around_number(tmp_path):
+    src = tmp_path / "a.docx"
+
+    def build(p):
+        p.add_run("if t>")
+        _underlined(p, "    ")
+        _underlined(p, "①")
+        _underlined(p, "    ")
+        p.add_run("见")
+        _underlined(p, "②")
+
+    _build(src, build)
+    markdown = _convert(src)
+    assert "\\_\\_\\_\\_①\\_\\_\\_\\_" in markdown
+    assert "[②]{.underline}" in markdown
+
+
 def test_underlined_tab_counts_as_blank(tmp_path):
     src = tmp_path / "a.docx"
 

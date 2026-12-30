@@ -11,11 +11,13 @@ import asyncio
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Awaitable, Callable, List, Optional, Tuple
+from typing import Awaitable, Callable, Dict, List, Optional, Set, Tuple
 
 import pymupdf
 
 from app.core import storage
+
+from .pdf_layout import LayoutPage, extract_layout_pages
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +67,7 @@ class _PdfTextInspection:
     is_scanned: bool
     is_garbled: bool
     has_math_fonts: bool
+    continued_pages: Set[int] = field(default_factory=set)  # 开头接续上一页代码段的页
 
 
 @dataclass
@@ -188,9 +191,20 @@ def _inspect_and_extract_text(file_path: Path) -> _PdfTextInspection:
                 imgs.append((extracted["image"], f"pdf-p{page_idx + 1}-img{xref}.{ext}"))
             page_images_raw.append(imgs)
 
+        layout_pages: Dict[int, LayoutPage] = {}
+        try:
+            layout_pages = extract_layout_pages(doc)
+        except Exception:  # noqa: BLE001 - 版面重建失败时沿用默认提取结果
+            logger.warning("PDF layout reconstruction failed: %s", file_path.name, exc_info=True)
+
         avg_chars = total_effective / page_count if page_count else 0.0
         is_scanned = avg_chars < _SCANNED_AVG_CHARS_THRESHOLD
         is_garbled = _is_garbled_text(page_texts)
+        continued_pages: Set[int] = set()
+        for index, layout in layout_pages.items():
+            page_texts[index] = layout.text
+            if layout.continues_code:
+                continued_pages.add(index)
         return _PdfTextInspection(
             page_count=page_count,
             page_texts=page_texts,
@@ -198,6 +212,7 @@ def _inspect_and_extract_text(file_path: Path) -> _PdfTextInspection:
             is_scanned=is_scanned,
             is_garbled=is_garbled,
             has_math_fonts=has_math_fonts,
+            continued_pages=continued_pages,
         )
     finally:
         doc.close()
@@ -246,8 +261,13 @@ async def _assemble_markdown(
             url = await store(img_bytes, img_name)
             if url:
                 parts.append(f"![]({url})")
-        if parts:
-            sections.append("\n\n".join(parts))
+        if not parts:
+            continue
+        section = "\n\n".join(parts)
+        # 跨页的代码段并回一个代码块(上一页末尾有配图时保持两个)。
+        if page_idx in inspection.continued_pages and sections and sections[-1].endswith("\n```"):
+            section = sections.pop().removesuffix("\n```") + "\n" + section.removeprefix("```python\n")
+        sections.append(section)
     return "\n\n".join(sections)
 
 

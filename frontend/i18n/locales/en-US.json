@@ -3322,6 +3322,7 @@
         "paragraph": "Text",
         "bulletList": "Bulleted List",
         "orderedList": "Numbered List",
+        "codeBlock": "Code Block",
         "image": "Image",
         "audio": "Audio",
         "inlineMath": "Inline Formula",

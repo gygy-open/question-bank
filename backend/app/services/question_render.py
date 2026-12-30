@@ -39,6 +39,10 @@ def _blank_underscores(node: dict[str, Any]) -> str:
         width = _BLANK_WIDTH_DEFAULT_EM
     else:
         width = min(_BLANK_WIDTH_MAX_EM, max(_BLANK_WIDTH_MIN_EM, float(value)))
+    label = str((node.get("attrs") or {}).get("label") or "")
+    if label:
+        line = "_" * max(2, round(width / 2))
+        return f"{line}{label}{line}"
     return "_" * round(width)
 
 
@@ -68,6 +72,14 @@ def _block_to_md(node: dict[str, Any]) -> str:
 
     if t == "paragraph":
         return _inline_to_md(node.get("content") or [])
+
+    if t == "codeBlock":
+        code = "".join(str(c.get("text") or "") for c in node.get("content") or [] if isinstance(c, dict))
+        fence = "```"
+        while fence in code:
+            fence += "`"
+        language = (node.get("attrs") or {}).get("language") or ""
+        return f"{fence}{language}\n{code}\n{fence}"
 
     if t == "blockMath":
         latex = (node.get("attrs") or {}).get("latex", "")

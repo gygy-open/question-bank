@@ -44,8 +44,8 @@ async def _count(db, model) -> int:
 
 async def test_seed_is_idempotent(db_session):
     first = await seed(db_session, ai_env=_ai_env(), reload_embeddings=False)
-    assert first.created["subject"] == 3
-    assert first.created["composition"] == 3
+    assert first.created["subject"] == 4
+    assert first.created["composition"] == 4
     assert first.created["ai_active_model"] == 3  # gpt-4o-mini fills text + vision, plus embedding
     counts = {
         m: await _count(db_session, m)

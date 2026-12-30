@@ -12,6 +12,7 @@ import {
     Music,
     Sigma,
     SquareSigma,
+    Code,
 } from '@lucide/vue'
 import SlashCommandList from './SlashCommandList.vue'
 import { DEFAULT_LOCALE, translate } from '@/lib/locale'
@@ -63,6 +64,15 @@ const ITEMS: SlashCommandItemDef[] = [
         aliases: ['ordered', 'ol', 'number', 'liebiao'],
         command: ({ editor, range }) => {
             editor.chain().focus().deleteRange(range).toggleOrderedList().run()
+        },
+    },
+    {
+        titleKey: 'richEditor.slash.items.codeBlock',
+        icon: Code,
+        aliases: ['code', 'codeblock', 'python', 'daima'],
+        hint: '```',
+        command: ({ editor, range }) => {
+            editor.chain().focus().deleteRange(range).toggleCodeBlock().run()
         },
     },
     {
