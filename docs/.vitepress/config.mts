@@ -4,7 +4,8 @@ import { redirectScript } from './lang-redirect.mts'
 import { en } from './locales/en.mts'
 import { zh, zhSearch } from './locales/zh.mts'
 // https://vitepress.dev/reference/site-config
-const base = '/question-bank/'
+// GitHub Pages serves the site under /question-bank/; Cloudflare builds set DOCS_BASE=/.
+const base = process.env.DOCS_BASE ?? '/question-bank/'
 
 export default defineConfig({
   // Project Pages: https://gygy-open.github.io/question-bank/
