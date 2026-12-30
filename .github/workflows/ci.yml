@@ -146,7 +146,7 @@ jobs:
       - name: i18n check
         run: pnpm i18n:check
 
-  # Catch docs build breakage in the PR instead of after merge (docs-pages.yml deploys from main).
+  # Catch docs build breakage in the PR instead of after merge.
   docs-build:
     needs: changes
     if: needs.changes.outputs.docs == 'true' && github.event_name == 'pull_request'

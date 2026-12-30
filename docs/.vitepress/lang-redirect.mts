@@ -1,4 +1,4 @@
-// Browser-language detection for the docs site. GitHub Pages is static, so the
+// Browser-language detection for the docs site. The site is static, so the
 // redirect runs client-side: first-time visitors whose preferred browser
 // language is not Chinese are sent to the English page, and the theme remembers
 // the locale of every bilingual page visited afterwards, so a manual switch via

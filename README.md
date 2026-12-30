@@ -9,8 +9,8 @@
 
 ## 🧭 从手头的材料开始
 
-- **有现成试卷**：把 Word、PDF、图片、Markdown 交给[智能导入](https://gygy-open.github.io/question-bank/features/import)，AI 拆成题目，审核后入库并存为稿件，接着就能布置、收卷、批改、看学情。
-- **练习册或黑板上的题**：不用录题，填上题数就能[布置作业](https://gygy-open.github.io/question-bank/features/homework)，批完点一下记下谁错了哪题。
+- **有现成试卷**：把 Word、PDF、图片、Markdown 交给[智能导入](https://qb.gygy.me/features/import)，AI 拆成题目，审核后入库并存为稿件，接着就能布置、收卷、批改、看学情。
+- **练习册或黑板上的题**：不用录题，填上题数就能[布置作业](https://qb.gygy.me/features/homework)，批完点一下记下谁错了哪题。
 
 ## ✨ 核心功能
 
@@ -39,14 +39,14 @@
 | ------ | ------ |
 | AI 助手 | 对话中找题、创建稿件，对当前稿件提出修改；改动先预览，由你应用或放弃 |
 | MCP 接入 | 让 Claude、Cursor、VS Code 等外部 AI 工具检索题目、录题、组卷 |
-| 权限与团队 | 按题库授予只读 / 可编辑 / 题库负责人角色。详见 [权限与角色](https://gygy-open.github.io/question-bank/admin/permissions) |
-| 系统设置 | AI 供应商与模型热配置、Prompt 模板、备份与恢复、操作审计。详见 [AI 供应商与模型](https://gygy-open.github.io/question-bank/admin/ai-config) |
+| 权限与团队 | 按题库授予只读 / 可编辑 / 题库负责人角色。详见 [权限与角色](https://qb.gygy.me/admin/permissions) |
+| 系统设置 | AI 供应商与模型热配置、Prompt 模板、备份与恢复、操作审计。详见 [AI 供应商与模型](https://qb.gygy.me/admin/ai-config) |
 
 学生端、在线作答与自主刷题尚在规划中。
 
 ## 🚀 快速体验 (Quick Start)
 
-推荐直接下载**桌面版**：Windows 托盘应用或 macOS 菜单栏应用，内置后端、前端与 SQLite 数据库，**无需安装数据库或 Docker**。下面以 Windows 为例，macOS 见[安装与首次启动](https://gygy-open.github.io/question-bank/desktop/install)。
+推荐直接下载**桌面版**：Windows 托盘应用或 macOS 菜单栏应用，内置后端、前端与 SQLite 数据库，**无需安装数据库或 Docker**。下面以 Windows 为例，macOS 见[安装与首次启动](https://qb.gygy.me/desktop/install)。
 
 1. 打开 [GitHub Releases](https://github.com/gygy-open/question-bank/releases)，下载最新的 `QuestionBank-Setup-x.y.z.exe`。
 2. 双击运行安装程序，按向导完成安装。
@@ -54,16 +54,16 @@
 
 数据统一存放在 `%APPDATA%\QuestionBank`，关闭应用后直接复制该目录即可备份。
 
-详见文档：[安装与首次启动](https://gygy-open.github.io/question-bank/desktop/install) · [个人使用](https://gygy-open.github.io/question-bank/desktop/personal)
+详见文档：[安装与首次启动](https://qb.gygy.me/desktop/install) · [个人使用](https://qb.gygy.me/desktop/personal)
 
 ## 🌐 其他部署方式
 
-- **局域网共享** — 桌面版打开共享开关，让同网段的同事一起用，无需额外部署。详见 [局域网共享](https://gygy-open.github.io/question-bank/desktop/lan-sharing)。
-- **服务器版（Docker Compose）** — 多人协作 / 生产环境，完整 MySQL + ChromaDB 技术栈，直接拉取预构建镜像一键启动，无需本地构建。详见 [Docker Compose 部署](https://gygy-open.github.io/question-bank/server/docker)。
+- **局域网共享** — 桌面版打开共享开关，让同网段的同事一起用，无需额外部署。详见 [局域网共享](https://qb.gygy.me/desktop/lan-sharing)。
+- **服务器版（Docker Compose）** — 多人协作 / 生产环境，完整 MySQL + ChromaDB 技术栈，直接拉取预构建镜像一键启动，无需本地构建。详见 [Docker Compose 部署](https://qb.gygy.me/server/docker)。
 
 ## 📚 文档与反馈
 
-📖 在线文档：<https://gygy-open.github.io/question-bank/>
+📖 在线文档：<https://qb.gygy.me/>
 
 <table>
   <tr>
@@ -92,5 +92,5 @@
 欢迎提交 Issue 和 Pull Request。开发环境、项目架构与代码约定请参阅：
 
 - [贡献指南](./CONTRIBUTING.md)
-- [开发文档](https://gygy-open.github.io/question-bank/development/local-setup)
-- [架构文档](https://gygy-open.github.io/question-bank/development/architecture)
+- [开发文档](https://qb.gygy.me/development/local-setup)
+- [架构文档](https://qb.gygy.me/development/architecture)

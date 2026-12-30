@@ -59,7 +59,7 @@ pnpm install
 pnpm docs:dev
 ```
 
-向 `main` 分支的 `docs/**` 推送后，GitHub Actions 会自动构建并部署到 GitHub Pages。
+文档站发布在 <https://qb.gygy.me>，托管于 Cloudflare Workers，配置见 `docs/wrangler.jsonc`。
 
 ### 文档多语言
 

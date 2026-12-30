@@ -4,11 +4,10 @@ import { redirectScript } from './lang-redirect.mts'
 import { en } from './locales/en.mts'
 import { zh, zhSearch } from './locales/zh.mts'
 // https://vitepress.dev/reference/site-config
-// GitHub Pages serves the site under /question-bank/; Cloudflare builds set DOCS_BASE=/.
-const base = process.env.DOCS_BASE ?? '/question-bank/'
+// The site is served from the domain root (https://qb.gygy.me).
+const base = process.env.DOCS_BASE ?? '/'
 
 export default defineConfig({
-  // Project Pages: https://gygy-open.github.io/question-bank/
   base,
 
   lastUpdated: true,

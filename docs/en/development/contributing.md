@@ -59,7 +59,7 @@ pnpm install
 pnpm docs:dev
 ```
 
-After a push to `docs/**` on the `main` branch, GitHub Actions automatically builds and deploys the site to GitHub Pages.
+The site is published at <https://qb.gygy.me> and hosted on Cloudflare Workers; see `docs/wrangler.jsonc` for the configuration.
 
 ### Docs Translations
 

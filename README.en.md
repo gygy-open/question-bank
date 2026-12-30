@@ -9,8 +9,8 @@
 
 ## 🧭 Start With What You Have
 
-- **Existing papers**: hand Word, PDF, image or Markdown files to [Smart Import](https://gygy-open.github.io/question-bank/en/features/import). AI splits them into questions; after review, save them to the bank and as a composition, then assign, collect, grade and see the insights.
-- **Workbook or blackboard questions**: no need to enter them. Give the number of questions to [assign homework](https://gygy-open.github.io/question-bank/en/features/homework), then tap who got what wrong.
+- **Existing papers**: hand Word, PDF, image or Markdown files to [Smart Import](https://qb.gygy.me/en/features/import). AI splits them into questions; after review, save them to the bank and as a composition, then assign, collect, grade and see the insights.
+- **Workbook or blackboard questions**: no need to enter them. Give the number of questions to [assign homework](https://qb.gygy.me/en/features/homework), then tap who got what wrong.
 
 ## ✨ Key Features
 
@@ -39,14 +39,14 @@
 | ------ | ------ |
 | AI Assistant | Find questions and create compositions in chat, and propose changes to the current composition; changes are previewed first, and you apply or discard them |
 | MCP Access | Let Claude, Cursor, VS Code and other AI tools search and add questions and build papers |
-| Permissions & Teams | Per-question-bank Viewer / Editor / Manager roles. See [Permissions & Roles](https://gygy-open.github.io/question-bank/en/admin/permissions) |
-| System Settings | Hot-swappable AI providers and models, prompt templates, backup and restore, activity logs. See [AI Providers & Models](https://gygy-open.github.io/question-bank/en/admin/ai-config) |
+| Permissions & Teams | Per-question-bank Viewer / Editor / Manager roles. See [Permissions & Roles](https://qb.gygy.me/en/admin/permissions) |
+| System Settings | Hot-swappable AI providers and models, prompt templates, backup and restore, activity logs. See [AI Providers & Models](https://qb.gygy.me/en/admin/ai-config) |
 
 A student portal, online answering and self-practice are still planned.
 
 ## 🚀 Quick Start
 
-We recommend downloading the **desktop edition**: a Windows tray app or macOS menu bar app with the backend, frontend and an SQLite database built in. **No database or Docker required.** The steps below are for Windows; for macOS see [Installation & First Launch](https://gygy-open.github.io/question-bank/en/desktop/install).
+We recommend downloading the **desktop edition**: a Windows tray app or macOS menu bar app with the backend, frontend and an SQLite database built in. **No database or Docker required.** The steps below are for Windows; for macOS see [Installation & First Launch](https://qb.gygy.me/en/desktop/install).
 
 1. Open [GitHub Releases](https://github.com/gygy-open/question-bank/releases) and download the latest `QuestionBank-Setup-x.y.z.exe`.
 2. Run the installer and follow the wizard.
@@ -54,16 +54,16 @@ We recommend downloading the **desktop edition**: a Windows tray app or macOS me
 
 All data is stored in `%APPDATA%\QuestionBank`. To back up, close the app and copy that folder.
 
-Docs: [Installation & First Launch](https://gygy-open.github.io/question-bank/en/desktop/install) · [Personal Use](https://gygy-open.github.io/question-bank/en/desktop/personal)
+Docs: [Installation & First Launch](https://qb.gygy.me/en/desktop/install) · [Personal Use](https://qb.gygy.me/en/desktop/personal)
 
 ## 🌐 Other Deployment Options
 
-- **LAN sharing** — Turn on sharing in the desktop edition so colleagues on the same network can use it, with no extra deployment. See [LAN Sharing](https://gygy-open.github.io/question-bank/en/desktop/lan-sharing).
-- **Server edition (Docker Compose)** — For team collaboration / production, with the full MySQL + ChromaDB stack. Pull the prebuilt images and start with one command; no local build needed. See [Docker Compose Deployment](https://gygy-open.github.io/question-bank/en/server/docker).
+- **LAN sharing** — Turn on sharing in the desktop edition so colleagues on the same network can use it, with no extra deployment. See [LAN Sharing](https://qb.gygy.me/en/desktop/lan-sharing).
+- **Server edition (Docker Compose)** — For team collaboration / production, with the full MySQL + ChromaDB stack. Pull the prebuilt images and start with one command; no local build needed. See [Docker Compose Deployment](https://qb.gygy.me/en/server/docker).
 
 ## 📚 Docs & Feedback
 
-📖 Documentation: <https://gygy-open.github.io/question-bank/en/>
+📖 Documentation: <https://qb.gygy.me/en/>
 
 Questions and bug reports are welcome in [GitHub Issues](https://github.com/gygy-open/question-bank/issues).
 
@@ -80,6 +80,6 @@ This project is licensed under [AGPL-3.0-or-later](./LICENSE). This means:
 
 Issues and pull requests are welcome. For the development environment, architecture and code conventions, see:
 
-- [Contributing Guide](./CONTRIBUTING.md) (Chinese) · [Contributing (English docs)](https://gygy-open.github.io/question-bank/en/development/contributing)
-- [Development Docs](https://gygy-open.github.io/question-bank/en/development/local-setup)
-- [Architecture](https://gygy-open.github.io/question-bank/en/development/architecture)
+- [Contributing Guide](./CONTRIBUTING.md) (Chinese) · [Contributing (English docs)](https://qb.gygy.me/en/development/contributing)
+- [Development Docs](https://qb.gygy.me/en/development/local-setup)
+- [Architecture](https://qb.gygy.me/en/development/architecture)
