@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import secrets
 from collections import Counter
 from dataclasses import dataclass
@@ -37,6 +39,7 @@ from app.models.assessment import (
     ResponseStatus,
 )
 from app.models.submission import (
+    CaptureBatch,
     CaptureTicket,
     RecognitionTask,
     SubmissionPage,
@@ -47,6 +50,7 @@ from app.services import (
     assessment_authz,
     assessment_common,
     assessment_service,
+    capture_batch_service,
     grading_service,
     learning_record_service,
     media_service,
@@ -143,8 +147,10 @@ async def get_overview(db: AsyncSession, *, session: AssessmentSession) -> Dict[
             CaptureTicket.expires_at > _utcnow(),
         )
     )
+    pending = await capture_batch_service.pending_summaries(db, [session.id])
     return {
         "session_id": session.id,
+        "pending_stacks": pending.get(session.id, {"batches": 0, "pages": 0}),
         "session_name": session.name,
         "grading_status": session.grading_status,
         "item_count": item_count,
@@ -474,9 +480,15 @@ async def update_page(
     attempt_id: Optional[int],
     position: Optional[int],
     actor: User,
+    rotation: Optional[int] = None,
 ) -> SubmissionPage:
-    """改归属(拍错学生)或调整页序。position 为目标序号,其余页面依次顺延。"""
+    """改归属(拍错学生)、调整页序或旋转。position 为目标序号,其余页面依次顺延。
+
+    旋转只改变查看和识别时的方向,不作废已有建议。
+    """
     _ensure_editable(session)
+    if rotation is not None:
+        page.rotation = rotation
     source_id = page.attempt_id
     target_id = attempt_id if attempt_id is not None else source_id
     if target_id != source_id:
@@ -514,6 +526,162 @@ async def update_page(
             item.position = index
     await db.commit()
     return page
+
+
+async def reassign_sheet(
+    db: AsyncSession,
+    *,
+    session: AssessmentSession,
+    from_attempt_id: int,
+    to_attempt_id: int,
+    mode: str,
+    expected_from: Sequence[int],
+    expected_to: Sequence[int],
+    actor: User,
+) -> None:
+    """把一名学生的整份照片改给另一名学生;成绩与正式作答不跟着移动。"""
+    _ensure_editable(session)
+    if from_attempt_id == to_attempt_id:
+        raise Invalid("请选择另一名学生", ErrorCode.CAPTURE_TARGET_OCCUPIED)
+    source = await _attempt_in_session(db, session.id, from_attempt_id)
+    target = await _attempt_in_session(db, session.id, to_attempt_id)
+    source_pages = await _pages(db, source.id)
+    target_pages = await _pages(db, target.id)
+    if (
+        {page.id for page in source_pages} != set(expected_from)
+        or {page.id for page in target_pages} != set(expected_to)
+    ):
+        raise Conflict("照片有变化,请刷新后重试", ErrorCode.CAPTURE_BATCH_CHANGED)
+    if not source_pages:
+        raise Invalid("这名学生还没有照片", ErrorCode.CAPTURE_NO_PAGES)
+    if mode == "move" and target_pages:
+        raise Conflict("对方已经有照片", ErrorCode.CAPTURE_TARGET_OCCUPIED)
+    if mode == "append" and len(source_pages) + len(target_pages) > MAX_PAGES_PER_ATTEMPT:
+        raise Conflict(
+            f"每名学生最多 {MAX_PAGES_PER_ATTEMPT} 页",
+            ErrorCode.CAPTURE_TOO_MANY_PAGES,
+            {"limit": MAX_PAGES_PER_ATTEMPT},
+        )
+
+    source_submitted, target_submitted = source.submitted_at, target.submitted_at
+    if mode == "swap":
+        for page in source_pages:
+            page.attempt_id = target.id
+        for page in target_pages:
+            page.attempt_id = source.id
+        source.submitted_at, target.submitted_at = target_submitted, source_submitted
+    else:
+        start = target_pages[-1].position + 1 if target_pages else 0
+        for offset, page in enumerate(source_pages):
+            page.attempt_id = target.id
+            page.position = start + offset
+        target.submitted_at = target_submitted or source_submitted
+        source.submitted_at = None
+    await db.flush()
+    receivers = [target.id] + ([source.id] if mode == "swap" and target_pages else [])
+    for attempt_id in receivers:
+        await _clear_not_submitted(db, attempt_id)
+    await recognition_service.invalidate(db, [source.id, target.id])
+    _add_event(
+        db,
+        session_id=session.id,
+        actor=actor,
+        event_type="submission_sheet_reassigned",
+        summary="Reassigned a student's answer sheet",
+        page_id=None,
+        payload={"from_attempt_id": source.id, "to_attempt_id": target.id, "mode": mode},
+    )
+    await db.commit()
+
+
+async def shift_sheets(
+    db: AsyncSession,
+    *,
+    session: AssessmentSession,
+    attempt_id: int,
+    direction: str,
+    token: Optional[str],
+    actor: User,
+) -> Dict[str, Any]:
+    """整体错位一人时把照片依次移进空位,从不覆盖。token 为空只返回预览。"""
+    _ensure_editable(session)
+    entries = [
+        entry
+        for entry in await capture_batch_service.roster(db, session.id)
+        if entry.participation.attendance_status
+        not in (AttendanceStatus.ABSENT.value, AttendanceStatus.EXCUSED.value)
+        and not (
+            entry.participation.attendance_status == AttendanceStatus.NOT_SUBMITTED.value
+            and not entry.page_ids
+        )
+    ]
+    index = next((i for i, entry in enumerate(entries) if entry.attempt.id == attempt_id), None)
+    if index is None or not entries[index].page_ids:
+        raise Invalid("这名学生没有可以移动的照片", ErrorCode.CAPTURE_NO_PAGES)
+
+    end = index
+    while end + 1 < len(entries) and entries[end + 1].page_ids:
+        end += 1
+    if direction == "forward":
+        if end + 1 >= len(entries):
+            raise Conflict("后面没有空位可以顺移", ErrorCode.CAPTURE_SHIFT_BLOCKED)
+        # 从链尾开始移,接收方总是空的。
+        pairs = [(entries[i], entries[i + 1]) for i in range(end, index - 1, -1)]
+    else:
+        if index == 0 or entries[index - 1].page_ids:
+            raise Conflict("前一名学生已经有照片,无法往前顺移", ErrorCode.CAPTURE_SHIFT_BLOCKED)
+        pairs = [(entries[i], entries[i - 1]) for i in range(index, end + 1)]
+
+    moves = [
+        {
+            "from_attempt_id": source.attempt.id,
+            "from_name": source.participation.display_name,
+            "to_attempt_id": target.attempt.id,
+            "to_name": target.participation.display_name,
+            "page_count": len(source.page_ids),
+            "graded": bool(source.attempt.graded_count or target.attempt.graded_count),
+        }
+        for source, target in pairs
+    ]
+    expected = hashlib.sha256(
+        json.dumps(
+            [(s.attempt.id, t.attempt.id, s.page_ids) for s, t in pairs], separators=(",", ":")
+        ).encode()
+    ).hexdigest()
+    if token is None:
+        return {"moves": moves, "token": expected, "applied": False}
+    if token != expected:
+        raise Conflict("照片有变化,请重新预览", ErrorCode.CAPTURE_BATCH_CHANGED)
+
+    submitted = {entry.attempt.id: entry.attempt.submitted_at for entry in entries}
+    touched: List[int] = []
+    for source, target in pairs:
+        await db.execute(
+            update(SubmissionPage)
+            .where(SubmissionPage.attempt_id == source.attempt.id)
+            .values(attempt_id=target.attempt.id)
+            .execution_options(synchronize_session=False)
+        )
+        target.attempt.submitted_at = submitted[source.attempt.id]
+        touched += [source.attempt.id, target.attempt.id]
+    for attempt in {entry.attempt.id: entry.attempt for pair in pairs for entry in pair}.values():
+        if attempt.id not in {target.attempt.id for _s, target in pairs}:
+            attempt.submitted_at = None
+    await db.flush()
+    for _source, target in pairs:
+        await _clear_not_submitted(db, target.attempt.id)
+    await recognition_service.invalidate(db, sorted(set(touched)))
+    _add_event(
+        db,
+        session_id=session.id,
+        actor=actor,
+        event_type="submission_sheets_shifted",
+        summary="Shifted answer sheets between students",
+        page_id=None,
+        payload={"direction": direction, "moves": [[s.attempt.id, t.attempt.id] for s, t in pairs]},
+    )
+    await db.commit()
+    return {"moves": moves, "token": expected, "applied": True}
 
 
 async def delete_page(
@@ -585,6 +753,11 @@ async def clear_pages(db: AsyncSession, *, session: AssessmentSession, actor: Us
         .execution_options(synchronize_session=False)
     )
     deleted = int(result.rowcount or 0)
+    # 暂存的整叠答卷一并删除。
+    await capture_batch_service.delete_batches(
+        db,
+        list(await db.scalars(select(CaptureBatch.id).where(CaptureBatch.session_id == session.id))),
+    )
     await recognition_service.invalidate(
         db, [attempt.id for _p, attempt in await _participants(db, session.id)]
     )

@@ -148,7 +148,19 @@
       "ticket_invalid": "收卷二维码已失效，请重新扫码",
       "no_pages": "还没有拍照，不能完成收卷",
       "too_many_pages": "每名学生最多 {limit} 页",
-      "grading_finalized": "这份作业或考试已完成批改，答卷不能再修改。需要修改时请先重新打开批改。"
+      "grading_finalized": "这份作业或考试已完成批改，答卷不能再修改。需要修改时请先重新打开批改。",
+      "batch_changed": "这一叠或学生的照片刚刚有改动，请核对后重试",
+      "batch_not_ready": "这一叠还没传完或已经处理完，现在不能这样操作",
+      "batch_too_large": "一叠最多 {limit} 页",
+      "pdf_invalid": "这不是可以读取的 PDF 文件",
+      "merge_mismatch": "正面 {front} 页、背面 {back} 页，页数不一致，不能合并",
+      "sheet_unassigned": "还有没分开或没选学生的份",
+      "sheet_duplicate": "同一名学生有两份，请先合并或改选学生",
+      "sheet_absent": "{name} 已标为缺席或请假，请先改回出席",
+      "sheet_unreadable": "有打不开的页面，请先不收这一页",
+      "mode_required": "有学生之前收过照片，请选择接在后面还是换掉",
+      "target_occupied": "对方已经有照片，请选择互换或接在后面",
+      "shift_blocked": "没有空位可以顺移"
     },
     "ai_grading": {
       "no_model": "还没有配置支持图片的 AI 模型，请先在设置中添加"

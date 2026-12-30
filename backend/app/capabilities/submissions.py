@@ -59,6 +59,7 @@ class PageInput(BaseModel):
 class PageUpdateInput(PageInput):
     attempt_id: Optional[int] = None
     position: Optional[int] = Field(default=None, ge=0)
+    rotation: Optional[int] = None
 
 
 class AnswerSetInput(AttemptInput):
@@ -358,6 +359,7 @@ class UpdatePage(_PageCapability):
             page=target.page,
             attempt_id=inp.attempt_id,
             position=inp.position,
+            rotation=inp.rotation,
             actor=ctx.actor,
         )
 

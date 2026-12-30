@@ -40,11 +40,12 @@ async def _resume_paused_imports(request: Request, db: deps.SessionDep) -> Async
     yield
     if request.method in ("GET", "HEAD", "OPTIONS") or request.url.path.endswith("/discover-models"):
         return
-    from app.services import import_task_service, recognition_service
+    from app.services import capture_naming, import_task_service, recognition_service
 
     try:
         resumed = await import_task_service.resume_after_ai_config_change(db)
         resumed += await recognition_service.resume_after_ai_config_change(db)
+        resumed += await capture_naming.resume_after_ai_config_change(db)
         await db.commit()
     except Exception:  # noqa: BLE001 - 恢复失败不影响设置本身已保存
         logger.warning("Failed to resume paused tasks after an AI config change", exc_info=True)

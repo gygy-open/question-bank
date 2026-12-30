@@ -27,6 +27,7 @@ from app.services import (
     assessment_authz,
     assessment_service,
     assessment_statistics,
+    capture_batch_service,
     grading_service,
     learning_service,
     remedial_service,
@@ -733,7 +734,15 @@ class ListSessions(Capability[SessionListInput, Any]):
                 if s["settings"].ai_grading and s["grading_status"] != GradingStatus.FINALIZED.value
             ],
         )
-        return [{**s, "ai_progress": progress.get(s["id"])} for s in sessions]
+        pending = await capture_batch_service.pending_summaries(ctx.db, [s["id"] for s in sessions])
+        return [
+            {
+                **s,
+                "ai_progress": progress.get(s["id"]),
+                "pending_stacks": pending.get(s["id"], {}).get("batches", 0),
+            }
+            for s in sessions
+        ]
 
 
 @register

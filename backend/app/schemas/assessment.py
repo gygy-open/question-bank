@@ -354,6 +354,8 @@ class SessionRead(BaseModel):
     graded_participant_count: int = 0
     # 未开启 AI 阅卷或已完成批改时为空。
     ai_progress: Optional[SessionAiProgress] = None
+    # 还没核对完的整叠答卷数。
+    pending_stacks: int = 0
     created_at: datetime
     updated_at: datetime
 

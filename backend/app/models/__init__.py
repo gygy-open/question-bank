@@ -65,8 +65,14 @@ from .assessment import (
     AssessmentEvent,
 )
 from .submission import (
+    AssignedBy,
+    BatchError,
+    BatchStatus,
+    CaptureBatch,
+    CaptureBatchPage,
     CaptureTicket,
     GradeSuggestion,
+    NamingStatus,
     RecognitionError,
     RecognitionStatus,
     RecognitionTask,

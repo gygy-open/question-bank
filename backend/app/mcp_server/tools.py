@@ -112,6 +112,23 @@ EXCLUDED_CAPABILITIES: frozenset[str] = frozenset({
     "submission.stop_recognition",
     "submission.confirm_suggestions",
     "submission.set_answer",
+    "submission.reassign_sheet",
+    "submission.shift_sheets",
+    "capture_batch.list",
+    "capture_batch.create_images",
+    "capture_batch.create_pdf",
+    "capture_batch.get",
+    "capture_batch.add_page",
+    "capture_batch.finish_upload",
+    "capture_batch.update_layout",
+    "capture_batch.merge_duplex",
+    "capture_batch.confirm",
+    "capture_batch.complete",
+    "capture_batch.discard",
+    "capture_batch.read_page",
+    "capture_batch.naming_preview",
+    "capture_batch.start_naming",
+    "capture_batch.stop_naming",
 })
 
 # capability → 输出类型,与对应 REST 端点的 response_model 一致;None 表示无返回体。

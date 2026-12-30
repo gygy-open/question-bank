@@ -19,7 +19,7 @@ from app.core import storage
 from app.models.assessment import AssessmentAttachment
 from app.models.import_task import ImportTask
 from app.models.media_asset import LegacyMediaPath, MediaAsset, MediaReference
-from app.models.submission import SubmissionPage
+from app.models.submission import BatchStatus, CaptureBatch, CaptureBatchPage, SubmissionPage
 
 DEFAULT_GRACE_DAYS = 7
 # 启动后稍等再回收,避开迁移与首批请求。
@@ -52,6 +52,26 @@ async def _referenced_hashes(db: AsyncSession) -> set[str]:
     # 答卷照片与题目原件不登记为 MediaAsset,必须在这里声明引用,否则会被当作孤儿对象删除。
     hashes.update(await db.scalars(select(SubmissionPage.sha256)))
     hashes.update(await db.scalars(select(AssessmentAttachment.sha256)))
+    # 整叠收卷的暂存页(确认后由 submission_pages 持有)与尚未拆完的原文件。
+    hashes.update(
+        await db.scalars(
+            select(CaptureBatchPage.sha256)
+            .join(CaptureBatch, CaptureBatchPage.batch_id == CaptureBatch.id)
+            .where(
+                CaptureBatch.status != BatchStatus.COMPLETED.value,
+                CaptureBatchPage.confirmed_at.is_(None),
+                CaptureBatchPage.sha256.is_not(None),
+            )
+        )
+    )
+    hashes.update(
+        await db.scalars(
+            select(CaptureBatch.source_sha256).where(
+                CaptureBatch.status == BatchStatus.PROCESSING.value,
+                CaptureBatch.source_sha256.is_not(None),
+            )
+        )
+    )
     return hashes
 
 

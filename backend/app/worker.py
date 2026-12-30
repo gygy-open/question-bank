@@ -18,7 +18,7 @@ from app.models.import_task import ImportMethod, ImportPauseReason, ImportTask, 
 from app.models.user import User
 from app.services import data_migrations
 from app.services import import_task_service as tasks_svc
-from app.services import recognition_runner
+from app.services import capture_runner, recognition_runner
 from app.services.ai_errors import classify_ai_error
 from app.services.ai_resolver import resolve_provider_id
 from app.services.doc_processor import doc_processor
@@ -433,6 +433,10 @@ async def worker():
     # AI 阅卷走独立循环,一份长试卷的导入不会挡住它;熔断计数也各自独立。
     recognition_task = asyncio.create_task(  # noqa: F841 - 保留引用防止任务被回收
         recognition_runner.run_forever(SessionLocal, ProviderBreaker(), single_worker=not use_row_lock)
+    )
+    # 整叠收卷的 PDF 拆页与认名字同样独立处理。
+    capture_task = asyncio.create_task(  # noqa: F841
+        capture_runner.run_forever(SessionLocal, ProviderBreaker(), single_worker=not use_row_lock)
     )
 
     breaker = ProviderBreaker()

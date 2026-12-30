@@ -267,7 +267,10 @@ async def update_submission_page(
         "submission.update_page",
         deps.api_context(db, current_user),
         submission_caps.PageUpdateInput(
-            page_id=page_id, attempt_id=payload.attempt_id, position=payload.position
+            page_id=page_id,
+            attempt_id=payload.attempt_id,
+            position=payload.position,
+            rotation=payload.rotation,
         ),
     )
 

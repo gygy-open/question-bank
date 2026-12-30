@@ -34,7 +34,7 @@ from app.models.submission import (
     SubmissionPage,
 )
 from app.schemas.submission import AnswerReading, SubmissionReading
-from app.services import grading_rules, media_service, recognition_service, student_answers
+from app.services import answer_images, grading_rules, media_service, recognition_service, student_answers
 from app.services.ai_errors import classify_ai_error, with_ai_retry
 from app.services.ai_provider import ResponseTruncatedError, get_ai_provider
 from app.services.ai_resolver import ResolvedModel, resolve_model
@@ -194,11 +194,17 @@ async def _load_job(db: AsyncSession, task: RecognitionTask, model: ResolvedMode
     items = [_grading_item(item, index, contexts) for index, item in enumerate(version.items, start=1)]
     prompt = build_prompt(items, page_count=len(pages), locale=task.locale)
     try:
-        images = [await asyncio.to_thread(storage.read_bytes, page.sha256) for page in pages]
+        images = [
+            await asyncio.to_thread(_page_image, page.sha256, page.rotation or 0) for page in pages
+        ]
     except storage.StorageError as exc:
         raise SubmissionUnavailable("An answer sheet photo is missing from storage") from exc
     images += await _figure_images(db, prompt)
     return _Job(attempt_id=task.attempt_id, items=items, prompt=prompt, images=images, model=model)
+
+
+def _page_image(sha256: str, rotation: int) -> bytes:
+    return answer_images.rotate(storage.read_bytes(sha256), rotation)
 
 
 def _grading_item(

@@ -112,17 +112,22 @@ class SubmissionPageRead(BaseModel):
     source: str
     width: Optional[int] = None
     height: Optional[int] = None
+    rotation: int = 0
     created_at: datetime
+
+
+Rotation = Literal[0, 90, 180, 270]
 
 
 class SubmissionPageUpdate(BaseModel):
     attempt_id: Optional[int] = None
     position: Optional[int] = Field(default=None, ge=0)
+    rotation: Optional[Rotation] = None
 
     @model_validator(mode="after")
     def _non_empty(self) -> "SubmissionPageUpdate":
-        if self.attempt_id is None and self.position is None:
-            raise ValueError("attempt_id or position is required")
+        if self.attempt_id is None and self.position is None and self.rotation is None:
+            raise ValueError("attempt_id, position or rotation is required")
         return self
 
 
@@ -166,8 +171,16 @@ class SubmissionParticipant(_ParticipantBase):
     review_count: int = 0
 
 
+class PendingStacks(BaseModel):
+    """还没核对完的整叠答卷。"""
+
+    batches: int = 0
+    pages: int = 0
+
+
 class SubmissionOverview(BaseModel):
     session_id: int
+    pending_stacks: PendingStacks = Field(default_factory=PendingStacks)
     session_name: str
     grading_status: str
     item_count: int

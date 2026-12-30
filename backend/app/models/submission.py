@@ -14,6 +14,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -73,6 +74,8 @@ class SubmissionPage(Base):
     byte_size = Column(Integer, nullable=False)
     width = Column(Integer, nullable=True)
     height = Column(Integer, nullable=True)
+    # 查看与识别时顺时针旋转的角度(0 / 90 / 180 / 270),原图不变。
+    rotation = Column(Integer, nullable=False, default=0, server_default="0")
     # 客户端为每张照片生成的标识,弱网重试时据此去重。
     client_upload_id = Column(String(64), nullable=False)
     capture_ticket_id = Column(
@@ -86,6 +89,130 @@ class SubmissionPage(Base):
         CheckConstraint("position >= 0", name="submission_page_position_non_negative"),
         CheckConstraint("source IN ('mobile', 'upload')", name="submission_page_source_valid"),
         Index("ix_submission_pages_attempt_pos", "attempt_id", "position"),
+    )
+
+
+class BatchStatus(str, enum.Enum):
+    PROCESSING = "processing"  # PDF 正在拆页,整批只读
+    DRAFT = "draft"            # 等待老师分份、认人、确认
+    COMPLETED = "completed"
+    FAILED = "failed"          # 原文件无法打开
+
+
+class BatchError(str, enum.Enum):
+    ENCRYPTED = "encrypted"
+    DAMAGED = "damaged"
+    EMPTY = "empty"
+    TOO_MANY_PAGES = "too_many_pages"
+
+
+class NamingStatus(str, enum.Enum):
+    """AI 认名字的队列状态;为空表示没有发起过。"""
+    PENDING = "pending"
+    PROCESSING = "processing"
+    PAUSED = "paused"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class AssignedBy(str, enum.Enum):
+    TEACHER = "teacher"
+    ORDER = "order"  # 按名单顺序预填
+    AI = "ai"
+
+
+class CaptureBatch(Base):
+    """整叠收卷的暂存批次:确认前的页面不计入收卷,也不识别。"""
+    __tablename__ = "capture_batches"
+
+    id = Column(Integer, primary_key=True)
+    session_id = Column(
+        Integer, ForeignKey("assessment_sessions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source = Column(String(16), nullable=False)
+    status = Column(String(16), nullable=False, default=BatchStatus.DRAFT.value)
+    capture_ticket_id = Column(
+        Integer, ForeignKey("capture_tickets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    # 版面每次变化加一,修改与确认据此发现并发冲突。
+    revision = Column(Integer, nullable=False, default=0)
+    # 图片批次应有的页数;到齐或老师选择按现有页面继续后写 finished_at。PDF 在拆完时写。
+    expected_pages = Column(Integer, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    source_sha256 = Column(String(64), nullable=True)
+    source_name = Column(String(255), nullable=True)
+    source_page_count = Column(Integer, nullable=True)
+    source_done_pages = Column(Integer, nullable=False, default=0)
+    claimed_at = Column(DateTime, nullable=True)
+    error_code = Column(String(32), nullable=True)
+    error_message = Column(Text, nullable=True)
+
+    naming_status = Column(String(16), nullable=True)
+    naming_paused_reason = Column(String(20), nullable=True)
+    naming_error_code = Column(String(32), nullable=True)
+    naming_error_message = Column(Text, nullable=True)
+    naming_requested_by = Column(
+        Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    naming_locale = Column(String(16), nullable=True)
+    naming_provider_id = Column(Integer, nullable=True)
+    naming_claimed_at = Column(DateTime, nullable=True)
+    naming_updated_at = Column(DateTime, nullable=True)
+
+    created_by = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("source IN ('mobile', 'upload')", name="capture_batch_source_valid"),
+        CheckConstraint(
+            "status IN ('processing', 'draft', 'completed', 'failed')", name="capture_batch_status_valid"
+        ),
+        Index("ix_capture_batches_status", "status"),
+        Index("ix_capture_batches_naming", "naming_status"),
+    )
+
+
+class CaptureBatchPage(Base):
+    """暂存页。一份是从分隔页(starts_sheet)到下一个分隔页之前的全部页面。"""
+    __tablename__ = "capture_batch_pages"
+
+    id = Column(Integer, primary_key=True)
+    batch_id = Column(
+        Integer, ForeignKey("capture_batches.id", ondelete="CASCADE"), nullable=False
+    )
+    position = Column(Integer, nullable=False)
+    # 原始顺序(上传前的排序或 PDF 页码),调整顺序不改变它。
+    source_seq = Column(Integer, nullable=False)
+    starts_sheet = Column(Boolean, nullable=False, default=False)
+    # 归属只记在分隔页上。
+    attempt_id = Column(
+        Integer, ForeignKey("assessment_attempts.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    assigned_by = Column(String(8), nullable=True)
+    is_blank = Column(Boolean, nullable=False, default=False)
+    excluded = Column(Boolean, nullable=False, default=False)
+    rotation = Column(Integer, nullable=False, default=0)
+    # 拆页失败的占位页没有图片。
+    sha256 = Column(String(64), nullable=True, index=True)
+    mime = Column(String(100), nullable=True)
+    byte_size = Column(Integer, nullable=True)
+    width = Column(Integer, nullable=True)
+    height = Column(Integer, nullable=True)
+    error_code = Column(String(32), nullable=True)
+    client_upload_id = Column(String(64), nullable=False)
+    confirmed_at = Column(DateTime, nullable=True)
+    # AI 认名字读出的内容;ai_first_page 非空表示本页已读过。
+    ai_name = Column(String(255), nullable=True)
+    ai_student_no = Column(String(64), nullable=True)
+    ai_first_page = Column(Boolean, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("batch_id", "client_upload_id", name="capture_page_client_upload"),
+        CheckConstraint("position >= 0", name="capture_page_position_non_negative"),
+        CheckConstraint("rotation IN (0, 90, 180, 270)", name="capture_page_rotation_valid"),
+        Index("ix_capture_batch_pages_batch_pos", "batch_id", "position"),
     )
 
 
