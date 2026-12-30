@@ -473,6 +473,8 @@ export type CompositionExportFormat = 'docx' | 'latex'
 export interface CompositionExportPayload {
   format: CompositionExportFormat
   title?: string
+  /** 卷头加姓名、学号栏。 */
+  student_fields?: boolean
 }
 
 /** 版本列表项：不含 snapshot，避免列表响应携带整稿快照。 */

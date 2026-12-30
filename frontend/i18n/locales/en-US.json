@@ -148,7 +148,19 @@
       "ticket_invalid": "This collection QR code is no longer valid. Please scan a new one.",
       "no_pages": "No photos have been taken yet, so collection can't be completed.",
       "too_many_pages": "Maximum pages per student: {limit}.",
-      "grading_finalized": "Grading is finished for this homework or exam, so answer sheets can't be changed. To make changes, reopen grading first."
+      "grading_finalized": "Grading is finished for this homework or exam, so answer sheets can't be changed. To make changes, reopen grading first.",
+      "batch_changed": "This stack or the student's photos just changed. Check and try again.",
+      "batch_not_ready": "This stack is still uploading or has already been processed, so this can't be done now.",
+      "batch_too_large": "Page limit per stack: {limit}.",
+      "pdf_invalid": "This isn't a readable PDF file.",
+      "merge_mismatch": "Can't merge: the front page count ({front}) and back page count ({back}) don't match.",
+      "sheet_unassigned": "Some sets still need to be split or assigned to a student.",
+      "sheet_duplicate": "A student has two sets. Merge them or choose another student.",
+      "sheet_absent": "{name} is marked as absent or on leave. Change the status to present first.",
+      "sheet_unreadable": "Some pages can't be opened. Choose not to collect them first.",
+      "mode_required": "Some students already have photos. Choose whether to append or replace.",
+      "target_occupied": "That student already has photos. Choose to swap or append.",
+      "shift_blocked": "There's no empty spot to shift into."
     },
     "ai_grading": {
       "no_model": "No AI model with image support is configured yet. Add one in Settings first."
@@ -3590,9 +3602,11 @@
       "students": "Students: {count}"
     },
     "downloadPaper": {
+      "studentFields": "Add name and student ID fields to the header",
       "word": "Download Paper (Word)",
       "latex": "Download Paper (LaTeX)"
     },
+    "pendingStacks": "Answer sheets to review",
     "aiProgress": {
       "paused": "AI reading paused",
       "recognizing": "AI reading: {count}",
@@ -3924,7 +3938,232 @@
     "submitFailed": "Couldn't submit. Your photos are still here. Please try again.",
     "finishBack": "Done, Back to List",
     "pauseHint": "Everything so far is saved. You can close this page anytime and scan the code again to continue.",
-    "partialHint": "Students with photos not marked as done: {count}. Open each one to finish."
+    "partialHint": "Students with photos not marked as done: {count}. Open each one to finish.",
+    "stack": {
+      "entry": "Upload Stack",
+      "entryHint": "Photograph the whole stack with your camera first, then select all the photos from your album at once.",
+      "title": "Upload Stack",
+      "pick": "Choose from Album",
+      "again": "Choose Again",
+      "selected": "Selected: {count}, sorted by capture time",
+      "first": "First",
+      "last": "Last",
+      "start": "Start Upload",
+      "uploading": "Uploading {done} / {total}. Please don't close this page.",
+      "done": "Photos uploaded: {count}. Please review them on a computer.",
+      "deleteReminder": "Remember to delete these photos from your phone so student work doesn't stay on your device or in cloud albums.",
+      "tooMany": "Photo limit per upload: {limit}. Please upload in several batches.",
+      "failed": "Upload interrupted. Photos already uploaded won't be duplicated."
+    }
+  },
+  "captureStack": {
+    "title": "Review Answer Stack",
+    "cancel": "Cancel",
+    "loadFailed": "Couldn't load the answer stack.",
+    "saveFailed": "Changes weren't saved. The latest content has been restored.",
+    "notCollectedYet": "This stack isn't collected yet. It only counts once you confirm.",
+    "finalized": "Grading is finalized. Reopen grading before collecting these.",
+    "noPermission": "You don't have permission to organize these answer sheets.",
+    "uploading": "Uploading {done} / {total}",
+    "splitting": "Extracting pages {done} / {total}",
+    "splittingHint": "You can leave this page and extraction will continue. Splitting into sets and confirming are available once it finishes.",
+    "keepOpen": "Please don't close this page",
+    "goGrading": "Go to Grading",
+    "seen": "Sets viewed: {done} / {total}",
+    "noPages": "This stack has no pages left",
+    "allExcluded": "None of the remaining pages will be collected.",
+    "sheetList": "Browse by Set",
+    "nextIssue": "Next Issue",
+    "keyboardHint": "↑↓ switch sets, ←→ switch pages, Enter marks the set as correct, S selects a student, D splits or merges, R rotates, Space zooms, P goes to the next issue.",
+    "batch": {
+      "phone": "Phone Upload",
+      "photos": "Photos",
+      "choose": "Choose an answer stack"
+    },
+    "filter": {
+      "all": "All {count}",
+      "issues": "Issues {count}"
+    },
+    "sheet": {
+      "number": "Set {n}",
+      "pages": "Pages: {count}",
+      "notCollected": "Set not collected"
+    },
+    "issue": {
+      "unassigned": "No Student",
+      "toConfirm": "To Confirm",
+      "duplicate": "Duplicate Student",
+      "absent": "Absent or on Leave",
+      "tooMany": "Too Many Pages",
+      "unreadable": "Unreadable Page",
+      "pageCount": "Page Count Differs",
+      "blank": "Possibly Blank"
+    },
+    "problem": {
+      "unassigned": "No student has been chosen for this set.",
+      "duplicate": "This student has two sets. Merge them or choose another student.",
+      "absent": "This student is marked as absent or on leave. Change the status to present first.",
+      "tooMany": "Over the per-student page limit ({limit}). Check for a missed split, or remove blank pages.",
+      "unreadable": "Some pages can't be opened. Don't collect them for now, and upload them again on the grading page after confirming.",
+      "allExcluded": "None of the pages in this set will be collected.",
+      "pageCount": "The page count differs from most sets.",
+      "blank": "Some pages may be blank. They're collected by default.",
+      "existing": "This student already has photos. Choose to append or replace when confirming."
+    },
+    "roster": {
+      "title": "This set belongs to",
+      "search": "Search name or student ID",
+      "current": "Current",
+      "collected": "Collected",
+      "noMatch": "Student not found",
+      "notHandedIn": "{name} didn't hand in: shift names from here",
+      "read": "Name read by AI: {name}"
+    },
+    "page": {
+      "number": "Page {n}",
+      "zoom": "Zoom In",
+      "more": "Page Actions",
+      "moveBack": "Move Page Earlier",
+      "moveForward": "Move Page Later",
+      "rotate": "Rotate",
+      "exclude": "Don't Collect Page",
+      "include": "Restore Page",
+      "excluded": "Not collected",
+      "unreadable": "Page {n} can't be opened",
+      "nextSheet": "First page of next set"
+    },
+    "action": {
+      "merge": "Merge with Previous Set",
+      "split": "Split from Here",
+      "fill": "Fill Names in Roster Order",
+      "naming": "Read Names with AI",
+      "more": "More Actions",
+      "upload": "Upload Answer Stack…",
+      "merge2": "Merge Fronts and Backs…",
+      "restoreOrder": "Restore Original Order",
+      "excludeBlank": "Skip All Possibly Blank Pages ({count})",
+      "discard": "Discard Stack",
+      "confirm": "Confirm Collection ({count})",
+      "resplit": "Re-split from Here (Pages per Set: {count})",
+      "includeSheet": "Restore Set",
+      "excludeSheet": "Don't Collect Set",
+      "complete": "Done"
+    },
+    "toast": {
+      "resplit": "Sets re-split. Please fill in the names after this point again.",
+      "merged": "Merged with the previous set.",
+      "split": "Set split.",
+      "included": "Restored.",
+      "excluded": "Marked as not collected.",
+      "filled": "Names filled in. Please check each set.",
+      "shifted": "Names shifted from this set onward.",
+      "confirmed": "Sets collected: {count}."
+    },
+    "confirm": {
+      "title": "Confirm collection (sets: {sheets}, pages: {pages})?",
+      "leftover": "Unresolved sets that will stay here: {count}.",
+      "unseen": "Sets you haven't opened yet: {count}.",
+      "allChecked": "Once confirmed, these answer sheets are recorded under each student.",
+      "checkEnds": "Check the first and last sets to make sure nothing is shifted:",
+      "existing": "Students who already have photos: {count}. What should happen?",
+      "append": "Append to existing photos",
+      "replace": "Replace existing photos",
+      "replaceHint": "Deleted photos can't be recovered. Scores already given are kept.",
+      "perStudent": "Set per Student",
+      "had": "Existing pages: {count}",
+      "appendShort": "Append",
+      "replaceShort": "Replace",
+      "tooMany": "Appending would put {name} over the per-student page limit ({limit}). Replace instead or remove some pages.",
+      "back": "Review Again",
+      "submit": "Confirm Collection",
+      "failed": "Collection failed and nothing was saved. Please try again."
+    },
+    "fill": {
+      "title": "Fill Names in Roster Order",
+      "hint": "Names are filled in order starting from set {n}. Students who are absent, on leave, or haven't handed in are skipped. Please check each set afterward.",
+      "first": "This set belongs to",
+      "forward": "Stacked in roster order",
+      "reverse": "Stacked in reverse roster order",
+      "skipCollected": "Skip students already collected",
+      "submit": "Fill In"
+    },
+    "merge": {
+      "title": "Merge Fronts and Backs",
+      "hint": "Use this when a single-sided scanner scanned all the fronts first, then all the backs. You'll need to split sets and identify students again after merging.",
+      "backPages": "Where are the backs?",
+      "halves": "Second half of this stack",
+      "same": "Backs are in the same order as fronts",
+      "reversed": "Backs are in reverse order",
+      "confirmed": "Some pages are already confirmed, so merging is no longer possible.",
+      "mismatch": "The front page count ({front}) and back page count ({back}) don't match.",
+      "submit": "Merge"
+    },
+    "naming": {
+      "title": "Read Names with AI",
+      "hint": "Reads the name and student ID on each set's first page and pre-fills them. You still need to check them.",
+      "noModel": "No AI model with image support is configured. Add one in Settings first.",
+      "nothing": "No pages need names read.",
+      "notice": "Page photos to be sent to {provider} ({model}): {count}. They may show student names, student IDs, and answers. The student roster won't be sent.",
+      "submit": "Start Reading Names",
+      "failed": "Couldn't load AI settings.",
+      "done": "Finished reading names. Please check them.",
+      "stop": "Stop",
+      "status": {
+        "pending": "Waiting to read name…",
+        "processing": "Reading name…",
+        "failed": "Couldn't read the name. Try again or choose the student manually."
+      },
+      "paused": {
+        "quota": "Name reading paused: insufficient AI service quota.",
+        "auth": "Name reading paused: invalid AI service key.",
+        "model": "Name reading paused: model unavailable.",
+        "unavailable": "Can't reach the AI service right now. It will retry automatically."
+      }
+    },
+    "restore": {
+      "title": "Restore original order?",
+      "hint": "Pages return to their upload order, and all splits and student selections are cleared."
+    },
+    "discard": {
+      "title": "Discard this stack?",
+      "hint": "Unconfirmed pages to be deleted: {count}. Pages already collected aren't affected."
+    },
+    "empty": {
+      "title": "No answer sheets to review",
+      "hint": "Upload a scanned PDF or photos, or scan the collection QR code with your phone to upload a whole stack from your album."
+    },
+    "failed": {
+      "encrypted": "Can't open this file: the PDF is password-protected.",
+      "damaged": "Can't open this file: it may be damaged.",
+      "empty": "This file has no pages.",
+      "too_many_pages": "Too many pages. Split them into several files and upload again."
+    },
+    "missing": {
+      "title": "Pages not yet uploaded: {count}",
+      "hint": "Missing pages: {pages}. Wait for the upload to finish, or continue with the current pages.",
+      "refresh": "Refresh",
+      "continue": "Continue with Current Pages",
+      "continueTitle": "Continue with current pages?",
+      "continueHint": "Missing pages that will no longer be received: {count}. Watch the set and page counts as you review."
+    },
+    "unsplit": {
+      "title": "Pages not yet split by student: {count}",
+      "perStudent": "Pages per Student",
+      "result": "Sets: {sheets}",
+      "split": "Split",
+      "hint": "Page counts differ? Split by the most common count first, then adjust the exceptions. You can also choose \"Split from Here\" on a page.",
+      "duplex": "Fronts and backs scanned separately? Merge first",
+      "naming": "Let AI Split by Name"
+    },
+    "banner": {
+      "message": "Answer stacks to review: {batches} (pages: {pages}). They aren't collected until you confirm.",
+      "action": "Continue Review",
+      "finalize": "Unreviewed answer stacks: {batches}. They can't be collected after grading is finalized."
+    },
+    "entry": {
+      "upload": "Upload Answer Stack…",
+      "phone": "A stack is uploading from a phone. View"
+    }
   },
   "captureDialog": {
     "title": "Collect by Photo",
@@ -3934,10 +4173,12 @@
     "progress": "Collected: {done} / {total}",
     "tips": {
       "network": "Your phone must be on the same network as this computer.",
+      "stack": "You can also photograph the whole stack with your camera first, then tap \"Upload Stack\" on the student list page on your phone.",
       "scope": "Anyone who scans the code can only see the student list for this homework or exam and upload photos. They can't see scores. Don't share it with anyone who doesn't need it."
     },
     "stop": "Stop Collecting",
     "close": "Done",
+    "stack": "Answer stacks to review: {batches} (pages: {pages}). View",
     "createFailed": "Couldn't generate the QR code. Please try again.",
     "stopFailed": "Couldn't stop collecting. Please try again.",
     "unreachable": {
@@ -4002,6 +4243,27 @@
       "placeholder": "Select a student",
       "cancel": "Cancel",
       "confirm": "Move to Student"
+    },
+    "sheet": {
+      "reassign": "Reassign All Photos…",
+      "shift": "Shift Photos…",
+      "title": "Reassign all photos to whom?",
+      "hint": "Photos from {name} (pages: {count}). Scores already given won't move with them, so please review.",
+      "target": "Choose a student",
+      "occupied": "{name} already has photos (pages: {count})",
+      "swap": "Swap the two",
+      "append": "Append to theirs",
+      "move": "Reassign to This Student",
+      "shiftTitle": "Shift Photos",
+      "shiftHint": "Starting from {name}, photos move one by one to the neighboring student until an empty spot is reached. No photos are overwritten.",
+      "forward": "Each set goes to the next student",
+      "backward": "Each set goes to the previous student",
+      "preview": "Preview",
+      "apply": "Confirm Shift",
+      "moveLine": "{from} → {to} (pages: {count})",
+      "graded": "Scored, needs review",
+      "done": "Photos moved. Please review the affected students' scores.",
+      "failed": "Couldn't move the photos."
     },
     "clear": {
       "action": "Clear All Answer Sheet Photos…",

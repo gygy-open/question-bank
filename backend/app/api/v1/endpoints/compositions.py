@@ -777,6 +777,7 @@ async def export_composition_version(
 
     if payload.title:
         export_doc.title = payload.title
+    export_doc.student_fields = payload.student_fields
 
     images = ImageResolver(
         await media_service.load_content_images(

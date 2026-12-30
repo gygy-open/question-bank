@@ -8,6 +8,17 @@ import { translate } from '@/lib/locale'
 import type { CompositionExportFormat, CompositionScope } from '@/types'
 
 const LAST_FORMAT_STORAGE_KEY = 'qb:composition:last-export-format'
+const STUDENT_FIELDS_STORAGE_KEY = 'qb:composition:export-student-fields'
+
+/** 导出的卷头是否带姓名、学号栏;各处下载入口共用,记在本机。 */
+export const includeStudentFields = ref(
+  typeof window !== 'undefined' && window.localStorage.getItem(STUDENT_FIELDS_STORAGE_KEY) === '1',
+)
+
+export function setIncludeStudentFields(value: boolean): void {
+  includeStudentFields.value = value
+  if (typeof window !== 'undefined') window.localStorage.setItem(STUDENT_FIELDS_STORAGE_KEY, value ? '1' : '0')
+}
 
 function sanitizeFilename(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, '_')
@@ -69,7 +80,10 @@ export function useCompositionExport() {
     const key = `${compositionId}:${versionNo}:${format}`
     exportingKey.value = key
     try {
-      const blob = await api.exportVersion(subjectId, scope, compositionId, versionNo, { format })
+      const blob = await api.exportVersion(subjectId, scope, compositionId, versionNo, {
+        format,
+        ...(includeStudentFields.value ? { student_fields: true } : {}),
+      })
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url

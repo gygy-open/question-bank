@@ -680,6 +680,8 @@ class CompositionExportRequest(BaseModel):
     """版本导出请求体:format 决定渲染器,title 可选覆盖导出文件里的标题。"""
     format: OutputFormat
     title: Optional[str] = None
+    # 卷头加姓名、学号栏,收卷后便于认名。
+    student_fields: bool = False
 
 
 # --------------------------------------------------------------------------- #

@@ -2,8 +2,9 @@
 // 手机收卷页:扫码进入,免登录,只凭 URL 片段里的收卷凭证操作一份作业 / 考试。
 // 先选学生再拍照,页面归属在拍之前就已确定;照片逐张排队上传,失败可单张重试。
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Camera, Check, ChevronLeft, ChevronRight, Image as ImageIcon, RotateCw, Trash2 } from '@lucide/vue'
+import { Camera, Check, ChevronLeft, ChevronRight, Image as ImageIcon, Layers, RotateCw, Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
+import CaptureStackUpload from '~/components/assessments/CaptureStackUpload.vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Spinner } from '@/components/ui/spinner'
@@ -37,6 +38,12 @@ const currentId = ref<number | null>(null)
 const shots = ref<Shot[]>([])
 const preparing = ref(false)
 const submitting = ref(false)
+const stacking = ref(false)
+
+function closeStack() {
+  stacking.value = false
+  void load(true)
+}
 
 const participants = computed(() => view.value?.participants ?? [])
 const current = computed(() => participants.value.find((p) => p.attempt_id === currentId.value) ?? null)
@@ -255,6 +262,9 @@ onBeforeUnmount(() => {
       <Button v-if="loadState === 'failed'" variant="outline" @click="load()">{{ t('capture.retry') }}</Button>
     </div>
 
+    <!-- 整叠上传 -->
+    <CaptureStackUpload v-else-if="stacking" :api="api" @back="closeStack" />
+
     <!-- 名单 -->
     <template v-else-if="!current">
       <header class="sticky top-0 z-10 border-b bg-background px-4 py-3 pr-28">
@@ -270,6 +280,11 @@ onBeforeUnmount(() => {
         </p>
         <p v-else-if="allDone" class="mx-4 mt-3 rounded-xl bg-success-soft px-4 py-3 text-callout text-success-soft-foreground">{{ t('capture.allDone') }}</p>
         <p v-else-if="doneCount" class="px-4 pt-3 text-footnote text-muted-foreground">{{ t('capture.pauseHint') }}</p>
+        <div class="px-4 pt-3">
+          <Button variant="outline" shape="rect" size="lg" class="h-12 w-full" @click="stacking = true">
+            <Layers class="size-5" />{{ t('capture.stack.entry') }}
+          </Button>
+        </div>
       </template>
       <ul class="divide-y">
         <li v-for="p in participants" :key="p.attempt_id">

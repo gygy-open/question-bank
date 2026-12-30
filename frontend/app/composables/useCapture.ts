@@ -28,6 +28,14 @@ export function useCapture(token: () => string) {
         timeout: 60_000,
       }),
     deletePage: (pageId: number) => request<void>(`/pages/${pageId}`, { method: 'DELETE' }),
+    createBatch: (expectedPages: number) =>
+      request<{ id: number }>('/batches', { method: 'POST', body: { expected_pages: expectedPages }, retry: 0 }),
+    // 带 client_upload_id,重试不会产生重复页
+    uploadBatchPage: (batchId: number, photo: Blob, uploadId: string, sourceSeq: number) => {
+      const form = photoForm(photo, uploadId)
+      form.append('source_seq', String(sourceSeq))
+      return request(`/batches/${batchId}/pages`, { method: 'POST', body: form, retry: 2, timeout: 60_000 })
+    },
     submit: (attemptId: number) =>
       request<{ attempt_id: number; submitted_at: string }>(`/attempts/${attemptId}/submit`, { method: 'POST' }),
   }

@@ -3602,9 +3602,11 @@
       "students": "{count} 名学生"
     },
     "downloadPaper": {
+      "studentFields": "卷头加姓名、学号栏",
       "word": "下载试卷（Word）",
       "latex": "下载试卷（LaTeX）"
     },
+    "pendingStacks": "有答卷待核对",
     "aiProgress": {
       "paused": "AI 识别已暂停",
       "recognizing": "AI 识别中 {count} 份",
@@ -3936,7 +3938,232 @@
     "submitFailed": "没有提交成功，照片都还在，请重试",
     "finishBack": "完成，返回名单",
     "pauseHint": "已拍的都保存好了，可以随时关闭页面，之后再扫码接着拍。",
-    "partialHint": "有 {count} 人拍了照片但还没点“完成”，点进去确认一下。"
+    "partialHint": "有 {count} 人拍了照片但还没点“完成”，点进去确认一下。",
+    "stack": {
+      "entry": "整叠上传",
+      "entryHint": "先用相机拍完整叠，再从相册一次选中上传。",
+      "title": "整叠上传",
+      "pick": "从相册选照片",
+      "again": "重新选",
+      "selected": "已选 {count} 张，按拍摄时间排序",
+      "first": "第一张",
+      "last": "最后一张",
+      "start": "开始上传",
+      "uploading": "正在上传 {done} / {total}，请不要关闭页面",
+      "done": "已传 {count} 张，请到电脑上核对。",
+      "deleteReminder": "记得从手机相册删除这些照片，避免学生答卷留在手机或云相册里。",
+      "tooMany": "一次最多 {limit} 张，请分几次上传",
+      "failed": "上传中断了，已传的不会重复"
+    }
+  },
+  "captureStack": {
+    "title": "核对整叠答卷",
+    "cancel": "取消",
+    "loadFailed": "没能加载整叠答卷",
+    "saveFailed": "没有保存成功，已恢复为最新内容",
+    "notCollectedYet": "这一叠还没收到：确认后才算收卷",
+    "finalized": "已完成批改。先重新打开批改，才能收进来。",
+    "noPermission": "你没有整理这份答卷的权限",
+    "uploading": "正在上传 {done} / {total}",
+    "splitting": "正在拆页 {done} / {total}",
+    "splittingHint": "可以先离开这一页，拆页会继续。拆完后才能分开和确认。",
+    "keepOpen": "请不要关闭页面",
+    "goGrading": "去批改",
+    "seen": "已看过 {done} / {total} 份",
+    "noPages": "这一叠没有页面了",
+    "allExcluded": "剩下的页面都不收。",
+    "sheetList": "按份浏览",
+    "nextIssue": "下一个要处理的",
+    "keyboardHint": "↑↓ 换一份，←→ 换页，回车表示这份对了，S 选学生，D 分开或合并，R 旋转，空格放大，P 下一个要处理的。",
+    "batch": {
+      "phone": "手机上传",
+      "photos": "照片",
+      "choose": "选择一叠答卷"
+    },
+    "filter": {
+      "all": "全部 {count}",
+      "issues": "要处理 {count}"
+    },
+    "sheet": {
+      "number": "第 {n} 份",
+      "pages": "{count} 页",
+      "notCollected": "整份不收"
+    },
+    "issue": {
+      "unassigned": "没选学生",
+      "toConfirm": "待确认",
+      "duplicate": "同一人有两份",
+      "absent": "缺席或请假",
+      "tooMany": "页数超限",
+      "unreadable": "有打不开的页",
+      "pageCount": "页数不同",
+      "blank": "疑似空白"
+    },
+    "problem": {
+      "unassigned": "还没选这份是谁的。",
+      "duplicate": "这名学生有两份，请合并成一份或改选学生。",
+      "absent": "这名学生已标为缺席或请假，请先改回出席。",
+      "tooMany": "超过每人 {limit} 页，看看是不是少分了一次，或去掉空白页。",
+      "unreadable": "有打不开的页面，先不收这一页，确认后在批改页补传。",
+      "allExcluded": "这一份的页面都不收。",
+      "pageCount": "页数和多数人不同。",
+      "blank": "有疑似空白的页，默认照常收。",
+      "existing": "这名学生之前收过照片，确认时选择追加或换掉。"
+    },
+    "roster": {
+      "title": "这一份是",
+      "search": "搜姓名或学号",
+      "current": "当前",
+      "collected": "已收过",
+      "noMatch": "没有找到这名学生",
+      "notHandedIn": "{name}没交，从这份起往后顺",
+      "read": "AI 读到的姓名：{name}"
+    },
+    "page": {
+      "number": "第 {n} 页",
+      "zoom": "放大查看",
+      "more": "这一页的操作",
+      "moveBack": "往前移一页",
+      "moveForward": "往后移一页",
+      "rotate": "旋转",
+      "exclude": "不收这一页",
+      "include": "恢复这一页",
+      "excluded": "不收",
+      "unreadable": "第 {n} 页打不开",
+      "nextSheet": "下一份的第一页"
+    },
+    "action": {
+      "merge": "和上一份合并",
+      "split": "从这里分开",
+      "fill": "按名单顺序填名字",
+      "naming": "用 AI 认名字",
+      "more": "更多操作",
+      "upload": "上传整叠答卷…",
+      "merge2": "合并正反面…",
+      "restoreOrder": "恢复原始顺序",
+      "excludeBlank": "不收全部疑似空白页（{count}）",
+      "discard": "丢弃这一叠",
+      "confirm": "确认收卷 {count} 份",
+      "resplit": "从这里起每 {count} 页重分",
+      "includeSheet": "恢复整份",
+      "excludeSheet": "整份不收",
+      "complete": "处理完了"
+    },
+    "toast": {
+      "resplit": "已重新分开，请重填后面的名字",
+      "merged": "已和上一份合并",
+      "split": "已分开",
+      "included": "已恢复",
+      "excluded": "已设为不收",
+      "filled": "已填好名字，请逐份核对",
+      "shifted": "已从这份起往后顺",
+      "confirmed": "收到 {count} 份答卷"
+    },
+    "confirm": {
+      "title": "确认收卷 {sheets} 份（{pages} 页）？",
+      "leftover": "另有 {count} 份没处理好，会留下来。",
+      "unseen": "还有 {count} 份你没有点开看过。",
+      "allChecked": "确认后这些答卷会记到学生名下。",
+      "checkEnds": "核对首尾，避免整体错位：",
+      "existing": "{count} 名学生之前已经收过照片，怎么处理？",
+      "append": "接在原有照片后面",
+      "replace": "换掉原有照片",
+      "replaceHint": "原照片删除后不能恢复；已打的分数保留。",
+      "perStudent": "逐个设置",
+      "had": "原有 {count} 页",
+      "appendShort": "追加",
+      "replaceShort": "换掉",
+      "tooMany": "{name} 追加后超过每人 {limit} 页，请改为换掉或减少页面",
+      "back": "再看看",
+      "submit": "确认收卷",
+      "failed": "没有收卷成功，一份都没有写入，请重试"
+    },
+    "fill": {
+      "title": "按名单顺序填名字",
+      "hint": "从第 {n} 份起依次填入。缺席、请假和未交的学生自动跳过，填好后请逐份核对。",
+      "first": "这一份是",
+      "forward": "按名单顺序叠放",
+      "reverse": "按名单倒序叠放",
+      "skipCollected": "跳过已经收过卷的学生",
+      "submit": "填上"
+    },
+    "merge": {
+      "title": "合并正反面",
+      "hint": "单面扫描仪先扫全部正面、再扫全部背面时使用。合并后需要重新分开和认人。",
+      "backPages": "背面在哪里",
+      "halves": "这一叠的后一半",
+      "same": "背面顺序和正面相同",
+      "reversed": "背面顺序是倒过来的",
+      "confirmed": "已经有确认过的页面，不能再合并",
+      "mismatch": "正面 {front} 页、背面 {back} 页，页数不一致",
+      "submit": "合并"
+    },
+    "naming": {
+      "title": "用 AI 认名字",
+      "hint": "读出每份首页上的姓名和学号并预填，仍需要你核对。",
+      "noModel": "还没有配置支持图片的 AI 模型，请先在设置中添加。",
+      "nothing": "没有需要认名字的页面。",
+      "notice": "将把 {count} 页照片发送给 {provider}（{model}）。照片上可能有学生姓名、学号和作答内容；学生名单不会发送。",
+      "submit": "开始认名字",
+      "failed": "没能读取 AI 设置",
+      "done": "认名字完成，请核对",
+      "stop": "停止",
+      "status": {
+        "pending": "等待认名字…",
+        "processing": "正在认名字…",
+        "failed": "认名字没有成功，可以重新发起或手动选择"
+      },
+      "paused": {
+        "quota": "AI 服务额度不足，认名字已暂停",
+        "auth": "AI 服务的密钥无效，认名字已暂停",
+        "model": "模型不可用，认名字已暂停",
+        "unavailable": "AI 服务暂时连不上，稍后会自动重试"
+      }
+    },
+    "restore": {
+      "title": "恢复原始顺序？",
+      "hint": "页面回到上传时的顺序，分开和选好的学生会清空。"
+    },
+    "discard": {
+      "title": "丢弃这一叠？",
+      "hint": "还没确认的 {count} 页会删除，已经收下的不受影响。"
+    },
+    "empty": {
+      "title": "没有要核对的答卷",
+      "hint": "上传扫描的 PDF 或照片，也可以用手机扫收卷二维码从相册整叠上传。"
+    },
+    "failed": {
+      "encrypted": "这个文件打不开：PDF 有密码保护",
+      "damaged": "这个文件打不开：可能已经损坏",
+      "empty": "这个文件里没有页面",
+      "too_many_pages": "页数太多，请分成几个文件上传"
+    },
+    "missing": {
+      "title": "还有 {count} 页没传上来",
+      "hint": "缺少第 {pages} 页。可以等它传完，或按现有页面继续。",
+      "refresh": "刷新",
+      "continue": "按现有页面继续",
+      "continueTitle": "按现有页面继续？",
+      "continueHint": "缺少的 {count} 页不会再收到。请在核对时留意份数和页数。"
+    },
+    "unsplit": {
+      "title": "共 {count} 页，还没有分给每个人",
+      "perStudent": "每人页数",
+      "result": "分成 {sheets} 份",
+      "split": "分开",
+      "hint": "页数不一样？先按多数人的页数分，再改个别几份。也可以在某一页上选“从这里分开”。",
+      "duplex": "正反面分两次扫的？先合并",
+      "naming": "让 AI 按姓名分开"
+    },
+    "banner": {
+      "message": "还有 {batches} 叠答卷（{pages} 页）没核对，确认后才算收到。",
+      "action": "继续核对",
+      "finalize": "还有 {batches} 叠没核对的答卷，完成批改后不能再收进来。"
+    },
+    "entry": {
+      "upload": "上传整叠答卷…",
+      "phone": "手机正在整叠上传，查看"
+    }
   },
   "captureDialog": {
     "title": "拍照收卷",
@@ -3946,10 +4173,12 @@
     "progress": "已拍 {done} / {total} 人",
     "tips": {
       "network": "手机要和这台电脑在同一个网络。",
+      "stack": "也可以先用相机拍完整叠，再在手机名单页点“整叠上传”。",
       "scope": "扫码后只能看到这份作业或考试的名单并上传照片，看不到成绩。请不要转发给无关的人。"
     },
     "stop": "停止收卷",
     "close": "完成",
+    "stack": "有 {batches} 叠答卷（{pages} 页）待核对，去查看",
     "createFailed": "没能生成二维码，请重试",
     "stopFailed": "没有停止成功，请重试",
     "unreachable": {
@@ -4014,6 +4243,27 @@
       "placeholder": "选择学生",
       "cancel": "取消",
       "confirm": "改到这名学生"
+    },
+    "sheet": {
+      "reassign": "整份照片改给…",
+      "shift": "整体顺移…",
+      "title": "把整份照片改给谁？",
+      "hint": "{name} 的 {count} 页照片。已打的分数不会跟着移动，请复核。",
+      "target": "选择学生",
+      "occupied": "{name} 已经有 {count} 页照片",
+      "swap": "两人互换",
+      "append": "接在对方后面",
+      "move": "改给这名学生",
+      "shiftTitle": "整体顺移照片",
+      "shiftHint": "从 {name} 起依次移给相邻的学生，直到空位为止。不会覆盖任何照片。",
+      "forward": "每份交给下一名",
+      "backward": "每份交给前一名",
+      "preview": "预览",
+      "apply": "确认顺移",
+      "moveLine": "{from} → {to}（{count} 页）",
+      "graded": "已打分，需复核",
+      "done": "已移动照片，请复核相关学生的分数",
+      "failed": "没有移动成功"
     },
     "clear": {
       "action": "清除全部答卷照片…",

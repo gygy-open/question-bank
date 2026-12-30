@@ -66,8 +66,12 @@ import AttendanceMenu from '~/components/assessments/AttendanceMenu.vue'
 import HomeworkMarkPanel from '~/components/assessments/HomeworkMarkPanel.vue'
 import HomeworkOriginals from '~/components/assessments/HomeworkOriginals.vue'
 import KnowledgePointsDialog from '~/components/assessments/KnowledgePointsDialog.vue'
+import CaptureButton from '~/components/assessments/CaptureButton.vue'
+import ExportStudentFieldsItem from '~/components/ExportStudentFieldsItem.vue'
 import CaptureDialog from '~/components/assessments/CaptureDialog.vue'
+import PendingStackBanner from '~/components/assessments/PendingStackBanner.vue'
 import { useAssessments, AssessmentConflictError } from '~/composables/useAssessments'
+import { summarizeStacks } from '~/lib/captureStack'
 import { ALL_GROUPS_FILTER, groupFilterQuery, spaceOf, UNGROUPED_FILTER } from '~/lib/assessments'
 import { questionTypeDisplayLabel } from '~/lib/answerFormat'
 import { isMarkedHomework, questionLabel } from '~/lib/homework'
@@ -90,6 +94,7 @@ const route = useRoute()
 const router = useRouter()
 const api = useAssessments()
 const homework = useHomework()
+const captureBatches = useCaptureBatches()
 const { canManageOwner, ensureTeams } = useTeachingSpace()
 
 const sessionId = computed(() => Number(route.params.id))
@@ -172,6 +177,18 @@ function formatTime(iso: string | null): string {
 }
 
 // -------------------------------------------------------------- 加载 session //
+/** 还没核对完的整叠答卷。 */
+const pendingStacks = ref({ batches: 0, pages: 0 })
+async function loadPendingStacks() {
+  await ensureTeams()
+  if (!canEditScores.value) return
+  try {
+    pendingStacks.value = summarizeStacks(await captureBatches.list(sessionId.value))
+  } catch {
+    // 只是提示信息
+  }
+}
+
 /** silent=true 时后台刷新(不显示整页 loading,避免切 tab 时闪烁)。 */
 async function loadSession(opts: { silent?: boolean } = {}) {
   if (!Number.isFinite(sessionId.value)) return
@@ -180,6 +197,7 @@ async function loadSession(opts: { silent?: boolean } = {}) {
   try {
     const first = session.value == null
     session.value = await api.getSession(sessionId.value)
+    void loadPendingStacks()
     overviewStale.value = false
     // 作业打开后最常做的是记错题
     if (first && isMarked.value && !isFinalized.value && route.query.tab == null) activeTab.value = 'gradebook'
@@ -928,20 +946,11 @@ async function applyImport() {
         <DropdownMenuContent align="end">
           <DropdownMenuItem @click="downloadPaper(session.composition, 'docx')">{{ t('assessments.downloadPaper.word') }}</DropdownMenuItem>
           <DropdownMenuItem @click="downloadPaper(session.composition, 'latex')">{{ t('assessments.downloadPaper.latex') }}</DropdownMenuItem>
+          <ExportStudentFieldsItem />
         </DropdownMenuContent>
       </DropdownMenu>
       <input ref="importInput" type="file" accept=".xlsx" class="hidden" @change="handleImportFile">
-      <Button
-        v-if="canEditGrades && session"
-        size="sm"
-        variant="outline"
-        class="shrink-0"
-        :title="t('assessmentSession.actions.captureTitle')"
-        @click="captureOpen = true"
-      >
-        <Camera class="h-4 w-4 sm:mr-2" />
-        <span class="hidden sm:inline">{{ t('assessmentSession.actions.capture') }}</span>
-      </Button>
+      <CaptureButton v-if="canEditGrades && session" :session-id="session.id" @capture="captureOpen = true" />
       <Button v-if="session" as-child size="sm" :variant="isMarked ? 'outline' : 'default'" class="shrink-0" :title="t('assessmentSession.actions.gradeTitle')">
         <NuxtLink :to="`/assessments/sessions/${session.id}/grading`">
           <PenLine class="h-4 w-4 sm:mr-2" />
@@ -989,6 +998,8 @@ async function applyImport() {
         </DropdownMenuContent>
       </DropdownMenu>
     </header>
+
+    <PendingStackBanner v-if="session && pendingStacks.batches" :session-id="session.id" :pending="pendingStacks" />
 
     <div class="flex flex-1 flex-col p-4">
       <div v-if="loading" class="flex justify-center py-16">
@@ -1439,6 +1450,7 @@ async function applyImport() {
           <AlertDialogTitle>{{ t('assessmentSession.finalizeDialog.title') }}</AlertDialogTitle>
           <AlertDialogDescription>
             {{ t('assessmentSession.finalizeDialog.description') }}
+            <span v-if="pendingStacks.batches" class="mt-2 block text-warning-soft-foreground">{{ t('captureStack.banner.finalize', pendingStacks) }}</span>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

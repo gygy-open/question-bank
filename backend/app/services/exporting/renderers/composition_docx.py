@@ -26,6 +26,7 @@ from app.services.exporting.composition_contracts import (
     ExportQuestionNode,
     ExportRichTextNode,
     RichDoc,
+    STUDENT_FIELDS_LABELS,
 )
 from app.services.exporting.images import ImageResolver
 from app.services.exporting.richdoc.docx import DocxRichRenderer
@@ -69,6 +70,10 @@ class CompositionDocxRenderer:
         # 不额外插入标题行。
         document = Document()
         self._set_cjk_font(document)
+
+        if doc.student_fields:
+            line = document.add_paragraph("　　".join(f"{label}：______________" for label in STUDENT_FIELDS_LABELS))
+            line.alignment = WD_ALIGN_PARAGRAPH.RIGHT
 
         for node in doc.nodes:
             self._add_node(document, node)

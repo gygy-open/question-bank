@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Download, RefreshCw, ChevronRight, AlertTriangle } from '@lucide/vue'
+import ExportStudentFieldsItem from '~/components/ExportStudentFieldsItem.vue'
 import { useCompositionExport } from '~/composables/useCompositionExport'
 import { useCompositions } from '~/composables/useCompositions'
 import type { CompositionExportFormat, CompositionScope, CompositionVersionSummary } from '~/types'
@@ -136,6 +137,7 @@ function formatTime(iso: string): string {
           <DropdownMenuContent align="end">
             <DropdownMenuItem @click="download(v, 'docx')">{{ t('compositionEditor.download.word') }}</DropdownMenuItem>
             <DropdownMenuItem @click="download(v, 'latex')">{{ t('compositionEditor.download.latex') }}</DropdownMenuItem>
+            <ExportStudentFieldsItem />
           </DropdownMenuContent>
         </DropdownMenu>
       </li>

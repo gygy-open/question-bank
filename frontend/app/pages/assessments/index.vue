@@ -28,12 +28,14 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ClipboardCheck, Plus, Loader2, AlertTriangle, Search, MoreHorizontal } from '@lucide/vue'
+import ExportStudentFieldsItem from '~/components/ExportStudentFieldsItem.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import TeachingSpaceSwitcher from '~/components/assessments/TeachingSpaceSwitcher.vue'
 import AssignCompositionDialog, { type ReassignTarget } from '~/components/assessments/AssignCompositionDialog.vue'
 import { useAssessments } from '~/composables/useAssessments'
 import { ASSESSMENT_PURPOSES } from '~/lib/assessments'
 import { isMarkedHomework } from '~/lib/homework'
+import { stackRoute } from '~/lib/captureStack'
 import { aiProgressLabel } from '~/lib/submissions'
 import { formatDateTime } from '~/lib/locale'
 import type { AssessmentPurpose, GradingStatus, Session, SessionDetail } from '~/types/assessment'
@@ -314,6 +316,12 @@ onActivated(consumeQueryPrefill)
                   :class="['paused', 'failed', 'review'].includes(aiProgressLabel(s.ai_progress)!.key) ? 'text-warning-soft-foreground' : 'text-muted-foreground'"
                   @click.stop
                 >{{ t(`assessments.aiProgress.${aiProgressLabel(s.ai_progress)!.key}`, { count: aiProgressLabel(s.ai_progress)!.count }) }}</NuxtLink>
+                <NuxtLink
+                  v-if="s.pending_stacks && canManage"
+                  :to="stackRoute(s.id)"
+                  class="mt-1 block text-footnote text-warning-soft-foreground hover:underline"
+                  @click.stop
+                >{{ t('assessments.pendingStacks') }}</NuxtLink>
               </TableCell>
               <TableCell class="text-xs text-muted-foreground">{{ formatTime(s.created_at) }}</TableCell>
               <TableCell class="text-right" @click.stop>
@@ -329,6 +337,7 @@ onActivated(consumeQueryPrefill)
                       <DropdownMenuSeparator v-if="canManage" />
                       <DropdownMenuItem :disabled="isDownloading(s.composition)" @click="downloadPaper(s.composition, 'docx')">{{ t('assessments.downloadPaper.word') }}</DropdownMenuItem>
                       <DropdownMenuItem :disabled="isDownloading(s.composition)" @click="downloadPaper(s.composition, 'latex')">{{ t('assessments.downloadPaper.latex') }}</DropdownMenuItem>
+                      <ExportStudentFieldsItem />
                     </template>
                   </DropdownMenuContent>
                 </DropdownMenu>

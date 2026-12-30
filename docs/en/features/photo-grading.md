@@ -35,7 +35,48 @@ The answer key is shown under each question. Click **Full Question** to see the 
 | `↑` / `↓` | Previous / next question |
 | `Esc` | Restore the original score |
 
-If a page was collected for the wrong student, open the **⋯** menu on that page and choose **Move to Another Student…**.
+If a page was collected for the wrong student, open the **⋯** menu on that page and choose **Move to Another Student…**. If a whole set is under the wrong name, use **Reassign All Photos…** from the **⋯** menu at the top right; two students can be swapped. If everything from one student onward is off by one, use **Shift Photos…**: it only moves photos into an empty slot and lists who gets what before doing it. Scores don't move with the photos, so check them.
+
+## Collect a Whole Stack
+
+For tests and quizzes you usually collect all the papers first and photograph or scan them afterwards. You don't need to pick students one by one: upload the whole stack, then split it between students.
+
+**Upload**
+
+- **Scanner**: scan to PDF or images, open the homework or exam, click the arrow next to **Collect by Photo**, and choose **Upload Answer Stack…**. A file can be up to 95 MB and 600 pages.
+- **Phone**: photograph the whole stack in order with the camera app, scan the collection QR code, tap **Upload Stack** on the student list, and select all the photos from your library. Afterwards, delete them from your phone.
+
+**Review**
+
+Uploading opens the review page. **Nothing is collected until you confirm**, so you can leave and come back.
+
+1. Enter the number of pages per student and click **Split**. If someone has an extra or missing page, open the **⋯** menu on that page and choose **Split from Here** or **Merge with Previous Set**, then click **Re-split from Here**.
+2. Click **Fill Names in Roster Order**, choose whose sheet comes first and whether the stack is in forward or reverse order. The roster is sorted by class and student number, and absent, excused, and not-submitted students are skipped. If someone didn't hand in, select that set and click **… didn't hand in: shift names from here**.
+3. Check the name on each first page and press Enter if it's right. You can change it from the roster on the right at any time.
+4. Click **Confirm Collection**. The dialog shows who the first and last sets belong to, so you can catch an off-by-one mistake. For students who already have photos, choose whether to append or replace.
+
+If a single-sided scanner scanned all fronts first and then all backs, choose **Merge Fronts and Backs…** from the **⋯** menu first. Pages that look blank are collected by default, and you can exclude them all at once.
+
+| Key | Action |
+|------|------|
+| `↑` / `↓` | Previous / next set |
+| `←` / `→` | Move between pages of a set |
+| `Enter` | This set is right, go to the next |
+| `S` | Choose a student |
+| `D` | Split or merge |
+| `R` | Rotate |
+| `Space` | Zoom |
+| `Delete` / `Shift+Delete` | Exclude or restore this page / set |
+| `P` | Next set needing attention |
+| `⌘/Ctrl+Enter` | Confirm collection |
+
+**Read names with AI**
+
+If the header has a name or student number, click **Read Names with AI** to pre-fill, then check the results. Unreadable, duplicate, or unmatched names are left empty. When downloading the paper, tick **Add name and student ID fields to the header** for better recognition.
+
+::: warning Photos are sent to the AI service
+Before you click **Start Reading Names**, you're told which service receives how many pages. The student list is not sent.
+:::
 
 ## When a Student Didn't Take Part or Submit
 

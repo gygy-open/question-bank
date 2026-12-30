@@ -7,6 +7,7 @@ import {
   type GroupTypeKey,
 } from '@/lib/compositionGroupByType'
 import { Spinner } from '@/components/ui/spinner'
+import ExportStudentFieldsItem from '~/components/ExportStudentFieldsItem.vue'
 import PageHeader, { type ToolbarCrumb } from '~/components/PageHeader.vue'
 import OnboardingHintBanner from '~/components/OnboardingHintBanner.vue'
 import { altModKey } from '@/lib/platform'
@@ -1213,6 +1214,7 @@ onBeforeRouteLeave(async () => {
             />
             {{ t('compositionEditor.download.latex') }}
           </DropdownMenuItem>
+          <ExportStudentFieldsItem />
           <template v-if="draftAheadOfLatestVersion">
             <DropdownMenuSeparator />
             <DropdownMenuItem @click="goFinalizeFromDownloadMenu">

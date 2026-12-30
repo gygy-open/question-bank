@@ -10,6 +10,7 @@ import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { getApiErrorDetail } from '@/lib/apiErrors'
+import { stackRoute } from '@/lib/captureStack'
 import { formatDateTime } from '@/lib/locale'
 import { captureUrl, collectState } from '@/lib/submissions'
 import type { CaptureTicket, SubmissionOverview } from '@/types/submission'
@@ -141,8 +142,14 @@ onBeforeUnmount(stopPolling)
             @update:model-value="toggleAi"
           />
         </div>
+        <NuxtLink
+          v-if="overview?.pending_stacks.batches"
+          :to="stackRoute(sessionId)"
+          class="block rounded-xl bg-info-soft px-3 py-2 text-center text-callout text-info-soft-foreground hover:underline"
+        >{{ t('captureDialog.stack', overview.pending_stacks) }}</NuxtLink>
         <ul class="list-disc space-y-1 pl-5 text-footnote text-muted-foreground">
           <li>{{ t('captureDialog.tips.network') }}</li>
+          <li>{{ t('captureDialog.tips.stack') }}</li>
           <li>{{ t('captureDialog.tips.scope') }}</li>
         </ul>
       </div>

@@ -24,6 +24,7 @@ from app.services.exporting.composition_contracts import (
     ExportQuestionNode,
     ExportRichTextNode,
     RichDoc,
+    STUDENT_FIELDS_LABELS,
 )
 from app.services.exporting.images import ImageResolver
 from app.services.exporting.richdoc.latex import latex_escape, rich_doc_to_latex, rich_inline_to_latex
@@ -95,6 +96,9 @@ class CompositionLatexRenderer:
     def _render_tex(self, doc: CompositionExportDoc, image_path: ImagePathFn) -> str:
         # doc.title 只用于导出文件名(.tex 文件名/下载文件名),正文完全按画布节点渲染,不额外插入标题行。
         parts = [_PREAMBLE, "\\begin{document}\n"]
+        if doc.student_fields:
+            fields = "\\qquad ".join(f"{label}：\\underline{{\\hspace{{8em}}}}" for label in STUDENT_FIELDS_LABELS)
+            parts.append(f"\\begin{{flushright}}\n{fields}\n\\end{{flushright}}\n")
         for node in doc.nodes:
             parts.append(self._render_node(node, image_path))
         parts.append("\\end{document}\n")

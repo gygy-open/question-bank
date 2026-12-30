@@ -13,6 +13,8 @@ export interface SubmissionPage {
   source: 'mobile' | 'upload' | string
   width: number | null
   height: number | null
+  /** 保存的顺时针旋转角度。 */
+  rotation: number
   created_at: string
 }
 
@@ -59,6 +61,8 @@ export interface SubmissionParticipant extends ParticipantProgress {
 
 export interface SubmissionOverview {
   session_id: number
+  /** 还没核对完的整叠答卷。 */
+  pending_stacks: { batches: number; pages: number }
   session_name: string
   grading_status: GradingStatus | string
   item_count: number

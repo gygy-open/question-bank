@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // 批改页中的一页答卷照片:按给定宽度显示,可旋转查看;页面操作收在“⋯”菜单。
-import { computed, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, Ellipsis, RotateCw, Trash2, UserRoundPen } from '@lucide/vue'
+import RotatableImage from '~/components/assessments/RotatableImage.vue'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -21,31 +22,24 @@ const props = defineProps<{
   zoom: number
   editable: boolean
 }>()
-const emit = defineEmits<{ move: [position: number]; reassign: []; remove: [] }>()
+const emit = defineEmits<{ move: [position: number]; reassign: []; remove: []; rotate: [rotation: number] }>()
 
 const { t } = useI18n()
-/** 旋转只影响当前查看,不改动原图。 */
-const rotation = ref(0)
-const failed = ref(false)
+/** 可编辑时旋转会保存;只读时只影响当前查看。 */
+const rotation = ref(props.page.rotation)
+watch(() => props.page.rotation, (value) => { rotation.value = value })
 
-const ratio = computed(() => (props.page.width && props.page.height ? props.page.width / props.page.height : 3 / 4))
-const sideways = computed(() => rotation.value % 180 !== 0)
-const frameStyle = computed(() => ({
-  width: `${props.zoom}%`,
-  aspectRatio: String(sideways.value ? 1 / ratio.value : ratio.value),
-}))
-// 横放时外框宽度等于图片高度,因此图片宽度要按原始宽高比放大
-const imageStyle = computed(() => ({
-  width: `${(sideways.value ? ratio.value : 1) * 100}%`,
-  transform: `translate(-50%, -50%) rotate(${rotation.value}deg)`,
-}))
+function rotate() {
+  rotation.value = (rotation.value + 90) % 360
+  if (props.editable) emit('rotate', rotation.value)
+}
 </script>
 
 <template>
   <figure class="space-y-1.5">
     <figcaption class="sticky left-0 flex items-center gap-1 text-footnote text-muted-foreground">
       <span class="flex-1">{{ t('grading.page.label', { index: index + 1, count }) }}</span>
-      <Button variant="ghost" size="icon-sm" :aria-label="t('grading.page.rotate')" :title="t('grading.page.rotate')" @click="rotation = (rotation + 90) % 360">
+      <Button variant="ghost" size="icon-sm" :aria-label="t('grading.page.rotate')" :title="t('grading.page.rotate')" @click="rotate">
         <RotateCw class="size-4" />
       </Button>
       <DropdownMenu v-if="editable">
@@ -65,18 +59,13 @@ const imageStyle = computed(() => ({
         </DropdownMenuContent>
       </DropdownMenu>
     </figcaption>
-    <div class="relative overflow-hidden rounded-xl border bg-muted" :style="frameStyle">
-      <p v-if="failed" class="absolute inset-0 flex items-center justify-center p-4 text-center text-callout text-muted-foreground">
-        {{ t('grading.page.loadFailed') }}
-      </p>
-      <img
-        v-else
-        :src="submissionPageContentUrl(page.id)"
-        :alt="t('grading.page.label', { index: index + 1, count })"
-        class="absolute left-1/2 top-1/2 max-w-none"
-        :style="imageStyle"
-        @error="failed = true"
-      >
-    </div>
+    <RotatableImage
+      :src="submissionPageContentUrl(page.id)"
+      :alt="t('grading.page.label', { index: index + 1, count })"
+      :width="page.width"
+      :height="page.height"
+      :rotation="rotation"
+      :zoom="zoom"
+    />
   </figure>
 </template>

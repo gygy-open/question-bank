@@ -4,13 +4,16 @@
 // 没有照片也可以直接打分。成绩仍经 grades 接口追加写入(attempt.revision 乐观锁),
 // 离开输入框或切换学生时自动保存;同一份答卷的保存请求串行发出。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Camera, CheckCheck, ChevronLeft, ChevronRight, Ellipsis, Eraser, ImagePlus, ScanText, Sparkles, ZoomIn, ZoomOut } from '@lucide/vue'
+import { ArrowRightLeft, Camera, CheckCheck, ChevronLeft, ChevronRight, Ellipsis, Eraser, ImagePlus, Layers, ScanText, Sparkles, UserRoundPen, ZoomIn, ZoomOut } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import AiGradingBar from '~/components/assessments/AiGradingBar.vue'
 import AnswerSheetPage from '~/components/assessments/AnswerSheetPage.vue'
 import AttendanceMenu from '~/components/assessments/AttendanceMenu.vue'
+import CaptureButton from '~/components/assessments/CaptureButton.vue'
 import CaptureDialog from '~/components/assessments/CaptureDialog.vue'
 import MarkChips from '~/components/assessments/MarkChips.vue'
+import PendingStackBanner from '~/components/assessments/PendingStackBanner.vue'
+import SheetMoveDialog from '~/components/assessments/SheetMoveDialog.vue'
 import SuggestionHint from '~/components/assessments/SuggestionHint.vue'
 import StudentAnswer from '~/components/assessments/StudentAnswer.vue'
 import GradingItemReference from '~/components/assessments/GradingItemReference.vue'
@@ -19,7 +22,7 @@ import StatusGlyph from '~/components/StatusGlyph.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
@@ -534,6 +537,8 @@ onBeforeUnmount(() => clearInterval(aiTimer))
 const ZOOM_STEPS = [50, 75, 100, 150, 200, 300]
 const zoom = ref(100)
 const captureOpen = ref(false)
+const captureButton = ref<InstanceType<typeof CaptureButton> | null>(null)
+const moveKind = ref<'reassign' | 'shift' | null>(null)
 const uploading = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const reassigning = ref<SubmissionPage | null>(null)
@@ -643,19 +648,24 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         <Button v-if="canEdit && !isMarkedWork && overview && !overview.ai_grading" variant="outline" size="sm" :disabled="aiSwitch.switching.value" @click="toggleAi(true)">
           <Sparkles class="size-4" /><span class="hidden sm:inline">{{ t('aiGrading.title') }}</span>
         </Button>
-        <Button v-if="canEdit" variant="outline" size="sm" @click="captureOpen = true">
-          <Camera class="size-4" /><span class="hidden sm:inline">{{ t('assessmentSession.actions.capture') }}</span>
-        </Button>
+        <CaptureButton v-if="canEdit" :session-id="sessionId" ref="captureButton" @capture="captureOpen = true" />
         <DropdownMenu v-if="canManageOwner(session) && pageCount > 0">
           <DropdownMenuTrigger as-child>
             <Button variant="ghost" size="icon-sm" :aria-label="t('grading.more')"><Ellipsis class="size-4" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <template v-if="canEdit && detail?.pages.length">
+              <DropdownMenuItem @select="moveKind = 'reassign'"><UserRoundPen />{{ t('grading.sheet.reassign') }}</DropdownMenuItem>
+              <DropdownMenuItem @select="moveKind = 'shift'"><ArrowRightLeft />{{ t('grading.sheet.shift') }}</DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </template>
             <DropdownMenuItem variant="destructive" @select="clearAll"><Eraser />{{ t('grading.clear.action') }}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </template>
     </PageHeader>
+
+    <PendingStackBanner v-if="canEdit && overview?.pending_stacks.batches" :session-id="sessionId" :pending="overview.pending_stacks" />
 
     <AiGradingBar
       v-if="canEdit && overview?.ai_grading"
@@ -752,9 +762,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           <div v-else-if="detail.pages.length === 0" class="mx-auto flex max-w-sm flex-col items-center gap-3 py-16 text-center">
             <p class="text-headline">{{ t('grading.empty.title') }}</p>
             <p class="text-callout text-muted-foreground">{{ t(canEdit ? 'grading.empty.hint' : 'grading.empty.readonlyHint') }}</p>
-            <Button v-if="canEdit" variant="outline" size="sm" @click="captureOpen = true">
-              <Camera class="size-4" />{{ t('assessmentSession.actions.capture') }}
-            </Button>
+            <div v-if="canEdit" class="flex flex-wrap justify-center gap-2">
+              <Button variant="outline" size="sm" @click="captureOpen = true">
+                <Camera class="size-4" />{{ t('assessmentSession.actions.capture') }}
+              </Button>
+              <Button variant="outline" size="sm" @click="captureButton?.pickFiles()">
+                <Layers class="size-4" />{{ t('captureStack.entry.upload') }}
+              </Button>
+            </div>
           </div>
           <div v-else class="space-y-5">
             <div v-if="canEdit && detail.recognition?.status === 'failed'" class="flex flex-wrap items-center gap-2 rounded-xl bg-warning-soft px-4 py-3 text-callout text-warning-soft-foreground" role="status">
@@ -775,6 +790,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               @move="(position) => runPageAction(() => submissions.updatePage(page.id, { position }))"
               @reassign="openReassign(page)"
               @remove="removePage(page)"
+              @rotate="(rotation) => runPageAction(() => submissions.updatePage(page.id, { rotation }))"
             />
           </div>
         </div>
@@ -864,6 +880,16 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
     </div>
 
     <CaptureDialog v-model:open="captureOpen" :session-id="sessionId" :ai-available="!isMarkedWork" @progress="onCaptureProgress" />
+
+    <SheetMoveDialog
+      :kind="moveKind"
+      :session-id="sessionId"
+      :participants="participants"
+      :current="current"
+      :page-ids="detail?.pages.map((p) => p.id) ?? []"
+      @close="moveKind = null"
+      @moved="reloadPages"
+    />
 
     <Dialog :open="reassigning != null" @update:open="(v) => { if (!v) reassigning = null }">
       <DialogContent class="sm:max-w-sm">

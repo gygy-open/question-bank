@@ -305,6 +305,8 @@ export interface Session {
   graded_participant_count: number
   /** 未开启 AI 阅卷或已完成批改时为 null。 */
   ai_progress: SessionAiProgress | null
+  /** 还没核对完的整叠答卷数。 */
+  pending_stacks?: number
   created_at: string
   updated_at: string
 }

@@ -67,6 +67,35 @@ export function isListKeyTarget(target: EventTarget | null): boolean {
   return !!el.matches?.('[data-list-row]')
 }
 
+export type StackKey =
+  | 'nextSheet' | 'prevSheet' | 'nextPage' | 'prevPage' | 'accept' | 'pick' | 'zoom' | 'rotate'
+  | 'split' | 'excludePage' | 'excludeSheet' | 'nextIssue' | 'confirm'
+
+/** Keys of the answer sheet stack review page (assessment-grading.md §6.8.5). ⌘↩ / Ctrl+↩ opens the confirm dialog. */
+export function matchStackKey(e: KeyLike, isMac: boolean): StackKey | null {
+  if (e.altKey) return null
+  const primary = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
+  const enter = e.code === 'Enter' || e.code === 'NumpadEnter'
+  if (primary) return enter && !e.shiftKey ? 'confirm' : null
+  if (e.metaKey || e.ctrlKey) return null
+  if (e.shiftKey) return e.code === 'Backspace' || e.code === 'Delete' ? 'excludeSheet' : null
+  if (enter) return 'accept'
+  switch (e.code) {
+    case 'ArrowDown': return 'nextSheet'
+    case 'ArrowUp': return 'prevSheet'
+    case 'ArrowRight': return 'nextPage'
+    case 'ArrowLeft': return 'prevPage'
+    case 'KeyS': return 'pick'
+    case 'Space': return 'zoom'
+    case 'KeyR': return 'rotate'
+    case 'KeyD': return 'split'
+    case 'Delete':
+    case 'Backspace': return 'excludePage'
+    case 'KeyP': return 'nextIssue'
+    default: return null
+  }
+}
+
 export type ListAction =
   | 'next' | 'prev' | 'extendNext' | 'extendPrev'
   | 'open' | 'preview' | 'delete' | 'basket' | 'selectAll' | 'clearSelection'

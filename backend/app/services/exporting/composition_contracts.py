@@ -107,3 +107,8 @@ CompositionExportNode = Union[
 class CompositionExportDoc:
     title: str
     nodes: list[CompositionExportNode] = field(default_factory=list)
+    # 正文前加一行姓名、学号填写栏。
+    student_fields: bool = False
+
+
+STUDENT_FIELDS_LABELS = ("姓名", "学号")

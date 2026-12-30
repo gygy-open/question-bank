@@ -27,7 +27,7 @@ export function useSubmissions() {
     getSubmission: (attemptId: number) => $api<SubmissionDetail>(submissionPath(attemptId)),
     uploadPage: (attemptId: number, photo: Blob, uploadId: string) =>
       $api<SubmissionPage>(attemptPagesPath(attemptId), { method: 'POST', body: photoForm(photo, uploadId) }),
-    updatePage: (pageId: number, body: { attempt_id?: number; position?: number }) =>
+    updatePage: (pageId: number, body: { attempt_id?: number; position?: number; rotation?: number }) =>
       $api<SubmissionPage>(submissionPagePath(pageId), { method: 'PATCH', body }),
     recognizeAll: (sessionId: number) =>
       $api<{ queued: number }>(sessionRecognitionPath(sessionId), { method: 'POST' }),
