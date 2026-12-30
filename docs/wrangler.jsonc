@@ -1,6 +1,7 @@
 // Cloudflare Workers static assets, deployed by Workers Builds on every push to main.
 // Dashboard settings: root directory `docs`, build command `pnpm docs:build`,
-// deploy command `npx wrangler deploy`, build variable NODE_VERSION=22.
+// deploy command `npx wrangler deploy`, build watch path `docs/*`,
+// build variable NODE_VERSION=22.
 {
   "name": "question-bank-site",
   "compatibility_date": "2026-12-01",
