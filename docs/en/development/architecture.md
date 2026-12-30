@@ -30,7 +30,7 @@ This page is for developers and deployers. It outlines the system's tech stack a
               └────▲───────┘ └▲───────────┘
                    │          │
               ┌────┴──────────┴────┐
-              │ Worker (bg jobs)    │  ◄── enqueued by backend (imports, etc.)
+              │ Worker (bg jobs)    │  ◄── enqueued by backend (imports, answer reading)
               └────────────────────┘
 ```
 
@@ -43,7 +43,7 @@ This page is for developers and deployers. It outlines the system's tech stack a
 - `crud/` — data access, inheriting from `crud/base.py:CRUDBase`
 - `models/` — SQLAlchemy models
 - `schemas/` — Pydantic models
-- `services/` — business services, such as `ai_provider.py` (AI interface) and `doc_processor.py` (document parsing and extraction)
+- `services/` — business services, such as `ai_provider.py` (AI interface), `doc_processor.py` (document parsing and extraction), `learning_record_service.py` (learning records derived from scores) and `recognition_service.py` (answer sheet reading)
 - `core/config.py` — static configuration
 - `capabilities/` — business use cases (Capabilities) shared by REST, AI chat, the worker and MCP, with one set of authorization and logic; the entry point is recorded in `ExecutionContext.surface` (`api`/`chat`/`worker`/`mcp`)
 - `mcp_server/` — MCP server (`/api/mcp`, same port as the API): API key auth middleware that maps Capabilities and read-only queries to MCP tools; see [MCP Access](/en/features/mcp)
@@ -101,7 +101,7 @@ graph LR
     Attr --> A3("Status (draft/pending review/published/archived)")
 
     %% Relation children
-    Relation --> R1("Subject")
+    Relation --> R1("Question bank")
     Relation --> R2("Knowledge points (many-to-many)")
     Relation --> R3("Tags (many-to-many)")
     Relation --> R4("Structure (parent/sub-question/split)")
@@ -129,7 +129,9 @@ graph LR
 
 ### Security Architecture
 
-This diagram shows how the system's components are isolated for security, keeping user data and privacy protected while still using external AI services to process questions.
+This diagram shows the boundary between the system's components and external AI services: only the backend accesses the database and files, and only the content a task needs is sent to the AI service.
+
+What is sent to the AI can include student information: AI grading and AI name reading send answer sheet photos, which often carry the student's name. The class roster is not sent, and photos are not de-identified.
 
 ```mermaid
 graph TD
@@ -139,9 +141,9 @@ graph TD
         
         subgraph DataStores [Data stores]
             direction TB
-            MySQL[("MySQL<br>core business data")]
+            MySQL[("MySQL<br>questions, rosters, scores")]
             ChromaDB[("ChromaDB<br>vector index data")]
-            FileSystem[("File system<br>documents/images")]
+            FileSystem[("File system<br>documents/images/answer sheets")]
         end
     end
 
@@ -156,8 +158,8 @@ graph TD
     Server -- "4. File access" --> FileSystem
     
     %% AI interaction flow
-    Server -- "5. Send de-identified question text" --> AI_Service
-    AI_Service -- "6. Return explanation/answer" --> Server
+    Server -- "5. Send question text/images, answer sheets" --> AI_Service
+    AI_Service -- "6. Return questions/explanations/scores" --> Server
 
     %% Key security isolation
     AI_Service -.-x|"❌ Physically isolated"| MySQL

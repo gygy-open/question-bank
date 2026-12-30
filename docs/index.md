@@ -5,8 +5,8 @@ markdownStyles: false
 landing:
   badge: 开源免费 · AGPL-3.0
   title: AI 原生的
-  highlight: 题库系统
-  tagline: 智能导入、多题型、多供应商 AI、知识点 RAG 与审核工作流
+  highlight: 教学软件
+  tagline: 智能导入试卷、组卷布置、拍照收卷、批改与学情分析
   download:
     generic: 下载桌面版
     server: 部署服务器版
@@ -30,29 +30,31 @@ landing:
   screens:
     - label: 题库管理
       src: /examples/questions.png
+    - label: 学情分析
+      src: /examples/insights.png
     - label: 组稿工作台
       src: /examples/compositions.png
-  featuresTitle: 从录题到出卷，一处完成
+  featuresTitle: 从导入试卷到看清学情，一处完成
   features:
-    - title: 多格式智能导入
-      details: 上传 Word / Markdown / 图片，AI 自动抽取结构化题目（上传 → 审核 → 入库）。
+    - title: 智能导入
+      details: Word / PDF / Markdown / 图片，AI 拆成题目，审核后入库，可直接存为稿件；按标签解析无需 AI。
       link: /features/import
-    - title: 多题型支持
-      details: 单选、多选、填空（多解）、判断、解答题；富文本 + LaTeX 公式。
-      link: /features/questions
-    - title: AI 多供应商
-      details: Gemini、OpenAI 及所有 OpenAI 兼容 API，配置存于数据库、可热切换。
-      link: /admin/ai-config
-    - title: 知识点 RAG
-      details: ChromaDB 向量检索 + 批量重排序，把 AI 推荐的知识点映射到标准体系。
-      link: /features/knowledge-points
-    - title: 审核工作流
-      details: 草稿 → 待审 → 发布 → 归档，含审核日志、软删除、批量操作。
-      link: /features/review-workflow
-    - title: 组卷 / 试题篮
-      details: 跨条件筛选、临时收藏、导出。
-      link: /features/questions
-  downloadTitle: 一套题库，三种用法
+    - title: 题库与组卷
+      details: 知识点、标签与审核工作流管好题目，试题篮挑题组卷，导出 Word / LaTeX。
+      link: /features/compositions
+    - title: 作业与考试
+      details: 用系统里的稿件布置；练习册上的作业不录题，填题数就能布置。
+      link: /features/homework
+    - title: 收卷与批改
+      details: 手机扫码拍照收卷，整叠上传后分卷；AI 给建议分，老师确认后才计入成绩。
+      link: /features/photo-grading
+    - title: 学情与巩固卷
+      details: 知识点诊断、各班对比、学生错题本，按薄弱点一键生成巩固卷。
+      link: /features/insights
+    - title: AI 与 MCP
+      details: 支持 Gemini、OpenAI 及兼容接口；Claude、Cursor 等可通过 MCP 录题组卷。
+      link: /features/mcp
+  downloadTitle: 一套软件，三种用法
   downloadSubtitle: 功能一致，按使用规模选择
   compare:
     text: 查看版本对比
@@ -60,17 +62,17 @@ landing:
   modes:
     - kind: 桌面版
       name: 个人使用
-      details: 装在自己的电脑上备课出卷，内置数据库，数据留在本机。
+      details: 装在自己的电脑上出卷、批改、看学情，内置数据库，数据保存在本机。
       action: 下载桌面版
       link: '#desktop'
     - kind: 桌面版
       name: 局域网共享
-      details: 打开一个开关，同一办公室或机房的同事用浏览器访问你电脑上的题库。
+      details: 打开一个开关，同一办公室或机房的同事用浏览器访问你电脑上的 QuestionBank。
       action: 如何开启
       link: /desktop/lan-sharing
     - kind: Docker Compose
       name: 服务器版
-      details: 部署到长期在线的服务器，使用 MySQL，适合学校和机构的正式题库。
+      details: 部署到长期在线的服务器，使用 MySQL，适合学校和机构长期使用。
       action: 查看部署文档
       link: /server/docker
   platformsTitle: 桌面版安装包

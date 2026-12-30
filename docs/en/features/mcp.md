@@ -5,8 +5,9 @@ QuestionBank ships with a built-in [MCP (Model Context Protocol)](https://modelc
 ## How it works
 
 - **One address**: MCP shares the port with the web app and always lives at `<your URL>/api/mcp`, for both the desktop and the Docker editions.
-- **Per-user API keys**: every user creates keys under "Settings → MCP access". A key has **exactly the same permissions** as the account that created it; subject member roles, question visibility and all other rules still apply.
+- **Per-user API keys**: every user creates keys under "Settings → MCP access". A key has **exactly the same permissions** as the account that created it; question bank member roles, question visibility and all other rules still apply.
 - **Transport**: Streamable HTTP (stateless). Clients authenticate with an `Authorization: Bearer <API key>` header.
+- **Scope**: the question bank and compositions. Classes, students, homework and exams, scores and answer sheet photos are **not exposed over MCP**.
 
 ## Create an API key
 
@@ -118,7 +119,9 @@ Tips:
 - Most tools need a `subject_id` (a question bank in the UI); call `list_subjects` first.
 - Compositions are owned by a user or a team (`owner`: `me`, `team:<id>`, or `shared-with-me`) and can mix questions across any accessible question banks.
 - Changing or finalizing a composition requires `expected_revision` (optimistic locking); read the latest value with `get_composition` first.
-- Recommended flow for building a paper: create it with `composition_create`, then add simple nodes (headings, Markdown text, question IDs, etc.) with `composition_write_nodes`; the server builds the internal structure. It appends by default (`mode: append`); `mode: replace` discards the existing content. `composition_replace_nodes` is a low-level tool that rewrites the node tree directly and is rarely needed.
+- Recommended flow for building a paper: create it with `composition_create`, then add simple nodes (headings, Markdown text, questions, material groups as `question_group`, etc.) with `composition_write_nodes`; the server builds the internal structure. It appends by default (`mode: append`); `mode: replace` discards the existing content. `composition_replace_nodes` is a low-level tool that rewrites the node tree directly and is rarely needed.
+- Across spaces: `composition_duplicate` copies a composition into another space; `composition_transfer` hands over its ownership with versions and timeline. Private questions or materials return `composition.private_items_in_target` with the list; the AI should ask you before retrying with `publish_private: true` (only content you created can be made public).
+- Editing inside a composition: `composition_edit_question_node` changes only this composition's copy of a question (the type can't change), leaving the bank original untouched and marking the node `content_locally_modified`. To change the original, use `question_update` and then `composition_sync_question_nodes` for that node; to save as a new question, create it with `question_derived_create` and point the node at it with `composition_replace_nodes`. When the bank is updated later, `composition_sync_question_nodes` overwrites local edits with the bank content, while `composition_acknowledge_question_updates` keeps the local content and only acknowledges the bank version; `local_edits` (`keep` / `overwrite`) on `composition_sync_question_group_nodes` decides what happens to locally edited sub-questions.
 - New questions are drafts and still go through the [review workflow](/en/features/review-workflow) before publishing.
 - Creating questions runs the [duplicate check](/en/features/questions#duplicate-check): when a duplicate or highly similar question exists, the tool returns `question.duplicate_suspected` with the candidates, and the AI should ask you before retrying with `allow_duplicate: true`. Use `check_question_duplicates` to check in advance.
 - To add images (or audio) to questions, see [Uploading images and audio](#uploading-images-and-audio) below.
@@ -126,7 +129,7 @@ Tips:
 
 ## Uploading images and audio
 
-Images in questions must first be uploaded to the subject's media library; the question then references the asset ID (`assetId`). Because tool arguments are generated token by token by the model, they are not suitable for carrying file contents, so uploading takes two steps:
+Images in questions must first be uploaded to the question bank's media library; the question then references the asset ID (`assetId`). Because tool arguments are generated token by token by the model, they are not suitable for carrying file contents, so uploading takes two steps:
 
 1. The AI calls `create_media_upload_url` (argument `subject_id`) and receives an upload URL **valid for 10 minutes**.
 2. The AI runs `curl -sS -F 'file=@plot.png' '<upload URL>'` locally. The `node` in the response can be put straight into rich-text content such as the question stem:
@@ -138,9 +141,9 @@ Images in questions must first be uploaded to the subject's media library; the q
 Notes:
 
 - The client must be able to run local commands (e.g. Claude Code, Cursor, WorkBuddy). Clients that can only call tools cannot upload; let the AI create the question first and add the image in the web app.
-- The upload URL is only a short-lived delegation of the API key: it requires edit permission on the subject, and every upload re-checks that the key has not been revoked, the user is still active and MCP is enabled.
+- The upload URL is only a short-lived delegation of the API key: it requires edit permission on the question bank, and every upload re-checks that the key has not been revoked, the user is still active and MCP is enabled.
 - Accepted formats: PNG, JPEG, GIF and WebP images (up to 10 MB each) and MP3, M4A, OGG and WAV audio. SVG is not accepted for security reasons; export charts to PNG first.
-- An uploaded asset can only be referenced by questions in the same subject.
+- An uploaded asset can only be referenced by questions in the same question bank.
 
 ## Exporting finalized compositions
 

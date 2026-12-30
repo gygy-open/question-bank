@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "题库系统",
-    "slogan": "AI原生的题库系统"
+    "slogan": "AI 原生的教学软件"
   },
   "common": {
     "save": "保存",
@@ -2787,8 +2787,8 @@
   },
   "about": {
     "title": "关于",
-    "productName": "QuestionBank 题库系统",
-    "tagline": "AI 原生的题库系统",
+    "productName": "QuestionBank",
+    "tagline": "AI 原生的教学软件",
     "currentVersion": "当前版本 v{version}",
     "checkUpdate": "检查更新",
     "downloadNew": "下载新版本 v{version}",

@@ -29,7 +29,10 @@ logger = logging.getLogger(__name__)
 
 # 面向模型,统一用英文;不随界面语言翻译。
 INSTRUCTIONS = (
-    "MCP server of QuestionBank, a question bank and paper composition system.\n"
+    "MCP server of QuestionBank, teaching software covering a question bank, paper composition, "
+    "homework, grading and learning insights.\n"
+    "Only the question bank and compositions are available over MCP; classes, students, scores "
+    "and answer sheets are not.\n"
     "You act with exactly the permissions of the user who owns the API key.\n\n"
     "Terminology (internal mapping only):\n"
     "- In the UI, a `subject` is called a \"question bank\". When the user refers to a question bank, "

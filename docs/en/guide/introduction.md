@@ -1,19 +1,30 @@
 # Introduction
 
-**QuestionBank** is an AI-native question bank management system for teaching research teams, teachers, training organizations, and similar users. It helps you quickly turn questions scattered across Word files, Markdown, and images into a structured, searchable question bank you can build papers from.
+**QuestionBank** is free, open-source, AI-native teaching software for teachers and teaching teams, covering the question bank, paper building, homework, grading and learning insights.
 
-## Key Features
+## Start With What You Have
 
-- **Smart multi-format import**: Upload Word / Markdown / images and AI extracts structured questions automatically (recognized in the background, then reviewed and saved; refreshing or closing the page never loses progress).
-- **Multiple question types**: Single choice, multiple choice, fill-in-the-blank (with multiple accepted answers), true/false, and free response; rich text + LaTeX formulas.
-- **Multi-provider AI**: Gemini, OpenAI, and any OpenAI-compatible API (DeepSeek, Qwen, self-hosted deployments, etc.); configuration lives in the database and can be switched on the fly.
-- **Knowledge point RAG**: ChromaDB vector search + batch reranking maps AI-suggested knowledge points onto your standard framework.
-- **Review workflow**: Draft → Pending Review → Published → Archived, with review logs, soft delete, and bulk actions.
-- **Paper building / Question Basket**: Filter across criteria, save questions temporarily, and export to Word / LaTeX.
+- **Existing papers**: use [Smart Import](/en/features/import) to split Word, PDF, image or Markdown files into questions. After review, save them to the bank and as a composition, then [assign](/en/features/exams) it, [collect and grade](/en/features/photo-grading), and see the [insights](/en/features/insights).
+- **Workbook or blackboard questions**: no need to enter them. Give the number of questions to [assign homework](/en/features/homework), then record who got what wrong.
+
+## What It Does
+
+| Stage | Features |
+|------|------|
+| Collect questions | [Smart Import](/en/features/import), [Question Management](/en/features/questions), [Knowledge Points](/en/features/knowledge-points) and [Tags](/en/features/subjects-and-tags), [Review Workflow](/en/features/review-workflow) |
+| Build papers | Pick questions into the Question Basket, lay out and finalize them in [Compositions](/en/features/compositions), and export to Word / LaTeX |
+| Assign and grade | [Classes & Students](/en/features/rosters), [Exams & Scores](/en/features/exams), [Homework](/en/features/homework), [Photo Collection & Grading](/en/features/photo-grading) |
+| Insights | [Knowledge point diagnosis, mistake book and remedial papers](/en/features/insights) |
+
+AI can split papers into questions, match knowledge points, help build papers and suggest scores for answer sheets, which you confirm; external AI tools can connect over [MCP](/en/features/mcp). Gemini, OpenAI and any OpenAI-compatible API (DeepSeek, Qwen, self-hosted deployments, etc.) are supported. Without AI configured, manual entry, tag-based import, assigning and grading all still work.
+
+A student portal, online answering and self-practice are still planned.
 
 ## Interface Overview
 
-![](../../public/examples/questions.png)
+![](../../public/examples/questions.en.png)
+
+![](../../public/examples/insights.en.png)
 
 ## Editions
 

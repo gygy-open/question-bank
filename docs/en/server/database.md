@@ -47,6 +47,8 @@ When upgrading with Docker Compose, the `migrate` service automatically runs `my
 
 **Backup:**
 
+The `storage` directory holds students' answer sheet photos and homework originals, and the database holds rosters and scores, so keep backup files safe.
+
 ```bash
 # Export MySQL data
 docker compose exec mysql mysqldump --single-transaction -u root -p question_bank | gzip > backup.sql.gz
@@ -75,8 +77,8 @@ The desktop edition automatically backs up the database on upgrade with automati
 
 The desktop and server editions share the same models but use different databases (SQLite → MySQL). Approaches:
 
-1. **Small data set / same structure**: re-import the original files in the server edition with [Smart Import](/en/features/import), or re-enter them manually.
-2. **Full migration required**: export the SQLite data, convert it, and write it into MySQL (Alembic guarantees the schemas match).
+1. **Small data set / same structure**: re-import the original files in the server edition with [Smart Import](/en/features/import), or re-enter them manually. This moves questions only; classes, scores, mistake books and answer sheet photos are not carried over.
+2. **Full migration required**: export the SQLite data, convert it, and write it into MySQL (Alembic guarantees the schemas match), and copy `storage`, `static` and `uploads` from the data directory.
 
 ::: warning Back Up Before Migrating
 Before any migration, back up both the desktop data directory and the server database.

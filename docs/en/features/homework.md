@@ -54,4 +54,4 @@ When **Let AI write the answer and explanation** is on, AI solves the question i
 
 ## How It Differs from Assigning a Composition
 
-The system doesn't know what the questions say, so AI grading isn't available, and mistakes don't go into the mistake book until you save the question. If you need these for the whole assignment, import the questions, build a composition, and choose **In a composition here** when assigning.
+The system doesn't know what the questions say, so AI grading isn't available, and mistakes don't go into the mistake book until you save the question. If you need these for the whole assignment, import the questions, build a composition, and choose **In a composition here** when [assigning](./exams.md).

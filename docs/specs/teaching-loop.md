@@ -304,8 +304,8 @@ CompositionVersion  ──▶  Assessment / Version    ──▶    AssessmentSe
 当前支持线下录分，以及拍照收卷、人工与 AI 辅助批改。以下能力尚未实现或仅部分实现，模型层预留了扩展点（如 `students.user_id`）。`assessment_responses.answer_payload` 目前记录 AI 识别并经老师确认的作答，见 [assessment-grading.md](./assessment-grading.md) §4.9：
 
 - **学生端与自动判分**：学生独立登录、在线答题页面、基于 `AnswerSpec` 的客观题自动判分。
-- **阅卷批改**：以人工阅卷为主干，支持拍照、扫描件等多种方式收答卷；规则判分与 AI 只提供建议分，经老师确认后计入成绩。首期（手机扫码、按学生拍照收卷，AI 建议分）已实现；整叠收卷（扫描件与连拍）已完成设计，按题批阅待做，答题卡为可选项，架构与计划见 [assessment-grading.md](./assessment-grading.md)。
-- **不建题库也能布置**：平时作业只填题号即可布置，设计见 [learning-architecture.md](./learning-architecture.md) §4。
+- **阅卷批改**：以人工阅卷为主干，支持拍照、扫描件等多种方式收答卷；规则判分与 AI 只提供建议分，经老师确认后计入成绩。首期（手机扫码、按学生拍照收卷，AI 建议分）与整叠收卷（扫描件与连拍，AI 分卷）已实现；按题批阅待做，答题卡为可选项，架构与计划见 [assessment-grading.md](./assessment-grading.md)。
+- **不建题库也能布置**：已实现，平时作业只填题号即可布置，设计见 [learning-architecture.md](./learning-architecture.md) §4。
 - **学生端、自主刷题与 AI 教学**：分层、边界与演进顺序见 [learning-architecture.md](./learning-architecture.md)。
 
 明确不做教务 ERP 类功能：排课、考勤、跨校成绩排名、家长端小程序等。

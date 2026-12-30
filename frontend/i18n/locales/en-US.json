@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Question Bank",
-    "slogan": "AI-Native Question Bank"
+    "slogan": "AI-Native Teaching Software"
   },
   "common": {
     "save": "Save",
@@ -2788,7 +2788,7 @@
   "about": {
     "title": "About",
     "productName": "QuestionBank",
-    "tagline": "AI-Native Question Bank System",
+    "tagline": "AI-native teaching software",
     "currentVersion": "Current version v{version}",
     "checkUpdate": "Check for Updates",
     "downloadNew": "Download v{version}",

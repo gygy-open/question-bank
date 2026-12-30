@@ -2,20 +2,21 @@
 
 ## Layout
 
-- **Sidebar**: pages are grouped into Work, Question Bank, Compositions and Subject Structure. It collapses to icons in narrow windows, and also when you open an editor (compositions, materials, question editing); the button in the top-left corner reopens it.
+- **Sidebar**: **Home** and **Import Queue** sit at the top, followed by three groups: **Question Bank** (Questions, Material Questions, Media Library, Knowledge Points, Tags; switch the current question bank next to the group name), **Compositions**, and **Assessment & Insights** (Classes & Students, Homework & Exams). It collapses to icons in narrow windows, and also when you open an editor (compositions, materials, question editing); the button in the top-left corner reopens it.
 - **Toolbar**: every page shows where you are, a search entry and the page's actions. Click search or press <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd> on Windows) to open the command palette: jump to a page, switch light/dark mode or start an import.
 - **Inspector**: the question bank and the composition editor have an **Inspector** column to the right of the content, for viewing and editing the selected item's properties; in narrow windows it slides in when you select an item. Press <kbd>⌥⌘I</kbd> (<kbd>Ctrl+Alt+I</kbd> on Windows) to hide or show it.
 - **AI assistant**: open it on any page with the **AI Assistant** button at the right of the toolbar or <kbd>⌘J</kbd>; it docks at the window's right edge. In wide windows it sits beside the Inspector; otherwise the Inspector folds away while the assistant is open and comes back when you close it.
 
 ## Settings
 
-Click your avatar at the bottom of the sidebar and choose **Settings**, or press <kbd>⌘,</kbd> (<kbd>Ctrl+,</kbd> on Windows). Settings are grouped into three sections:
+Click your avatar at the bottom of the sidebar and choose **Settings**, or press <kbd>⌘,</kbd> (<kbd>Ctrl+,</kbd> on Windows). Settings are grouped into four sections:
 
 | Group | Contents | Visible to |
 |-------|----------|------------|
 | Personal | Account, Appearance & Language, My AI Models, MCP access | Everyone |
-| Subject | Subjects, Prompts | Administrators and subject managers |
-| System | General, Global AI Models, Sign-Up, Users, Activity Logs, LAN Sharing, About | Administrators (LAN Sharing and About are visible to everyone) |
+| Question Bank | Question Banks, Prompts | Administrators and question bank managers |
+| Team | Team Management | Everyone |
+| System | General, Global AI Models, Sign-Up, Users, Activity Logs, Backup & Restore, LAN Sharing, About | Administrators (LAN Sharing and About are visible to everyone) |
 
 The back button in the top-left corner returns to the page you came from.
 

@@ -1,6 +1,6 @@
 # Personal Use
 
-Personal use is the desktop edition's default mode: the built-in service binds only to `127.0.0.1` on this computer, so **only your computer can access it**, and data is stored in a local SQLite database. It suits personal lesson prep, entering questions, and building papers.
+Personal use is the desktop edition's default mode: the built-in service binds only to `127.0.0.1` on this computer, so **only your computer can access it**, and data is stored in a local SQLite database. It suits a single teacher building papers, grading and following how students are doing.
 
 ## Daily Workflow
 
@@ -9,8 +9,9 @@ Personal use is the desktop edition's default mode: the built-in service binds o
 3. **Configure AI** (first time): go to Settings and add an AI provider and models; see [AI Providers & Models](/en/admin/ai-config).
 4. **Add questions**:
    - Create them manually, or
-   - Use [Smart Import](/en/features/import) to upload Word / Markdown / images and let AI extract them.
-5. **Manage and build papers**: filter, edit, and review in the [Question Bank](/en/features/questions), then build and export papers in **Compositions**.
+   - Use [Smart Import](/en/features/import) to upload Word / PDF / Markdown / images and let AI extract them.
+5. **Manage and build papers**: filter, edit, and review in the [Question Bank](/en/features/questions), then build and export papers in [Compositions](/en/features/compositions).
+6. **Assign and grade**: set up [classes and students](/en/features/rosters), assign an [exam](/en/features/exams) or [homework](/en/features/homework), and check the [insights](/en/features/insights) after grading. Turn on [LAN sharing](/en/desktop/lan-sharing) before [collecting answer sheets](/en/features/photo-grading) with your phone.
 
 ## Data Storage
 
@@ -20,7 +21,7 @@ In personal use mode, all data stays on this computer:
 %APPDATA%\QuestionBank
 ```
 
-This includes the SQLite database, uploaded original files, configuration, and logs. There is no cloud sync — your data is entirely under your control.
+This includes the SQLite database, uploaded original files, students' answer sheet photos, configuration, and logs. There is no cloud sync — your data is entirely under your control. When you use AI recognition or AI grading, the relevant images and text are sent to the AI service you configured.
 
 ## Backup and Restore {#backup-and-restore}
 
@@ -33,8 +34,8 @@ Whenever the desktop edition detects pending database migrations on startup, it 
 No need to quit the app or hunt for hidden folders:
 
 1. Open **Settings → Backup & Restore** in the web interface.
-2. Click **Export full backup** to download a single `.zip` archive (containing the database, question images and media files, and runtime configuration).
-3. Save the `.zip` file to an external drive or cloud storage.
+2. Click **Export full backup** to download a single `.zip` archive (containing the database, images and media files, students' answer sheet photos, and runtime configuration).
+3. Save the `.zip` file to an external drive or cloud storage. It contains student names, scores and answer sheet photos, so don't share it casually.
 
 ::: tip Vector index excluded by design
 The ChromaDB vector index used for semantic knowledge-point search is excluded from the `.zip` to keep backups compact. If you use semantic search, re-sync vectors in Settings after restoring.

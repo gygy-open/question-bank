@@ -47,6 +47,8 @@ uv run alembic upgrade head
 
 **备份：**
 
+`storage` 目录里有学生答卷照片和作业原件，数据库里有名册和成绩，备份文件请妥善保管。
+
 ```bash
 # 导出 MySQL 数据
 docker compose exec mysql mysqldump --single-transaction -u root -p question_bank | gzip > backup.sql.gz
@@ -75,8 +77,8 @@ docker compose run --rm --no-deps -v "$(pwd):/backup" backend \
 
 桌面版与服务器版共用同一套模型，但底层数据库不同（SQLite → MySQL），迁移思路：
 
-1. **数据量小 / 结构一致**：在服务器版中重新 [智能导入](/features/import) 原始文件，或手动补录。
-2. **需要完整迁移**：导出 SQLite 数据并转换写入 MySQL（结构由 Alembic 保证一致）。
+1. **数据量小 / 结构一致**：在服务器版中重新 [智能导入](/features/import) 原始文件，或手动补录。这种方式只迁移题目，班级、成绩、错题本和答卷照片不会带过去。
+2. **需要完整迁移**：导出 SQLite 数据并转换写入 MySQL（结构由 Alembic 保证一致），同时复制数据目录里的 `storage`、`static`、`uploads`。
 
 ::: warning 迁移前务必备份
 任何迁移操作前，请先分别备份桌面版数据目录与服务器版数据库。

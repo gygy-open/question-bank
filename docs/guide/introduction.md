@@ -1,19 +1,30 @@
 # 产品简介
 
-**QuestionBank（题库系统）** 是一个 AI 原生的题库管理系统，面向教研团队、教师与培训机构等，帮助你把散落在 Word、Markdown、图片中的题目，快速抽取成结构化、可检索、可组卷的题库。
+**QuestionBank** 是一款 AI 原生的开源免费教学软件，面向老师和教研组，覆盖题库、组卷、作业、阅卷和学情分析。
 
-## 核心特性
+## 从手头的材料开始
 
-- **多格式智能导入**：上传 Word / Markdown / 图片，AI 自动抽取结构化题目（后台识别 → 审核 → 入库，刷新或关闭页面不会丢失进度）。
-- **多题型支持**：单选、多选、填空（支持多解）、判断、解答题；富文本 + LaTeX 公式。
-- **AI 多供应商**：Gemini、OpenAI 及所有 OpenAI 兼容 API（DeepSeek、通义、私有部署等），配置存于数据库、可热切换。
-- **知识点 RAG**:ChromaDB 向量检索 + 批量重排序，把 AI 推荐的知识点映射到标准体系。
-- **审核工作流**：草稿 → 待审 → 发布 → 归档，含审核日志、软删除、批量操作。
-- **组卷 / 试题篮**：跨条件筛选、临时收藏、导出 Word / LaTeX。
+- **有现成试卷**：用[智能导入](/features/import)把 Word、PDF、图片、Markdown 拆成题目，审核后入库并存为稿件，接着就能[布置](/features/exams)、[收卷批改](/features/photo-grading)、看[学情](/features/insights)。
+- **练习册或黑板上的题**：不用录题，填上题数就能[布置作业](/features/homework)，批完记下谁错了哪题。
+
+## 能做什么
+
+| 环节 | 功能 |
+|------|------|
+| 收集题目 | [智能导入](/features/import)、[题库管理](/features/questions)、[知识点](/features/knowledge-points)与[标签](/features/subjects-and-tags)、[审核工作流](/features/review-workflow) |
+| 组卷 | 试题篮挑题，在[组稿工作台](/features/compositions)排版、定稿，导出 Word / LaTeX |
+| 布置与批改 | [班级与学生](/features/rosters)、[考试与成绩](/features/exams)、[平时作业](/features/homework)、[拍照收卷与批改](/features/photo-grading) |
+| 学情 | [知识点诊断、错题本和巩固卷](/features/insights) |
+
+AI 可以帮你拆题、匹配知识点、组卷，也能给答卷提出建议分，由你确认；外部 AI 工具可以通过 [MCP](/features/mcp) 接入。支持 Gemini、OpenAI 及所有 OpenAI 兼容 API（DeepSeek、通义、私有部署等）。没有配置 AI 时，手工录题、按标签解析导入、布置和批改照常可用。
+
+学生端、在线作答与自主刷题尚在规划中。
 
 ## 界面总览
 
 ![](../public/examples/questions.png)
+
+![](../public/examples/insights.png)
 
 ## 版本形态
 

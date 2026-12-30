@@ -1,33 +1,52 @@
 [简体中文](./README.md) | **English**
 
-# QuestionBank — AI-Native Question Bank & Composition System
+# QuestionBank — AI-Native Open-Source Teaching Software
 
-**QuestionBank** is an AI-native question bank and composition system for teachers and teaching research teams. It covers smart AI import, multi-subject question management, knowledge point matching, review and publishing, and composition layout. It ships as a Windows desktop app and as a server edition, so it works for individual use as well as for collaboration on a LAN or across a team.
+**QuestionBank** is free, open-source, AI-native teaching software for teachers and teaching teams, covering the question bank, paper building, homework, grading and learning insights. It ships as a desktop app for Windows and macOS and as a server edition, so it works for individual use as well as for collaboration on a LAN or across a team.
 
 ![Question bank](./docs/public/examples/questions.en.png)
-![Compositions](./docs/public/examples/compositions.en.png)
+![Learning insights](./docs/public/examples/insights.en.png)
+
+## 🧭 Start With What You Have
+
+- **Existing papers**: hand Word, PDF, image or Markdown files to [Smart Import](https://gygy-open.github.io/question-bank/en/features/import). AI splits them into questions; after review, save them to the bank and as a composition, then assign, collect, grade and see the insights.
+- **Workbook or blackboard questions**: no need to enter them. Give the number of questions to [assign homework](https://gygy-open.github.io/question-bank/en/features/homework), then tap who got what wrong.
 
 ## ✨ Key Features
 
+### Question Bank & Papers
+
 | Module | Description |
 | ------ | ------ |
-| Compositions | Personal / shared spaces with folders, Question Basket collection, free layout with numbering / score / visibility controls, finalized snapshot versions, export to Word / LaTeX |
-| Smart Import | Word / Markdown / images, plus .zip archives or whole folders with local images; AI extraction or precise tag-based parsing in three steps (upload → review → save). See [Smart Import](https://gygy-open.github.io/question-bank/en/features/import) |
-| Question Bank | Multi-criteria filtering, bulk actions, knowledge point / tag linking, parent/child questions, rich text + tables + LaTeX, public / private visibility, soft delete |
-| AI Assistant | Find questions and create compositions in chat, and propose changes to the current composition (add / remove / move / scores); changes are previewed first, and you apply or discard them |
-| Knowledge Points | Tree-structured knowledge points per subject, vectorized for automatic RAG matching |
-| Subjects & Permissions | Multiple subjects, per-subject Viewer / Editor / Manager roles, member management. See [Permissions & Roles](https://gygy-open.github.io/question-bank/en/admin/permissions) |
-| Tags | Tag categories, bulk import from Excel |
-| Review Workflow | Draft → Pending Review → Published → Archived, with a complete review log |
-| AI Chat | Multi-model chat (with images), selectable provider / model, persistent chat history |
-| Users & Sign-In | User management, sign-in statistics |
-| Activity Logs | Global activity log with pagination and filters |
-| System Settings | Hot-swappable AI provider / model configuration, prompt template management (super administrators only). See [AI Providers & Models](https://gygy-open.github.io/question-bank/en/admin/ai-config) |
-| File Preview | Online preview of DOCX / Markdown source files |
+| Smart Import | Word / PDF / Markdown / images, plus .zip archives or whole folders with local images; AI extraction, or tag-based parsing that needs no AI; background recognition → review → save |
+| Question Bank | Multi-criteria filtering, bulk actions, knowledge point / tag linking, material questions, rich text + tables + LaTeX, public / private visibility, duplicate checks, soft delete |
+| Knowledge Points & Tags | Tree-structured knowledge points per question bank with automatic vector matching; tag categories and bulk import from Excel |
+| Compositions | Personal / team spaces with folders, Question Basket, free layout with numbering and score controls, finalized versions, export to Word / LaTeX |
+| Review Workflow | Draft → Pending Review → Published → Archived, with a review log |
+
+### Homework, Grading & Insights
+
+| Module | Description |
+| ------ | ------ |
+| Classes & Students | Paste a class list from Excel; assign to classes or selected students |
+| Homework & Exams | Assign a composition, or just question numbers; enter scores in the gradebook, with Excel import and export |
+| Collection & Grading | Collect answer sheets by scanning a QR code with a phone, or upload a whole stack and split it by student; grade beside the photos, with optional AI suggestions that **count only after you confirm them** |
+| Insights & Mistake Book | Item statistics, knowledge point diagnosis, class comparison, per-student profile and mistake book, one-click remedial papers |
+
+### AI & Collaboration
+
+| Module | Description |
+| ------ | ------ |
+| AI Assistant | Find questions and create compositions in chat, and propose changes to the current composition; changes are previewed first, and you apply or discard them |
+| MCP Access | Let Claude, Cursor, VS Code and other AI tools search and add questions and build papers |
+| Permissions & Teams | Per-question-bank Viewer / Editor / Manager roles. See [Permissions & Roles](https://gygy-open.github.io/question-bank/en/admin/permissions) |
+| System Settings | Hot-swappable AI providers and models, prompt templates, backup and restore, activity logs. See [AI Providers & Models](https://gygy-open.github.io/question-bank/en/admin/ai-config) |
+
+A student portal, online answering and self-practice are still planned.
 
 ## 🚀 Quick Start
 
-We recommend downloading the **desktop edition**: a Windows tray app with the backend, frontend and an SQLite database built in. **No database or Docker required** — just run the installer.
+We recommend downloading the **desktop edition**: a Windows tray app or macOS menu bar app with the backend, frontend and an SQLite database built in. **No database or Docker required.** The steps below are for Windows; for macOS see [Installation & First Launch](https://gygy-open.github.io/question-bank/en/desktop/install).
 
 1. Open [GitHub Releases](https://github.com/gygy-open/question-bank/releases) and download the latest `QuestionBank-Setup-x.y.z.exe`.
 2. Run the installer and follow the wizard.

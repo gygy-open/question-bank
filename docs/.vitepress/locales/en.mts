@@ -62,7 +62,7 @@ export const en: LocaleEntry = {
   lang: 'en-US',
   link: '/en/',
   title: 'QuestionBank',
-  description: 'AI-native question bank · Documentation',
+  description: 'AI-native open-source teaching software · Documentation',
 
   themeConfig: {
     nav: deployNav,
@@ -84,16 +84,30 @@ export const en: LocaleEntry = {
 
       '/en/features/': [
         {
-          text: 'Features',
+          text: 'From Questions to Papers',
           items: [
             { text: 'Smart Import', link: '/en/features/import' },
             { text: 'Question Bank', link: '/en/features/questions' },
             { text: 'Knowledge Points', link: '/en/features/knowledge-points' },
+            { text: 'Question Banks & Tags', link: '/en/features/subjects-and-tags' },
             { text: 'Review Workflow', link: '/en/features/review-workflow' },
+            { text: 'Compositions', link: '/en/features/compositions' }
+          ]
+        },
+        {
+          text: 'Homework, Grading & Insights',
+          items: [
+            { text: 'Classes & Students', link: '/en/features/rosters' },
+            { text: 'Assigning & Scores', link: '/en/features/exams' },
             { text: 'Everyday Homework', link: '/en/features/homework' },
             { text: 'Collect and Grade by Photo', link: '/en/features/photo-grading' },
+            { text: 'Insights & Remedial Papers', link: '/en/features/insights' }
+          ]
+        },
+        {
+          text: 'General',
+          items: [
             { text: 'AI Assistant', link: '/en/features/chat' },
-            { text: 'Question Banks & Tags', link: '/en/features/subjects-and-tags' },
             { text: 'File Preview', link: '/en/features/preview' },
             { text: 'Activity Logs', link: '/en/features/activity-logs' },
             { text: 'MCP Access', link: '/en/features/mcp' }

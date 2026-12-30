@@ -61,7 +61,7 @@ export const zh: LocaleEntry = {
   label: '简体中文',
   lang: 'zh-CN',
   title: 'QuestionBank',
-  description: 'AI 原生的题库系统 · 使用文档',
+  description: 'AI 原生的开源教学软件 · 使用文档',
 
   themeConfig: {
     nav: deployNav,
@@ -83,16 +83,30 @@ export const zh: LocaleEntry = {
 
       '/features/': [
         {
-          text: '功能手册',
+          text: '从题目到试卷',
           items: [
             { text: '智能导入', link: '/features/import' },
             { text: '题库管理', link: '/features/questions' },
             { text: '知识点体系', link: '/features/knowledge-points' },
+            { text: '题库与标签', link: '/features/subjects-and-tags' },
             { text: '审核工作流', link: '/features/review-workflow' },
+            { text: '组稿工作台', link: '/features/compositions' }
+          ]
+        },
+        {
+          text: '作业、阅卷与学情',
+          items: [
+            { text: '班级与学生', link: '/features/rosters' },
+            { text: '布置与成绩', link: '/features/exams' },
             { text: '平时作业', link: '/features/homework' },
             { text: '拍照收卷与批改', link: '/features/photo-grading' },
+            { text: '学情与巩固卷', link: '/features/insights' }
+          ]
+        },
+        {
+          text: '通用',
+          items: [
             { text: 'AI 对话', link: '/features/chat' },
-            { text: '题库与标签', link: '/features/subjects-and-tags' },
             { text: '文件预览', link: '/features/preview' },
             { text: '操作审计', link: '/features/activity-logs' },
             { text: 'MCP 接入', link: '/features/mcp' }

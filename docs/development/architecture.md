@@ -30,7 +30,7 @@
               └────▲────┘  └──▲─────────┘
                    │          │
               ┌────┴──────────┴────┐
-              │ Worker 后台任务      │  ◄── 后端入队(导入等)
+              │ Worker 后台任务      │  ◄── 后端入队(导入、阅卷识别等)
               └────────────────────┘
 ```
 
@@ -43,7 +43,7 @@
 - `crud/` — 数据访问，继承 `crud/base.py:CRUDBase`
 - `models/` — SQLAlchemy 模型
 - `schemas/` — Pydantic 模型
-- `services/` — 业务服务，如 `ai_provider.py`（AI 接口）、`doc_processor.py`（文档解析抽取）
+- `services/` — 业务服务，如 `ai_provider.py`（AI 接口）、`doc_processor.py`（文档解析抽取）、`learning_record_service.py`（由成绩生成学习记录）、`recognition_service.py`（答卷识别）
 - `core/config.py` — 静态配置
 - `capabilities/` — 业务用例（Capability），REST、AI 对话、Worker、MCP 共用同一套鉴权与逻辑；调用入口记录在 `ExecutionContext.surface`（`api`/`chat`/`worker`/`mcp`）
 - `mcp_server/` — MCP 服务（`/api/mcp`，与 API 同端口）：API Key 鉴权中间件，把 Capability 与只读查询映射为 MCP 工具，见 [MCP 接入](/features/mcp)
@@ -129,7 +129,9 @@ graph LR
 
 ### 安全架构图 (Security Architecture)
 
-此图展示了系统中各组件的安全隔离设计，确保用户数据和隐私得到保护，同时利用外部 AI 服务进行题目处理。
+此图展示了系统中各组件与外部 AI 服务的边界：数据库和文件只由后端访问，只有处理某项任务所需的内容会发给 AI 服务。
+
+发给 AI 的内容可能包含学生信息：使用 AI 阅卷或 AI 认名字时会发送答卷照片，照片上常有学生姓名。学生名单不会发送，系统也不对照片做脱敏。
 
 ```mermaid
 graph TD
@@ -139,9 +141,9 @@ graph TD
         
         subgraph DataStores [数据存储]
             direction TB
-            MySQL[("MySQL<br>核心业务数据")]
+            MySQL[("MySQL<br>题目、名册、成绩")]
             ChromaDB[("ChromaDB<br>向量索引数据")]
-            FileSystem[("文件系统<br>文档/图片")]
+            FileSystem[("文件系统<br>文档/图片/答卷照片")]
         end
     end
 
@@ -156,8 +158,8 @@ graph TD
     Server -- "4. 文件存取" --> FileSystem
     
     %% AI 的交互流程
-    Server -- "5. 发送脱敏题目文本" --> AI_Service
-    AI_Service -- "6. 返回解析/答案" --> Server
+    Server -- "5. 发送题目文本/图片、答卷照片" --> AI_Service
+    AI_Service -- "6. 返回题目/解析/建议分" --> Server
 
     %% 关键的安全隔离展示
     AI_Service -.-x|"❌ 物理隔离"| MySQL
