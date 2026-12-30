@@ -4,12 +4,15 @@ name: CI
 #   - pull requests and pushes to main run it directly (fast feedback before merge);
 #   - release.yml calls it (workflow_call) so a tag can never ship code that skipped these checks.
 # Branch protection should require only the `ci-ok` job: it stays meaningful when path filtering
-# skips jobs that a PR does not touch (a workflow-level `paths:` filter would leave required
-# checks pending forever instead).
+# skips jobs that a PR does not touch. Never add a `paths` filter to `pull_request`: the required
+# check would stay pending forever. Pushes to main have no such gate, so docs-only ones skip CI.
 on:
   pull_request:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md' # repository root only; Markdown under backend/ and frontend/ still runs CI
   workflow_call:
 
 permissions:
@@ -22,7 +25,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decide which areas a PR touches. Pushes to main and release calls always run everything.
+  # Decide which areas a PR touches. Pushes to main and release calls run everything.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
